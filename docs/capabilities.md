@@ -1,0 +1,133 @@
+# Capabilities
+
+What the product can do for its user. The technical design behind it is in
+[architecture.md](architecture.md).
+
+The promise in one sentence: **know where your money went, see what is coming, know what you can
+spend, and get a timely heads-up when something needs your attention.**
+
+Three outcomes drive every feature:
+
+- **Insight** – understand your own financial behaviour without doing any bookkeeping.
+- **Relief** – fewer surprises and less worry; one trustworthy number instead of mental arithmetic.
+- **Better decisions** – concrete, personal suggestions at the moment they matter.
+
+## Foundation: understanding each transaction
+
+Everything below builds on three things the system does automatically for every transaction.
+
+| Capability | What the user gets |
+|---|---|
+| **Receive transactions** | Bank accounts linked through open banking, file import (CSV, CAMT.053, MT940), manual entry. Multiple accounts and banks in one view. |
+| **Categorise** | Every transaction gets a category (e.g. *Groceries*, *Housing › Energy*). Corrections are one tap, are remembered, and can become a rule. Transactions can be split or tagged. Transfers between own accounts are recognised and not counted as spending. |
+| **Recognise the merchant** | A cryptic bank descriptor becomes a clear name with a logo, website and type of business. All payments to the same merchant are grouped, whatever the descriptor says. |
+| **Detect recurring patterns** | Subscriptions, rent or mortgage, utilities, insurance, loans, salary and benefits are recognised with their rhythm, usual amount and next expected date. |
+
+## 1. Insight in expenses – "where did I spend my money?"
+
+- **Spending by category** per month, per pay period or per year, with drill-down to merchant
+  and transaction.
+- **Top merchants**: where the most money and the most visits go.
+- **Trends and comparisons**: this month versus last month, versus your own average, versus the
+  same month last year.
+- **Fixed versus variable**: how much of the income is already committed before the month starts.
+- **Essential versus discretionary**: how much room there really is to adjust.
+- **Income versus expenses**: did I save or overspend this period, and by how much?
+- **Subscriptions overview**: every recurring payment in one list with monthly and yearly cost.
+- **Search and filter** across all accounts: merchant, category, amount, period, tag.
+- **Period summaries**: a short monthly recap in plain language – what stood out, what changed,
+  what went well.
+- **Year overview**: totals per category for the whole year, useful for the tax return and for
+  reviewing yearly costs.
+
+## 2. Outlook – upcoming payments and incomes
+
+- **Calendar and timeline** of expected payments and incomes for the coming weeks.
+- **Expected amount** for each item – exact for fixed costs, a range for variable ones such as
+  energy or a phone bill.
+- **Balance projection**: the expected balance day by day, including the lowest point before the
+  next income.
+- **Shortfall warning** days ahead when the balance is expected to be too low for an upcoming
+  debit, per account.
+- **Yearly and irregular costs** (insurance premiums, taxes, memberships) surface well in
+  advance, so they stop being a surprise.
+- **Expected versus actual**: each expected item is ticked off when the real transaction arrives;
+  missing or deviating ones are flagged.
+- **What-if**: see the effect on the coming months of cancelling a subscription, a planned large
+  purchase, or a change in income.
+
+## 3. Free to spend
+
+One number that answers "what can I still spend?", updated with every transaction.
+
+- **Free to spend until payday**: balance plus expected income, minus everything that is already
+  committed, minus what is reserved for goals and yearly costs, minus a safety buffer.
+- **Per day**: the same number as a daily amount, so a single expensive day is put in perspective.
+- **Explainable**: tap the number to see exactly how it is built up.
+- **Personal settings**: size of the buffer, which accounts count, whether expected groceries and
+  fuel are subtracted beforehand.
+- **Savings goals and pots**: reserve money for goals and for yearly bills; reservations lower
+  free-to-spend so the money is not spent twice.
+- **On the home screen**: an iPhone widget shows the number without opening the app.
+
+## 4. Nudges
+
+Short, timely messages triggered by events and by the financial situation. Each one states the
+reason and, where possible, offers an action. Fewer and better is the rule: nudges are prioritised,
+capped per day, bundled when not urgent, and toned down when dismissed.
+
+| Theme | Examples |
+|---|---|
+| **Heads-up** | Large payment due tomorrow · Balance will be too low for Friday's direct debit · A yearly premium is due next month |
+| **Changes** | A subscription became more expensive · New recurring payment detected – is that right? · An expected payment or the salary has not arrived |
+| **Unusual activity** | Possible double charge · Unusually large payment at a merchant · Refund received |
+| **Spending pace** | More spent on eating out than usual at this point in the month · Free-to-spend per day dropped below a threshold |
+| **Opportunities** | More left than usual at the end of the period – move some to savings? · Two overlapping streaming or insurance products · A subscription that has not changed in years and may be worth renegotiating · A free trial is about to turn into a paid subscription |
+| **Positive reinforcement** | Savings goal reached · Third month in a row within budget · Fixed costs went down after a cancellation |
+| **Moments** | Salary arrived: here is the plan for this period · Start of the month recap · Holiday period ahead: usual extra spending based on last year |
+
+## 5. Smart decisions
+
+The system grows from telling, to advising, to acting – always with the user in control.
+
+| Level | Description | Examples |
+|---|---|---|
+| **Inform** | Shows what is happening | Price increases, missed incomes, spending trends |
+| **Advise** | Suggests a concrete action and shows its effect | "Set aside €45 per month for the car insurance due in March" · "Cancelling these two subscriptions frees up €276 per year" · "You can safely move €150 to savings today" |
+| **Act** | Carries out an agreed action within limits set by the user | Automatically sweep the surplus to savings after payday · Top up the current account from savings before a shortfall |
+
+Supporting capabilities:
+
+- **Financial health snapshot**: buffer in months of fixed costs, savings rate, share of income
+  committed to fixed costs, trend over time.
+- **Buffer advice**: a recommended emergency buffer based on the user's own fixed costs.
+- **Automatic reservations**: proposed monthly reservation for each detected yearly cost.
+- **Ask a question**: natural-language questions about your own finances ("how much did I spend
+  on the car this year?"), answered from the user's actual data.
+
+## Where each capability lives
+
+| | iPhone app | Web app |
+|---|---|---|
+| Free to spend, upcoming payments | Primary, plus widget | Available |
+| Nudges | Push notifications and inbox | Inbox |
+| Quick recategorisation | Yes | Yes, plus bulk |
+| Deep analytics, year overview | Summary | Primary |
+| File import, rules, data export | – | Primary |
+| Linking bank accounts | Yes | Yes |
+
+## Roadmap
+
+| Phase | Theme | Scope |
+|---|---|---|
+| **0** | Foundations | Monorepo tooling, CI, API contract, database schema, authentication |
+| **1** | Understand | File import, categorisation cascade, merchant registry, transaction list and spending-by-category in the web app |
+| **2** | Recognise | Recurring detection, subscriptions overview, user confirmation and correction flows |
+| **3** | Look ahead | Forecast, balance projection, free-to-spend; iPhone app with home, outlook and widget |
+| **4** | Guide | Nudge engine with the first set of nudges, push notifications, monthly recap |
+| **5** | Connect | Open-banking connection for automatic daily transactions |
+| **6** | Decide | Goals and reservations, advice-level suggestions, what-if, natural-language questions |
+| **7** | Act | Automated actions through payment initiation (subject to licensing) |
+
+Phases 1–4 can be built and used entirely on imported files, which postpones the provider
+contract and regulatory work until the core value is proven.

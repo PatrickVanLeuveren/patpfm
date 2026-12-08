@@ -1,0 +1,7 @@
+{
+  "name": "patpfm",
+  "private": true,
+  "description": "Personal Finance Management monorepo: iOS app, web app and backend",
+  "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22" }
+}
