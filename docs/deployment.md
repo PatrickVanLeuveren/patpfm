@@ -104,6 +104,19 @@ docker compose -f docker-compose.traefik.yml down -v && docker compose -f docker
   15 minutes. PostgreSQL is only reachable from the app container. The app container runs as a normal user with a read-only file system and without Linux capabilities. Keeping the server patched
   and the backup file safe is up to you.
 
+## PostgreSQL major versions
+
+The database image is PostgreSQL 19. Each major version gets its own volume (`patpfm_pgdata19`), because a newer major version
+cannot read the data files of an older one. Moving to a new major version therefore starts with an **empty database**: the app
+creates the schema again, and the demo data when `SEED_DEMO` is on. Users, accounts and transactions that were added are not
+carried over.
+
+- The previous volume (`patpfm_pgdata`, PostgreSQL 16) is left on disk. Remove it when you no longer want it: `docker volume rm patpfm_pgdata`.
+- To keep data across a major version instead, dump before and restore after:
+  `docker exec patpfm-db pg_dump -U patpfm -Fc patpfm > patpfm.dump` on the old version, and
+  `docker exec -i patpfm-db pg_restore -U patpfm -d patpfm --clean --if-exists < patpfm.dump` once the new one runs
+  (stop the app container while restoring).
+
 ## How this was verified
 
 The image was built and the Traefik compose file was started with Docker (database and hardened

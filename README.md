@@ -49,7 +49,7 @@ docs/              Architecture and capability descriptions
 A first working version is in the repository and can be deployed to a VPS with Docker Compose:
 see [docs/deployment.md](docs/deployment.md). The API is described in [docs/api.md](docs/api.md).
 
-Run it locally (needs Node 24 or newer (the image uses Node 26), pnpm 12 and PostgreSQL 16):
+Run it locally (needs Node 24 or newer (the image uses Node 26), pnpm 12 and PostgreSQL 16 or newer; the images use PostgreSQL 19):
 
 ```bash
 pnpm install && pnpm --filter @patpfm/web build

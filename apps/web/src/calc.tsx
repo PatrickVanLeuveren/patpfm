@@ -1,5 +1,5 @@
-import { addEdge, applyEdgeChanges, applyNodeChanges, Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Connection, type Edge, type EdgeChange, type Node, type NodeChange } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
+import { addEdge, Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Connection, type Edge, type Node, type OnEdgesChange, type OnNodesChange } from '@xyflow/react';
+import '@xyflow/react/style.css';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, money } from './api';
 import { useData } from './main';
@@ -114,8 +114,8 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
 
   const readOnly = meta.system;
   const touch = () => { setDirty(true); setMessage(''); };
-  const onNodesChange = useCallback((ch: NodeChange<BlockNode>[]) => { setNodes((n) => applyNodeChanges(ch, n)); if (ch.some((c) => c.type === 'remove')) setDirty(true); }, []);
-  const onEdgesChange = useCallback((ch: EdgeChange[]) => { setEdges((e) => applyEdgeChanges(ch, e)); if (ch.some((c) => c.type === 'remove')) setDirty(true); }, []);
+  const onNodesChange = useCallback<OnNodesChange<BlockNode>>((ch) => { setNodes((n) => ch.applyTo(n)); if (ch.getByType('remove').length) setDirty(true); }, []);
+  const onEdgesChange = useCallback<OnEdgesChange>((ch) => { setEdges((e) => ch.applyTo(e)); if (ch.getByType('remove').length) setDirty(true); }, []);
   const onConnect = useCallback((c: Connection) => {
     if (c.source === c.target) return;
     // An input takes one connection: a new one replaces the old one.
@@ -198,7 +198,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
         <div className="canvas">
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect}
             nodesDraggable nodesConnectable={!readOnly} elementsSelectable deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
-            colorMode={dark ? 'dark' : 'light'} defaultViewport={{ x: 0, y: 0, zoom: 1 }} minZoom={0.3} maxZoom={1.5} proOptions={{ hideAttribution: true }} defaultEdgeOptions={{ animated: true }}>
+            forceColorMode={dark ? 'dark' : 'light'} defaultViewport={{ x: 0, y: 0, zoom: 1 }} minZoom={0.3} maxZoom={1.5} proOptions={{ hideAttribution: true }} defaultEdgeOptions={{ animated: true }}>
             <Background gap={20} />
             <Controls showInteractive={false} />
           </ReactFlow>
