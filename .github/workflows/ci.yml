@@ -22,11 +22,11 @@ jobs:
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: corepack enable
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
-          cache: pnpm
+          node-version: "26"
+      # The version in package.json ("packageManager"); the Dockerfile installs the same one.
+      - run: npm install -g pnpm@12.28.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @patpfm/backend build
       - run: pnpm --filter @patpfm/backend test
