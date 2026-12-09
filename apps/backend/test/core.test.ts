@@ -5,6 +5,7 @@ import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, ty
 import { addMonths } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries } from '../src/forecast.js';
+import { conditionGraph, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
 import { detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
 
@@ -110,4 +111,38 @@ test('demo data is deterministic and two years deep', () => {
   const a = generateDemoTransactions('2026-12-09');
   assert.deepEqual(a, generateDemoTransactions('2026-12-09'));
   assert.ok(a.length > 1000 && a[0].bookingDate <= '2024-12-31');
+});
+
+test('a rule fires when its condition becomes true, not while it stays true', () => {
+  const base = { hasCondition: true, firingMode: 'edge', lastFiredDaysAgo: null, cooldownDays: 0 };
+  assert.equal(shouldFire({ ...base, outcome: true, lastOutcome: null }), true);
+  assert.equal(shouldFire({ ...base, outcome: true, lastOutcome: true }), false);
+  assert.equal(shouldFire({ ...base, outcome: true, lastOutcome: false }), true);
+  assert.equal(shouldFire({ ...base, outcome: false, lastOutcome: true }), false);
+  assert.equal(shouldFire({ ...base, firingMode: 'level', outcome: true, lastOutcome: true }), true);
+});
+
+test('the quiet period holds a rule back', () => {
+  const base = { hasCondition: true, firingMode: 'level', outcome: true, lastOutcome: true, cooldownDays: 7 };
+  assert.equal(shouldFire({ ...base, lastFiredDaysAgo: 2 }), false);
+  assert.equal(shouldFire({ ...base, lastFiredDaysAgo: 8 }), true);
+});
+
+test('schedules: daily, a weekday, a day of the month', () => {
+  assert.equal(scheduleDue({ every: 'day' }, '2026-12-09'), true);
+  assert.equal(scheduleDue({ every: 'week', weekday: 3 }, '2026-12-09'), true); // a Wednesday
+  assert.equal(scheduleDue({ every: 'week', weekday: 1 }, '2026-12-09'), false);
+  assert.equal(scheduleDue({ every: 'month', dayOfMonth: 9 }, '2026-12-09'), true);
+});
+
+test('a rule condition is a calculation compared with a value', async () => {
+  const graph = conditionGraph({ calculation: '11111111-1111-1111-1111-111111111111', op: 'lt', value: 100 }, 'money');
+  const r = await evaluateGraph(graph, async () => ({ type: 'money', value: 8000 }));
+  assert.deepEqual(r.result.value, { type: 'boolean', value: true });
+  assert.equal(conditionGraph(null, null).nodes.length, 0);
+});
+
+test('placeholders are filled and unknown ones dropped', () => {
+  assert.equal(render('{{name}} of {{ amount }}{{nope}}', { name: 'FitPoint', amount: '€29.95' }), 'FitPoint of €29.95');
+  assert.equal(validateRule({ name: 'x', trigger: { type: 'schedule', every: 'week' }, condition: null, message: { title: 't', body: '' }, firingMode: 'edge', cooldownDays: 0 }), 'Choose a day of the week');
 });

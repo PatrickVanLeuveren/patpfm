@@ -66,7 +66,8 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 | Predicted payments and incomes, projected balance, overdue and missed payments | One-off expected items entered by the user |
 | Visual calculation editor: build your own calculations from blocks, reuse saved ones as blocks, live values on every block | Calculations with table or series results, parameters, history for your own calculations, screen placements |
 | Free to spend as built-in calculation, evaluated by the same engine, with a change history | Compiling calculations to SQL (they are interpreted now; fine at this scale) |
-| Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Activity, Recurring, Calculations | Nudge rules and notifications; iPhone app; administration screens |
+| Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Activity, Recurring, Calculations, Nudges | iPhone app; administration screens |
+| Nudge rules: when (an event or a schedule), if (a calculation compared with a value), then (your own message), with a live test; delivered to the in-app inbox | Push notifications and email; nudge feedback; rules on amount changes or goals |
 | One household behind one password | User management, Sign in with Apple, passkeys |
 | Two years of demo transactions | |
 

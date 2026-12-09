@@ -3,6 +3,7 @@ import { evaluateGraph } from './calc.js';
 import { dataResolver, periodEnd } from './calcdata.js';
 import { addDays, diffDays, type Day } from './dates.js';
 import { refreshForecast } from './forecast.js';
+import { ensureDefaultRules, evaluateRules } from './nudges.js';
 import { refreshRecurring } from './recurring.js';
 
 export interface FreeToSpend {
@@ -63,6 +64,15 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
       [userId, prev ? JSON.stringify(prev.amount) : null, JSON.stringify(fts.amount), why.type, JSON.stringify(why.detail ?? {})],
     );
   }
+  // Nudge rules run last, on the fresh numbers. A historical load never triggers event nudges.
+  await ensureDefaultRules(c, userId);
+  if (missed.length) {
+    const names = new Map((await c.query(
+      `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'A payment') AS name FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id WHERE s.user_id = $1`, [userId])).rows.map((r) => [r.id, r.name]));
+    await evaluateRules(c, userId, today, 'payment_missed', missed.map((m) => ({ id: m.seriesId, name: names.get(m.seriesId) ?? 'A payment', amount: m.amount, date: m.date })));
+  }
+  if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
+  if (cause.type === 'day_passed' || cause.type === 'initial') await evaluateRules(c, userId, today, 'schedule');
   return fts;
 }
 

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { api, Unauthorized } from './api';
 import '@fontsource-variable/plus-jakarta-sans';
 import { Calculations } from './calc';
+import { Nudges } from './nudges';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
 
@@ -13,6 +14,7 @@ const PAGES = [
   ['transactions', 'Activity', '🧾'],
   ['recurring', 'Recurring', '🔁'],
   ['calculations', 'Calculations', '🧮'],
+  ['nudges', 'Nudges', '🔔'],
 ] as const;
 
 const route = () => { const [page, sub] = location.hash.slice(1).split('?')[0].split('/'); return { page: page || 'home', sub }; };
@@ -58,9 +60,18 @@ function App() {
     window.addEventListener('hashchange', hash);
     return () => { window.removeEventListener('signed-out', out); window.removeEventListener('hashchange', hash); };
   }, []);
+  // Unread count for the badge: refreshed on navigation and when the inbox is opened.
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!signedIn) return;
+    const load = () => api('/nudges').then((d) => setUnread(d.unread)).catch(() => {});
+    load();
+    window.addEventListener('nudges-seen', load);
+    return () => window.removeEventListener('nudges-seen', load);
+  }, [signedIn, page]);
   if (signedIn === null) return null;
   if (!signedIn) return <Login onDone={() => setSignedIn(true)} />;
-  const links = PAGES.map(([id, name, icon]) => <a key={id} href={`#${id}`} className={id === page ? 'on' : ''}><span className="nav-icon">{icon}</span>{name}</a>);
+  const links = PAGES.map(([id, name, icon]) => <a key={id} href={`#${id}`} className={id === page ? 'on' : ''}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>);
   return (
     <>
       <header>
@@ -71,7 +82,7 @@ function App() {
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? <Transactions /> : page === 'recurring' ? <Recurring />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : <Home />}
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>
     </>
