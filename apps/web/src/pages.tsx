@@ -296,7 +296,7 @@ export function Recurring() {
   const group = (title: string, hint: string, rows: any[]) => rows.length > 0 && (
     <section className="card">
       <h2>{title}</h2><p className="muted">{hint}</p>
-      <table>
+      <table className="cards">
         <thead><tr><th>Name</th><th>Status</th><th>Rhythm</th><th>Next expected</th><th className="right">Amount</th><th /></tr></thead>
         <tbody>
           {rows.map((s) => (
@@ -332,7 +332,7 @@ export function Recurring() {
       {(planned.data?.length ?? 0) > 0 && (
         <section className="card">
           <h2>Planned one-offs</h2><p className="muted">Single payments or incomes you expect. They count in your outlook and free to spend until their date has passed.</p>
-          <table><tbody>
+          <table className="cards plain"><tbody>
             {planned.data!.map((p) => (
               <tr key={p.id}><td><b>{p.name}</b><div className="muted small">{p.account}</div></td><td className="nowrap">{dayLong(p.date)}</td><td className="right"><Amount v={p.amount} /></td>
                 <td className="right"><button onClick={() => api(`/expected/${p.id}`, { method: 'DELETE' }).then(done)}>Remove</button></td></tr>
