@@ -61,17 +61,18 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 |---|---|
 | Ingestion with duplicate detection, through an upload endpoint and through manual entry of the feed records (transactions as reservations and bookings, announced direct debits, scheduled payment orders, categories, merchants) | Kafka consumers that read the same records from the topics |
 | Merchant recognition and categorisation from a built-in register and keyword rules | Category stream, user rules, model-based categorisation |
-| Category rollups on four levels; insights per category level and merchant | Budgets per category |
+| Category rollups on four levels; insights per category level and merchant, over all your accounts or the ones you choose | Budgets per category |
 | Recurring payment and income detection | Detection of amount changes as events |
 | Predicted payments and incomes, projected balance, overdue and missed payments | One-off expected items entered by the user |
 | Visual calculation editor: build your own calculations from blocks, reuse saved ones as blocks, live values on every block | Calculations with table or series results, parameters, history for your own calculations, screen placements |
 | Free to spend as built-in calculation, evaluated by the same engine, with a change history | Compiling calculations to SQL (they are interpreted now; fine at this scale) |
 | Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Activity, Recurring, Calculations, Nudges | iPhone app; administration screens |
-| Nudge rules: when (an event or a schedule), if (a calculation compared with a value), then (your own message), with a live test; delivered to the in-app inbox | Push notifications and email; nudge feedback; rules on amount changes or goals |
+| Nudge rules: when (an event or a schedule), if (a calculation compared with a value), then (your own message), with a live test; delivered to the in-app inbox | Push notifications and email; nudge feedback; rules on amount changes |
 | Users with their own sign-in and data; an Admin page for accounts and users | Sign in with Apple, passkeys, self-service password change |
 | Patterns with a status (pattern, not sure, not a pattern) that you accept, reject, remove or add by hand; one-off payments planned for a future date | Matching a planned one-off with the real transaction |
 | Tags on transactions, to search and group by; a details page per transaction; the transactions behind every category, merchant and tag | Splitting a transaction |
 | Calculation results pinned to Home, Insights and Outlook | A screen designer per persona; charts for pinned results |
+| Savings goals (name, optional category, target amount, start and target date, balance) with progress and pace; calculation blocks for goals; nudges at 25/50/75/100% and when the pace is too low, with an example configuration | Goals fed by a savings account or pot at the bank; automatic transfers |
 | Two years of demo transactions | |
 
 Two choices differ from the design documents and are deliberate for this stage: the web app is a

@@ -159,7 +159,7 @@ PostgreSQL. The full structure with diagrams is in [database.md](database.md) an
 | `category_rule` | user, match criteria, category |
 | `recurring_series` | user, merchant, type, cadence, expected amount range, next_expected, confidence, status |
 | `forecast_item` | user, date, amount range, source, certainty |
-| `goal` | user, target, date, monthly reservation |
+| `goal` | user, name, optional category, target, start date, target date, balance, start balance, monthly reservation, last milestone |
 | `calculation`, `calculation_version`, `calculation_result`, `calculation_dependency` | see section 5 |
 | `nudge_rule`, `nudge_rule_version`, `nudge`, `nudge_feedback`, `rule_schedule` | see section 6 |
 | `batch_load` | user, source, state, counts, started/finished |

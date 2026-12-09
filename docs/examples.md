@@ -196,6 +196,35 @@ on every following payment. Rule 2e uses the *previous value* of the calculation
 
 ---
 
+## Example 3 – Savings goals: milestones and a pace that is too low
+
+*"Tell me when I pass 25, 50, 75 and 100% of a goal, and warn me when I am saving too slowly to make it."*
+
+**The goal.** Goals → *New goal*: name *New laptop*, category *Shopping › Electronics* (optional), target
+€1,400, start date 11 August, target date 8 May, saved so far €310.
+
+**Calculation – *Savings pace*** (percentage). One block: *Goal pace* (group *Your goals*), goal left on
+*All goals / the nudged goal*. It gives what is saved as a percentage of where a steady saver would be
+today. On the Calculations screen it shows the pace of all goals together; inside a goal nudge it is
+the pace of the goal the nudge is about.
+
+**Rule – *Savings milestone reached***
+- When: *A savings goal reaches a milestone (25, 50, 75 or 100%)*
+- If: no condition
+- Then: "{{goal}}: {{milestone}} saved 🎉" / "That's {{balance}} of your {{target}} target. Keep it up!"
+- How often: every time (no quiet period)
+
+**Rule – *Savings pace too low***
+- When: *Every day, for each savings goal*
+- If: *Savings pace* is less than 90 %
+- Then: "{{goal}} is falling behind 🐢" / "You're at {{value}} of where you should be by now. Setting
+  aside {{needed_per_month}} a month gets you to {{target}} by {{target_date}}."
+- How often: only when it becomes true, then quiet for 14 days
+
+Both rules and the calculation are created for you with your first goal; the JSON is in
+[api.md](api.md#savings-goals). Other blocks for goals: saved, target, still to save, progress, should be
+saved by now, needed per month and days to the target date.
+
 ## Gaps found while building these examples
 
 | # | Gap | Resolution |

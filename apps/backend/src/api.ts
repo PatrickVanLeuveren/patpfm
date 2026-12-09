@@ -8,12 +8,12 @@ import { checkPassword, checkToken, issueSession, verifyPassword, readSession, r
 import { projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
-import { CATALOG, CalcError, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
+import { CALENDAR, CATALOG, CalcError, NECESSITY, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
 import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
 import { pool, tx, type Client } from './db.js';
 import { ingest, recategorise, type IncomingTransaction } from './ledger.js';
-import { allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
+import { UNKNOWN_MERCHANT, allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
 
 const COOKIE = 'pfm_session';
 const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
@@ -137,8 +137,13 @@ export async function routes(app: FastifyInstance) {
       const span = diffDays(to, from) + 1;
       const prevFrom = from === monthStart(from) ? addMonths(from, -1) : addDays(from, -span);
       const prevTo = from === monthStart(from) ? addMonths(to, -1) : addDays(from, -1);
-      const scope = parent ? `AND s.cat_l${parent.level} = $5` : '';
-      const args = (a: Day, b: Day) => (parent ? [req.userId, a, b, direction, parent.id] : [req.userId, a, b, direction]);
+      // Optional: only some of your accounts. Without it, all accounts together; money moved between them never counts.
+      const accounts = String(q.accounts ?? '').split(',').filter(isUuid);
+      let scope = '';
+      const extra: unknown[] = [];
+      if (parent) { extra.push(parent.id); scope += ` AND s.cat_l${parent.level} = $${4 + extra.length}`; }
+      if (accounts.length) { extra.push(accounts); scope += ` AND s.account_id = ANY($${4 + extra.length}::uuid[])`; }
+      const args = (a: Day, b: Day) => [req.userId, a, b, direction, ...extra];
       // The rollup carries one column per level, so any level groups without walking the tree.
       const byCat = async (a: Day, b: Day) =>
         (await pool.query(
@@ -164,11 +169,14 @@ export async function routes(app: FastifyInstance) {
          LEFT JOIN (spend_monthly s JOIN category k ON k.id = s.category_id AND k.kind <> 'transfer')
            ON s.user_id = $1 AND s.month = g AND s.direction = $4 ${scope}
          GROUP BY 1 ORDER BY 1`, args(addMonths(monthStart(to), -11), monthStart(to)))).rows;
-      const tagArgs = parent ? [req.userId, from, to, parent.id] : [req.userId, from, to];
+      const tagArgs: unknown[] = [req.userId, from, to];
+      let tagScope = '';
+      if (parent) { tagArgs.push(parent.id); tagScope += ` AND k.path <@ (SELECT path FROM category WHERE id = $${tagArgs.length})`; }
+      if (accounts.length) { tagArgs.push(accounts); tagScope += ` AND t.account_id = ANY($${tagArgs.length}::uuid[])`; }
       const tags = (await pool.query(
         `SELECT tag, sum(abs(t.amount))::bigint AS amount, count(*)::int AS count FROM transaction t JOIN category k ON k.id = t.category_id, unnest(t.tags) AS tag
          WHERE t.user_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND t.amount ${direction === 'in' ? '>' : '<'} 0 AND k.kind <> 'transfer'
-           ${parent ? 'AND k.path <@ (SELECT path FROM category WHERE id = $4)' : ''} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, tagArgs)).rows;
+           ${tagScope} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, tagArgs)).rows;
       const trail = [];
       for (let c = parent; c; c = c.parentId ? categoryById(c.parentId) : undefined) trail.unshift({ id: c.id, name: c.name });
       return {
@@ -234,6 +242,7 @@ export async function routes(app: FastifyInstance) {
       if (isUuid(q.category)) { args.push(q.category); where.push(`k.path <@ (SELECT path FROM category WHERE id = $${args.length})`); }
       if (isUuid(q.merchant)) { args.push(q.merchant); where.push(`t.merchant_id = $${args.length}`); }
       if (isUuid(q.account)) { args.push(q.account); where.push(`t.account_id = $${args.length}`); }
+      if (q.accounts) { args.push(String(q.accounts).split(',').filter(isUuid)); where.push(`t.account_id = ANY($${args.length}::uuid[])`); }
       if (q.tag) { args.push(q.tag.toLowerCase()); where.push(`$${args.length} = ANY(t.tags)`); }
       if (q.direction === 'in' || q.direction === 'out') where.push(`t.amount ${q.direction === 'in' ? '>' : '<'} 0 AND k.kind <> 'transfer'`);
       if (isUuid(q.series)) { args.push(q.series); where.push(`t.recurring_series_id = $${args.length}`); }
@@ -326,6 +335,13 @@ export async function routes(app: FastifyInstance) {
         `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type FROM calculation k
          JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows,
       goals: (await loadGoals(pool, req.userId)).map((g) => ({ id: g.id, name: g.name })),
+      necessities: NECESSITY, calendar: CALENDAR,
+      accounts: (await pool.query(`SELECT id, name FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, name`, [req.userId])).rows,
+      tags: (await pool.query(`SELECT tag FROM transaction t, unnest(t.tags) AS tag WHERE t.user_id = $1 GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 200`, [req.userId])).rows.map((r) => r.tag),
+      // The merchants you paid, most often first.
+      merchants: (await pool.query(
+        `SELECT m.id, m.display_name AS name FROM merchant m JOIN (SELECT merchant_id, count(*) AS n FROM transaction WHERE user_id = $1 AND amount < 0 GROUP BY 1) u ON u.merchant_id = m.id
+         WHERE m.id <> $2 ORDER BY u.n DESC, m.display_name LIMIT 300`, [req.userId, UNKNOWN_MERCHANT])).rows,
     }));
 
     /** All calculations with their current value. */

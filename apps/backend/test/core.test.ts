@@ -273,3 +273,24 @@ test('a savings goal knows its progress, pace and what is needed per month', asy
   const s = goalSubject({ id: 'x', name: 'Trip', categoryId: null, monthlyReservation: 0, lastMilestone: 0, ...g, balance: 60_000 }, '2026-04-11', 50);
   assert.deepEqual([s.key, s.vars!.milestone, s.vars!.goal, s.vars!.pace], ['m50', '50%', 'Trip', '100%']);
 });
+
+test('the newer periods and the math and logic blocks behave', async () => {
+  assert.deepEqual(periodRange('yesterday', '2026-03-01'), { from: '2026-02-28', to: '2026-02-28', divide: 1 });
+  assert.deepEqual(periodRange('previous_7_days', '2026-03-20'), { from: '2026-03-07', to: '2026-03-13', divide: 1 });
+  assert.deepEqual(periodRange('this_quarter', '2026-05-20'), { from: '2026-04-01', to: '2026-05-20', divide: 1 });
+  assert.deepEqual(periodRange('last_quarter', '2026-02-10'), { from: '2025-10-01', to: '2025-12-31', divide: 1 });
+  assert.deepEqual(periodRange('same_days_last_year', '2026-05-20'), { from: '2025-01-01', to: '2025-05-20', divide: 1 });
+  assert.deepEqual(periodRange('last_year', '2026-05-20'), { from: '2025-01-01', to: '2025-12-31', divide: 1 });
+  assert.deepEqual(periodRange('last_12_months', '2026-05-20'), { from: '2025-05-21', to: '2026-05-20', divide: 1 });
+  const k = (id: string, value: number, unit = 'money') => ({ id, type: 'constant', params: { value, unit } });
+  const run = async (nodes: Graph['nodes'], edges: Graph['edges'], output: string) => (await evaluateGraph({ nodes, edges, output }, async () => { throw new Error('no data'); })).result;
+  assert.deepEqual((await run([k('a', -12.5), { id: 'r', type: 'abs' }], [{ from: 'a', to: 'r', port: 'a' }], 'r')).value, { type: 'money', value: 1250 });
+  // 5 ÷ 0 has no value: the fallback takes over, and "has a value" says no.
+  const div = [k('a', 5, 'number'), k('z', 0, 'number'), k('f', 7, 'number'), { id: 'd', type: 'divide' }];
+  const divEdges = [{ from: 'a', to: 'd', port: 'a' }, { from: 'z', to: 'd', port: 'b' }];
+  assert.deepEqual((await run([...div, { id: 'r', type: 'fallback' }], [...divEdges, { from: 'd', to: 'r', port: 'a' }, { from: 'f', to: 'r', port: 'b' }], 'r')).value, { type: 'number', value: 7 });
+  assert.deepEqual((await run([...div, { id: 'r', type: 'has_value' }], [...divEdges, { from: 'd', to: 'r', port: 'a' }], 'r')).value, { type: 'boolean', value: false });
+  const between = (v: number) => run([k('v', v), k('lo', 10), k('hi', 20), { id: 'r', type: 'between' }], [{ from: 'v', to: 'r', port: 'a' }, { from: 'lo', to: 'r', port: 'b' }, { from: 'hi', to: 'r', port: 'cond' }], 'r');
+  assert.deepEqual([(await between(10)).value?.value, (await between(20.01)).value?.value], [true, false]);
+  assert.equal((await run([k('a', 1), k('b', 2), { id: 'r', type: 'compare', params: { op: 'neq' } }], [{ from: 'a', to: 'r', port: 'a' }, { from: 'b', to: 'r', port: 'b' }], 'r')).value?.value, true);
+});
