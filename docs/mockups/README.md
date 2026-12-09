@@ -8,7 +8,8 @@ Each screen is a static HTML file (open it in a browser) with a rendered image n
 ## 1. Calculation editor
 
 Build a calculation by connecting blocks. Left: the block palette. Centre: the canvas, with a live
-preview on every block and the result at the bottom. Right: settings of the selected block.
+preview on every block and the result at the bottom. The palette also lists saved calculations,
+which can be dragged in as a block; one that already uses the calculation being edited is disabled to prevent a loop. Right: settings of the selected block.
 Requirements: CC-1 to CC-11 in the [functional specification](../functional-spec.md#11-custom-calculations).
 
 ![Calculation editor](calculation-editor.png)

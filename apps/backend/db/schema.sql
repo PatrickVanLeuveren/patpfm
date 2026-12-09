@@ -370,6 +370,8 @@ CREATE TABLE calculation (
     ref              text UNIQUE,                      -- stable name for system calculations, e.g. sys.savings_rate
     name             text NOT NULL,
     description      text,
+    folder           text,
+    status           text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','archived')),
     active_version   integer,
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now()
@@ -380,6 +382,8 @@ CREATE TABLE calculation_version (                     -- immutable
     calculation_id   uuid NOT NULL REFERENCES calculation ON DELETE CASCADE,
     version          integer NOT NULL,
     graph            jsonb NOT NULL,                   -- the node graph the editor draws
+    parameters       jsonb NOT NULL DEFAULT '[]',      -- name, type, default, bounds
+    display          jsonb NOT NULL DEFAULT '{}',      -- unit, decimals, higher-is-better
     output_type      text NOT NULL CHECK (output_type IN ('money','number','percentage','boolean','date','series','table')),
     compiled_sql     text NOT NULL,                    -- produced by the compiler, never by the user
     data_source      text NOT NULL CHECK (data_source IN ('rollup','ledger','mixed')),
@@ -457,6 +461,10 @@ CREATE TABLE nudge_rule_version (                      -- immutable
     priority         smallint NOT NULL DEFAULT 50,
     cooldown         interval,
     cooldown_per     text NOT NULL DEFAULT 'user' CHECK (cooldown_per IN ('user','subject')),
+    firing_mode      text NOT NULL DEFAULT 'edge' CHECK (firing_mode IN ('level','edge')),
+    kind             text NOT NULL DEFAULT 'heads_up',   -- user-switchable kind of nudge
+    valid_from       date,
+    valid_until      date,
     expires_after    interval,
     created_by       uuid,
     created_at       timestamptz NOT NULL DEFAULT now(),
@@ -518,7 +526,9 @@ CREATE TABLE nudge_rule_user_state (                   -- cooldown, mute and ton
     muted          boolean NOT NULL DEFAULT false,
     last_fired_at  timestamptz,
     dismiss_streak smallint NOT NULL DEFAULT 0,
-    PRIMARY KEY (user_id, rule_id)
+    subject_ref    uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',  -- per-subject cooldown / edge state
+    last_outcome   boolean,                            -- for firing mode 'edge'
+    PRIMARY KEY (user_id, rule_id, subject_ref)
 );
 
 CREATE TABLE nudge_guardrail (                         -- single row of global settings

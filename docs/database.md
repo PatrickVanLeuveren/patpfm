@@ -432,6 +432,8 @@ erDiagram
     NUDGE_RULE_USER_STATE {
         uuid user_id PK
         uuid rule_id PK
+        uuid subject_ref PK
+        bool last_outcome
         bool muted
         timestamptz last_fired_at
         smallint dismiss_streak
@@ -448,8 +450,9 @@ erDiagram
   time-zone bucket of a system rule, evaluated for many users in one statement.
 - **`nudge.dedupe_key`** is unique per user, so evaluating the same rule for the same event twice
   cannot produce two nudges. **`reason`** stores the evaluated values behind "why do I see this?".
-- **`nudge_rule_user_state`** carries what the guardrails need: last time fired (cooldown), mute,
-  and the run of dismissals that tones a rule down.
+- **`nudge_rule_user_state`** carries what the guardrails need: last time fired (cooldown, per
+  user or per subject such as a merchant), mute, the run of dismissals that tones a rule down, and
+  the last outcome of the condition, so a rule can fire only when its condition *becomes* true.
 
 ## 8. Operations
 

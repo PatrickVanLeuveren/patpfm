@@ -1,9 +1,9 @@
 <!doctype html><meta charset="utf-8"><title>Calculation editor</title><link rel="stylesheet" href="mock.css">
 <style>
-.body{display:grid;grid-template-columns:230px 1fr 300px;height:860px}
+.body{display:grid;grid-template-columns:230px 1fr 300px;height:1250px}
 .pal{background:#fff;border-right:1px solid #e3e6eb;padding:16px;overflow:hidden}
 .pal .it{border:1px solid #e3e6eb;border-left:4px solid var(--c);border-radius:8px;padding:6px 10px;margin-bottom:6px;background:#fff;font-size:13px}
-.pal h3{margin-top:12px}
+.pal h3{margin-top:12px}.pal .sv{display:flex;justify-content:space-between;align-items:center;gap:6px}.pal .dis{opacity:.45}
 .canvas{position:relative;background:#f7f8fa;background-image:radial-gradient(#d5d9e0 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
 .node{position:absolute;width:150px;background:#fff;border:1px solid #cfd5df;border-top:4px solid var(--c);border-radius:10px;box-shadow:0 1px 3px rgba(20,30,50,.08);z-index:2}
 .node.selx{outline:2px solid #1f5eff;outline-offset:2px}
@@ -34,13 +34,21 @@ svg.w{position:absolute;inset:0;width:100%;height:100%;z-index:1}
     <h3>Data</h3>
     <div class="it" style="--c:#1f5eff">Transactions</div><div class="it" style="--c:#1f5eff">Account balance</div>
     <div class="it" style="--c:#1f5eff">Recurring payments</div><div class="it" style="--c:#1f5eff">Upcoming items</div>
-    <div class="it" style="--c:#1f5eff">Free to spend</div><div class="it" style="--c:#1f5eff">Another calculation</div>
+    <div class="it" style="--c:#1f5eff">Free to spend · Projected balance</div><div class="it" style="--c:#1f5eff">Period facts</div>
+    <h3>Saved calculations</h3>
+    <div class="seg" style="margin-bottom:8px;font-size:12px"><span class="on" style="padding:4px 10px">Mine 6</span><span style="padding:4px 10px">Templates 12</span></div>
+    <div class="it sv" style="--c:#4a5365">Eating out this month <span class="chip gr">€</span></div>
+    <div class="it sv" style="--c:#4a5365">Savings rate <span class="chip gr">%</span></div>
+    <div class="it sv" style="--c:#4a5365">Car costs per month <span class="chip gr">€</span></div>
+    <div class="it sv" style="--c:#4a5365">Subscriptions by merchant <span class="chip gr">table</span></div>
+    <div class="it sv dis" style="--c:#4a5365">Eating out above usual <span class="chip gr">uses this</span></div>
+    <div class="small" style="color:#1f5eff;margin:2px 0 0 4px">Show all…</div>
     <h3>Filter</h3>
     <div class="it" style="--c:#0a9a6a">Category</div><div class="it" style="--c:#0a9a6a">Merchant</div><div class="it" style="--c:#0a9a6a">Account · Amount · Tag</div>
     <h3>Time</h3>
     <div class="it" style="--c:#c27a00">Period</div><div class="it" style="--c:#c27a00">Rolling window</div><div class="it" style="--c:#c27a00">Shift (e.g. last year)</div>
     <h3>Aggregate</h3>
-    <div class="it" style="--c:#8a3fd1">Sum · Average · Count</div><div class="it" style="--c:#8a3fd1">Min · Max · Median</div>
+    <div class="it" style="--c:#8a3fd1">Sum · Average · Count</div><div class="it" style="--c:#8a3fd1">Min · Max · Median</div><div class="it" style="--c:#8a3fd1">Pick · Summarise · Change</div>
     <h3>Math &amp; logic</h3>
     <div class="it" style="--c:#d1345b">+ − × ÷ · Percentage</div><div class="it" style="--c:#d1345b">Compare · If · And / Or</div>
   </div>

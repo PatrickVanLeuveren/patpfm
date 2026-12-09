@@ -152,6 +152,18 @@ blocks visually, without writing code.
 | CC-15 | Administrators can publish **system calculations** as templates that every user can use and copy. | S |
 | CC-16 | A calculation can be read as a formula in text next to its visual form. | C |
 | CC-17 | Calculations are built in the web app; the iPhone app shows results and allows parameters to be changed. Full editing on iPhone follows later. | M |
+| CC-18 | Each calculation has explicit, overridable defaults for internal transfers, pending transactions, counted accounts and currency conversion. | M |
+| CC-19 | Periods can be taken "to date", and comparisons can be made like-for-like (same number of days). | M |
+| CC-20 | Additional blocks: period facts (days elapsed / remaining), projected balance, series and table blocks (pick, summarise, change, moving average, share), top-N, distinct counts, first/last date, has-value and otherwise. | M |
+| CC-21 | "No value" is handled consistently (empty averages, division by zero, limited history) and is visible to the user. | M |
+| CC-22 | A calculation has parameters with defaults and display settings (unit, decimals, higher-is-better). | M |
+| CC-23 | Saved calculations are offered in the palette (own and templates), searchable, with result type, and filtered to what fits the input being connected. | M |
+| CC-24 | A saved calculation used as a block follows the active version of the calculation it refers to; its parameters are settings of the block. | M |
+| CC-25 | A calculation that is in use cannot be deleted or changed in result type; every calculation shows where it is used. | M |
+| CC-26 | Loops through saved calculations are prevented in the palette. | M |
+| CC-27 | A saved calculation can be inserted as a copy of its blocks instead of as a reference. | S |
+
+Details of all options: [configuration-reference.md](configuration-reference.md).
 
 Examples a user should be able to build:
 
@@ -180,6 +192,14 @@ Examples a user should be able to build:
 | NR-13 | An event-triggered nudge reaches the user within seconds of the event (see targets). | M |
 | NR-14 | Administrators can see per rule how often it fired, was delivered, opened, acted upon and dismissed. | S |
 | NR-15 | Rules are versioned; a change takes effect only after activation and can be rolled back. | S |
+| NR-16 | A rule has a firing mode: every time the condition is true, or only when it becomes true. | M |
+| NR-17 | Wherever a rule expects a value (condition or message), the author can pick from the event, core data, a calculation or a fixed value. | M |
+| NR-18 | Parameters of a referenced calculation can be set per use and bound to fields of the triggering event. | M |
+| NR-19 | System rules may refer only to system calculations; personal rules to the user's own calculations and templates. A rule cannot be activated while a referenced calculation is not active. | M |
+| NR-20 | A rule has a kind that users can switch on or off, an optional validity period, and per placeholder a fallback for a missing value. | M |
+| NR-21 | The repeat limit can apply per user or per subject (merchant, recurring series, account). | M |
+
+Details of all options: [configuration-reference.md](configuration-reference.md).
 
 Example rules:
 

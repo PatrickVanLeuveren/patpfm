@@ -270,6 +270,17 @@ and output types; the editor and the backend use the same validator (shared in `
 | Logic | compare, and, or, not, if |
 | Values | constant, parameter |
 
+Added after review (see [configuration-reference.md](configuration-reference.md)): `source.projected_balance`,
+`source.period_facts`, `filter.recurring`, `filter.category_attribute`, series/table nodes (`series.pick`,
+`series.summarise`, `series.change`, `series.moving_average`, `table.share`, `table.top`), `logic.has_value`,
+`logic.otherwise`, `math.days_between`. Every value can be *null* ("no value") and carries a
+`limitedHistory` flag; nodes propagate both.
+
+**References.** `source.calculation` stores the calculation id and parameter bindings, not a
+version: it resolves to the active version at compile time. Activating a new version recompiles
+its dependants; activation is refused when the output type or parameter set changes while
+dependants exist. Cycle detection runs over the reference graph on save.
+
 **Limits**: 100 nodes, depth 20, no cycles (also across `source.calculation` references),
 at most three nested calculation references.
 
@@ -353,6 +364,11 @@ and parameter controls only.
   custom calculations are therefore available in exactly the same way (NR-6, NR-7).
 - **Message** placeholders refer to node ids or event fields; values are formatted per locale.
   All numbers come from evaluated nodes.
+- **Firing mode** is `level` (fire whenever true) or `edge` (fire when the condition becomes true).
+  Edge mode keeps the last outcome per user and subject in `nudge_rule_user_state`.
+- **Calculation references** in the condition and the message may bind calculation parameters to
+  event fields (e.g. `merchant = event.merchantId`). Results for event-bound parameters are
+  computed at evaluation time and are not kept eager.
 - **Lifecycle**: `draft → testing → active → paused → archived`, with immutable versions (NR-15).
 - **Scope**: `system` (administrator, with audience) or `personal` (owner only). Personal rules
   can reference the owner's calculations; system rules can reference system calculations.
