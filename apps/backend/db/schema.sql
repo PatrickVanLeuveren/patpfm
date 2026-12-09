@@ -431,6 +431,31 @@ CREATE TABLE calculation_result (                      -- result cache
     PRIMARY KEY (user_id, calculation_id, version, params_hash)
 );
 
+CREATE TABLE screen_placement (                        -- a calculation shown in a slot of a screen
+    id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_user_id    uuid REFERENCES app_user ON DELETE CASCADE,   -- NULL = system placement
+    audience         jsonb NOT NULL DEFAULT '{"segment":"all"}',   -- system placements only
+    slot             text NOT NULL,                    -- home.tiles, insights.category, widget.small, …
+    position         integer NOT NULL DEFAULT 0,
+    calculation_id   uuid NOT NULL REFERENCES calculation ON DELETE CASCADE,
+    presentation     text NOT NULL CHECK (presentation IN ('number','number_change','trend','breakdown','progress','badge','line')),
+    size             text NOT NULL DEFAULT 'small' CHECK (size IN ('small','wide')),
+    parameters       jsonb NOT NULL DEFAULT '{}',      -- name → {value} | {context: "category"} | {user: true}
+    label            jsonb,                            -- optional override per locale
+    on_web           boolean NOT NULL DEFAULT true,
+    on_ios           boolean NOT NULL DEFAULT true,
+    hideable         boolean NOT NULL DEFAULT true
+);
+CREATE INDEX ON screen_placement (owner_user_id, slot, position);
+CREATE INDEX ON screen_placement (slot) WHERE owner_user_id IS NULL;
+CREATE INDEX ON screen_placement (calculation_id);
+
+CREATE TABLE screen_placement_hidden (                 -- system placements a user chose to hide
+    user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    placement_id   uuid NOT NULL REFERENCES screen_placement ON DELETE CASCADE,
+    PRIMARY KEY (user_id, placement_id)
+);
+
 CREATE TABLE calculation_history (                     -- one row per change of a tracked calculation
     id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
@@ -618,6 +643,10 @@ CREATE POLICY system_or_own ON category
 
 ALTER TABLE calculation ENABLE ROW LEVEL SECURITY;
 CREATE POLICY system_or_own ON calculation
+    USING (owner_user_id IS NULL OR owner_user_id = current_setting('app.user_id', true)::uuid);
+
+ALTER TABLE screen_placement ENABLE ROW LEVEL SECURITY;
+CREATE POLICY system_or_own ON screen_placement
     USING (owner_user_id IS NULL OR owner_user_id = current_setting('app.user_id', true)::uuid);
 
 ALTER TABLE nudge_rule ENABLE ROW LEVEL SECURITY;

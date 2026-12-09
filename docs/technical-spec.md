@@ -333,7 +333,17 @@ per day after 13 months.
 Free to spend is the system calculation `sys.free_to_spend` with history on; the `budget` module
 shrinks to its settings, the goals and the grace-period handling of missed forecast items.
 
-### 5.5 Editor
+### 5.5 Placements and the screen endpoint
+
+`screen_placement` stores which calculation is shown in which slot, for whom, how, and with which
+parameter bindings (fixed, `context.*`, or user-controlled). `GET /screens/{screen}` merges system
+and user placements, resolves each to a result (cache for eager calculations; on-request
+evaluation from rollups for context-bound ones, cached for 60 s per context) and returns layout,
+typed values and display hints in one response with an ETag on the user's data version. A placed
+calculation is eager for that user. Slots and their context fields are declared in
+`packages/domain`; the full description is in [calculations-in-screens.md](calculations-in-screens.md).
+
+### 5.6 Editor
 
 Web app, built on a node-graph canvas library (React Flow). The palette, validation messages and
 type colours are generated from the node catalogue served by `GET /calculations/node-types`, so
@@ -483,7 +493,7 @@ REST, OpenAPI 3.1 in `packages/api-contract`. Main resource groups:
 | Nudges | `/nudges` (inbox), `/nudges/{id}/feedback`, `/nudge-rules` CRUD, `/nudge-rules/{id}/activate`, `/pause`, `/backtest` |
 | Batch | `/batch-loads`, `/batch-loads/{id}`, `/imports` (files) |
 | Admin | `/admin/users`, `/admin/categories`, `/admin/category-mappings`, `/admin/calculations`, `/admin/nudge-rules`, `/admin/dlq`, `/admin/audit-log` |
-| Home | `/home` – free-to-spend, upcoming items, pinned calculations, latest nudges in one call |
+| Screens | `/screens/{screen}` – slots, placements and resolved calculation results in one call; `/placements` CRUD; `/admin/placements` |
 
 Authorisation: role-based (`user`, `administrator`) at the API, row-level security in the
 database. Administrator access to a user's financial data requires an active, logged support grant.

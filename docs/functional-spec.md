@@ -167,6 +167,13 @@ blocks visually, without writing code.
 | CC-29 | The history of a calculation is available as data in other calculations and in rules. | S |
 | CC-30 | Tables can have several columns; math works row by row on tables; rows can be filtered and counted. | M |
 | CC-31 | Free to spend is delivered as a system calculation that users can inspect, copy and adjust. | M |
+| CC-32 | Screens in both apps have named slots in which calculations can be placed, with a presentation (number, change, trend, breakdown, progress, yes/no), size, order and parameter values. | M |
+| CC-33 | Placements can be made by an administrator (for everyone or a segment) and by the user; they are shared between the web app and the iPhone app. | M |
+| CC-34 | A placement can bind calculation parameters to the context of the screen (category, merchant, account, period). | M |
+| CC-35 | A calculation can be shown as an iPhone home-screen or lock-screen widget. | S |
+| CC-36 | Built-in headline numbers are system calculations, so every screen shows the same value for the same calculation. | M |
+
+How calculations are used in screens: [calculations-in-screens.md](calculations-in-screens.md).
 
 Details of all options: [configuration-reference.md](configuration-reference.md).
 

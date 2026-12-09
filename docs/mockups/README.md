@@ -56,4 +56,29 @@ and "why do I see this?"; lock-screen widgets and push notifications.
 
 ![iPhone: insights, nudges, lock screen](iphone-2.png)
 
-Not shown: account settings, changing the parameters of a calculation, simple personal rules.
+Transactions with search and filters; a transaction with category correction, merchant, split
+and "apply to all"; recurring payments with items to confirm, missed and changed ones.
+
+![iPhone: transactions, transaction, recurring](iphone-3.png)
+
+Calculations list; a calculation with its settings and *Show on Home*; the simple editor for a
+personal nudge rule that refers to calculations.
+
+![iPhone: calculations, calculation, personal rule](iphone-4.png)
+
+Accounts with feed status and per-account switches; notification settings per kind of nudge;
+profile, preferences and privacy.
+
+![iPhone: accounts, notifications, more](iphone-5.png)
+
+Welcome and sign-in; choosing accounts and giving consent; the two-year history load with first
+findings.
+
+![iPhone: onboarding](iphone-6.png)
+
+## 7. Web Home with calculation slots
+
+Home while customising: the slots that hold calculations, the list of calculations that fit, and
+the settings of a tile. See [calculations-in-screens.md](../calculations-in-screens.md).
+
+![Web Home](home.png)
