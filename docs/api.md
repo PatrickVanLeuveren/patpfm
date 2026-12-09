@@ -191,9 +191,9 @@ Block types (`GET /api/calculations/catalog` is the authoritative list):
 | Group | Types |
 |---|---|
 | Your money | `spending`, `income`, `transaction_count` (params `period`, optional `category`), `net_cashflow`, `savings_rate` (`period`), `necessity_spending` (`period`, `necessity`: `essential` or `non_essential`), `merchant_spending` (`period`, `merchant`), `tag_spending` (`period`, `tag`), `balance` (`scope`), `account_balance` (`account`), `day_to_day` |
-| Your habits | `average_per_day`, `average_payment`, `largest_payment`, `no_spend_days` (`period`, optional `category`), `latest_payment`, `days_since_payment` (optional `category`), `fixed_costs`, `regular_income` |
-| What is coming | `projected_spending`, `seasonal_expected`, `seasonal_high`, `seasonal_low` (optional `category`), `projected_balance`, `lowest_balance`, `expected_payments`, `expected_income` (`window`), `days_left`, `safety_buffer`, `goal_reservations` |
-| Your goals | `goal_balance`, `goal_target`, `goal_remaining`, `goal_progress`, `goal_pace`, `goal_expected`, `goal_needed_per_month`, `goal_days_left` (optional `goal`: without it all goals together, or in a goal nudge the goal it is about) |
+| Your habits | `average_per_day`, `average_payment`, `largest_payment`, `no_spend_days` (`period`, optional `category`), `latest_payment`, `days_since_payment` (optional `category`), `fixed_costs`, `regular_income`, `irregular_bills_monthly` |
+| What is coming | `bill_reserve`, `projected_spending`, `seasonal_expected`, `seasonal_high`, `seasonal_low` (optional `category`), `projected_balance`, `lowest_balance`, `expected_payments`, `expected_income` (`window`), `days_left`, `safety_buffer`, `goal_reservations` |
+| Your goals | `goal_balance`, `goal_target`, `goal_remaining`, `goal_progress`, `goal_pace`, `goal_expected`, `goal_needed_per_month`, `goal_days_left`, `payday_set_aside` (optional `goal`, not for the last one: without it all goals together, or in a goal nudge the goal it is about) |
 | Numbers | `constant` (`value`, `unit`), `calendar` (`what`: `day_of_month`, `days_in_month`, `days_left_in_month`, `weekday`, `month`, `day_of_year`, `days_left_in_year`) |
 | Math | `add`, `subtract`, `multiply`, `divide`, `percent_change`, `percent_of`, `min`, `max`, `abs`, `fallback` (A, or B when A has no value), `round` |
 | Logic | `compare` (`op`: `gt`, `gte`, `lt`, `lte`, `eq`, `neq`), `between` (ports `a` value, `b` low, `cond` high), `has_value`, `and`, `or`, `not`, `if` (ports `cond`, `a`, `b`) |
@@ -245,7 +245,7 @@ A rule says when to look, what must be true, and what to tell you.
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "goal_milestone" | "goal_checked"}` or
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "goal_milestone" | "goal_checked"}` or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in
@@ -387,3 +387,41 @@ recovered and dropped again (or the rule is changed), at most every 14 days. Var
 at the finish with a condition *Goal progress* (`goal_progress`) ≥ 100 on the milestone rule; or warn
 when *Needed per month* (`goal_needed_per_month`) is more than what is *Left over* (`net_cashflow`,
 average of last 3 months).
+
+### Pay yourself first and bill smoothing
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/set-aside` | The latest `payday` (status `open`, `done` or `skipped`, with its `plan` per goal), the `plan` for the next payday, `nextIncome`, per goal the monthly amount next to what is needed, and `bills` (the quarterly, half-yearly and yearly bills with `monthly` share and `reserve`, whether `smoothing` is on, and what is `reserved` now) |
+| `PATCH /api/set-aside` | `{ "smoothBills": true }` switches bill smoothing on or off and recomputes free to spend |
+| `POST /api/set-aside/payday/{id}` | `{ "action": "done" }` adds the planned amounts to the goals (`amounts: { "<goalId>": cents }` changes them), `{ "action": "skip" }` lets this month pass |
+
+**Pay yourself first.** Each goal can have a monthly amount (`monthlyReservation`). Until payday that
+amount is kept out of free to spend. When the main income arrives (the largest recurring income; not
+during a backfill), a payday is opened with the amount per goal, never more than a goal still needs, and
+rules on the event `income_received` run. The example rule *Pay yourself first* is added with the first
+payday:
+
+```json
+{ "name": "Pay yourself first",
+  "trigger": { "type": "event", "event": "income_received" },
+  "condition": null,
+  "message": { "title": "Payday 💸 Move {{set_aside}} to your goals first",
+               "body": "Your {{income}} is in. Set aside {{set_aside}} for {{goals}} now, and spend what is left without the guilt. Tick it off under Goals." },
+  "firingMode": "level", "cooldownDays": 0 }
+```
+
+Placeholders for this event: `{{income}}`, `{{set_aside}}`, `{{goals}}`, `{{left_after}}`,
+`{{bills_per_month}}`. The payday is closed by "I moved it" on the Goals screen, or by itself when
+transfers to your own accounts since payday add up to at least the planned amount. Either way the
+amounts are added to the goals (milestone nudges included) and free to spend stops keeping them apart
+until the next payday. The app does not move money: the transfer itself is made at the bank. An
+unanswered payday is closed as skipped when the next income arrives.
+
+**Bill smoothing.** For every active outgoing pattern with a quarterly, half-yearly or yearly rhythm on
+an account that counts in free to spend, the reserve is the bill times the part of its cycle that has
+passed (a yearly €412 bill due in 79 days: €323). With smoothing on, free to spend subtracts the
+reserve of all bills that are not due before the next income (block `bill_reserve`, shown on Home as
+"Set aside for yearly bills"); a bill that is due before then is already counted in full as an expected
+payment. So free to spend drops a little every day and does not fall off a cliff in the month the
+bill lands. Switching it on lowers free to spend at once by what should have been put by so far.

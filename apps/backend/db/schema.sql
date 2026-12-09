@@ -403,8 +403,24 @@ CREATE TABLE budget_settings (
     safety_buffer         bigint NOT NULL DEFAULT 0,
     subtract_essentials   boolean NOT NULL DEFAULT false,
     period_anchor         text NOT NULL DEFAULT 'main_income', -- or 'calendar_month'
-    missed_grace_days     smallint NOT NULL DEFAULT 3
+    missed_grace_days     smallint NOT NULL DEFAULT 3,
+    smooth_bills          boolean NOT NULL DEFAULT false       -- build up a reserve for quarterly to yearly bills
 );
+
+CREATE TABLE payday (                  -- pay yourself first: one row per arrival of the main income
+    id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id         uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    transaction_id  uuid NOT NULL UNIQUE,              -- the income transaction
+    pay_date        date NOT NULL,
+    income          bigint NOT NULL,
+    status          text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','skipped')),
+    plan            jsonb NOT NULL,                    -- [{goalId, name, amount}]: what to move, and after "done" what was moved
+    total           bigint NOT NULL,
+    decided_at      timestamptz,
+    decided_by      text,                              -- you | transfer (seen in the transactions) | next payday
+    created_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX payday_user_idx ON payday (user_id, pay_date DESC);
 
 -- ───────────────────────── Custom calculations ─────────────────────────
 

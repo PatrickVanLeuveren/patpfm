@@ -3,6 +3,7 @@ import { adminRoutes, SLOTS } from './admin.js';
 import { planRoutes } from './plans.js';
 import { merchantRoutes } from './merchants.js';
 import { goalRoutes, goalSubject, loadGoals } from './goals.js';
+import { setAsideRoutes } from './setaside.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
@@ -74,6 +75,7 @@ export async function routes(app: FastifyInstance) {
     await planRoutes(api);
     await merchantRoutes(api);
     await goalRoutes(api);
+    await setAsideRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
@@ -479,6 +481,7 @@ export async function routes(app: FastifyInstance) {
     api.get('/api/nudge-rules/options', async () => ({
       events: EVENTS, operators: OPS,
       placeholders: { value: 'the value of the first condition', value2: 'the value of the second condition', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)',
+        income: 'the income that arrived (payday)', set_aside: 'what to move to your goals (payday)', goals: 'the goals it is for (payday)', left_after: 'income minus what you set aside (payday)', bills_per_month: 'your yearly bills per month (payday)',
         goal: 'the name of the goal (goal events)', milestone: 'the milestone that was reached (goal events)', balance: 'what is saved (goal events)', target: 'the target amount (goal events)',
         remaining: 'what is still to save (goal events)', progress: 'saved as % of the target (goal events)', pace: 'saved as % of where you should be by now (goal events)',
         needed_per_month: 'what to set aside each month to make it (goal events)', target_date: 'the target date (goal events)', days_left: 'days to the target date (goal events)' },
@@ -518,7 +521,7 @@ export async function routes(app: FastifyInstance) {
         }
         const fts = await freeToSpend(req.userId);
         const vars = { ...valueVars(cond.values), threshold: String(rule.condition?.checks[0]?.value ?? ''), free_to_spend: fts ? formatValue({ type: 'money', value: fts.amount }) : '',
-          per_day: fts ? formatValue({ type: 'money', value: fts.perDay }) : '', name: 'FitPoint', amount: '€29.95', date: '5 Dec', ...sample };
+          per_day: fts ? formatValue({ type: 'money', value: fts.perDay }) : '', name: 'FitPoint', amount: '€29.95', date: '5 Dec', income: '€2,850.00', set_aside: '€350.00', goals: 'Summer trip, New laptop', left_after: '€2,500.00', bills_per_month: '€95.00', ...sample };
         return { outcome: cond.outcome, error: cond.error ?? null, values: (cond.values ?? []).map((v) => formatValue(v)), title: render(rule.message.title, vars).trim(), body: render(rule.message.body, vars).trim() };
       });
     });
