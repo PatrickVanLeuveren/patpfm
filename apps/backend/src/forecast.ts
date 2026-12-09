@@ -72,6 +72,8 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
   const before = await c.query(`SELECT recurring_series_id, expected_date FROM forecast_item WHERE user_id = $1 AND status = 'missed'`, [userId]);
   const known = new Set(before.rows.map((r) => `${r.recurring_series_id}|${r.expected_date}`));
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring'`, [userId]);
+  // One-off items the user planned drop out once their date is more than the grace period ago.
+  await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'one_off' AND expected_date < $2::date - $3::int`, [userId, today, graceDays]);
   const { rows } = await c.query(
     `SELECT id, account_id, cadence, direction, amount_expected, amount_min, amount_max, next_expected, confidence, category_id, currency
      FROM recurring_series WHERE user_id = $1 AND status = 'active' AND next_expected IS NOT NULL`,

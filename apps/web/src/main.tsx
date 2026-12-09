@@ -5,6 +5,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import { Calculations } from './calc';
 import { Nudges } from './nudges';
 import { Admin } from './admin';
+import { TransactionDetail } from './tx';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
 
@@ -87,7 +88,7 @@ function App() {
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
-        {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? <Transactions /> : page === 'recurring' ? <Recurring />
+        {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? <Recurring />
           : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>

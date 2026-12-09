@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { adminRoutes, SLOTS } from './admin.js';
+import { planRoutes } from './plans.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
@@ -24,7 +25,7 @@ async function demoUserId() {
   return r.rows[0]?.id as string | undefined;
 }
 
-const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN 'Transfer to own account' ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
+const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN 'Transfer to own account' WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
 
 export async function routes(app: FastifyInstance) {
   app.get('/healthz', async () => {
@@ -67,6 +68,7 @@ export async function routes(app: FastifyInstance) {
   app.register(async (api) => {
     api.addHook('preHandler', guard);
     await adminRoutes(api);
+    await planRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
@@ -86,8 +88,8 @@ export async function routes(app: FastifyInstance) {
     const forecastItems = async (userId: string, until: Day) =>
       (await pool.query(
         `SELECT f.id, f.expected_date AS date, f.amount_expected AS amount, f.amount_min AS min, f.amount_max AS max, f.certainty, f.status,
-                ${SERIES_NAME} AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId"
-         FROM forecast_item f JOIN recurring_series s ON s.id = f.recurring_series_id
+                CASE WHEN s.id IS NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source
+         FROM forecast_item f LEFT JOIN recurring_series s ON s.id = f.recurring_series_id
          JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
          LEFT JOIN merchant m ON m.id = s.merchant_id
          WHERE f.user_id = $1 AND f.expected_date <= $2 ORDER BY f.expected_date, f.amount_expected`, [userId, until])
@@ -157,10 +159,15 @@ export async function routes(app: FastifyInstance) {
          LEFT JOIN (spend_monthly s JOIN category k ON k.id = s.category_id AND k.kind <> 'transfer')
            ON s.user_id = $1 AND s.month = g AND s.direction = $4 ${scope}
          GROUP BY 1 ORDER BY 1`, args(addMonths(monthStart(to), -11), monthStart(to)))).rows;
+      const tagArgs = parent ? [req.userId, from, to, parent.id] : [req.userId, from, to];
+      const tags = (await pool.query(
+        `SELECT tag, sum(abs(t.amount))::bigint AS amount, count(*)::int AS count FROM transaction t JOIN category k ON k.id = t.category_id, unnest(t.tags) AS tag
+         WHERE t.user_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND t.amount ${direction === 'in' ? '>' : '<'} 0 AND k.kind <> 'transfer'
+           ${parent ? 'AND k.path <@ (SELECT path FROM category WHERE id = $4)' : ''} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, tagArgs)).rows;
       const trail = [];
       for (let c = parent; c; c = c.parentId ? categoryById(c.parentId) : undefined) trail.unshift({ id: c.id, name: c.name });
       return {
-        from, to, previousFrom: prevFrom, previousTo: prevTo, direction, trail, categories, merchants, trend,
+        from, to, previousFrom: prevFrom, previousTo: prevTo, direction, trail, categories, merchants, tags, trend,
         total: cur.reduce((s, r) => s + r.amount, 0), previousTotal: prev.reduce((s, r) => s + r.amount, 0),
       };
     });
@@ -192,6 +199,8 @@ export async function routes(app: FastifyInstance) {
       if (isUuid(q.category)) { args.push(q.category); where.push(`k.path <@ (SELECT path FROM category WHERE id = $${args.length})`); }
       if (isUuid(q.merchant)) { args.push(q.merchant); where.push(`t.merchant_id = $${args.length}`); }
       if (isUuid(q.account)) { args.push(q.account); where.push(`t.account_id = $${args.length}`); }
+      if (q.tag) { args.push(q.tag.toLowerCase()); where.push(`$${args.length} = ANY(t.tags)`); }
+      if (q.direction === 'in' || q.direction === 'out') where.push(`t.amount ${q.direction === 'in' ? '>' : '<'} 0 AND k.kind <> 'transfer'`);
       if (isUuid(q.series)) { args.push(q.series); where.push(`t.recurring_series_id = $${args.length}`); }
       if (isDay(q.from)) { args.push(q.from); where.push(`t.booking_date >= $${args.length}`); }
       if (isDay(q.to)) { args.push(q.to); where.push(`t.booking_date <= $${args.length}`); }
@@ -200,29 +209,17 @@ export async function routes(app: FastifyInstance) {
       const total = (await pool.query(`SELECT count(*)::int AS n ${sql}`, args)).rows[0].n;
       const rows = (await pool.query(
         `SELECT t.id, t.booking_date AS date, t.amount, t.description, t.counterparty_name AS counterparty, m.display_name AS merchant,
-                t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account,
+                t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account, t.tags, t.merchant_id AS "merchantId",
                 t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal
          ${sql} ORDER BY t.booking_date DESC, t.created_at DESC, t.id LIMIT ${limit} OFFSET ${offset}`, args)).rows;
       return { total, items: rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })) };
-    });
-
-    api.patch('/api/transactions/:id', async (req, reply) => {
-      const { id } = req.params as { id: string };
-      const categoryId = (req.body as { categoryId?: string } | null)?.categoryId;
-      if (!isUuid(id) || !isUuid(categoryId) || !categoryById(categoryId)) return reply.code(400).send({ error: 'Unknown transaction or category' });
-      const ok = await tx(async (c) => {
-        if (!(await recategorise(c, req.userId, id, categoryId))) return false;
-        await recompute(c, req.userId, today(), { type: 'transaction', detail: { recategorised: id } });
-        return true;
-      });
-      return ok ? { ok: true } : reply.code(404).send({ error: 'Not found' });
     });
 
     api.get('/api/recurring', async (req) =>
       (await pool.query(
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
                 s.next_expected AS "nextExpected", s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status,
-                s.confirmed_by_user AS confirmed, s.category_id AS "categoryId", a.name AS account
+                s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
       ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })));

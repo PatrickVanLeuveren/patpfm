@@ -27,6 +27,9 @@ export async function tx<T>(fn: (c: Client) => Promise<T>): Promise<T> {
 const UPGRADES = `
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS login text;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_hash text;
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS manual boolean NOT NULL DEFAULT false;
+  ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS label text;
+  CREATE INDEX IF NOT EXISTS transaction_tags_idx ON transaction USING gin (tags);
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));

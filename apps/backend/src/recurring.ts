@@ -101,7 +101,14 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
     const key = `${r.account_id}|${who}|${r.amount < 0 ? 'out' : 'in'}`;
     (groups.get(key) ?? groups.set(key, []).get(key)!).push(r);
   }
-  const existing = await c.query(`SELECT id, account_id, merchant_id, direction, label, status, confirmed_by_user FROM recurring_series WHERE user_id = $1`, [userId]);
+  const existing = await c.query(`SELECT id, account_id, merchant_id, direction, label, status, confirmed_by_user FROM recurring_series WHERE user_id = $1 AND NOT manual`, [userId]);
+  // Patterns the user added keep their rhythm: the next date moves on once it has passed.
+  const manual = await c.query(`SELECT id, next_expected, cadence FROM recurring_series WHERE user_id = $1 AND manual AND status = 'active' AND next_expected < $2`, [userId, today]);
+  for (const m of manual.rows) {
+    let next: Day = m.next_expected;
+    while (next < today) next = nextDate(next, m.cadence);
+    await c.query(`UPDATE recurring_series SET next_expected = $2, last_seen = $3, updated_at = now() WHERE id = $1`, [m.id, next, m.next_expected]);
+  }
   const byKey = new Map(existing.rows.map((r) => [`${r.account_id}|${r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${r.label}`}|${r.direction}`, r]));
   const changes = { detected: 0, ended: 0 };
 

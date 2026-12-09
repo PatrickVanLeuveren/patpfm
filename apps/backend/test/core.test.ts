@@ -6,6 +6,7 @@ import { addMonths } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries } from '../src/forecast.js';
 import { periodRange } from '../src/calcdata.js';
+import { cleanTags } from '../src/plans.js';
 import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
 import { detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
@@ -160,4 +161,11 @@ test('periods look back in weeks, months and a year', () => {
 test('placeholders are filled and unknown ones dropped', () => {
   assert.equal(render('{{name}} of {{ amount }}{{nope}}', { name: 'FitPoint', amount: '€29.95' }), 'FitPoint of €29.95');
   assert.equal(validateRule({ name: 'x', trigger: { type: 'schedule', every: 'week' }, condition: null, message: { title: 't', body: '' }, firingMode: 'edge', cooldownDays: 0 }), 'Choose a day of the week');
+});
+
+test('tags are tidied: lower case, no duplicates, sensible characters', () => {
+  assert.deepEqual(cleanTags([' Holiday ', '#work', 'holiday']), ['holiday', 'work']);
+  assert.equal(cleanTags(['ok', 'no<script>']), null);
+  assert.equal(cleanTags(Array(11).fill('a')), null);
+  assert.deepEqual(cleanTags([]), []);
 });
