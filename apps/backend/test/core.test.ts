@@ -241,3 +241,56 @@ test('a scheduled order lists its dates inside the horizon and stops at its end 
   assert.deepEqual(dueDates('2027-06-01', 'monthly', null, '2027-03-01'), []);
   assert.equal(counterpartyKey('Woonstad huur 44812'), 'WOONSTAD HUUR');
 });
+
+test('a savings goal knows its progress, pace and what is needed per month', async () => {
+  const { goalStatus, validateGoal, goalSubject } = await import('../src/goals.js');
+  const g = { target: 120_000, balance: 30_000, startDate: '2026-01-01', targetDate: '2026-07-20' };
+  // Half-way through the period with a quarter saved: half of where a steady saver would be.
+  const half = goalStatus(g, '2026-04-11');
+  assert.equal(half.expectedByNow, 60_000);
+  assert.equal(Math.round(half.pace!), 50);
+  assert.equal(half.progress, 25);
+  assert.equal(half.milestone, 25);
+  assert.equal(half.state, 'behind');
+  assert.equal(half.remaining, 90_000);
+  assert.ok(half.neededPerMonth > 27_300 && half.neededPerMonth < 27_500, String(half.neededPerMonth));
+  assert.equal(goalStatus({ ...g, balance: 57_000 }, '2026-04-11').state, 'on_track');
+  assert.equal(goalStatus({ ...g, balance: 70_000 }, '2026-04-11').state, 'ahead');
+  assert.equal(goalStatus({ ...g, balance: 125_000 }, '2026-04-11').state, 'reached');
+  assert.equal(goalStatus({ ...g, balance: 125_000 }, '2026-04-11').milestone, 100);
+  // Before the start there is no pace yet; after the target date everything left is needed at once.
+  // A goal that began with money in it is measured from that amount, not from zero.
+  const head = goalStatus({ ...g, startBalance: 60_000, balance: 60_000 }, '2026-04-11');
+  assert.deepEqual([head.expectedByNow, head.state], [90_000, 'behind']);
+  assert.equal(goalStatus({ ...g, startBalance: 60_000, balance: 60_000 }, '2026-01-01').state, 'on_track');
+  assert.deepEqual([goalStatus(g, '2025-12-01').pace, goalStatus(g, '2025-12-01').state], [null, 'not_started']);
+  const late = goalStatus(g, '2026-08-20');
+  assert.deepEqual([late.state, late.neededPerMonth, late.expectedByNow], ['overdue', 90_000, 120_000]);
+  assert.equal(validateGoal({ name: 'Trip', targetAmount: 100_000, targetDate: '2027-06-01' }, true), null);
+  assert.match(validateGoal({ name: 'Trip', targetAmount: 0, targetDate: '2027-06-01' }, true)!, /amount/);
+  assert.match(validateGoal({ name: 'Trip', targetAmount: 100, targetDate: '2027-02-31x' }, true)!, /date/);
+  assert.equal(validateGoal({ balance: 500 }, false), null);
+  const s = goalSubject({ id: 'x', name: 'Trip', categoryId: null, monthlyReservation: 0, lastMilestone: 0, ...g, balance: 60_000 }, '2026-04-11', 50);
+  assert.deepEqual([s.key, s.vars!.milestone, s.vars!.goal, s.vars!.pace], ['m50', '50%', 'Trip', '100%']);
+});
+
+test('the newer periods and the math and logic blocks behave', async () => {
+  assert.deepEqual(periodRange('yesterday', '2026-03-01'), { from: '2026-02-28', to: '2026-02-28', divide: 1 });
+  assert.deepEqual(periodRange('previous_7_days', '2026-03-20'), { from: '2026-03-07', to: '2026-03-13', divide: 1 });
+  assert.deepEqual(periodRange('this_quarter', '2026-05-20'), { from: '2026-04-01', to: '2026-05-20', divide: 1 });
+  assert.deepEqual(periodRange('last_quarter', '2026-02-10'), { from: '2025-10-01', to: '2025-12-31', divide: 1 });
+  assert.deepEqual(periodRange('same_days_last_year', '2026-05-20'), { from: '2025-01-01', to: '2025-05-20', divide: 1 });
+  assert.deepEqual(periodRange('last_year', '2026-05-20'), { from: '2025-01-01', to: '2025-12-31', divide: 1 });
+  assert.deepEqual(periodRange('last_12_months', '2026-05-20'), { from: '2025-05-21', to: '2026-05-20', divide: 1 });
+  const k = (id: string, value: number, unit = 'money') => ({ id, type: 'constant', params: { value, unit } });
+  const run = async (nodes: Graph['nodes'], edges: Graph['edges'], output: string) => (await evaluateGraph({ nodes, edges, output }, async () => { throw new Error('no data'); })).result;
+  assert.deepEqual((await run([k('a', -12.5), { id: 'r', type: 'abs' }], [{ from: 'a', to: 'r', port: 'a' }], 'r')).value, { type: 'money', value: 1250 });
+  // 5 ÷ 0 has no value: the fallback takes over, and "has a value" says no.
+  const div = [k('a', 5, 'number'), k('z', 0, 'number'), k('f', 7, 'number'), { id: 'd', type: 'divide' }];
+  const divEdges = [{ from: 'a', to: 'd', port: 'a' }, { from: 'z', to: 'd', port: 'b' }];
+  assert.deepEqual((await run([...div, { id: 'r', type: 'fallback' }], [...divEdges, { from: 'd', to: 'r', port: 'a' }, { from: 'f', to: 'r', port: 'b' }], 'r')).value, { type: 'number', value: 7 });
+  assert.deepEqual((await run([...div, { id: 'r', type: 'has_value' }], [...divEdges, { from: 'd', to: 'r', port: 'a' }], 'r')).value, { type: 'boolean', value: false });
+  const between = (v: number) => run([k('v', v), k('lo', 10), k('hi', 20), { id: 'r', type: 'between' }], [{ from: 'v', to: 'r', port: 'a' }, { from: 'lo', to: 'r', port: 'b' }, { from: 'hi', to: 'r', port: 'cond' }], 'r');
+  assert.deepEqual([(await between(10)).value?.value, (await between(20.01)).value?.value], [true, false]);
+  assert.equal((await run([k('a', 1), k('b', 2), { id: 'r', type: 'compare', params: { op: 'neq' } }], [{ from: 'a', to: 'r', port: 'a' }, { from: 'b', to: 'r', port: 'b' }], 'r')).value?.value, true);
+});

@@ -384,12 +384,17 @@ CREATE TABLE goal (
     id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id              uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
     name                 text NOT NULL,
+    category_id          uuid REFERENCES category,           -- optional: what the money is for
     target_amount        bigint NOT NULL,
     currency             char(3) NOT NULL,
-    target_date          date,
-    monthly_reservation  bigint NOT NULL DEFAULT 0,
-    reserved_amount      bigint NOT NULL DEFAULT 0,
-    status               text NOT NULL DEFAULT 'active'
+    start_date           date NOT NULL DEFAULT current_date, -- pace is measured on a straight line from here …
+    target_date          date NOT NULL,                      -- … to here
+    start_balance        bigint NOT NULL DEFAULT 0,          -- what was already there on the start date
+    balance              bigint NOT NULL DEFAULT 0,          -- what is saved now
+    monthly_reservation  bigint NOT NULL DEFAULT 0,          -- kept out of free to spend each month
+    last_milestone       smallint NOT NULL DEFAULT 0,        -- highest of 25/50/75/100 already celebrated
+    status               text NOT NULL DEFAULT 'active',
+    created_at           timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON goal (user_id);
 

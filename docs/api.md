@@ -81,7 +81,12 @@ target surface (calculations, nudges, screen placements) is in
 change log with the cause of each change (`transaction`, `recurring_detected`, `forecast_missed`,
 `day_passed`, `settings`). `monthToDate` compares this month so far with the same days last month.
 
-### `GET /api/insights?from=&to=&direction=out|in&parent=<categoryId>`
+### `GET /api/insights?from=&to=&direction=out|in&parent=<categoryId>&accounts=<id,id>`
+
+Covers all your accounts together; `accounts` narrows it to the ones listed (also accepted by
+`GET /api/transactions`). Money moved between your own accounts is a transfer and never counts as
+spending or income.
+
 
 Without `parent` it returns the top level; with `parent` the level below that category, which is
 how the screen drills down through the levels. Defaults: this month, `out`.
@@ -185,12 +190,20 @@ Block types (`GET /api/calculations/catalog` is the authoritative list):
 
 | Group | Types |
 |---|---|
-| Your money | `spending`, `income`, `transaction_count` (params `period`, optional `category`), `balance` (`scope`), `day_to_day` |
-| What is coming | `expected_payments`, `expected_income` (`window`), `days_left`, `safety_buffer`, `goal_reservations` |
-| Numbers | `constant` (`value`, `unit`) |
-| Math | `add`, `subtract`, `multiply`, `divide`, `percent_change`, `percent_of`, `min`, `max`, `round` |
-| Logic | `compare` (`op`), `and`, `or`, `not`, `if` (ports `cond`, `a`, `b`) |
+| Your money | `spending`, `income`, `transaction_count` (params `period`, optional `category`), `net_cashflow`, `savings_rate` (`period`), `necessity_spending` (`period`, `necessity`: `essential` or `non_essential`), `merchant_spending` (`period`, `merchant`), `tag_spending` (`period`, `tag`), `balance` (`scope`), `account_balance` (`account`), `day_to_day` |
+| Your habits | `average_per_day`, `average_payment`, `largest_payment`, `no_spend_days` (`period`, optional `category`), `latest_payment`, `days_since_payment` (optional `category`), `fixed_costs`, `regular_income` |
+| What is coming | `projected_spending`, `seasonal_expected`, `seasonal_high`, `seasonal_low` (optional `category`), `projected_balance`, `lowest_balance`, `expected_payments`, `expected_income` (`window`), `days_left`, `safety_buffer`, `goal_reservations` |
+| Your goals | `goal_balance`, `goal_target`, `goal_remaining`, `goal_progress`, `goal_pace`, `goal_expected`, `goal_needed_per_month`, `goal_days_left` (optional `goal`: without it all goals together, or in a goal nudge the goal it is about) |
+| Numbers | `constant` (`value`, `unit`), `calendar` (`what`: `day_of_month`, `days_in_month`, `days_left_in_month`, `weekday`, `month`, `day_of_year`, `days_left_in_year`) |
+| Math | `add`, `subtract`, `multiply`, `divide`, `percent_change`, `percent_of`, `min`, `max`, `abs`, `fallback` (A, or B when A has no value), `round` |
+| Logic | `compare` (`op`: `gt`, `gte`, `lt`, `lte`, `eq`, `neq`), `between` (ports `a` value, `b` low, `cond` high), `has_value`, `and`, `or`, `not`, `if` (ports `cond`, `a`, `b`) |
 | Calculations | `calculation` (`calculation`: id of another calculation) |
+
+Periods: `today`, `yesterday`, `this_week`, `last_week`, `last_7_days`, `previous_7_days`, `this_month`,
+`last_month`, `same_days_last_month`, `last_30_days`, `previous_30_days`, `last_90_days`, `this_quarter`,
+`last_quarter`, `avg_3_months`, `avg_6_months`, `avg_12_months`, `same_month_last_year`, `this_year`,
+`same_days_last_year`, `last_year`, `last_12_months`. The catalog also lists the merchants you paid, your
+tags, accounts and goals, for the blocks that take one.
 
 Two-input blocks use ports `a` and `b`. The engine checks kinds: amounts and plain numbers cannot
 be added together, an amount times a percentage is an amount, comparisons give true/false.
@@ -232,14 +245,16 @@ A rule says when to look, what must be true, and what to tell you.
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed"}` or
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "goal_milestone" | "goal_checked"}` or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in
   euros, percentages in percent. For a calculation that is true or false, leave out `op` and
   `value`. Without a condition the rule fires every time its trigger does.
 - `message`: placeholders are `{{value}}`, `{{free_to_spend}}`, `{{per_day}}` and, for missed
-  payments, `{{name}}`, `{{amount}}`, `{{date}}`.
+  payments, `{{name}}`, `{{amount}}`, `{{date}}`. Goal events add `{{goal}}`, `{{milestone}}`,
+  `{{balance}}`, `{{target}}`, `{{remaining}}`, `{{progress}}`, `{{pace}}`, `{{expected_by_now}}`,
+  `{{needed_per_month}}`, `{{target_date}}` and `{{days_left}}`.
 - `firingMode`: `edge` fires when the condition becomes true, `level` every time it is checked
   and true. After firing, the rule stays quiet for `cooldownDays`.
 
@@ -318,3 +333,57 @@ the average and usual range per weekday, and `spikiness` (share of the total on 
 
 Calculation blocks `seasonal_expected`, `seasonal_high` and `seasonal_low` give this month's expectation and range for use in calculations and nudge rules,
 for example "spending this month is above the upper limit for the time of year".
+
+### Savings goals
+
+A goal has a name, an optional category, a target amount, a start date, a target date and a balance.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/goals` | Your goals with their progress: `progress` (% of target), `remaining`, `expectedByNow`, `pace` (% of `expectedByNow`), `neededPerMonth`, `daysLeft`, `milestone`, `nextMilestone`, `state` (`reached`, `ahead`, `on_track`, `behind`, `overdue`, `not_started`) |
+| `POST /api/goals` | Add: `name`, `targetAmount` (cents), `targetDate`; optional `categoryId`, `startDate` (default today), `balance` (cents saved so far), `monthlyReservation` (cents kept out of free to spend each month) |
+| `PATCH /api/goals/{id}` | Change any of those fields; `balance` sets what is saved, `deposit` adds to it (negative takes out). Returns how many nudges it caused |
+| `DELETE /api/goals/{id}` | Remove |
+
+**Pace.** A steady saver follows a straight line from the start date to the target on the target date
+(`expectedByNow`). The line starts at zero, or at what was already saved when the goal was added with a
+start date of today or later. `pace` is the balance as a percentage of that line: 100 is exactly on
+schedule, 90 to 110 counts as on track, lower is behind.
+
+**Nudges.** Two events run a rule once per goal, with its own "becomes true" and quiet period per goal.
+In their conditions a goal block without a chosen goal looks at that goal.
+- `goal_milestone` fires when a balance change takes a goal past 25, 50, 75 or 100% of its target. What
+  was already saved when the goal was added does not count. Taking money out lowers the mark, so a
+  milestone can be reached again on a later day.
+- `goal_checked` runs every day for each goal that is not reached yet. Use it with a condition, for
+  example pace below 90.
+
+**Example configuration.** Added to a household with its first goal (and for the demo household), and
+editable under Calculations and Nudges:
+
+```json
+{ "name": "Savings pace",
+  "graph": { "nodes": [ { "id": "pace", "type": "goal_pace", "params": {} } ], "edges": [], "output": "pace" } }
+```
+```json
+{ "name": "Savings milestone reached",
+  "trigger": { "type": "event", "event": "goal_milestone" },
+  "condition": null,
+  "message": { "title": "{{goal}}: {{milestone}} saved 🎉", "body": "That's {{balance}} of your {{target}} target. Keep it up!" },
+  "firingMode": "level", "cooldownDays": 0 }
+```
+```json
+{ "name": "Savings pace too low",
+  "trigger": { "type": "event", "event": "goal_checked" },
+  "condition": { "match": "all", "checks": [ { "calculation": "<id of Savings pace>", "op": "lt", "value": 90 } ] },
+  "message": { "title": "{{goal}} is falling behind 🐢",
+               "body": "You're at {{value}} of where you should be by now. Setting aside {{needed_per_month}} a month gets you to {{target}} by {{target_date}}." },
+  "firingMode": "edge", "cooldownDays": 14 }
+```
+
+A goal that is 4 months into a 9-month plan for €1,400 with €310 saved should be at €622: pace 50%,
+so the second rule sends "New laptop is falling behind 🐢" once, and again only after the pace has
+recovered and dropped again (or the rule is changed), at most every 14 days. Variations: nudge only
+at the finish with a condition *Goal progress* (`goal_progress`) ≥ 100 on the milestone rule; or warn
+when *Needed per month* (`goal_needed_per_month`) is more than what is *Left over* (`net_cashflow`,
+average of last 3 months).

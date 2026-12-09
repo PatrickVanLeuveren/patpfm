@@ -112,12 +112,24 @@ export function Insights() {
   // What the list of transactions underneath shows: a category without levels below it, a merchant or a tag.
   const [pick, setPick] = useState<{ kind: string; id: string; name: string } | null>(null);
   const drill = (id: string) => { setParent(id); setPick(null); };
-  const { data, error } = useData<any>(`/insights?from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&parent=${parent}` : ''}`);
+  // Nothing chosen = all accounts together.
+  const accounts = (useData<any[]>('/accounts').data ?? []).filter((a) => a.status === 'active');
+  const [only, setOnly] = useState<string[]>([]);
+  const acc = only.length ? `&accounts=${only.join(',')}` : '';
+  const { data, error } = useData<any>(`/insights?from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&parent=${parent}` : ''}${acc}`);
   return (
     <>
       <div className="toolbar">
         <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} onClick={() => { setPeriod(p); }}>{p.name}</button>)}</div>
         <div className="seg">{[['out', 'Spending'], ['in', 'Income']].map(([id, name]) => <button key={id} className={id === direction ? 'on' : ''} onClick={() => { setDirection(id); drill(''); }}>{name}</button>)}</div>
+      </div>
+      <div className="toolbar">
+        {accounts.length > 1 && (
+          <div className="seg" title="Choose which accounts count; without a choice all of them do">
+            <button className={only.length ? '' : 'on'} onClick={() => setOnly([])}>All accounts</button>
+            {accounts.map((a) => <button key={a.id} className={only.includes(a.id) ? 'on' : ''} onClick={() => setOnly(only.includes(a.id) ? only.filter((x) => x !== a.id) : [...only, a.id])}>{a.name}</button>)}
+          </div>
+        )}
       </div>
       <Tiles slot="insights.tiles" />
       {!data ? <Loading error={error} /> : (
@@ -145,7 +157,7 @@ export function Insights() {
           </div>
           {(pick || parent) && (
             <TxTable title={`Transactions: ${pick ? pick.name : data.trail[data.trail.length - 1]?.name ?? ''}`}
-              query={`from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}`} />
+              query={`from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`} />
           )}
           {!pick && !parent && <p className="muted small">Tip: click a category, merchant or tag to see the transactions behind it.</p>}
         </>

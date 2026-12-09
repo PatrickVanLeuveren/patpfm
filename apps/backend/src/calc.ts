@@ -10,10 +10,10 @@ export interface GraphEdge { from: string; to: string; port: string }
 export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string | null }
 export interface NodeResult { value?: Value; error?: string }
 
-type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation';
+type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar';
 export interface NodeDef {
   type: string;
-  group: 'Your money' | 'Your habits' | 'What is coming' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
+  group: 'Your money' | 'Your habits' | 'What is coming' | 'Your goals' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
   label: string;
   hint: string;
   inputs: { port: string; label: string }[];
@@ -23,33 +23,50 @@ export interface NodeDef {
 
 export const PERIODS: Record<string, string> = {
   this_month: 'This month so far', last_month: 'Last month', same_days_last_month: 'Same days last month',
-  this_week: 'This week so far', last_week: 'Last week', last_7_days: 'Last 7 days',
-  last_30_days: 'Last 30 days', previous_30_days: '30 days before that',
+  today: 'Today', yesterday: 'Yesterday',
+  this_week: 'This week so far', last_week: 'Last week', last_7_days: 'Last 7 days', previous_7_days: '7 days before that',
+  last_30_days: 'Last 30 days', previous_30_days: '30 days before that', last_90_days: 'Last 90 days',
+  this_quarter: 'This quarter so far', last_quarter: 'Last quarter',
   avg_3_months: 'Average of last 3 months', avg_6_months: 'Average of last 6 months', avg_12_months: 'Average of last 12 months',
-  same_month_last_year: 'Same month last year', this_year: 'This year',
+  same_month_last_year: 'Same month last year', this_year: 'This year so far', same_days_last_year: 'Last year up to this date', last_year: 'Last year', last_12_months: 'Last 12 months',
 };
 export const WINDOWS: Record<string, string> = { until_income: 'Until next income', next_7_days: 'Next 7 days', next_14_days: 'Next 14 days', next_30_days: 'Next 30 days', next_90_days: 'Next 90 days', month_end: 'Until the end of this month' };
 /** Days a forward window covers, counted from today; until_income is resolved from the forecast. */
 export const WINDOW_DAYS: Record<string, number> = { next_7_days: 7, next_14_days: 14, next_30_days: 30, next_90_days: 90 };
-export const OPS: Record<string, string> = { gt: 'is more than', gte: 'is at least', lt: 'is less than', lte: 'is at most', eq: 'equals' };
+export const OPS: Record<string, string> = { gt: 'is more than', gte: 'is at least', lt: 'is less than', lte: 'is at most', eq: 'equals', neq: 'is not' };
+export const NECESSITY: Record<string, string> = { essential: 'Essentials (housing, groceries, insurance …)', non_essential: 'Everything else' };
+export const CALENDAR: Record<string, string> = {
+  day_of_month: 'Day of the month', days_in_month: 'Days in this month', days_left_in_month: 'Days left in this month',
+  weekday: 'Day of the week (1 = Monday)', month: 'Month (1 to 12)', day_of_year: 'Day of the year', days_left_in_year: 'Days left in this year',
+};
 export const UNITS: Record<string, string> = { money: 'Amount (€)', number: 'Number', percentage: 'Percentage (%)' };
 
 const ab = [{ port: 'a', label: 'A' }, { port: 'b', label: 'B' }];
 const period = { name: 'period', label: 'Period', kind: 'period' as const, default: 'this_month' };
 const category = { name: 'category', label: 'Category', kind: 'category' as const, optional: true };
+const goal = { name: 'goal', label: 'Goal', kind: 'goal' as const, optional: true };
 const window = { name: 'window', label: 'When', kind: 'window' as const, default: 'until_income' };
 
 export const CATALOG: NodeDef[] = [
   { type: 'spending', group: 'Your money', label: 'Spending', hint: 'What you spent in a period, for all or one category', inputs: [], params: [period, category], source: true },
   { type: 'income', group: 'Your money', label: 'Income', hint: 'What came in during a period', inputs: [], params: [period, category], source: true },
   { type: 'transaction_count', group: 'Your money', label: 'Number of payments', hint: 'How many payments in a period', inputs: [], params: [period, category], source: true },
+  { type: 'net_cashflow', group: 'Your money', label: 'Left over', hint: 'Income minus spending in a period; negative when you spent more than came in', inputs: [], params: [period], source: true },
+  { type: 'savings_rate', group: 'Your money', label: 'Savings rate', hint: 'The share of your income you did not spend, in percent', inputs: [], params: [period], source: true },
+  { type: 'necessity_spending', group: 'Your money', label: 'Essentials or the rest', hint: 'Spending on essentials, or on everything that is not essential', inputs: [], params: [period, { name: 'necessity', label: 'Kind of spending', kind: 'necessity', default: 'essential' }], source: true },
+  { type: 'merchant_spending', group: 'Your money', label: 'Spending at a merchant', hint: 'What you paid one merchant in a period', inputs: [], params: [period, { name: 'merchant', label: 'Merchant', kind: 'merchant' }], source: true },
+  { type: 'tag_spending', group: 'Your money', label: 'Spending with a tag', hint: 'Payments you gave a tag, such as #holiday', inputs: [], params: [period, { name: 'tag', label: 'Tag', kind: 'tag' }], source: true },
   { type: 'balance', group: 'Your money', label: 'Balance', hint: 'What is in your accounts now', inputs: [], params: [{ name: 'scope', label: 'Accounts', kind: 'scope', default: 'free_to_spend' }], source: true },
+  { type: 'account_balance', group: 'Your money', label: 'Balance of one account', hint: 'What is in one account now, for example your savings account', inputs: [], params: [{ name: 'account', label: 'Account', kind: 'account' }], source: true },
   { type: 'day_to_day', group: 'Your money', label: 'Usual spending per day', hint: 'Your typical day-to-day spending, without fixed costs', inputs: [], params: [], source: true },
+  { type: 'average_per_day', group: 'Your habits', label: 'Spending per day', hint: 'Average spending per day in a period; compares periods of different length fairly', inputs: [], params: [period, category], source: true },
+  { type: 'average_payment', group: 'Your habits', label: 'Average payment', hint: 'The average size of a payment in a period', inputs: [], params: [period, category], source: true },
   { type: 'largest_payment', group: 'Your habits', label: 'Largest payment', hint: 'Your biggest single payment in a period', inputs: [], params: [period, category], source: true },
   { type: 'latest_payment', group: 'Your habits', label: 'Latest payment', hint: 'The amount of your most recent payment; handy with "a transaction comes in"', inputs: [], params: [category], source: true },
   { type: 'days_since_payment', group: 'Your habits', label: 'Days since last payment', hint: 'How long ago you last paid in a category', inputs: [], params: [category], source: true },
   { type: 'no_spend_days', group: 'Your habits', label: 'Days without spending', hint: 'Days in a period on which you spent nothing', inputs: [], params: [period, category], source: true },
   { type: 'fixed_costs', group: 'Your habits', label: 'Fixed costs per month', hint: 'All your recurring payments together, per month', inputs: [], params: [], source: true },
+  { type: 'regular_income', group: 'Your habits', label: 'Regular income per month', hint: 'All your recurring income together, per month', inputs: [], params: [], source: true },
   { type: 'projected_spending', group: 'What is coming', label: 'Spending by month end', hint: 'Where this month ends if you keep spending at this pace', inputs: [], params: [category], source: true },
   { type: 'seasonal_expected', group: 'What is coming', label: 'Normal for this month', hint: 'What you usually spend in this month of the year, from your own history', inputs: [], params: [category], source: true },
   { type: 'seasonal_high', group: 'What is coming', label: 'Normal for this month: upper limit', hint: 'Spending above this is unusual for the time of year. Wider when your history is irregular', inputs: [], params: [category], source: true },
@@ -61,7 +78,16 @@ export const CATALOG: NodeDef[] = [
   { type: 'days_left', group: 'What is coming', label: 'Days until income', hint: 'Days until your next main income', inputs: [], params: [], source: true },
   { type: 'safety_buffer', group: 'What is coming', label: 'Safety buffer', hint: 'The amount you always want to keep', inputs: [], params: [], source: true },
   { type: 'goal_reservations', group: 'What is coming', label: 'Set aside for goals', hint: 'Monthly reservations for your goals', inputs: [], params: [], source: true },
+  { type: 'goal_balance', group: 'Your goals', label: 'Saved for a goal', hint: 'What is in a savings goal now. Without a goal chosen: all goals together, or in a goal nudge the goal it is about', inputs: [], params: [goal], source: true },
+  { type: 'goal_target', group: 'Your goals', label: 'Goal target', hint: 'The amount you want to save', inputs: [], params: [goal], source: true },
+  { type: 'goal_remaining', group: 'Your goals', label: 'Still to save', hint: 'Target minus what is saved', inputs: [], params: [goal], source: true },
+  { type: 'goal_progress', group: 'Your goals', label: 'Goal progress', hint: 'What is saved as a percentage of the target', inputs: [], params: [goal], source: true },
+  { type: 'goal_pace', group: 'Your goals', label: 'Goal pace', hint: 'What is saved as a percentage of where a steady saver would be by now. 100% is on schedule, lower is behind', inputs: [], params: [goal], source: true },
+  { type: 'goal_expected', group: 'Your goals', label: 'Should be saved by now', hint: 'Where a steady saver would be today, on a straight line from the start date to the target date', inputs: [], params: [goal], source: true },
+  { type: 'goal_needed_per_month', group: 'Your goals', label: 'Needed per month', hint: 'What to set aside each month from now to reach the target in time', inputs: [], params: [goal], source: true },
+  { type: 'goal_days_left', group: 'Your goals', label: 'Days to the target date', hint: 'With several goals: the nearest date', inputs: [], params: [goal], source: true },
   { type: 'constant', group: 'Numbers', label: 'Fixed value', hint: 'A number you type in', inputs: [], params: [{ name: 'value', label: 'Value', kind: 'number', default: 0 }, { name: 'unit', label: 'Kind', kind: 'unit', default: 'number' }] },
+  { type: 'calendar', group: 'Numbers', label: 'Today in the calendar', hint: 'A number from the date, such as the day of the month or the days left in it. Handy for "am I on pace?"', inputs: [], params: [{ name: 'what', label: 'What', kind: 'calendar', default: 'day_of_month' }], source: true },
   { type: 'add', group: 'Math', label: 'A + B', hint: 'Add', inputs: ab, params: [] },
   { type: 'subtract', group: 'Math', label: 'A − B', hint: 'Subtract', inputs: ab, params: [] },
   { type: 'multiply', group: 'Math', label: 'A × B', hint: 'Multiply', inputs: ab, params: [] },
@@ -70,8 +96,12 @@ export const CATALOG: NodeDef[] = [
   { type: 'percent_of', group: 'Math', label: 'A as % of B', hint: 'Share of A in B', inputs: ab, params: [] },
   { type: 'min', group: 'Math', label: 'Smallest', hint: 'The smaller of A and B', inputs: ab, params: [] },
   { type: 'max', group: 'Math', label: 'Largest', hint: 'The larger of A and B', inputs: ab, params: [] },
+  { type: 'abs', group: 'Math', label: 'Without sign', hint: 'Turns a negative value into a positive one', inputs: [{ port: 'a', label: 'Value' }], params: [] },
+  { type: 'fallback', group: 'Math', label: 'A, or else B', hint: 'A when it has a value, otherwise B. For results that can be empty, such as a division by zero', inputs: [{ port: 'a', label: 'Value' }, { port: 'b', label: 'Otherwise' }], params: [] },
   { type: 'round', group: 'Math', label: 'Round', hint: 'Round to whole euros or whole numbers', inputs: [{ port: 'a', label: 'Value' }], params: [] },
   { type: 'compare', group: 'Logic', label: 'Compare', hint: 'True or false: A compared with B', inputs: ab, params: [{ name: 'op', label: 'Check', kind: 'op', default: 'gt' }] },
+  { type: 'between', group: 'Logic', label: 'Is between', hint: 'True when the value is at least Low and at most High', inputs: [{ port: 'a', label: 'Value' }, { port: 'b', label: 'Low' }, { port: 'cond', label: 'High' }], params: [] },
+  { type: 'has_value', group: 'Logic', label: 'Has a value', hint: 'False when a result is empty, for example with no payments in the period', inputs: [{ port: 'a', label: 'Value' }], params: [] },
   { type: 'and', group: 'Logic', label: 'Both true', hint: 'True when A and B are true', inputs: ab, params: [] },
   { type: 'or', group: 'Logic', label: 'Either true', hint: 'True when A or B is true', inputs: ab, params: [] },
   { type: 'not', group: 'Logic', label: 'Not', hint: 'Turns true into false', inputs: [{ port: 'a', label: 'Value' }], params: [] },
@@ -121,12 +151,25 @@ function combine(type: string, params: Record<string, unknown>, i: Record<string
       const n = num(a);
       return { type: a.type, value: n === null ? null : a.type === 'money' ? Math.round(n / 100) * 100 : Math.round(n) };
     }
+    case 'abs': {
+      if (!isNum(a.type)) fail('Needs a number');
+      return { type: a.type, value: num(a) === null ? null : Math.abs(num(a)!) };
+    }
+    case 'fallback':
+      if (a.type !== b.type) fail('Both must be the same kind');
+      return a.value === null ? b : a;
+    case 'has_value': return { type: 'boolean', value: a.value !== null };
+    case 'between': {
+      if (!isNum(a.type) || a.type !== b.type || a.type !== cond.type) fail('Value, low and high must be the same kind of number');
+      if (num(a) === null || num(b) === null || num(cond) === null) return { type: 'boolean', value: null };
+      return { type: 'boolean', value: num(a)! >= num(b)! && num(a)! <= num(cond)! };
+    }
     case 'compare': {
       sameKind();
       const v = both();
       const op = String(params.op ?? 'gt');
       if (!(op in OPS)) fail('Unknown comparison');
-      return { type: 'boolean', value: v && (op === 'gt' ? v[0] > v[1] : op === 'gte' ? v[0] >= v[1] : op === 'lt' ? v[0] < v[1] : op === 'lte' ? v[0] <= v[1] : v[0] === v[1]) };
+      return { type: 'boolean', value: v && (op === 'gt' ? v[0] > v[1] : op === 'gte' ? v[0] >= v[1] : op === 'lt' ? v[0] < v[1] : op === 'lte' ? v[0] <= v[1] : op === 'neq' ? v[0] !== v[1] : v[0] === v[1]) };
     }
     case 'and': case 'or': {
       if (a.type !== 'boolean' || b.type !== 'boolean') fail('Needs two true/false values');

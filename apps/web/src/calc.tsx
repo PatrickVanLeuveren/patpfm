@@ -31,9 +31,13 @@ function Block({ id, data }: { id: string; data: BlockData }) {
   if (!def) return <div className="block">Unknown block</div>;
   const calc = data.type === 'calculation' ? x.catalog.calculations.find((c: any) => c.id === data.params.calculation) : null;
   const options = (p: any): [string, string][] => {
-    const o = { period: x.catalog.periods, window: x.catalog.windows, op: x.catalog.operators, unit: x.catalog.units, scope: x.catalog.scopes }[p.kind as string];
+    const o = { period: x.catalog.periods, window: x.catalog.windows, op: x.catalog.operators, unit: x.catalog.units, scope: x.catalog.scopes, necessity: x.catalog.necessities, calendar: x.catalog.calendar }[p.kind as string];
     if (o) return Object.entries(o) as [string, string][];
     if (p.kind === 'category') return x.categories.filter((c) => c.kind !== 'transfer').map((c) => [c.id, `${'  '.repeat(c.level - 1)}${c.icon} ${c.name}`]);
+    if (p.kind === 'merchant') return (x.catalog.merchants ?? []).map((m: any) => [m.id, m.name]);
+    if (p.kind === 'account') return (x.catalog.accounts ?? []).map((m: any) => [m.id, m.name]);
+    if (p.kind === 'tag') return (x.catalog.tags ?? []).map((t: string) => [t, `#${t}`]);
+    if (p.kind === 'goal') return (x.catalog.goals ?? []).map((g: any) => [g.id, `🎯 ${g.name}`]);
     return x.catalog.calculations.filter((c: any) => c.id !== x.selfId).map((c: any) => [c.id, c.name]);
   };
   return (
@@ -53,7 +57,7 @@ function Block({ id, data }: { id: string; data: BlockData }) {
           {p.kind === 'number'
             ? <input type="number" step="any" disabled={x.readOnly} value={data.params[p.name] ?? ''} onChange={(e) => x.setParam(id, p.name, e.target.value === '' ? '' : Number(e.target.value))} />
             : <select disabled={x.readOnly} value={data.params[p.name] ?? ''} onChange={(e) => x.setParam(id, p.name, e.target.value || undefined)}>
-                {(p.optional || data.params[p.name] === undefined) && <option value="">{p.kind === 'category' ? 'All categories' : `Choose ${p.label.toLowerCase()}…`}</option>}
+                {(p.optional || data.params[p.name] === undefined) && <option value="">{p.kind === 'category' ? 'All categories' : p.kind === 'goal' ? 'All goals / the nudged goal' : `Choose ${p.label.toLowerCase()}…`}</option>}
                 {options(p).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>}
         </label>

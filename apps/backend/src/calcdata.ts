@@ -1,14 +1,17 @@
-import { CalcError, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
+import { CALENDAR, CalcError, NECESSITY, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { dayToDayPerDay } from './forecast.js';
 import { categoryById } from './reference.js';
+import { goalStatus, loadGoals } from './goals.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** 0 = Monday … 6 = Sunday. */
 const weekday = (d: Day) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7;
+
+const quarterStart = (d: Day): Day => `${d.slice(0, 5)}${String(Math.floor((Number(d.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
 
 /** [from, to] inclusive, plus a divisor for averages. */
 export function periodRange(period: string, today: Day): { from: Day; to: Day; divide: number } {
@@ -19,6 +22,15 @@ export function periodRange(period: string, today: Day): { from: Day; to: Day; d
     case 'same_days_last_month': return { from: addMonths(m, -1), to: addMonths(today, -1), divide: 1 };
     case 'last_30_days': return { from: addDays(today, -29), to: today, divide: 1 };
     case 'previous_30_days': return { from: addDays(today, -59), to: addDays(today, -30), divide: 1 };
+    case 'today': return { from: today, to: today, divide: 1 };
+    case 'yesterday': return { from: addDays(today, -1), to: addDays(today, -1), divide: 1 };
+    case 'previous_7_days': return { from: addDays(today, -13), to: addDays(today, -7), divide: 1 };
+    case 'last_90_days': return { from: addDays(today, -89), to: today, divide: 1 };
+    case 'this_quarter': return { from: quarterStart(today), to: today, divide: 1 };
+    case 'last_quarter': return { from: addMonths(quarterStart(today), -3), to: addDays(quarterStart(today), -1), divide: 1 };
+    case 'same_days_last_year': return { from: `${Number(today.slice(0, 4)) - 1}-01-01`, to: addMonths(today, -12), divide: 1 };
+    case 'last_year': return { from: `${Number(today.slice(0, 4)) - 1}-01-01`, to: `${Number(today.slice(0, 4)) - 1}-12-31`, divide: 1 };
+    case 'last_12_months': return { from: addDays(addMonths(today, -12), 1), to: today, divide: 1 };
     case 'this_week': return { from: addDays(today, -weekday(today)), to: today, divide: 1 };
     case 'last_week': return { from: addDays(today, -weekday(today) - 7), to: addDays(today, -weekday(today) - 1), divide: 1 };
     case 'last_7_days': return { from: addDays(today, -6), to: today, divide: 1 };
@@ -43,7 +55,10 @@ export async function periodEnd(c: Client, userId: string, today: Day): Promise<
 }
 
 /** Reads the data blocks from the database. Calculation blocks evaluate the referenced graph. */
-export function dataResolver(c: Client, userId: string, today: Day, stack: string[] = []): SourceResolver {
+/** What a calculation is evaluated for: in a goal nudge, goal blocks without a chosen goal mean that goal. */
+export interface CalcContext { goalId?: string }
+
+export function dataResolver(c: Client, userId: string, today: Day, stack: string[] = [], ctx: CalcContext = {}): SourceResolver {
   const money = (v: unknown): Value => ({ type: 'money', value: Number(v) });
   let end: Promise<Day> | undefined;
   const untilIncome = () => (end ??= periodEnd(c, userId, today));
@@ -114,6 +129,51 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       case 'spending': return money(await rollup(n, 'out', 'amount_sum'));
       case 'income': return money(await rollup(n, 'in', 'amount_sum'));
       case 'transaction_count': return { type: 'number', value: await rollup(n, 'out', 'txn_count') };
+      case 'net_cashflow': return money((await rollup(n, 'in', 'amount_sum')) - (await rollup(n, 'out', 'amount_sum')));
+      case 'savings_rate': {
+        const inc = await rollup(n, 'in', 'amount_sum');
+        return { type: 'percentage', value: inc > 0 ? ((inc - (await rollup(n, 'out', 'amount_sum'))) / inc) * 100 : null };
+      }
+      case 'necessity_spending': case 'merchant_spending': {
+        const { from, to, divide } = range(n);
+        const byMerchant = n.type === 'merchant_spending';
+        if (byMerchant ? !isUuid(n.params?.merchant) : !(String(n.params?.necessity) in NECESSITY)) throw new CalcError(byMerchant ? 'Choose a merchant' : 'Choose essentials or the rest');
+        const r = await c.query(
+          `SELECT coalesce(sum(s.amount_sum), 0)::bigint AS v FROM spend_daily s JOIN category k ON k.id = s.category_id
+           WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = 'out' AND k.kind <> 'transfer' AND ${byMerchant ? 's.merchant_id = $4' : 'k.is_essential = $4'}`,
+          [userId, from, to, byMerchant ? n.params!.merchant : n.params!.necessity === 'essential']);
+        return money(Math.round(r.rows[0].v / divide));
+      }
+      case 'tag_spending': {
+        const { from, to, divide } = range(n);
+        const tag = n.params?.tag;
+        if (typeof tag !== 'string' || !tag) throw new CalcError('Choose a tag');
+        const r = await c.query(
+          `SELECT coalesce(sum(-t.amount), 0)::bigint AS v FROM transaction t JOIN category k ON k.id = t.category_id
+           WHERE t.user_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND t.amount < 0 AND k.kind <> 'transfer' AND t.tags @> ARRAY[$4::text]`, [userId, from, to, tag]);
+        return money(Math.round(r.rows[0].v / divide));
+      }
+      case 'account_balance': {
+        const r = isUuid(n.params?.account) ? (await c.query(`SELECT balance::bigint AS v FROM account WHERE user_id = $1 AND id = $2`, [userId, n.params!.account])).rows[0] : undefined;
+        if (!r) throw new CalcError('Choose an account');
+        return money(r.v);
+      }
+      case 'average_per_day': {
+        const { from, to, divide } = range(n);
+        return money(Math.round(((await rollup(n, 'out', 'amount_sum')) * divide) / (diffDays(to, from) + 1)));
+      }
+      case 'average_payment': {
+        const count = await rollup(n, 'out', 'txn_count');
+        return { type: 'money', value: count > 0 ? Math.round((await rollup(n, 'out', 'amount_sum')) / count) : null };
+      }
+      case 'calendar': {
+        const what = String(n.params?.what ?? '');
+        if (!(what in CALENDAR)) throw new CalcError('Choose what to read from the calendar');
+        const m = monthStart(today), inMonth = diffDays(addMonths(m, 1), m), dom = Number(today.slice(8)), jan1 = today.slice(0, 4) + '-01-01';
+        const value = what === 'day_of_month' ? dom : what === 'days_in_month' ? inMonth : what === 'days_left_in_month' ? inMonth - dom : what === 'weekday' ? weekday(today) + 1
+          : what === 'month' ? Number(today.slice(5, 7)) : what === 'day_of_year' ? diffDays(today, jan1) + 1 : diffDays(addMonths(jan1, 12), today) - 1;
+        return { type: 'number', value };
+      }
       case 'balance': {
         const all = n.params?.scope === 'all';
         const r = await c.query(`SELECT coalesce(sum(balance), 0)::bigint AS v FROM account WHERE user_id = $1 AND status = 'active' AND (in_free_to_spend OR $2)`, [userId, all]);
@@ -143,9 +203,9 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
           WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = 'out' AND k.kind <> 'transfer' AND s.amount_sum > 0 ${scope}`, args)).rows[0].v);
         return { type: 'number', value: diffDays(to, from) + 1 - spent };
       }
-      case 'fixed_costs': {
+      case 'fixed_costs': case 'regular_income': {
         const rows = (await c.query(`SELECT s.amount_expected::bigint AS a, s.cadence FROM recurring_series s JOIN account ac ON ac.id = s.account_id AND ac.in_free_to_spend
-          WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = 'out'`, [userId])).rows;
+          WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = $2`, [userId, n.type === 'fixed_costs' ? 'out' : 'in'])).rows;
         const perMonth: Record<string, number> = { weekly: 52 / 12, biweekly: 26 / 12, four_weekly: 13 / 12, monthly: 1, bimonthly: 1 / 2, quarterly: 1 / 3, half_yearly: 1 / 6, yearly: 1 / 12 };
         return money(Math.round(rows.reduce((t, r) => t + Math.abs(Number(r.a)) * (perMonth[r.cadence] ?? 1), 0)));
       }
@@ -171,6 +231,25 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       case 'days_left': return { type: 'number', value: Math.max(1, diffDays(await untilIncome(), today)) };
       case 'safety_buffer': return money((await c.query(`SELECT coalesce((SELECT safety_buffer FROM budget_settings WHERE user_id = $1), 0)::bigint AS v`, [userId])).rows[0].v);
       case 'goal_reservations': return money((await c.query(`SELECT coalesce(sum(monthly_reservation), 0)::bigint AS v FROM goal WHERE user_id = $1 AND status = 'active'`, [userId])).rows[0].v);
+      case 'goal_balance': case 'goal_target': case 'goal_remaining': case 'goal_progress': case 'goal_pace': case 'goal_expected': case 'goal_needed_per_month': case 'goal_days_left': {
+        const chosen = n.params?.goal;
+        if (chosen && !isUuid(chosen)) throw new CalcError('Choose a goal');
+        const goals = await loadGoals(c, userId, (chosen as string | undefined) ?? ctx.goalId);
+        if (chosen && !goals.length) throw new CalcError('That goal no longer exists');
+        const st = goals.map((g) => ({ g, s: goalStatus(g, today) }));
+        const sum = (f: (x: (typeof st)[number]) => number) => st.reduce((a, x) => a + f(x), 0);
+        const pct = (a: number, b: number): Value => ({ type: 'percentage', value: b > 0 ? (a / b) * 100 : null });
+        switch (n.type) {
+          case 'goal_balance': return money(sum((x) => x.g.balance));
+          case 'goal_target': return money(sum((x) => x.g.target));
+          case 'goal_remaining': return money(sum((x) => x.s.remaining));
+          case 'goal_expected': return money(sum((x) => x.s.expectedByNow));
+          case 'goal_needed_per_month': return money(sum((x) => x.s.neededPerMonth));
+          case 'goal_progress': return pct(sum((x) => x.g.balance), sum((x) => x.g.target));
+          case 'goal_pace': return pct(sum((x) => x.g.balance), sum((x) => x.s.expectedByNow));
+          default: { const open = st.filter((x) => x.s.remaining > 0); return { type: 'number', value: open.length ? Math.max(0, Math.min(...open.map((x) => x.s.daysLeft))) : null }; }
+        }
+      }
       case 'calculation': {
         const id = n.params?.calculation;
         if (!isUuid(id)) throw new CalcError('Choose a calculation');
@@ -178,7 +257,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         if (stack.length > 8) throw new CalcError('Calculations are nested too deep');
         const g = await loadGraph(c, userId, id);
         if (!g) throw new CalcError('That calculation no longer exists');
-        const r = await evaluateGraph(g, dataResolver(c, userId, today, [...stack, id]));
+        const r = await evaluateGraph(g, dataResolver(c, userId, today, [...stack, id], ctx));
         if (!r.result.value) throw new CalcError('The calculation it uses has a problem');
         return r.result.value;
       }
