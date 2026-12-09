@@ -1,16 +1,21 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, Unauthorized } from './api';
+import '@fontsource-variable/plus-jakarta-sans';
+import { Calculations } from './calc';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
 
 const PAGES = [
-  ['home', 'Home', Home],
-  ['insights', 'Insights', Insights],
-  ['outlook', 'Outlook', Outlook],
-  ['transactions', 'Transactions', Transactions],
-  ['recurring', 'Recurring', Recurring],
+  ['home', 'Home', '🏠'],
+  ['insights', 'Insights', '📊'],
+  ['outlook', 'Outlook', '🔮'],
+  ['transactions', 'Activity', '🧾'],
+  ['recurring', 'Recurring', '🔁'],
+  ['calculations', 'Calculations', '🧮'],
 ] as const;
+
+const route = () => { const [page, sub] = location.hash.slice(1).split('?')[0].split('/'); return { page: page || 'home', sub }; };
 
 /** Loads data for a page and reloads on demand; a 401 sends the user back to the sign-in screen. */
 export function useData<T>(path: string) {
@@ -30,9 +35,9 @@ function Login({ onDone }: { onDone: () => void }) {
     api('/login', { method: 'POST', body: { password } }).then(onDone).catch((x) => setError(x.message));
   };
   return (
-    <form className="login card" onSubmit={submit}>
-      <h1>PFM</h1>
-      <p className="muted">Sign in to see your finances.</p>
+    <form className="login card" onSubmit={submit} data-login>
+      <h1 className="logo">pfm<i>.</i></h1>
+      <p className="muted">Your money, minus the stress. Sign in to pick up where you left off.</p>
       <label>Password<input type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       {error && <p className="error">{error}</p>}
       <button className="primary" disabled={!password}>Sign in</button>
@@ -42,26 +47,33 @@ function Login({ onDone }: { onDone: () => void }) {
 
 function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [page, setPage] = useState(location.hash.slice(1).split('?')[0] || 'home');
+  const [{ page, sub }, setRoute] = useState(route());
+  const [dark, setDark] = useState(() => (localStorage.getItem('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark');
+  useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
   useEffect(() => {
     api('/me').then(() => setSignedIn(true)).catch(() => setSignedIn(false));
     const out = () => setSignedIn(false);
-    const hash = () => setPage(location.hash.slice(1).split('?')[0] || 'home');
+    const hash = () => setRoute(route());
     window.addEventListener('signed-out', out);
     window.addEventListener('hashchange', hash);
     return () => { window.removeEventListener('signed-out', out); window.removeEventListener('hashchange', hash); };
   }, []);
   if (signedIn === null) return null;
   if (!signedIn) return <Login onDone={() => setSignedIn(true)} />;
-  const Page = PAGES.find((p) => p[0] === page)?.[2] ?? Home;
+  const links = PAGES.map(([id, name, icon]) => <a key={id} href={`#${id}`} className={id === page ? 'on' : ''}><span className="nav-icon">{icon}</span>{name}</a>);
   return (
     <>
       <header>
-        <strong>PFM</strong>
-        <nav>{PAGES.map(([id, name]) => <a key={id} href={`#${id}`} className={id === page ? 'on' : ''}>{name}</a>)}</nav>
+        <a href="#home" className="logo">pfm<i>.</i></a>
+        <nav>{links}</nav>
+        <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { localStorage.setItem('theme', dark ? 'light' : 'dark'); setDark(!dark); }}>{dark ? '☀️' : '🌙'}</button>
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
-      <main><Page /></main>
+      <main className={page === 'calculations' && sub ? 'wide' : ''}>
+        {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? <Transactions /> : page === 'recurring' ? <Recurring />
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : <Home />}
+      </main>
+      <nav className="tabbar">{links}</nav>
     </>
   );
 }

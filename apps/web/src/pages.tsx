@@ -21,8 +21,8 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
       <tbody>
         {items.map((i) => (
           <tr key={i.id}>
-            <td className="nowrap muted">{dayLong(i.date)}</td>
-            <td><b>{i.name}</b><div className="muted small">{i.category} · {CADENCE[i.cadence]}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}</div></td>
+            <td className="ava-cell"><span className="ava">{i.icon}</span></td>
+            <td><b>{i.name}</b> <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category} · {CADENCE[i.cadence]}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}</div></td>
             <td className="right"><Amount v={i.amount} /></td>
           </tr>
         ))}
@@ -35,7 +35,7 @@ function Missed({ items }: { items: any[] }) {
   if (!items.length) return null;
   return (
     <div className="card notice">
-      <h3>⚠ Expected but not received</h3>
+      <h3>👀 Heads up: this didn't come in</h3>
       {items.map((i) => <p key={i.id}><b>{i.name}</b> of {money(Math.abs(i.amount))} was expected on {day(i.date)} and has not arrived. It no longer counts in your outlook. If you cancelled it, pause it under <a href="#recurring">Recurring</a>.</p>)}
     </div>
   );
@@ -45,36 +45,40 @@ export function Home() {
   const { data, error } = useData<any>('/home');
   if (!data) return <Loading error={error} />;
   const f = data.freeToSpend, b = f.breakdown;
-  const lines: [string, number][] = [['Balance now', b.balance], ['Expected income', b.expectedIncome], ['Expected payments', -b.expectedPayments], [`Day-to-day spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Safety buffer', -b.buffer]];
+  const lines: [string, number][] = [['In your account', b.balance], ['Still coming in', b.expectedIncome], ['Bills on the way', -b.expectedPayments], [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Set aside for goals', -b.goals], ['Safety buffer', -b.buffer]];
   return (
     <>
       <Missed items={data.missed} />
       <div className="grid2">
-        <section className="card">
-          <h2>Free to spend</h2>
+        <section className="card hero-card">
+          <span className="eyebrow">Free to spend</span>
           <div className="hero">{money(f.amount)}</div>
-          <p className="muted">{money(f.perDay)} per day for {f.daysLeft} days, until your income on {day(f.periodEnd)}</p>
-          <table className="build"><tbody>
-            {lines.filter(([, v]) => v !== 0).map(([k, v]) => <tr key={k}><td>{k}</td><td className="right num">{v < 0 ? '− ' : ''}{money(Math.abs(v))}</td></tr>)}
-            <tr className="sum"><td>Free to spend</td><td className="right num">{money(f.amount)}</td></tr>
-          </tbody></table>
+          <p className="hero-sub">{f.amount > 0 ? <>That's <b>{money(f.perDay)} a day</b> for {f.daysLeft} days — payday is {day(f.periodEnd)} 🎉</> : <>You're {money(-f.amount)} short until payday on {day(f.periodEnd)}. Check what's coming up 👉</>}</p>
+          <details open>
+            <summary>How we got there</summary>
+            <table className="build"><tbody>
+              {lines.filter(([, v]) => v !== 0).map(([k, v]) => <tr key={k}><td>{k}</td><td className="right num">{v < 0 ? '− ' : ''}{money(Math.abs(v))}</td></tr>)}
+              <tr className="sum"><td>Free to spend</td><td className="right num">{money(f.amount)}</td></tr>
+            </tbody></table>
+            <a href="#calculations">See it as a calculation ›</a>
+          </details>
         </section>
         <section className="card">
           <h2>Coming up</h2>
-          <Items items={data.upcoming} empty="Nothing expected in the next 30 days." />
+          <Items items={data.upcoming} empty="Nothing on the radar for the next 30 days ✌️" />
           <p><a href="#outlook">Full outlook ›</a></p>
         </section>
       </div>
       <div className="grid2">
         <section className="card">
-          <h2>Spending per month</h2>
-          <p className="muted">This month so far {money0(data.monthToDate.now)} · same days last month {money0(data.monthToDate.before)} <Delta now={data.monthToDate.now} before={data.monthToDate.before} /></p>
+          <h2>Your spending</h2>
+          <p className="muted">{money0(data.monthToDate.now)} so far this month · {money0(data.monthToDate.before)} by this day last month <Delta now={data.monthToDate.now} before={data.monthToDate.before} /></p>
           <Bars data={data.months.map((m: any) => ({ label: month(m.month), value: m.spent ?? 0, title: monthYear(m.month) }))} format={money0} partialLast />
         </section>
         <section className="card">
           <h2>Accounts</h2>
           <table><tbody>{data.accounts.map((a: any) => <tr key={a.id}><td><b>{a.name}</b><div className="muted small">{a.inFreeToSpend ? 'Counts in free to spend' : 'Not in free to spend'}</div></td><td className="right num">{money(a.balance)}</td></tr>)}</tbody></table>
-          <h3>How free to spend changed</h3>
+          <h3>Why your free-to-spend moved</h3>
           <table><tbody>{data.history.map((h: any, i: number) => <tr key={i}><td className="muted nowrap">{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</td><td>{CAUSE[h.cause] ?? h.cause}</td><td className="right num">{h.previous !== null && <span className="muted">{money0(h.previous)} → </span>}{money0(h.value)}</td></tr>)}</tbody></table>
         </section>
       </div>
@@ -114,7 +118,7 @@ export function Insights() {
               <p className="crumbs"><button className="link" onClick={() => setParent('')}>All categories</button>{data.trail.map((t: any) => <span key={t.id}> › <button className="link" onClick={() => setParent(t.id)}>{t.name}</button></span>)}</p>
               <div className="hero small">{money(data.total)}</div>
               <p className="muted">{day(data.from)} – {day(data.to)} · previous period {money0(data.previousTotal)} <Delta now={data.total} before={data.previousTotal} moreIsBad={direction === 'out'} /></p>
-              <Ranked rows={data.categories.map((c: any) => ({ id: c.id, name: c.name, value: c.amount, pick: c.drill, note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} /> }))} format={money0} onPick={setParent} />
+              <Ranked rows={data.categories.map((c: any) => ({ id: c.id, name: `${c.icon} ${c.name}`, value: c.amount, pick: c.drill, note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} /> }))} format={money0} onPick={setParent} />
             </section>
             <section className="card">
               <h2>Per month{data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}</h2>
@@ -179,15 +183,15 @@ export function Transactions() {
       {!data ? <Loading error={error} /> : (
         <>
           <table className="tx">
-            <thead><tr><th>Date</th><th>Merchant</th><th>Category</th><th className="right">Amount</th></tr></thead>
+            <thead><tr><th /><th>What</th><th>Category</th><th className="right">Amount</th></tr></thead>
             <tbody>
               {data.items.map((t: any) => (
                 <tr key={t.id}>
-                  <td className="nowrap muted">{day(t.date)}</td>
-                  <td><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b>{t.recurring && <span className="tag">recurring</span>}<div className="muted small">{t.description} · {t.account}</div></td>
+                  <td className="ava-cell"><span className="ava">{t.icon}</span></td>
+                  <td><span className="muted small nowrap">{day(t.date)} · </span><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b>{t.recurring && <span className="tag">recurring</span>}<div className="muted small">{t.description} · {t.account}</div></td>
                   <td>
                     <select className="quiet" value={t.categoryId} onChange={(e) => setCat(t.id, e.target.value)} aria-label="Category">
-                      {leaf.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                      {leaf.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
                     </select>
                     {t.categorySource === 'user' && <span className="tag">changed by you</span>}
                   </td>
@@ -219,7 +223,7 @@ export function Recurring() {
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
-              <td><b>{s.name}</b><div className="muted small">{s.category} · seen {s.occurrences}× · last on {day(s.lastSeen)}</div></td>
+              <td><span className="ava inline">{s.icon}</span><b>{s.name}</b><div className="muted small">{s.category} · seen {s.occurrences}× · last on {day(s.lastSeen)}</div></td>
               <td>{CADENCE[s.cadence]}</td>
               <td className="nowrap">{s.status === 'active' ? day(s.nextExpected) : '—'}</td>
               <td className="right"><Amount v={s.direction === 'out' ? -s.amount : s.amount} />{s.min !== s.max && <div className="muted small">{money0(s.min)}–{money0(s.max)}</div>}</td>

@@ -33,6 +33,12 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/accounts` | Accounts with balances |
 | `PATCH /api/accounts/{id}` | Body with any of `name`, `balance` (cents), `inFreeToSpend` |
 | `POST /api/transactions/batch` | Upload transactions |
+| `GET /api/calculations` | All calculations (built in and your own) with their current value |
+| `GET /api/calculations/{id}` | One calculation: its graph, result, the value of every block, and who uses it |
+| `GET /api/calculations/catalog` | What the editor's palette offers: block types, option lists, existing calculations |
+| `POST /api/calculations/preview` | Evaluates an unsaved graph |
+| `POST /api/calculations`, `PUT /api/calculations/{id}` | Create; save a new version |
+| `DELETE /api/calculations/{id}` | Archive (refused with 409 while another calculation uses it) |
 | `GET /healthz` | Liveness, no sign-in |
 
 ### `GET /api/home`
@@ -120,6 +126,61 @@ between own accounts are left out.
 
 `status` is `candidate` (found, not certain enough: ask the user), `active` (used in predictions),
 `paused`, `rejected` or `ended` (no payment for more than one and a half cycle).
+
+### Calculations
+
+A calculation is a graph: blocks (`nodes`), connections (`edges`, each into a named input `port`
+of the target block) and the block that is the result (`output`). Free to spend is the built-in
+calculation `sys.free_to_spend` and is evaluated by the same engine; built-in calculations are
+read-only.
+
+```json
+{
+  "name": "Spending vs last month",
+  "description": "Am I spending more than at this point last month?",
+  "graph": {
+    "nodes": [
+      { "id": "now",    "type": "spending", "params": { "period": "this_month" }, "x": 40, "y": 30 },
+      { "id": "before", "type": "spending", "params": { "period": "same_days_last_month" }, "x": 300, "y": 30 },
+      { "id": "change", "type": "percent_change", "x": 560, "y": 30 }
+    ],
+    "edges": [ { "from": "now", "to": "change", "port": "a" }, { "from": "before", "to": "change", "port": "b" } ],
+    "output": "change"
+  }
+}
+```
+
+A value is `{"type": "money" | "number" | "percentage" | "boolean", "value": …}`; money is in
+cents, and `value: null` means "no value" (for example after dividing by zero). Preview and
+detail return the value or the problem of every block, which the editor shows on the block:
+
+```json
+{
+  "result": { "value": { "type": "percentage", "value": -20.49 } },
+  "nodes": {
+    "now":    { "value": { "type": "money", "value": 149138 } },
+    "before": { "value": { "type": "money", "value": 187563 } },
+    "change": { "value": { "type": "percentage", "value": -20.49 } }
+  }
+}
+```
+
+A block with a problem has `{"error": "Connect \"B\""}` instead of a value. Saving is refused
+(400) while the result has a problem or when a calculation would end up using itself.
+
+Block types (`GET /api/calculations/catalog` is the authoritative list):
+
+| Group | Types |
+|---|---|
+| Your money | `spending`, `income`, `transaction_count` (params `period`, optional `category`), `balance` (`scope`), `day_to_day` |
+| What is coming | `expected_payments`, `expected_income` (`window`), `days_left`, `safety_buffer`, `goal_reservations` |
+| Numbers | `constant` (`value`, `unit`) |
+| Math | `add`, `subtract`, `multiply`, `divide`, `percent_change`, `percent_of`, `min`, `max`, `round` |
+| Logic | `compare` (`op`), `and`, `or`, `not`, `if` (ports `cond`, `a`, `b`) |
+| Calculations | `calculation` (`calculation`: id of another calculation) |
+
+Two-input blocks use ports `a` and `b`. The engine checks kinds: amounts and plain numbers cannot
+be added together, an amount times a percentage is an amount, comparisons give true/false.
 
 ### `POST /api/transactions/batch`
 

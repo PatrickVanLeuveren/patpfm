@@ -3,9 +3,11 @@ import { checkPassword, checkToken, issueSession, readSession, recordFailure, to
 import { projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
-import { pool, tx } from './db.js';
+import { CATALOG, CalcError, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph } from './calc.js';
+import { dataResolver, wouldCycle } from './calcdata.js';
+import { pool, tx, type Client } from './db.js';
 import { ingest, recategorise, type IncomingTransaction } from './ledger.js';
-import { allCategories, categoryById, categoryLabel } from './reference.js';
+import { allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
 
 const COOKIE = 'pfm_session';
 const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
@@ -60,7 +62,7 @@ export async function routes(app: FastifyInstance) {
     });
 
     api.get('/api/categories', async () =>
-      allCategories().map((c) => ({ id: c.id, path: c.path, level: c.level, name: c.name, label: categoryLabel(c.id), kind: c.kind, parentId: c.parentId })));
+      allCategories().map((c) => ({ id: c.id, path: c.path, level: c.level, name: c.name, label: categoryLabel(c.id), icon: categoryIcon(c.id), kind: c.kind, parentId: c.parentId })));
 
     const freeToSpend = async (userId: string) => {
       const r = await pool.query(
@@ -77,7 +79,7 @@ export async function routes(app: FastifyInstance) {
          JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
          LEFT JOIN merchant m ON m.id = s.merchant_id
          WHERE f.user_id = $1 AND f.expected_date <= $2 ORDER BY f.expected_date, f.amount_expected`, [userId, until])
-      ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId) }));
+      ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) }));
 
     api.get('/api/home', async (req) => {
       const t = today();
@@ -129,7 +131,7 @@ export async function routes(app: FastifyInstance) {
       const categories = cur.map((r) => {
         const c = categoryById(r.id)!;
         const hasChildren = allCategories().some((x) => x.parentId === c.id);
-        return { id: r.id, name: c.name, amount: r.amount, count: r.count, previous: prevMap.get(r.id) ?? 0, drill: hasChildren && c.id !== parent?.id };
+        return { id: r.id, name: c.name, icon: categoryIcon(c.id), amount: r.amount, count: r.count, previous: prevMap.get(r.id) ?? 0, drill: hasChildren && c.id !== parent?.id };
       });
       const merchants = (await pool.query(
         `SELECT m.id, m.display_name AS name, sum(s.amount_sum)::bigint AS amount, sum(s.txn_count)::int AS count
@@ -187,7 +189,7 @@ export async function routes(app: FastifyInstance) {
                 t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account,
                 t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal
          ${sql} ORDER BY t.booking_date DESC, t.created_at DESC, t.id LIMIT ${limit} OFFSET ${offset}`, args)).rows;
-      return { total, items: rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId) })) };
+      return { total, items: rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })) };
     });
 
     api.patch('/api/transactions/:id', async (req, reply) => {
@@ -209,7 +211,7 @@ export async function routes(app: FastifyInstance) {
                 s.confirmed_by_user AS confirmed, s.category_id AS "categoryId", a.name AS account
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
-      ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId) })));
+      ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })));
 
     api.patch('/api/recurring/:id', async (req, reply) => {
       const { id } = req.params as { id: string };
@@ -252,6 +254,123 @@ export async function routes(app: FastifyInstance) {
         return r.rowCount;
       });
       return n ? { ok: true } : reply.code(404).send({ error: 'Not found' });
+    });
+
+    // ---- Calculations -------------------------------------------------------------------------
+    const parseCalc = (body: unknown) => {
+      const b = (body ?? {}) as { name?: unknown; description?: unknown; graph?: Graph };
+      const name = typeof b.name === 'string' ? b.name.trim() : '';
+      if (!name || name.length > 80) return { error: 'Give the calculation a name (80 characters at most)' };
+      if (b.description !== undefined && b.description !== null && (typeof b.description !== 'string' || b.description.length > 500)) return { error: 'Description is too long' };
+      if (!b.graph || JSON.stringify(b.graph).length > 200_000) return { error: 'graph is missing or too large' };
+      const problems = validateGraph(b.graph);
+      if (Object.keys(problems).length) return { error: problems[''] ?? 'Some blocks are not connected yet', problems };
+      return { name, description: (b.description as string | undefined) ?? null, graph: b.graph };
+    };
+    const calcSummary = `k.id, k.ref, k.name, k.description, k.owner_user_id IS NULL AS system, k.active_version AS version, k.updated_at AS "updatedAt"`;
+    const visible = `k.status = 'active' AND (k.owner_user_id IS NULL OR k.owner_user_id = $1)`;
+
+    /** What the editor's palette offers: the block types, the option lists, and existing calculations as blocks. */
+    api.get('/api/calculations/catalog', async (req) => ({
+      blocks: CATALOG,
+      periods: PERIODS, windows: WINDOWS, operators: OPS, units: UNITS,
+      scopes: { free_to_spend: 'Accounts in free to spend', all: 'All accounts' },
+      calculations: (await pool.query(
+        `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type FROM calculation k
+         JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows,
+    }));
+
+    /** All calculations with their current value. */
+    api.get('/api/calculations', async (req) =>
+      tx(async (c) => {
+        const rows = (await c.query(
+          `SELECT ${calcSummary}, v.graph FROM calculation k JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version
+           WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows;
+        const out = [];
+        for (const { graph, ...r } of rows) {
+          const run = await evaluateGraph(graph, dataResolver(c, req.userId, today(), [r.id]));
+          out.push({ ...r, blocks: graph.nodes.length, result: run.result });
+        }
+        return out;
+      }));
+
+    api.get('/api/calculations/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
+      return tx(async (c) => {
+        const r = (await c.query(
+          `SELECT ${calcSummary}, v.graph FROM calculation k JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version
+           WHERE ${visible} AND k.id = $2`, [req.userId, id])).rows[0];
+        if (!r) return reply.code(404).send({ error: 'Not found' });
+        const run = await evaluateGraph(r.graph, dataResolver(c, req.userId, today(), [id]));
+        const usedBy = (await c.query(
+          `SELECT k.id, k.name FROM calculation k JOIN calculation_dependency d ON d.calculation_id = k.id AND d.version = k.active_version
+           WHERE ${visible} AND d.kind = 'calculation' AND d.ref_id = $2`, [req.userId, id])).rows;
+        return { ...r, result: run.result, nodes: run.nodes, usedBy };
+      });
+    });
+
+    /** Evaluates a graph without saving it. Returns the value of every block, so the editor can show them live. */
+    api.post('/api/calculations/preview', async (req, reply) => {
+      const b = (req.body ?? {}) as { graph?: Graph; id?: string };
+      if (!b.graph || !Array.isArray(b.graph.nodes) || !Array.isArray(b.graph.edges) || JSON.stringify(b.graph).length > 200_000) return reply.code(400).send({ error: 'graph is missing or too large' });
+      return tx(async (c) => {
+        const run = await evaluateGraph(b.graph!, dataResolver(c, req.userId, today(), isUuid(b.id) ? [b.id] : []));
+        return { result: run.result, nodes: run.nodes };
+      });
+    });
+
+    const saveVersion = async (c: Client, userId: string, id: string, version: number, graph: Graph) => {
+      const run = await evaluateGraph(graph, dataResolver(c, userId, today(), [id]));
+      if (!run.result.value) return run.result.error ?? 'The calculation has a problem';
+      await c.query(
+        `INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent) VALUES ($1,$2,$3,$4,'','mixed',true)`,
+        [id, version, JSON.stringify(graph), run.result.value.type]);
+      for (const ref of new Set(referencedCalculations(graph)))
+        await c.query(`INSERT INTO calculation_dependency (calculation_id, version, kind, ref_id) VALUES ($1,$2,'calculation',$3)`, [id, version, ref]);
+      await c.query(`UPDATE calculation SET active_version = $2, status = 'active', updated_at = now() WHERE id = $1`, [id, version]);
+      return null;
+    };
+
+    api.post('/api/calculations', async (req, reply) => {
+      const p = parseCalc(req.body);
+      if ('error' in p) return reply.code(400).send(p);
+      const out = await tx(async (c) => {
+        const id = (await c.query(`INSERT INTO calculation (owner_user_id, name, description, folder) VALUES ($1,$2,$3,'Mine') RETURNING id`, [req.userId, p.name, p.description])).rows[0].id as string;
+        const problem = await saveVersion(c, req.userId, id, 1, p.graph);
+        if (problem) throw new CalcError(problem);
+        return { id };
+      }).catch((e) => (e instanceof CalcError ? { error: e.message } : Promise.reject(e)));
+      return 'error' in out ? reply.code(400).send(out) : reply.code(201).send(out);
+    });
+
+    /** Saving creates a new immutable version and makes it the active one. System calculations cannot be changed. */
+    api.put('/api/calculations/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const p = parseCalc(req.body);
+      if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
+      if ('error' in p) return reply.code(400).send(p);
+      const out = await tx(async (c) => {
+        const k = (await c.query(`SELECT active_version FROM calculation WHERE id = $1 AND owner_user_id = $2 AND status = 'active' FOR UPDATE`, [id, req.userId])).rows[0];
+        if (!k) return { status: 404, error: 'Not found, or a system calculation (duplicate it to make your own)' };
+        if (await wouldCycle(c, req.userId, id, p.graph)) return { status: 400, error: 'This calculation would end up using itself' };
+        await c.query(`UPDATE calculation SET name = $2, description = $3 WHERE id = $1`, [id, p.name, p.description]);
+        const problem = await saveVersion(c, req.userId, id, k.active_version + 1, p.graph);
+        if (problem) throw new CalcError(problem);
+        return { id, version: k.active_version + 1 };
+      }).catch((e) => (e instanceof CalcError ? { status: 400, error: e.message } : Promise.reject(e)));
+      return 'error' in out ? reply.code((out as { status: number }).status).send({ error: out.error }) : out;
+    });
+
+    api.delete('/api/calculations/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
+      const used = (await pool.query(
+        `SELECT k.name FROM calculation k JOIN calculation_dependency d ON d.calculation_id = k.id AND d.version = k.active_version
+         WHERE ${visible} AND d.kind = 'calculation' AND d.ref_id = $2`, [req.userId, id])).rows;
+      if (used.length) return reply.code(409).send({ error: `Still used by: ${used.map((u) => u.name).join(', ')}` });
+      const r = await pool.query(`UPDATE calculation SET status = 'archived', updated_at = now() WHERE id = $1 AND owner_user_id = $2 AND status = 'active'`, [id, req.userId]);
+      return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found, or a system calculation' });
     });
 
     api.get('/api/accounts', async (req) =>

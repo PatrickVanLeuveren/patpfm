@@ -64,8 +64,9 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 | Category rollups on four levels; insights per category level and merchant | Budgets per category |
 | Recurring payment and income detection | Detection of amount changes as events |
 | Predicted payments and incomes, projected balance, overdue and missed payments | One-off expected items entered by the user |
-| Free to spend as system calculation with a change history | Visual calculation editor, custom calculations, screen placements |
-| Web app: Home, Insights, Outlook, Transactions, Recurring | Nudge rules and notifications; iPhone app; administration screens |
+| Visual calculation editor: build your own calculations from blocks, reuse saved ones as blocks, live values on every block | Calculations with table or series results, parameters, history for your own calculations, screen placements |
+| Free to spend as built-in calculation, evaluated by the same engine, with a change history | Compiling calculations to SQL (they are interpreted now; fine at this scale) |
+| Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Activity, Recurring, Calculations | Nudge rules and notifications; iPhone app; administration screens |
 | One household behind one password | User management, Sign in with Apple, passkeys |
 | Two years of demo transactions | |
 

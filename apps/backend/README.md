@@ -37,6 +37,7 @@ Status: first version. One process (`src/index.ts`) serves the API and the web a
 | `src/recurring.ts` | Recurring pattern detection |
 | `src/forecast.ts` | Predicted payments and incomes, day-to-day spending level |
 | `src/budget.ts` | Free to spend (`sys.free_to_spend`), its history, balance projection |
+| `src/calc.ts`, `src/calcdata.ts` | Calculation engine: block catalog, type rules, graph evaluation; data blocks read from the database |
 | `src/seed.ts`, `src/reference.ts` | Demo transactions; categories and merchants |
 | `src/api.ts`, `src/auth.ts` | REST endpoints ([docs/api.md](../../docs/api.md)) and sign-in |
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computeFreeToSpend, projectBalance } from '../src/budget.js';
+import { projectBalance } from '../src/budget.js';
+import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries } from '../src/forecast.js';
@@ -53,20 +54,47 @@ test('an overdue payment is expected during the grace period and missed after it
   assert.deepEqual([late[1].date, late[1].status, late[1].amount], ['2027-01-05', 'expected', -2995]);
 });
 
-test('free to spend follows the formula and ignores missed and later items', () => {
-  const f = computeFreeToSpend({
-    today: '2026-12-09', balance: 184250, periodEnd: '2026-12-24', dayToDayPerDay: 5000, goals: 0, buffer: 10000,
-    items: [
-      { date: '2026-12-20', amount: 29150, status: 'expected' },
-      { date: '2026-12-12', amount: -1399, status: 'expected' },
-      { date: '2026-12-05', amount: -2995, status: 'missed' },
-      { date: '2026-12-24', amount: 328000, status: 'expected' },
-      { date: '2026-12-25', amount: -18900, status: 'expected' },
-    ],
-  });
-  assert.equal(f.daysLeft, 15);
-  assert.equal(f.amount, 184250 + 29150 - 1399 - 15 * 5000 - 10000);
-  assert.equal(f.perDay, Math.round(f.amount / 15));
+const fake = (values: Record<string, Value>): SourceResolver => async (n) => values[n.type];
+const eur = (v: number): Value => ({ type: 'money', value: v });
+
+test('free to spend graph follows the formula', async () => {
+  const r = await evaluateGraph(FREE_TO_SPEND_GRAPH, fake({
+    balance: eur(184250), expected_income: eur(29150), expected_payments: eur(1399), day_to_day: eur(5000),
+    days_left: { type: 'number', value: 15 }, goal_reservations: eur(0), safety_buffer: eur(10000),
+  }));
+  assert.deepEqual(r.result.value, eur(184250 + 29150 - 1399 - 15 * 5000 - 10000));
+  assert.equal(r.nodes.dayToDay.value!.value, 75000);
+});
+
+const g = (nodes: Graph['nodes'], edges: [string, string, string][], output: string): Graph => ({ nodes, edges: edges.map(([from, to, port]) => ({ from, to, port })), output });
+
+test('percent change of spending and a comparison give true/false', async () => {
+  const graph = g(
+    [{ id: 'now', type: 'spending', params: { period: 'this_month' } }, { id: 'before', type: 'income' }, { id: 'pct', type: 'percent_change' },
+     { id: 'limit', type: 'constant', params: { value: 20, unit: 'percentage' } }, { id: 'out', type: 'compare', params: { op: 'gt' } }],
+    [['now', 'pct', 'a'], ['before', 'pct', 'b'], ['pct', 'out', 'a'], ['limit', 'out', 'b']], 'out');
+  const r = await evaluateGraph(graph, fake({ spending: eur(15000), income: eur(10000) }));
+  assert.deepEqual(r.nodes.pct.value, { type: 'percentage', value: 50 });
+  assert.deepEqual(r.result.value, { type: 'boolean', value: true });
+});
+
+test('type mistakes, missing connections and circles are reported on the block', async () => {
+  const mixed = g([{ id: 'a', type: 'spending' }, { id: 'b', type: 'days_left' }, { id: 'sum', type: 'add' }], [['a', 'sum', 'a'], ['b', 'sum', 'b']], 'sum');
+  assert.match((await evaluateGraph(mixed, fake({ spending: eur(1), days_left: { type: 'number', value: 2 } }))).result.error!, /Cannot combine money with number/);
+  const open = g([{ id: 'a', type: 'spending' }, { id: 'sum', type: 'add' }], [['a', 'sum', 'a']], 'sum');
+  assert.equal((await evaluateGraph(open, fake({ spending: eur(1) }))).nodes.sum.error, 'Connect "B"');
+  const loop = g([{ id: 'x', type: 'round' }, { id: 'y', type: 'round' }], [['x', 'y', 'a'], ['y', 'x', 'a']], 'x');
+  assert.match((await evaluateGraph(loop, fake({}))).result.error!, /circle/);
+});
+
+test('dividing by zero gives no value instead of an error', async () => {
+  const graph = g([{ id: 'a', type: 'spending' }, { id: 'z', type: 'constant', params: { value: 0, unit: 'number' } }, { id: 'd', type: 'divide' }], [['a', 'd', 'a'], ['z', 'd', 'b']], 'd');
+  assert.deepEqual((await evaluateGraph(graph, fake({ spending: eur(100) }))).result.value, { type: 'money', value: null });
+});
+
+test('amount times percentage is an amount', async () => {
+  const graph = g([{ id: 'a', type: 'income' }, { id: 'p', type: 'constant', params: { value: 10, unit: 'percentage' } }, { id: 'm', type: 'multiply' }], [['a', 'm', 'a'], ['p', 'm', 'b']], 'm');
+  assert.deepEqual((await evaluateGraph(graph, fake({ income: eur(300000) }))).result.value, eur(30000));
 });
 
 test('day-to-day level is the median month, so one expensive month does not move it', () => {

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-const BLUE = '#257de0';
+const BLUE = 'currentColor'; // marks take the theme's single chart hue from CSS
 
 function Tip({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
   return <div className="tip" style={{ left: x, top: y }}>{children}</div>;

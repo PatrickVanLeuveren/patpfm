@@ -1,0 +1,225 @@
+/**
+ * Calculation engine: a calculation is a typed, acyclic graph of nodes.
+ * Data nodes read the rollups, the forecast or settings; math and logic nodes combine them.
+ * The same engine evaluates system calculations (free to spend) and the ones built in the editor.
+ */
+export type ValueType = 'money' | 'number' | 'percentage' | 'boolean';
+export interface Value { type: ValueType; value: number | boolean | null } // null = no value (e.g. division by zero)
+export interface GraphNode { id: string; type: string; params?: Record<string, unknown>; x?: number; y?: number }
+export interface GraphEdge { from: string; to: string; port: string }
+export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string | null }
+export interface NodeResult { value?: Value; error?: string }
+
+type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation';
+export interface NodeDef {
+  type: string;
+  group: 'Your money' | 'What is coming' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
+  label: string;
+  hint: string;
+  inputs: { port: string; label: string }[];
+  params: { name: string; label: string; kind: ParamKind; default?: unknown; optional?: boolean }[];
+  source?: boolean;
+}
+
+export const PERIODS: Record<string, string> = {
+  this_month: 'This month so far', last_month: 'Last month', same_days_last_month: 'Same days last month',
+  last_30_days: 'Last 30 days', previous_30_days: '30 days before that', avg_3_months: 'Average of last 3 months', this_year: 'This year',
+};
+export const WINDOWS: Record<string, string> = { until_income: 'Until next income', next_7_days: 'Next 7 days', next_30_days: 'Next 30 days' };
+export const OPS: Record<string, string> = { gt: 'is more than', gte: 'is at least', lt: 'is less than', lte: 'is at most', eq: 'equals' };
+export const UNITS: Record<string, string> = { money: 'Amount (€)', number: 'Number', percentage: 'Percentage (%)' };
+
+const ab = [{ port: 'a', label: 'A' }, { port: 'b', label: 'B' }];
+const period = { name: 'period', label: 'Period', kind: 'period' as const, default: 'this_month' };
+const category = { name: 'category', label: 'Category', kind: 'category' as const, optional: true };
+const window = { name: 'window', label: 'When', kind: 'window' as const, default: 'until_income' };
+
+export const CATALOG: NodeDef[] = [
+  { type: 'spending', group: 'Your money', label: 'Spending', hint: 'What you spent in a period, for all or one category', inputs: [], params: [period, category], source: true },
+  { type: 'income', group: 'Your money', label: 'Income', hint: 'What came in during a period', inputs: [], params: [period, category], source: true },
+  { type: 'transaction_count', group: 'Your money', label: 'Number of payments', hint: 'How many payments in a period', inputs: [], params: [period, category], source: true },
+  { type: 'balance', group: 'Your money', label: 'Balance', hint: 'What is in your accounts now', inputs: [], params: [{ name: 'scope', label: 'Accounts', kind: 'scope', default: 'free_to_spend' }], source: true },
+  { type: 'day_to_day', group: 'Your money', label: 'Usual spending per day', hint: 'Your typical day-to-day spending, without fixed costs', inputs: [], params: [], source: true },
+  { type: 'expected_payments', group: 'What is coming', label: 'Expected payments', hint: 'Predicted recurring payments', inputs: [], params: [window], source: true },
+  { type: 'expected_income', group: 'What is coming', label: 'Expected income', hint: 'Predicted income', inputs: [], params: [window], source: true },
+  { type: 'days_left', group: 'What is coming', label: 'Days until income', hint: 'Days until your next main income', inputs: [], params: [], source: true },
+  { type: 'safety_buffer', group: 'What is coming', label: 'Safety buffer', hint: 'The amount you always want to keep', inputs: [], params: [], source: true },
+  { type: 'goal_reservations', group: 'What is coming', label: 'Set aside for goals', hint: 'Monthly reservations for your goals', inputs: [], params: [], source: true },
+  { type: 'constant', group: 'Numbers', label: 'Fixed value', hint: 'A number you type in', inputs: [], params: [{ name: 'value', label: 'Value', kind: 'number', default: 0 }, { name: 'unit', label: 'Kind', kind: 'unit', default: 'number' }] },
+  { type: 'add', group: 'Math', label: 'A + B', hint: 'Add', inputs: ab, params: [] },
+  { type: 'subtract', group: 'Math', label: 'A − B', hint: 'Subtract', inputs: ab, params: [] },
+  { type: 'multiply', group: 'Math', label: 'A × B', hint: 'Multiply', inputs: ab, params: [] },
+  { type: 'divide', group: 'Math', label: 'A ÷ B', hint: 'Divide; no value when B is zero', inputs: ab, params: [] },
+  { type: 'percent_change', group: 'Math', label: 'Change in %', hint: 'How much A differs from B, in percent', inputs: [{ port: 'a', label: 'Now' }, { port: 'b', label: 'Before' }], params: [] },
+  { type: 'percent_of', group: 'Math', label: 'A as % of B', hint: 'Share of A in B', inputs: ab, params: [] },
+  { type: 'min', group: 'Math', label: 'Smallest', hint: 'The smaller of A and B', inputs: ab, params: [] },
+  { type: 'max', group: 'Math', label: 'Largest', hint: 'The larger of A and B', inputs: ab, params: [] },
+  { type: 'round', group: 'Math', label: 'Round', hint: 'Round to whole euros or whole numbers', inputs: [{ port: 'a', label: 'Value' }], params: [] },
+  { type: 'compare', group: 'Logic', label: 'Compare', hint: 'True or false: A compared with B', inputs: ab, params: [{ name: 'op', label: 'Check', kind: 'op', default: 'gt' }] },
+  { type: 'and', group: 'Logic', label: 'Both true', hint: 'True when A and B are true', inputs: ab, params: [] },
+  { type: 'or', group: 'Logic', label: 'Either true', hint: 'True when A or B is true', inputs: ab, params: [] },
+  { type: 'not', group: 'Logic', label: 'Not', hint: 'Turns true into false', inputs: [{ port: 'a', label: 'Value' }], params: [] },
+  { type: 'if', group: 'Logic', label: 'If … then … else', hint: 'Pick one of two values', inputs: [{ port: 'cond', label: 'If' }, { port: 'a', label: 'Then' }, { port: 'b', label: 'Else' }], params: [] },
+  { type: 'calculation', group: 'Calculations', label: 'Calculation', hint: 'The result of another calculation', inputs: [], params: [{ name: 'calculation', label: 'Calculation', kind: 'calculation' }], source: true },
+];
+const DEFS = new Map(CATALOG.map((d) => [d.type, d]));
+
+export class CalcError extends Error {}
+
+const num = (v: Value) => v.value as number | null;
+const isNum = (t: ValueType) => t !== 'boolean';
+const fail = (m: string): never => { throw new CalcError(m); };
+
+function combine(type: string, params: Record<string, unknown>, i: Record<string, Value>): Value {
+  const { a, b, cond } = i;
+  const both = () => (num(a) === null || num(b) === null ? null : [num(a)!, num(b)!]);
+  const sameKind = () => { if (!isNum(a.type) || !isNum(b.type)) fail('Needs numbers, not true/false'); if (a.type !== b.type) fail(`Cannot combine ${a.type} with ${b.type}`); };
+  switch (type) {
+    case 'add': case 'subtract': case 'min': case 'max': {
+      sameKind();
+      const v = both();
+      return { type: a.type, value: v && (type === 'add' ? v[0] + v[1] : type === 'subtract' ? v[0] - v[1] : type === 'min' ? Math.min(...v) : Math.max(...v)) };
+    }
+    case 'multiply': {
+      if (!isNum(a.type) || !isNum(b.type)) fail('Needs numbers, not true/false');
+      if (a.type === 'money' && b.type === 'money') fail('Cannot multiply two amounts');
+      const v = both();
+      const pct = (a.type === 'percentage' ? 1 : 0) + (b.type === 'percentage' ? 1 : 0);
+      const type2: ValueType = a.type === 'money' || b.type === 'money' ? 'money' : pct === 2 ? 'percentage' : pct === 1 ? 'number' : 'number';
+      return { type: type2, value: v && (v[0] * v[1]) / (pct ? 100 : 1) };
+    }
+    case 'divide': {
+      if (!isNum(a.type) || !isNum(b.type)) fail('Needs numbers, not true/false');
+      if (a.type !== 'money' && b.type === 'money') fail('Cannot divide a number by an amount');
+      const v = both();
+      const t: ValueType = a.type === 'money' && b.type === 'money' ? 'number' : a.type;
+      return { type: t, value: v && v[1] !== 0 ? (b.type === 'percentage' ? (v[0] / v[1]) * 100 : v[0] / v[1]) : null };
+    }
+    case 'percent_change': case 'percent_of': {
+      sameKind();
+      const v = both();
+      return { type: 'percentage', value: v && v[1] !== 0 ? (type === 'percent_change' ? ((v[0] - v[1]) / Math.abs(v[1])) * 100 : (v[0] / v[1]) * 100) : null };
+    }
+    case 'round': {
+      if (!isNum(a.type)) fail('Needs a number');
+      const n = num(a);
+      return { type: a.type, value: n === null ? null : a.type === 'money' ? Math.round(n / 100) * 100 : Math.round(n) };
+    }
+    case 'compare': {
+      sameKind();
+      const v = both();
+      const op = String(params.op ?? 'gt');
+      if (!(op in OPS)) fail('Unknown comparison');
+      return { type: 'boolean', value: v && (op === 'gt' ? v[0] > v[1] : op === 'gte' ? v[0] >= v[1] : op === 'lt' ? v[0] < v[1] : op === 'lte' ? v[0] <= v[1] : v[0] === v[1]) };
+    }
+    case 'and': case 'or': {
+      if (a.type !== 'boolean' || b.type !== 'boolean') fail('Needs two true/false values');
+      if (a.value === null || b.value === null) return { type: 'boolean', value: null };
+      return { type: 'boolean', value: type === 'and' ? !!a.value && !!b.value : !!a.value || !!b.value };
+    }
+    case 'not':
+      if (a.type !== 'boolean') fail('Needs a true/false value');
+      return { type: 'boolean', value: a.value === null ? null : !a.value };
+    case 'if':
+      if (cond.type !== 'boolean') fail('"If" needs a true/false value');
+      if (a.type !== b.type) fail('"Then" and "else" must be the same kind');
+      return cond.value === null ? { type: a.type, value: null } : cond.value ? a : b;
+    case 'constant': {
+      const unit = String(params.unit ?? 'number') as ValueType;
+      const v = Number(params.value);
+      if (!(unit in UNITS) || !Number.isFinite(v)) fail('Type a number');
+      return { type: unit, value: unit === 'money' ? Math.round(v * 100) : v };
+    }
+  }
+  return fail(`Unknown block "${type}"`);
+}
+
+export type SourceResolver = (node: GraphNode) => Promise<Value>;
+
+/** Structural checks that do not need data. Returns problems per node id ('' = the graph as a whole). */
+export function validateGraph(g: Graph): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!g || !Array.isArray(g.nodes) || !Array.isArray(g.edges)) return { '': 'Not a calculation' };
+  if (g.nodes.length > 200) return { '': 'Too many blocks (200 at most)' };
+  const ids = new Set<string>();
+  for (const n of g.nodes) {
+    if (typeof n.id !== 'string' || ids.has(n.id)) return { '': 'Blocks need unique ids' };
+    ids.add(n.id);
+    const def = DEFS.get(n.type);
+    if (!def) { errors[n.id] = 'Unknown block'; continue; }
+    for (const i of def.inputs)
+      if (g.edges.filter((e) => e.to === n.id && e.port === i.port).length !== 1) errors[n.id] = `Connect "${i.label}"`;
+  }
+  for (const e of g.edges) if (!ids.has(e.from) || !ids.has(e.to)) return { '': 'A connection points to a missing block' };
+  if (!g.nodes.length) errors[''] = 'Add a block to start';
+  else if (!g.output || !ids.has(g.output)) errors[''] = 'Choose which block is the result';
+  return errors;
+}
+
+/** Evaluates every node (so the editor can show intermediate values) and returns the output. */
+export async function evaluateGraph(g: Graph, source: SourceResolver): Promise<{ result: NodeResult; nodes: Record<string, NodeResult> }> {
+  const structural = validateGraph(g);
+  const nodes: Record<string, NodeResult> = {};
+  if (structural[''] && !g?.nodes?.length) return { result: { error: structural[''] }, nodes };
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const visiting = new Set<string>();
+  const run = async (id: string): Promise<NodeResult> => {
+    if (nodes[id]) return nodes[id];
+    if (visiting.has(id)) return { error: 'Blocks are connected in a circle' };
+    visiting.add(id);
+    const n = byId.get(id)!;
+    const def = DEFS.get(n.type);
+    let out: NodeResult;
+    try {
+      if (!def) fail('Unknown block');
+      if (structural[id]) fail(structural[id]);
+      const inputs: Record<string, Value> = {};
+      for (const i of def!.inputs) {
+        const r = await run(g.edges.find((e) => e.to === id && e.port === i.port)!.from);
+        if (!r.value) fail(r.error === 'Blocks are connected in a circle' ? r.error : `Fix "${i.label}" first`);
+        inputs[i.port] = r.value!;
+      }
+      out = { value: def!.source ? await source(n) : combine(n.type, n.params ?? {}, inputs) };
+    } catch (e) {
+      if (!(e instanceof CalcError)) throw e;
+      out = { error: e.message };
+    }
+    visiting.delete(id);
+    return (nodes[id] = out);
+  };
+  for (const n of g.nodes) await run(n.id);
+  const result = structural[''] ? { error: structural[''] } : nodes[g.output!];
+  return { result, nodes };
+}
+
+/** Other calculations a graph refers to. */
+export const referencedCalculations = (g: Graph) =>
+  g.nodes.filter((n) => n.type === 'calculation' && typeof n.params?.calculation === 'string').map((n) => n.params!.calculation as string);
+
+/** The system definition of free to spend, as the same kind of graph the editor builds. */
+export const FREE_TO_SPEND_GRAPH: Graph = {
+  output: 'result',
+  nodes: [
+    { id: 'balance', type: 'balance', params: { scope: 'free_to_spend' }, x: 0, y: 0 },
+    { id: 'expectedIncome', type: 'expected_income', params: { window: 'until_income' }, x: 0, y: 130 },
+    { id: 'available', type: 'add', x: 300, y: 50 },
+    { id: 'expectedPayments', type: 'expected_payments', params: { window: 'until_income' }, x: 0, y: 270 },
+    { id: 'afterPayments', type: 'subtract', x: 560, y: 120 },
+    { id: 'dayToDayPerDay', type: 'day_to_day', x: 0, y: 410 },
+    { id: 'daysLeft', type: 'days_left', x: 0, y: 520 },
+    { id: 'dayToDay', type: 'multiply', x: 300, y: 450 },
+    { id: 'afterDayToDay', type: 'subtract', x: 820, y: 220 },
+    { id: 'goals', type: 'goal_reservations', x: 300, y: 620 },
+    { id: 'buffer', type: 'safety_buffer', x: 300, y: 730 },
+    { id: 'reserved', type: 'add', x: 560, y: 660 },
+    { id: 'result', type: 'subtract', x: 1080, y: 330 },
+  ],
+  edges: [
+    { from: 'balance', to: 'available', port: 'a' }, { from: 'expectedIncome', to: 'available', port: 'b' },
+    { from: 'available', to: 'afterPayments', port: 'a' }, { from: 'expectedPayments', to: 'afterPayments', port: 'b' },
+    { from: 'dayToDayPerDay', to: 'dayToDay', port: 'a' }, { from: 'daysLeft', to: 'dayToDay', port: 'b' },
+    { from: 'afterPayments', to: 'afterDayToDay', port: 'a' }, { from: 'dayToDay', to: 'afterDayToDay', port: 'b' },
+    { from: 'goals', to: 'reserved', port: 'a' }, { from: 'buffer', to: 'reserved', port: 'b' },
+    { from: 'afterDayToDay', to: 'result', port: 'a' }, { from: 'reserved', to: 'result', port: 'b' },
+  ],
+};

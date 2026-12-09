@@ -1,3 +1,4 @@
+import { FREE_TO_SPEND_GRAPH } from './calc.js';
 import type { Client } from './db.js';
 
 export const UNKNOWN_MERCHANT = '00000000-0000-0000-0000-000000000000';
@@ -130,6 +131,20 @@ export const categoryLabel = (id: string) => {
   return parts.map((_, i) => byPath.get(parts.slice(0, i + 1).join('.'))?.name).join(' › ');
 };
 
+const ICONS: [string, string][] = [
+  ['income.salary', '💼'], ['income', '💸'], ['living.housing.energy', '⚡'], ['living.housing.water', '💧'], ['living.housing.internet_tv', '📶'],
+  ['living.housing', '🏠'], ['living.groceries', '🛒'], ['living.phone', '📱'], ['living.health', '💊'], ['living', '🏠'],
+  ['transport.car.fuel', '⛽'], ['transport.car.parking', '🅿️'], ['transport.public', '🚆'], ['transport', '🚗'],
+  ['leisure.eating_out.coffee', '☕'], ['leisure.eating_out.takeaway', '🥡'], ['leisure.eating_out', '🍝'], ['leisure.subscriptions', '📺'],
+  ['leisure.hobbies', '🏋️'], ['leisure.holidays', '✈️'], ['leisure', '🎉'], ['shopping.clothing', '👕'], ['shopping.electronics', '🎧'],
+  ['shopping', '🛍️'], ['finance.taxes', '🧾'], ['finance', '🏦'], ['transfers', '🔁'], ['other.cash', '💶'], ['other', '📦'],
+];
+/** Emoji for a category: the most specific match on its path. */
+export const categoryIcon = (id: string) => {
+  const path = byId.get(id)?.path ?? '';
+  return ICONS.find(([p]) => path === p || path.startsWith(p + '.'))?.[1] ?? '📦';
+};
+
 export async function seedReference(c: Client) {
   const { rows } = await c.query('SELECT count(*)::int AS n FROM category');
   if (rows[0].n === 0) {
@@ -160,5 +175,11 @@ export async function seedReference(c: Client) {
      VALUES ('sys.free_to_spend', 'Free to spend', 'Balance plus expected income minus expected payments, day-to-day spending and buffer', 'System', true, 'active')
      ON CONFLICT (ref) DO NOTHING`,
   );
+  // The definition of the system calculation is a graph, upgraded in place when it changes.
+  await c.query(
+    `INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent)
+     SELECT id, 1, $1, 'money', '', 'mixed', true FROM calculation WHERE ref = 'sys.free_to_spend'
+     ON CONFLICT (calculation_id, version) DO UPDATE SET graph = EXCLUDED.graph`, [JSON.stringify(FREE_TO_SPEND_GRAPH)]);
+  await c.query(`UPDATE calculation SET active_version = 1 WHERE ref = 'sys.free_to_spend' AND active_version IS NULL`);
   await loadCategories(c);
 }
