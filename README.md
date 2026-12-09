@@ -18,6 +18,8 @@ each one and detects recurring payment patterns. On top of that it offers:
 | [docs/capabilities.md](docs/capabilities.md) | What the product can do for the user, and the phased roadmap |
 | [docs/functional-spec.md](docs/functional-spec.md) | Numbered functional requirements |
 | [docs/technical-spec.md](docs/technical-spec.md) | Kafka contracts, data model, calculation and rule engines, performance targets |
+| [docs/scaling-analysis.md](docs/scaling-analysis.md) | How far this architecture carries 300 transactions and 40 queries per second, with measurements and the changes needed |
+| [docs/feature-gaps-18-30.md](docs/feature-gaps-18-30.md) | What is missing to make this the PFM app for 18 to 30 year olds, in order of importance |
 | [docs/configuration-reference.md](docs/configuration-reference.md) | Every option for building calculations and nudge rules, and how they refer to each other |
 | [docs/calculations-in-screens.md](docs/calculations-in-screens.md) | How shared and personal calculations are shown in screens of the web and iPhone app |
 | [docs/examples.md](docs/examples.md) | Worked examples: significant spending changes per category; free to spend tracked over time |
