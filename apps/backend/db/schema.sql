@@ -333,15 +333,52 @@ CREATE TABLE forecast_item (
     amount_min           bigint NOT NULL,
     amount_max           bigint NOT NULL,
     currency             char(3) NOT NULL,
-    source               text NOT NULL CHECK (source IN ('recurring','one_off','estimate')),
+    source               text NOT NULL CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order')),
     recurring_series_id  uuid REFERENCES recurring_series ON DELETE CASCADE,
     category_id          uuid REFERENCES category,
     certainty            real NOT NULL,
     label                text,                         -- name of a one-off item entered by the user
     matched_transaction_id uuid,                       -- set when the real transaction arrives
+    commitment_id        uuid,                         -- the announced direct debit or payment order behind it
     status               text NOT NULL DEFAULT 'expected' CHECK (status IN ('expected','matched','missed','cancelled'))
 );
 CREATE INDEX ON forecast_item (user_id, expected_date);
+
+CREATE TABLE payment_commitment (      -- announced direct debits and scheduled payment orders
+    id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id               uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    kind                  text NOT NULL CHECK (kind IN ('direct_debit','payment_order')),
+    external_id           text NOT NULL,
+    account_id            uuid NOT NULL REFERENCES account ON DELETE CASCADE,
+    counterparty_name     text NOT NULL,
+    counterparty_account  text,
+    creditor_id           text,
+    mandate_id            text,
+    description           text,
+    amount                bigint NOT NULL,              -- signed; negative = leaves the account
+    currency              char(3) NOT NULL,
+    due_date              date NOT NULL,                -- the next (or only) date
+    cadence               text,                         -- null = once
+    end_date              date,
+    merchant_id           uuid,
+    category_id           uuid,
+    status                text NOT NULL DEFAULT 'open' CHECK (status IN ('open','collected','cancelled')),
+    replaces_series_id    uuid,                         -- the predicted payment it stands in for, if any
+    replaces_amount       bigint,
+    replaces_date         date,
+    created_at            timestamptz NOT NULL DEFAULT now(),
+    updated_at            timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, kind, external_id)
+);
+CREATE INDEX ON payment_commitment (user_id, status, due_date);
+CREATE TABLE commitment_settlement (    -- which booking paid which commitment
+    commitment_id   uuid NOT NULL REFERENCES payment_commitment ON DELETE CASCADE,
+    transaction_id  uuid NOT NULL PRIMARY KEY,
+    due_date        date NOT NULL,
+    booking_date    date NOT NULL,
+    settled_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON commitment_settlement (commitment_id);
 
 CREATE TABLE goal (
     id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),

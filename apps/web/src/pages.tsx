@@ -10,6 +10,7 @@ import { Logo, Seasonal } from './merchant';
 const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
 const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a recurring payment' };
 
+const SOURCE_TAG: Record<string, string> = { direct_debit: 'announced', payment_order: 'scheduled', one_off: 'planned' };
 const Loading = ({ error }: { error?: string }) => <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
 const Amount = ({ v }: { v: number }) => <span className={`num ${v > 0 ? 'pos' : ''}`}>{v > 0 ? '+' : ''}{money(v)}</span>;
 function Delta({ now, before, moreIsBad = true }: { now: number; before: number; moreIsBad?: boolean }) {
@@ -26,7 +27,7 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
         {items.map((i) => (
           <tr key={i.id}>
             <td className="ava-cell"><span className="ava">{i.icon}</span></td>
-            <td><b>{i.name}</b> <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category} · {CADENCE[i.cadence]}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}</div></td>
+            <td><b>{i.name}</b>{SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}</div></td>
             <td className="right"><Amount v={i.amount} /></td>
           </tr>
         ))}
@@ -288,11 +289,12 @@ function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accoun
 export function Recurring() {
   const { data, error, reload } = useData<any[]>('/recurring');
   const planned = useData<any[]>('/expected');
+  const known = useData<any[]>('/commitments');
   const accounts = useData<any[]>('/accounts');
   const [form, setForm] = useState<'pattern' | 'once' | null>(null);
   if (!data) return <Loading error={error} />;
   const own = (accounts.data ?? []).filter((a) => a.status === 'active');
-  const done = () => { setForm(null); reload(); planned.reload(); };
+  const done = () => { setForm(null); reload(); planned.reload(); known.reload(); };
   const set = (id: string, status: string) => api(`/recurring/${id}`, { method: 'PATCH', body: { status } }).then(reload);
   const remove = (s: any) => confirm(`Remove "${s.name}" from your patterns?`) && (s.manual ? api(`/recurring/${s.id}`, { method: 'DELETE' }).then(reload) : set(s.id, 'rejected'));
   const group = (title: string, hint: string, rows: any[]) => rows.length > 0 && (
@@ -331,6 +333,21 @@ export function Recurring() {
       </div>
       {form && (own.length ? <PlanForm key={form} kind={form} accounts={own} onDone={done} /> : <p className="muted">Add an account first, under Admin.</p>)}
       {group('Not sure: is this a pattern?', 'Found with less certainty. Accept to use it in your outlook, or reject it.', by('candidate'))}
+      {(known.data?.length ?? 0) > 0 && (
+        <section className="card">
+          <h2>Announced and scheduled</h2><p className="muted">Direct debits that were announced with an invoice, and payment orders scheduled at the bank. Exact amounts and dates: they take the place of a prediction, and leave the list when the booking arrives.</p>
+          <table className="cards plain"><tbody>
+            {known.data!.map((k) => (
+              <tr key={k.id} className={k.status === 'open' ? '' : 'off'}>
+                <td><b>{k.name}</b><span className="tag">{k.kind === 'direct_debit' ? 'direct debit' : k.cadence ? `order · ${CADENCE[k.cadence].toLowerCase()}` : 'order · once'}</span>
+                  <div className="muted small">{k.account}{k.description ? ` · ${k.description}` : ''}{k.status === 'open' && k.replacesAmount != null ? ` · replaces the predicted ${money(Math.abs(k.replacesAmount))} of ${day(k.replacesDate)}` : ''}{k.settled > 0 && k.status === 'open' ? ` · paid ${k.settled}×` : ''}</div></td>
+                <td className="nowrap">{k.status === 'open' ? dayLong(k.date) : k.status === 'collected' ? <a href={`#transactions/${k.lastTransactionId}`}>Booked ›</a> : 'Cancelled'}</td>
+                <td className="right"><Amount v={k.amount} /></td>
+                <td className="right">{k.status === 'open' && <button onClick={() => api(`/commitments/${k.id}`, { method: 'DELETE' }).then(done)}>Cancel</button>}</td></tr>
+            ))}
+          </tbody></table>
+        </section>
+      )}
       {(planned.data?.length ?? 0) > 0 && (
         <section className="card">
           <h2>Planned one-offs</h2><p className="muted">Single payments or incomes you expect. They count in your outlook and free to spend until their date has passed.</p>

@@ -59,7 +59,7 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 
 | In this version | Not yet (specified, see the roadmap in [docs/capabilities.md](docs/capabilities.md)) |
 |---|---|
-| Ingestion with duplicate detection, through an upload endpoint and through manual entry of the three feed records (transactions, categories, merchants) | Kafka consumers that read the same records from the topics |
+| Ingestion with duplicate detection, through an upload endpoint and through manual entry of the feed records (transactions as reservations and bookings, announced direct debits, scheduled payment orders, categories, merchants) | Kafka consumers that read the same records from the topics |
 | Merchant recognition and categorisation from a built-in register and keyword rules | Category stream, user rules, model-based categorisation |
 | Category rollups on four levels; insights per category level and merchant | Budgets per category |
 | Recurring payment and income detection | Detection of amount changes as events |
