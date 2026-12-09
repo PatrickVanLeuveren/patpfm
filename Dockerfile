@@ -1,7 +1,7 @@
 # One image: the API serves the built web app.
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
-RUN corepack enable
+RUN npm install -g pnpm@12.28.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/backend/package.json apps/backend/
 COPY apps/web/package.json apps/web/
@@ -11,7 +11,7 @@ COPY apps/web apps/web
 RUN pnpm --filter @patpfm/web build && pnpm --filter @patpfm/backend build
 RUN pnpm --filter @patpfm/backend deploy --prod /out
 
-FROM node:22-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production PORT=3000 WEB_DIR=/app/web SCHEMA_FILE=/app/db/schema.sql
 WORKDIR /app
 COPY --from=build /out/node_modules node_modules
