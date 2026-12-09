@@ -281,3 +281,17 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
 .setaside { display:flex; flex-direction:column; gap:10px; } .setaside h2, .setaside p { margin:0; } .setaside.due { outline:2px solid var(--accent); }
 .setaside .suggest { padding:8px 0; border-top:1px solid var(--line); font-size:14px; flex-wrap:nowrap; } .setaside .suggest button { flex:none; } .setaside .row.end { margin-top:4px; }
 .setaside table td { padding:8px 0; }
+
+/* Transfer progress: three steps, the current one pulsing */
+.steps { list-style:none; display:flex; gap:6px; margin:4px 0 0; padding:0; counter-reset:step; }
+.steps li { flex:1; position:relative; padding-top:14px; font-size:12px; font-weight:600; color:var(--muted); }
+.steps li::before { content:''; position:absolute; top:0; left:0; right:0; height:6px; border-radius:99px; background:var(--card2); }
+.steps li.done { color:var(--text); } .steps li.done::before { background:var(--good); }
+.steps li.now { color:var(--text); } .steps li.now::before { background:linear-gradient(90deg,var(--accent) 40%,var(--card2) 40%); animation:step-pulse 1.4s ease-in-out infinite; }
+@keyframes step-pulse { 50% { opacity:.45; } }
+@media (prefers-reduced-motion: reduce) { .steps li.now::before { animation:none; } }
+.row.wrap { flex-wrap:wrap; gap:8px; }
+@media (max-width: 760px) {
+  table.transfers td:nth-child(3) { display:flex; }
+  table.transfers td:first-child { display:block; text-align:left; font-weight:700; } table.transfers td:first-child .muted { font-weight:400; }
+}

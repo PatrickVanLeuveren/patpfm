@@ -245,7 +245,7 @@ A rule says when to look, what must be true, and what to tell you.
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "goal_milestone" | "goal_checked"}` or
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "transfer_failed" | "goal_milestone" | "goal_checked"}` or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in
@@ -394,7 +394,12 @@ average of last 3 months).
 |---|---|
 | `GET /api/set-aside` | The latest `payday` (status `open`, `done` or `skipped`, with its `plan` per goal), the `plan` for the next payday, `nextIncome`, per goal the monthly amount next to what is needed, and `bills` (the quarterly, half-yearly and yearly bills with `monthly` share and `reserve`, whether `smoothing` is on, and what is `reserved` now) |
 | `PATCH /api/set-aside` | `{ "smoothBills": true }` switches bill smoothing on or off and recomputes free to spend |
-| `POST /api/set-aside/payday/{id}` | `{ "action": "done" }` adds the planned amounts to the goals (`amounts: { "<goalId>": cents }` changes them), `{ "action": "skip" }` lets this month pass |
+| `POST /api/set-aside/payday/{id}` | `{ "action": "done" }` adds the planned amounts to the goals (`amounts: { "<goalId>": cents }` changes them), `{ "action": "skip" }` lets this month pass, `{ "action": "transfer" }` asks the bank to move the total to the savings account (202; refused with 409 while one is under way or without a savings account) |
+| `GET /api/transfers` | The transfer requests with `status` (`requested`, `accepted`, `executed`, `rejected`, `failed`, `expired`), `reason`, `confirmedBy` (`result event`, `booking`, `timeout`) and `publishedAt` |
+| `POST /api/feeds/transfer-results` | Outcomes from the bank: `{ "records": [{ "requestId", "eventId", "status": "ACCEPTED" \| "EXECUTED" \| "REJECTED" \| "FAILED", "reasonText"? }] }`. Safe to send again |
+| `GET /api/outbox`, `POST /api/outbox/relay` | Administrators: the outgoing events, and the stand-in for the relay that publishes them |
+
+`GET /api/set-aside` also returns `transfer` (the latest request for the payday) and `transferFrom` / `transferTo` (the account names, `null` without a savings account). The design, record formats and failure handling are in [transfer-requests.md](transfer-requests.md).
 
 **Pay yourself first.** Each goal can have a monthly amount (`monthlyReservation`). Until payday that
 amount is kept out of free to spend. When the main income arrives (the largest recurring income; not

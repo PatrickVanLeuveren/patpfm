@@ -100,6 +100,38 @@ const UPGRADES = `
       created_at      timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS payday_user_idx ON payday (user_id, pay_date DESC);
+  ALTER TABLE outbox ADD COLUMN IF NOT EXISTS topic text;
+  CREATE TABLE IF NOT EXISTS transfer_request (          -- a transfer the app asked the bank to make
+      id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),   -- also the idempotency key on the topic
+      user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      purpose          text NOT NULL,                    -- pay_yourself_first
+      payday_id        uuid,
+      from_account_id  uuid NOT NULL REFERENCES account,
+      to_account_id    uuid NOT NULL REFERENCES account,
+      amount           bigint NOT NULL CHECK (amount > 0),
+      currency         char(3) NOT NULL,
+      description      text,
+      status           text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','accepted','executed','rejected','failed','expired')),
+      status_reason    text,
+      confirmed_by     text,                             -- result event | booking | timeout
+      bank_reference   text,
+      expires_on       date NOT NULL,                    -- no final outcome by then: given up and reported
+      created_at       timestamptz NOT NULL DEFAULT now(),
+      updated_at       timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS transfer_request_user_idx ON transfer_request (user_id, created_at DESC);
+  CREATE UNIQUE INDEX IF NOT EXISTS transfer_request_one_live ON transfer_request (payday_id) WHERE status IN ('requested','accepted','executed');
+  CREATE TABLE IF NOT EXISTS transfer_event (            -- every outcome received, once
+      request_id   uuid NOT NULL REFERENCES transfer_request ON DELETE CASCADE,
+      event_id     text NOT NULL,
+      status       text NOT NULL,
+      reason_code  text,
+      reason_text  text,
+      occurred_at  timestamptz NOT NULL,
+      received_at  timestamptz NOT NULL DEFAULT now(),
+      payload      jsonb NOT NULL,
+      PRIMARY KEY (request_id, event_id)
+  );
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));

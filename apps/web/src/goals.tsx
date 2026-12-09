@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, iso, money, money0 } from './api';
 import { useData } from './main';
 
@@ -94,6 +94,11 @@ function Payday({ d, reload }: { d: any; reload: () => void }) {
   const answer = (action: string) => api(`/set-aside/payday/${p.id}`, { method: 'POST', body: { action } }).then(reload).catch((e) => setError(e.message));
   const useNeeded = (x: any) => api(`/goals/${x.id}`, { method: 'PATCH', body: { monthlyReservation: x.neededPerMonth } }).then(reload).catch((e) => setError(e.message));
   const open = p?.status === 'open';
+  const t = d.transfer;
+  const busy = open && (t?.status === 'requested' || t?.status === 'accepted');
+  const failed = open && t && ['rejected', 'failed', 'expired'].includes(t.status);
+  // While the bank is at work, look again every few seconds: the outcome arrives by itself.
+  useEffect(() => { if (!busy) return; const h = setInterval(reload, 5000); return () => clearInterval(h); }, [busy]);
   return (
     <section className={`card setaside ${open ? 'due' : ''}`}>
       <div className="row between"><h2>💸 Pay yourself first</h2>{open && <span className="status warn">To do</span>}</div>
@@ -101,15 +106,30 @@ function Payday({ d, reload }: { d: any; reload: () => void }) {
         <>
           <p>Your income of <b>{money0(p.income)}</b> came in on {dayYear(p.payDate)}. Move <b>{money(p.total)}</b> to your savings now, before the month starts spending it.</p>
           <table className="cards plain"><tbody>{p.plan.map((l: any) => <tr key={l.goalId}><td>🎯 {l.name}</td><td className="right num">{money(l.amount)}</td></tr>)}</tbody></table>
-          <div className="row end"><button onClick={() => answer('skip')}>Skip this month</button><button className="primary" onClick={() => answer('done')}>I moved it</button></div>
-          <p className="muted small">"I moved it" adds the amounts to your goals. A transfer of at least this amount to one of your own accounts ticks it off by itself.</p>
+          {busy ? (
+            <>
+              <ol className="steps" aria-label="Progress of your transfer">
+                <li className="done">Asked</li>
+                <li className={t.status === 'accepted' ? 'done' : 'now'}>Bank accepted</li>
+                <li className={t.status === 'accepted' ? 'now' : ''}>Money moved</li>
+              </ol>
+              <p className="muted small">{t.status === 'accepted' ? 'Your bank accepted the transfer and is carrying it out.' : 'We asked your bank to move it.'} From {t.fromAccount} to {t.toAccount}. You get the outcome here and as a nudge; if nothing is heard by {dayYear(t.expiresOn)} we tell you so.</p>
+            </>
+          ) : (
+            <>
+              {failed && <p className="error" role="alert">The transfer didn't go through. {t.reason ?? (t.status === 'expired' ? 'Your bank did not answer in time.' : 'Your bank refused it.')} Nothing was moved.</p>}
+              <div className="row end wrap"><button onClick={() => answer('skip')}>Skip this month</button><button className={d.transferTo ? '' : 'primary'} onClick={() => answer('done')}>I moved it myself</button>
+                {d.transferTo && <button className="primary" onClick={() => answer('transfer')}>{failed ? 'Try again' : 'Move it for me'}</button>}</div>
+              <p className="muted small">{d.transferTo ? <>"Move it for me" asks your bank to move it from {d.transferFrom} to {d.transferTo}. </> : null}"I moved it myself" adds the amounts to your goals. A transfer of at least this amount to one of your own accounts ticks it off by itself.</p>
+            </>
+          )}
         </>
       ) : (
         <>
           <p className="muted">{d.planTotal > 0
             ? <>When your next income arrives (expected {dayYear(d.nextIncome)}) you get a nudge to move <b>{money(d.planTotal)}</b> to your goals first: {d.plan.map((l: any) => `${l.name} ${money0(l.amount)}`).join(' · ')}.</>
             : 'Give a goal a monthly amount and you get a nudge on payday to move it before you spend.'}
-            {p && p.status !== 'open' && <> Last payday ({dayYear(p.payDate)}): {p.status === 'done' ? `${money(p.total)} moved${p.decidedBy === 'transfer' ? ', seen in your transactions' : ''}` : 'skipped'}.</>}</p>
+            {p && p.status !== 'open' && <> Last payday ({dayYear(p.payDate)}): {p.status === 'done' ? `${money(p.total)} moved${p.decidedBy === 'transfer' ? (t?.status === 'executed' && t.confirmedBy === 'result event' ? ', confirmed by your bank' : ', seen in your transactions') : ''}` : 'skipped'}.</>}</p>
           {d.goals.filter((x: any) => x.monthly !== x.neededPerMonth).map((x: any) => (
             <div className="row between suggest" key={x.id}><span>🎯 {x.name}: {x.monthly ? `${money0(x.monthly)} a month now` : 'no monthly amount yet'}; {money0(x.neededPerMonth)} gets you there in time</span>
               <button onClick={() => useNeeded(x)}>Use {money0(x.neededPerMonth)}</button></div>

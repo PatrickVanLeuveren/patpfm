@@ -23,7 +23,7 @@ const link = (v: unknown) => (typeof v === 'string' && v.length <= 500 && (/^htt
 
 export const TOPICS = {
   transactions: 'pfm.transactions.v1', categories: 'pfm.transaction-categories.v1', merchants: 'pfm.merchants.v1',
-  'direct-debits': 'pfm.direct-debits.v1', 'payment-orders': 'pfm.payment-orders.v1',
+  'direct-debits': 'pfm.direct-debits.v1', 'payment-orders': 'pfm.payment-orders.v1', 'transfer-results': 'pfm.transfer-results.v1',
 };
 
 /** Finds a category by our own code (the dotted path, e.g. living.groceries) or its id. */

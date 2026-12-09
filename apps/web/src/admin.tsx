@@ -102,12 +102,64 @@ function Users() {
   );
 }
 
+const T_STATUS: Record<string, [string, string]> = {
+  requested: ['Asked', 'warn'], accepted: ['Accepted by bank', 'warn'], executed: ['Moved', 'good'], rejected: ['Refused', ''], failed: ['Failed', ''], expired: ['No answer', ''],
+};
+
+/**
+ * Transfers the app asked for, and a test bench that stands in for Kafka and the bank:
+ * publish what is waiting, then answer as the bank would.
+ */
+function Transfers({ role }: { role: string }) {
+  const { data, reload } = useData<any>('/transfers');
+  const [note, setNote] = useState('');
+  if (!data) return null;
+  const admin = role === 'administrator';
+  const say = (p: Promise<string>) => p.then((m) => { setNote(m); reload(); }).catch((e) => setNote(e.message));
+  const relay = () => say(api('/outbox/relay', { method: 'POST', body: {} }).then((r) => r.published ? `${r.published} event${r.published > 1 ? 's' : ''} published on ${data.topics.requests}` : 'Nothing was waiting'));
+  const result = (t: any, status: string, extra: object = {}) => say(api('/feeds/transfer-results', { method: 'POST', body: { records: [{ requestId: t.id, status, eventId: `manual-${status}-${t.id.slice(0, 8)}`, occurredAt: new Date().toISOString(), ...extra }] } })
+    .then((r) => r.applied ? `${status} applied` : r.duplicates ? 'This outcome was already received: nothing changed' : 'Received, but it changes nothing any more'));
+  const waiting = data.transfers.filter((t: any) => !t.publishedAt).length;
+  return (
+    <section className="card">
+      <div className="row between"><h2>Transfer requests</h2>{admin && <button onClick={relay} disabled={!waiting}>Publish waiting{waiting ? ` (${waiting})` : ''}</button>}</div>
+      <p className="muted small">The app never moves money. It publishes a request on <code>{data.topics.requests}</code> and hears the outcome on <code>{data.topics.results}</code> (<code>POST /api/feeds/transfer-results</code>).{admin && ' The buttons here stand in for the relay and for the bank.'}</p>
+      {!data.transfers.length ? <p className="muted">No transfers asked yet. On payday, "Move it for me" under Goals makes one.</p> : (
+        <table className="tx admin labelled transfers">
+          <thead><tr><th>Transfer</th><th>Asked</th><th className="num">Amount</th><th>Status</th>{admin && <th>Answer as the bank</th>}</tr></thead>
+          <tbody>
+            {data.transfers.map((t: any) => {
+              const live = t.status === 'requested' || t.status === 'accepted';
+              return (
+                <tr key={t.id}>
+                  <td>{t.fromAccount} → {t.toAccount}<div className="muted small">{t.publishedAt ? 'published' : 'waiting to be published'}{t.confirmedBy ? ` · ${t.confirmedBy === 'booking' ? 'confirmed by the booking' : t.confirmedBy === 'timeout' ? 'given up after the deadline' : 'by result event'}` : ''}{t.reason ? ` · ${t.reason}` : ''}</div></td>
+                  <td data-label="Asked">{day(t.requestedAt.slice(0, 10))}</td>
+                  <td data-label="Amount" className="num">{money(t.amount)}</td>
+                  <td data-label="Status"><span className={`status ${T_STATUS[t.status][1]}`}>{T_STATUS[t.status][0]}</span></td>
+                  {admin && <td data-label="Answer as the bank">{live && t.publishedAt ? (
+                    <div className="row wrap">
+                      {t.status === 'requested' && <button onClick={() => result(t, 'ACCEPTED')}>Accept</button>}
+                      <button onClick={() => result(t, 'EXECUTED', { bankReference: `BNK-${t.id.slice(0, 6)}` })}>Execute</button>
+                      <button onClick={() => result(t, 'REJECTED', { reasonCode: 'INSUFFICIENT_FUNDS', reasonText: 'There was not enough money in the account.' })}>Reject</button>
+                    </div>) : <span className="muted small">{live ? 'publish it first' : '—'}</span>}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {note && <p className="muted small" role="status">{note}</p>}
+    </section>
+  );
+}
+
 export function Admin({ role }: { role: string }) {
   return (
     <>
       <div className="page-head"><div><h1>Admin</h1><p className="muted">Accounts{role === 'administrator' ? ', the people who can sign in' : ''} and manual entry for the data feeds.</p></div></div>
       <Accounts />
       {role === 'administrator' && <Users />}
+      <Transfers role={role} />
       <Feeds />
     </>
   );

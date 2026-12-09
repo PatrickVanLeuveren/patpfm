@@ -75,7 +75,7 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 | Tags on transactions, to search and group by; a details page per transaction; the transactions behind every category, merchant and tag | Splitting a transaction |
 | Calculation results pinned to Home, Insights and Outlook | A screen designer per persona; charts for pinned results |
 | Savings goals (name, optional category, target amount, start and target date, balance) with progress and pace; calculation blocks for goals; nudges at 25/50/75/100% and when the pace is too low, with an example configuration | Goals fed by a savings account or pot at the bank; automatic transfers |
-| Pay yourself first: on payday a nudge and a card to move the monthly goal amounts before spending, ticked off by hand or by a transfer seen in the transactions. Bill smoothing: quarterly to yearly bills build up a reserve inside free to spend | Moving the money for you (needs a payment connection to the bank); separate pots at the bank |
+| Pay yourself first: on payday a nudge and a card to move the monthly goal amounts before spending, ticked off by hand, by a transfer seen in the transactions, or with **Move it for me**: the app publishes a transfer request and follows its outcome ([how that works](docs/transfer-requests.md)). Bill smoothing: quarterly to yearly bills build up a reserve inside free to spend | The Kafka adapters for the transfer topics (HTTP endpoints stand in for them); separate pots at the bank |
 | Two years of demo transactions | |
 
 Two choices differ from the design documents and are deliberate for this stage: the web app is a

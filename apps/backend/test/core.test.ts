@@ -10,6 +10,7 @@ import { cleanTags } from '../src/plans.js';
 import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
 import { detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
+import { nextStatus } from '../src/transfers.js';
 
 const monthly = (n: number, amount: (i: number) => number, start = '2026-01-05') =>
   Array.from({ length: n }, (_, i) => ({ id: String(i), date: addMonths(start, i), amount: amount(i) }));
@@ -311,4 +312,18 @@ test('bill smoothing puts by a share of each long-cycle bill, and nothing extra 
   assert.equal(d.reserve, 10_000);
   // The day before it is due, nearly the whole bill is there.
   assert.ok(smoothBills([bills[1]], '2026-05-09', '2026-05-01')[0].reserve > 72_700);
+});
+
+test('transfer outcomes: forward only, executed always wins, repeats change nothing', () => {
+  assert.equal(nextStatus('requested', 'accepted'), 'accepted');
+  assert.equal(nextStatus('accepted', 'executed'), 'executed');
+  assert.equal(nextStatus('requested', 'executed'), 'executed'); // accepted never arrived
+  assert.equal(nextStatus('executed', 'executed'), null);        // the same outcome again
+  assert.equal(nextStatus('executed', 'accepted'), null);        // late
+  assert.equal(nextStatus('executed', 'failed'), null);          // money that moved stays moved
+  assert.equal(nextStatus('rejected', 'accepted'), null);
+  assert.equal(nextStatus('rejected', 'failed'), null);
+  assert.equal(nextStatus('accepted', 'expired'), 'expired');
+  assert.equal(nextStatus('expired', 'executed'), 'executed');   // it happened after all
+  assert.equal(nextStatus('accepted', 'requested'), null);
 });

@@ -7,6 +7,7 @@ import { refreshForecast } from './forecast.js';
 import { ensureDefaultRules, evaluateRules } from './nudges.js';
 import { checkGoals } from './goals.js';
 import { ensureSetAsideExample, trackPayday } from './setaside.js';
+import { expireTransfers } from './transfers.js';
 import { refreshRecurring } from './recurring.js';
 
 export interface FreeToSpend {
@@ -34,6 +35,7 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
   const missed = await refreshForecast(c, userId, today, settings.missed_grace_days);
   await applyCommitments(c, userId, today, settings.missed_grace_days);
   const payday = cause.detail?.historical ? null : await trackPayday(c, userId, today);
+  if (cause.type === 'day_passed' || cause.type === 'initial') await expireTransfers(c, userId, today);
 
   // Free to spend is the system calculation sys.free_to_spend: the same kind of graph the editor builds,
   // evaluated by the same engine. Its intermediate blocks are the build-up the app shows.
