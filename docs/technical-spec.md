@@ -31,6 +31,8 @@ cache and rate limits), Apple Push Notification service.
 | `pfm.transaction-categories.v1` | in | transaction id | Category per transaction | 7 days |
 | `pfm.direct-debits.v1` | in | account reference | Direct debits announced by a creditor (an invoice), before collection | 7 days |
 | `pfm.payment-orders.v1` | in | account reference | Payment orders scheduled by the user, once or repeating | compacted |
+| `pfm.transfer-requests.v1` | out | user id | A transfer between the user's own accounts that the app asks for; see [transfer-requests.md](transfer-requests.md) | delete, 7 days |
+| `pfm.transfer-results.v1` | in | user id | Outcome of a transfer request: accepted, executed, rejected or failed | delete, 7 days |
 | `pfm.merchants.v1` | in | merchant name | Merchant data: name, logo, website, location, statement texts | compacted |
 | `pfm.events.v1` | internal / out | user id | Domain events (see 2.5) | 7 days |
 | `pfm.<topic>.dlq` | internal | original key | Records that failed, with error headers | 30 days |

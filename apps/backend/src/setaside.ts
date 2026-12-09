@@ -14,6 +14,7 @@ import { addDays, diffDays, today as todayIs, type Day } from './dates.js';
 import { pool, tx, type Client } from './db.js';
 import { checkMilestones, goalStatus, loadGoals } from './goals.js';
 import { ensureDefaultRules, saveRule, type RuleInput, type Subject } from './nudges.js';
+import { confirmByBooking, loadTransfers, requestTransfer, transferAccounts } from './transfers.js';
 
 type Db = Pick<Client, 'query'>;
 const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
@@ -93,6 +94,15 @@ async function settle(c: Client, userId: string, paydayId: string, plan: PlanLin
     [paydayId, status, JSON.stringify(plan), plan.reduce((t, l) => t + l.amount, 0), by]);
 }
 
+/** A transfer for this payday was executed: add the planned amounts to the goals, once. */
+export async function closePaydayByTransfer(c: Client, userId: string, paydayId: string, today: Day): Promise<boolean> {
+  const p = (await c.query(`SELECT plan FROM payday WHERE user_id = $1 AND id = $2 AND status = 'open' FOR UPDATE`, [userId, paydayId])).rows[0];
+  if (!p) return false;
+  await settle(c, userId, paydayId, p.plan, 'done', 'transfer');
+  await checkMilestones(c, userId, today);
+  return true;
+}
+
 /**
  * Runs in every recalculation, before free to spend is worked out. Opens a payday when the main income
  * has just arrived, and closes an open one by itself when a transfer to an own account of at least the
@@ -105,8 +115,8 @@ export async function trackPayday(c: Client, userId: string, today: Day): Promis
       `SELECT coalesce(sum(-t.amount), 0)::float8 AS v FROM transaction t JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
        WHERE t.user_id = $1 AND t.is_internal_transfer AND t.amount < 0 AND t.booking_date >= $2`, [userId, open.payDate])).rows[0].v);
     if (moved >= open.total) {
-      await settle(c, userId, open.id, open.plan, 'done', 'transfer');
-      await checkMilestones(c, userId, today);
+      await closePaydayByTransfer(c, userId, open.id, today);
+      await confirmByBooking(c, userId, open.id, today); // a requested transfer is hereby confirmed, result event or not
     }
   }
   // The main income is the largest active incoming pattern; a backfill never opens a payday.
@@ -157,8 +167,11 @@ export async function setAsideRoutes(api: FastifyInstance) {
     const plan = await paydayPlan(pool, req.userId, today);
     const goals = (await loadGoals(pool, req.userId)).map((g) => ({ g, s: goalStatus(g, today) })).filter((x) => x.s.remaining > 0)
       .map(({ g, s }) => ({ id: g.id, name: g.name, monthly: g.monthlyReservation, neededPerMonth: s.neededPerMonth }));
+    const { from, to } = await transferAccounts(pool, req.userId);
     return {
       payday: last ?? null,
+      transfer: last ? (await loadTransfers(pool, req.userId, last.id))[0] ?? null : null,
+      transferFrom: from?.name ?? null, transferTo: to?.name ?? null,
       nextIncome: await periodEnd(pool, req.userId, today),
       plan, planTotal: plan.reduce((t, l) => t + l.amount, 0), goals,
       bills: { smoothing, items: bills, monthly: bills.reduce((t, b) => t + b.monthly, 0), shouldHold: bills.reduce((t, b) => t + b.reserve, 0),
@@ -181,7 +194,7 @@ export async function setAsideRoutes(api: FastifyInstance) {
   api.post('/api/set-aside/payday/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
     const b = (req.body ?? {}) as { action?: string; amounts?: Record<string, unknown> };
-    if (b.action !== 'done' && b.action !== 'skip') return reply.code(400).send({ error: 'Choose done or skip' });
+    if (b.action !== 'done' && b.action !== 'skip' && b.action !== 'transfer') return reply.code(400).send({ error: 'Choose done, skip or transfer' });
     return tx(async (c) => {
       const p = isUuid(id) ? (await c.query(`SELECT id, plan FROM payday WHERE user_id = $1 AND id = $2 AND status = 'open' FOR UPDATE`, [req.userId, id])).rows[0] : null;
       if (!p) return reply.code(404).send({ error: 'This payday is already answered' });
@@ -194,6 +207,14 @@ export async function setAsideRoutes(api: FastifyInstance) {
         plan = plan.map((l) => ({ ...l, amount: (b.amounts![l.goalId] as number | undefined) ?? l.amount }));
       }
       const today = todayIs();
+      if (b.action === 'transfer') {
+        // Ask the bank to move it. The payday stays open until the outcome is known.
+        const total = plan.reduce((t, l) => t + l.amount, 0);
+        const r = await requestTransfer(c, req.userId, { purpose: 'pay_yourself_first', paydayId: id, amount: total, description: `Savings goals: ${plan.map((l) => l.name).join(', ')}`.slice(0, 140) }, today);
+        return 'error' in r ? reply.code(409).send(r) : reply.code(202).send({ ok: true, transferId: r.id, status: 'requested' });
+      }
+      const busy = (await c.query(`SELECT 1 FROM transfer_request WHERE payday_id = $1 AND status IN ('requested','accepted')`, [id])).rowCount;
+      if (busy) return reply.code(409).send({ error: 'A transfer for this payday is under way. Wait for its outcome.' });
       await settle(c, req.userId, id, plan, b.action === 'done' ? 'done' : 'skipped', 'you');
       const nudges = b.action === 'done' ? await checkMilestones(c, req.userId, today) : 0;
       const fts = await recompute(c, req.userId, today, { type: 'settings', detail: { payday: id, action: b.action } });

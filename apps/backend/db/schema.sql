@@ -674,9 +674,42 @@ CREATE TABLE outbox (                                  -- domain events, relayed
     payload      jsonb NOT NULL,
     historical   boolean NOT NULL DEFAULT false,
     created_at   timestamptz NOT NULL DEFAULT now(),
-    published_at timestamptz
+    published_at timestamptz,
+    topic        text                                  -- where the relay publishes it
 );
 CREATE INDEX ON outbox (id) WHERE published_at IS NULL;
+
+CREATE TABLE transfer_request (          -- a transfer the app asked the bank to make
+    id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),   -- also the idempotency key on the topic
+    user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    purpose          text NOT NULL,                    -- pay_yourself_first
+    payday_id        uuid,
+    from_account_id  uuid NOT NULL REFERENCES account,
+    to_account_id    uuid NOT NULL REFERENCES account,
+    amount           bigint NOT NULL CHECK (amount > 0),
+    currency         char(3) NOT NULL,
+    description      text,
+    status           text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','accepted','executed','rejected','failed','expired')),
+    status_reason    text,
+    confirmed_by     text,                             -- result event | booking | timeout
+    bank_reference   text,
+    expires_on       date NOT NULL,                    -- no final outcome by then: given up and reported
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    updated_at       timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX transfer_request_user_idx ON transfer_request (user_id, created_at DESC);
+CREATE UNIQUE INDEX transfer_request_one_live ON transfer_request (payday_id) WHERE status IN ('requested','accepted','executed');
+CREATE TABLE transfer_event (            -- every outcome received, once
+    request_id   uuid NOT NULL REFERENCES transfer_request ON DELETE CASCADE,
+    event_id     text NOT NULL,
+    status       text NOT NULL,
+    reason_code  text,
+    reason_text  text,
+    occurred_at  timestamptz NOT NULL,
+    received_at  timestamptz NOT NULL DEFAULT now(),
+    payload      jsonb NOT NULL,
+    PRIMARY KEY (request_id, event_id)
+);
 
 -- ───────────────────────── Row-level security ─────────────────────────
 -- The application sets app.user_id per database transaction. Background processes that
