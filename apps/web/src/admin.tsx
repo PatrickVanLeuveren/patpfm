@@ -34,18 +34,18 @@ function Accounts() {
         </div>
       )}
       {act.error && <p className="error">{act.error}</p>}
-      <table className="tx admin">
+      <table className="tx admin labelled">
         <thead><tr><th>Name</th><th>Number</th><th>Kind</th><th className="num">Balance</th><th>Counts for free to spend</th><th className="num">Transactions</th><th /></tr></thead>
         <tbody>
           {data.map((a) => (
             <tr key={a.id} className={a.status === 'archived' ? 'off' : ''}>
               <td><input className="bare" defaultValue={a.name} onBlur={(e) => e.target.value.trim() && e.target.value !== a.name && patch(a.id, { name: e.target.value })} /></td>
-              <td className="muted small">{a.ref}</td>
-              <td><select value={a.type} onChange={(e) => patch(a.id, { type: e.target.value })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
-              <td className="num"><input className="bare num" key={a.balance} defaultValue={(a.balance / 100).toFixed(2)} title={money(a.balance)}
+              <td data-label="Number" className="muted small">{a.ref}</td>
+              <td data-label="Kind"><select value={a.type} onChange={(e) => patch(a.id, { type: e.target.value })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+              <td data-label="Balance in €" className="num"><input className="bare num" key={a.balance} defaultValue={(a.balance / 100).toFixed(2)} title={money(a.balance)}
                 onBlur={(e) => !Number.isNaN(euros(e.target.value)) && euros(e.target.value) !== Number(a.balance) && patch(a.id, { balance: euros(e.target.value) })} /></td>
-              <td><button className={`switch ${a.inFreeToSpend ? 'on' : ''}`} role="switch" aria-checked={a.inFreeToSpend} onClick={() => patch(a.id, { inFreeToSpend: !a.inFreeToSpend })}><i /></button></td>
-              <td className="num"><a href="#transactions">{a.transactions}</a></td>
+              <td data-label="Counts for free to spend"><button className={`switch ${a.inFreeToSpend ? 'on' : ''}`} role="switch" aria-checked={a.inFreeToSpend} onClick={() => patch(a.id, { inFreeToSpend: !a.inFreeToSpend })}><i /></button></td>
+              <td data-label="Transactions" className="num"><a href="#transactions">{a.transactions}</a></td>
               <td className="num"><button className="link" onClick={() => patch(a.id, { status: a.status === 'active' ? 'archived' : 'active' })}>{a.status === 'active' ? 'Archive' : 'Restore'}</button></td>
             </tr>
           ))}
@@ -79,18 +79,18 @@ function Users() {
         </div>
       )}
       {act.error && <p className="error">{act.error}</p>}
-      <table className="tx admin">
+      <table className="tx admin labelled">
         <thead><tr><th>Name</th><th>Signs in as</th><th>Role</th><th className="num">Accounts</th><th className="num">Transactions</th><th>Latest</th><th>Access</th><th /></tr></thead>
         <tbody>
           {data.map((u) => (
             <tr key={u.id} className={u.status === 'active' ? '' : 'off'}>
               <td><input className="bare" defaultValue={u.name} onBlur={(e) => e.target.value.trim() && e.target.value !== u.name && patch(u.id, { name: e.target.value })} />{u.you && <span className="chip">you</span>}</td>
-              <td className="muted small">{u.login ?? 'server password, no name'}</td>
-              <td><select value={u.role} disabled={u.you} onChange={(e) => patch(u.id, { role: e.target.value })}><option value="user">User</option><option value="administrator">Administrator</option></select></td>
-              <td className="num">{u.accounts}</td>
-              <td className="num">{u.transactions}</td>
-              <td className="muted small">{u.lastTransaction ? day(u.lastTransaction) : '—'}</td>
-              <td><button className={`switch ${u.status === 'active' ? 'on' : ''}`} role="switch" aria-checked={u.status === 'active'} disabled={u.you} title={u.status === 'active' ? 'Block sign-in' : 'Allow sign-in'}
+              <td data-label="Signs in as" className="muted small">{u.login ?? 'server password, no name'}</td>
+              <td data-label="Role"><select value={u.role} disabled={u.you} onChange={(e) => patch(u.id, { role: e.target.value })}><option value="user">User</option><option value="administrator">Administrator</option></select></td>
+              <td data-label="Accounts" className="num">{u.accounts}</td>
+              <td data-label="Transactions" className="num">{u.transactions}</td>
+              <td data-label="Latest transaction" className="muted small">{u.lastTransaction ? day(u.lastTransaction) : '—'}</td>
+              <td data-label="Can sign in"><button className={`switch ${u.status === 'active' ? 'on' : ''}`} role="switch" aria-checked={u.status === 'active'} disabled={u.you} title={u.status === 'active' ? 'Block sign-in' : 'Allow sign-in'}
                 onClick={() => patch(u.id, { status: u.status === 'active' ? 'suspended' : 'active' })}><i /></button></td>
               <td className="num">{u.login && <button className="link" onClick={() => reset(u)}>New password</button>}</td>
             </tr>
