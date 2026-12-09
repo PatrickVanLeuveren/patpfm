@@ -16,7 +16,7 @@ One TypeScript codebase (`apps/backend`), deployed as three process types that s
 | `stream` | Kafka consumers: live transactions, categories, backfill, internal domain events | Consumer lag, partitions |
 | `worker` | Scheduled rule evaluation, batch-load finalisation, reconciliation, notification delivery | Queue depth |
 
-Infrastructure: PostgreSQL 16+ (system of record, rollups, job queue, outbox), Apache Kafka with
+Infrastructure: PostgreSQL 16+ (the images run 19) (system of record, rollups, job queue, outbox), Apache Kafka with
 a schema registry (inbound streams and internal event backbone), Redis (optional, hot result
 cache and rate limits), Apple Push Notification service.
 

@@ -275,3 +275,4 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
 .goal-form .fields { display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; } .goal-form label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:600; color:var(--muted); } .goal-form .span2 { grid-column:1 / -1; }
 .goals { align-items:start; margin-bottom:16px; }
 @media (max-width:760px) { .goal-form .fields { grid-template-columns:1fr; } .goal-facts { grid-template-columns:1fr 1fr; } .goal-actions .grow { flex-basis:100%; height:0; } .goal-actions label.inline { flex:1; } .goal-actions label.inline input { flex:1; width:auto; min-width:0; } }
+.react-flow__controls button.react-flow__controls-button { padding:0; margin:0; width:28px; height:28px; display:grid; place-items:center; border-radius:9px; } .react-flow__controls-button svg { width:12px; height:12px; fill:currentColor; }

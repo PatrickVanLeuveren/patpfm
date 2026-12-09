@@ -8,7 +8,7 @@ name: patpfm
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: patpfm-db
     restart: unless-stopped
     environment:
@@ -16,7 +16,9 @@ services:
       POSTGRES_USER: patpfm
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18 and later keep their data in a directory per major version under this path.
+      # A new volume per major version: the old one stays on disk untouched, so going back is possible.
+      - pgdata19:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U patpfm -d patpfm"]
       interval: 5s
@@ -64,8 +66,7 @@ services:
       - traefik.http.services.patpfm.loadbalancer.server.port=3000
 
 volumes:
-  pgdata:
-
+  pgdata19:
 networks:
   internal:
   proxy:
