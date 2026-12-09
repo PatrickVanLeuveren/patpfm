@@ -169,3 +169,66 @@ test('tags are tidied: lower case, no duplicates, sensible characters', () => {
   assert.equal(cleanTags(Array(11).fill('a')), null);
   assert.deepEqual(cleanTags([]), []);
 });
+
+test('seasonal forecast follows the calendar and narrows with a regular history', async () => {
+  const { seasonalForecast } = await import('../src/seasonal.js');
+  const winter = (i: number) => [10, 11, 0, 1, 2].includes(i % 12);
+  const regular = Array.from({ length: 36 }, (_, i) => (winter(i) ? 20000 : 10000) + (i % 3) * 200);
+  const m = seasonalForecast(regular, '2024-01-01', 12);
+  assert.equal(m.shape, 'seasonal');
+  assert.equal(m.forecast[0].month, '2027-01-01');
+  assert.ok(Math.abs(m.forecast[0].expected - 20000) < 2500, `January ${m.forecast[0].expected}`);
+  assert.ok(Math.abs(m.forecast[5].expected - 10000) < 1500, `June ${m.forecast[5].expected}`);
+  assert.ok(m.certainty > 0.7);
+
+  // Same average, no pattern: wider band, lower certainty.
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const erratic = Array.from({ length: 36 }, () => Math.round(2000 + rnd() * 26000));
+  const e = seasonalForecast(erratic, '2024-01-01', 3);
+  const width = (f: { low: number; high: number }) => f.high - f.low;
+  assert.ok(width(e.forecast[0]) > 3 * width(m.forecast[0]));
+  assert.ok(e.certainty < m.certainty - 0.3);
+  assert.ok(width(m.forecast[11]) > width(m.forecast[5]) * 0.99, 'further ahead is never narrower for the same season');
+
+  const short = seasonalForecast([10000, 12000, 9000], '2026-09-01', 2);
+  assert.equal(short.shape, 'too_short');
+  assert.ok(short.certainty < 0.2);
+  assert.deepEqual(seasonalForecast([], '2026-12-01', 1).forecast[0], { month: '2026-12-01', expected: 0, low: 0, high: 0 });
+});
+
+test('merchant records are checked before they reach the directory', async () => {
+  const { cleanMerchant } = await import('../src/merchants.js');
+  const ok = cleanMerchant({ name: ' Bakkerij Zon ', logoUrl: 'https://example.com/l.png', latitude: 52.37, longitude: 4.89, descriptors: ['BEA NR:123 Bakkerij Zon PAS012'] });
+  assert.ok(typeof ok !== 'string');
+  assert.deepEqual([ok.name, ok.latitude, ok.descriptors], ['Bakkerij Zon', 52.37, ['BAKKERIJ ZON']]);
+  assert.match(cleanMerchant({ name: 'X', logoUrl: 'javascript:alert(1)' }) as string, /https/);
+  assert.match(cleanMerchant({ name: 'X', latitude: 52 }) as string, /go together/);
+  assert.match(cleanMerchant({ name: 'X', descriptors: ['AB'] }) as string, /4 to 80/);
+  assert.match(cleanMerchant({}) as string, /name is required/);
+});
+
+test('rhythm finds the heavy weekday, the heavy day of the month and the pace', async () => {
+  const { rhythm } = await import('../src/seasonal.js');
+  // 2026-01-01 is a Thursday. Rent on the 1st, groceries every Saturday, a little every day.
+  const first = '2026-01-01', days = 200;
+  const date = (i: number) => new Date(Date.UTC(2026, 0, 1 + i));
+  const daily = Array.from({ length: days }, (_, i) => (date(i).getUTCDate() === 1 ? 100000 : 0) + (date(i).getUTCDay() === 6 ? 9000 : 0) + 500);
+  const r = rhythm(daily, first);
+  assert.equal(r.monthDays[0].average, Math.round(mean6(daily, date)));
+  const busiest = [...r.weekdays].sort((a, b) => b.low - a.low)[0];
+  assert.equal(busiest.weekday, 5); // Saturday
+  assert.equal(r.spikiness.label, 'spiky');
+  assert.ok(r.monthDays[0].usualShare > 0.6 && r.monthDays[30].usualShare === 1);
+  assert.ok(r.pace && Math.abs(r.pace.projected - 150000) < 25000, `projected ${r.pace?.projected}`);
+  assert.equal(r.weekForecast.length, 4);
+  assert.ok(r.weekForecast.every((w) => w.low <= w.expected && w.expected <= w.high));
+  const even = rhythm(Array.from({ length: 200 }, (_, i) => 1000 + (i % 5) * 50), first);
+  assert.equal(even.spikiness.label, 'even');
+  assert.ok(even.weekForecast[0].high - even.weekForecast[0].low < r.weekForecast[0].high - r.weekForecast[0].low);
+});
+function mean6(daily: number[], date: (i: number) => Date) {
+  // Average of day 1 over the complete months after the first (February to June for 200 days from 1 January).
+  const xs = daily.filter((_, i) => date(i).getUTCDate() === 1 && date(i).getUTCMonth() >= 1 && date(i).getUTCMonth() <= 5);
+  return xs.reduce((a, b) => a + b, 0) / xs.length;
+}

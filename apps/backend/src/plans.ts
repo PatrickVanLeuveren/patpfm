@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from './budget.js';
 import { today } from './dates.js';
 import { pool, tx } from './db.js';
+import { cleanDescriptor } from './enrich.js';
 import { recategorise } from './ledger.js';
 import { categoryById, categoryIcon, categoryLabel } from './reference.js';
 
@@ -104,17 +105,19 @@ export async function planRoutes(api: FastifyInstance) {
     const { id } = req.params as { id: string };
     const r = isUuid(id) ? (await pool.query(
       `SELECT t.id, t.booking_date AS date, t.value_date AS "valueDate", t.amount, t.currency, t.status, t.description, t.counterparty_name AS counterparty,
-              t.counterparty_account AS "counterpartyAccount", m.display_name AS merchant, t.merchant_id AS "merchantId", t.category_id AS "categoryId",
+              t.counterparty_account AS "counterpartyAccount", m.display_name AS merchant, t.merchant_id AS "merchantId",
+              m.logo_url AS "merchantLogo", m.website AS "merchantWebsite", m.latitude, m.longitude, m.address AS "merchantAddress", m.city AS "merchantCity", t.category_id AS "categoryId",
               t.category_source AS "categorySource", t.tags, a.name AS account, a.external_ref AS "accountRef", t.is_internal_transfer AS internal,
               t.is_historical AS historical, t.created_at AS "receivedAt", t.recurring_series_id AS "seriesId",
               (SELECT coalesce(nullif(sm.display_name, 'Unknown'), initcap(s.label)) FROM recurring_series s LEFT JOIN merchant sm ON sm.id = s.merchant_id WHERE s.id = t.recurring_series_id) AS "seriesName",
-              (SELECT k.source FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS source
+              (SELECT k.source FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS source,
+              (SELECT k.external_id FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS "externalId"
        FROM transaction t JOIN merchant m ON m.id = t.merchant_id JOIN account a ON a.id = t.account_id WHERE t.user_id = $1 AND t.id = $2`, [req.userId, id])).rows[0] : null;
     if (!r) return reply.code(404).send({ error: 'Not found' });
     const similar = (await pool.query(
       `SELECT t.id, t.booking_date AS date, t.amount FROM transaction t WHERE t.user_id = $1 AND t.id <> $2 AND t.merchant_id = $3 AND $3 <> $4
        ORDER BY t.booking_date DESC LIMIT 6`, [req.userId, id, r.merchantId, UNKNOWN_MERCHANT])).rows;
-    return { ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId), similar };
+    return { ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId), similar, descriptor: cleanDescriptor(`${r.counterparty ?? ''} ${r.description}`) };
   });
 
   /** Change the category and/or the tags of one transaction. */

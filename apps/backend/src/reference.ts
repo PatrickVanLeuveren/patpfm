@@ -100,6 +100,24 @@ export interface Category {
   parentId: string | null;
 }
 
+/** Logo and place for the demo merchants (made-up businesses at made-up addresses). Applied once, to merchants that have neither. */
+const DIRECTORY: [string, string, number | null, number | null, string | null, string | null][] = [
+  ['Supermarkt Plein', '/logos/supermarkt-plein.svg', 52.3791, 4.9003, 'Buikslotermeerplein 12', 'Amsterdam'],
+  ['Verse Markt', '/logos/verse-markt.svg', 52.3676, 4.8892, 'Albert Cuypstraat 88', 'Amsterdam'],
+  ['Budget Foods', '/logos/budget-foods.svg', 52.3547, 4.912, 'Wibautstraat 150', 'Amsterdam'],
+  ['Koffiehuis Noord', '/logos/koffiehuis-noord.svg', 52.384, 4.9021, 'Van der Pekstraat 41', 'Amsterdam'],
+  ['Restaurant De Kade', '/logos/restaurant-de-kade.svg', 52.377, 4.9068, 'IJpromenade 2', 'Amsterdam'],
+  ['Pizzeria Napoli', '/logos/pizzeria-napoli.svg', 52.3622, 4.8833, 'Ferdinand Bolstraat 19', 'Amsterdam'],
+  ['TankPunt', '/logos/tankpunt.svg', 52.393, 4.933, 'Nieuwe Leeuwarderweg 5', 'Amsterdam'],
+  ['FitPoint', '/logos/fitpoint.svg', 52.3585, 4.869, 'Overtoom 301', 'Amsterdam'],
+  ['Modehuis Lente', '/logos/modehuis-lente.svg', 52.3702, 4.892, 'Kalverstraat 77', 'Amsterdam'],
+  ['ElektroWereld', '/logos/elektrowereld.svg', 52.338, 4.873, 'Gelderlandplein 44', 'Amsterdam'],
+  ['Boekhandel Pagina', '/logos/boekhandel-pagina.svg', 52.3731, 4.8836, 'Spui 14', 'Amsterdam'],
+  ['Drogist De Linde', '/logos/drogist-de-linde.svg', 52.3745, 4.8812, 'Lindengracht 60', 'Amsterdam'],
+  ['StreamMax', '/logos/streammax.svg', null, null, null, null],
+  ['MusicBox', '/logos/musicbox.svg', null, null, null, null],
+];
+
 let byPath = new Map<string, Category>();
 let byId = new Map<string, Category>();
 
@@ -170,6 +188,10 @@ export async function seedReference(c: Client) {
         await c.query(`INSERT INTO merchant_alias (kind, value, merchant_id) VALUES ('descriptor', $1, $2)`, [a, r.rows[0].id]);
     }
   }
+  for (const [name, logo, lat, lon, address, city] of DIRECTORY)
+    await c.query(
+      `UPDATE merchant SET logo_url = $2, latitude = $3, longitude = $4, address = $5, city = $6, country = CASE WHEN $6::text IS NULL THEN NULL ELSE 'NL' END
+       WHERE display_name = $1 AND source = 'curated' AND logo_url IS NULL AND latitude IS NULL`, [name, logo, lat, lon, address, city]);
   await c.query(
     `INSERT INTO calculation (ref, name, description, folder, track_history, status)
      VALUES ('sys.free_to_spend', 'Free to spend', 'Balance plus expected income minus expected payments, day-to-day spending and buffer', 'System', true, 'active')

@@ -132,6 +132,11 @@ CREATE TABLE merchant (                                -- shared across users; n
     display_name         text NOT NULL,
     logo_url             text,
     website              text,
+    latitude             double precision,             -- where the merchant is, when it has one place
+    longitude            double precision,
+    address              text,
+    city                 text,
+    country              char(2),
     default_category_id  uuid REFERENCES category,
     parent_merchant_id   uuid REFERENCES merchant,
     is_subscription      boolean NOT NULL DEFAULT false,

@@ -30,6 +30,11 @@ const UPGRADES = `
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS manual boolean NOT NULL DEFAULT false;
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS label text;
   CREATE INDEX IF NOT EXISTS transaction_tags_idx ON transaction USING gin (tags);
+  ALTER TABLE merchant ADD COLUMN IF NOT EXISTS latitude double precision;
+  ALTER TABLE merchant ADD COLUMN IF NOT EXISTS longitude double precision;
+  ALTER TABLE merchant ADD COLUMN IF NOT EXISTS address text;
+  ALTER TABLE merchant ADD COLUMN IF NOT EXISTS city text;
+  ALTER TABLE merchant ADD COLUMN IF NOT EXISTS country char(2);
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));

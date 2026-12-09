@@ -5,6 +5,7 @@ import { useData } from './main';
 import { NudgeList } from './nudges';
 import { Tiles } from './admin';
 import { TagChips, TxTable } from './tx';
+import { Logo, Seasonal } from './merchant';
 
 const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
 const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a recurring payment' };
@@ -177,6 +178,7 @@ export function Outlook() {
         <h2>Expected payments and incomes</h2>
         <Items items={data.items} empty="Nothing expected." />
       </section>
+      <Seasonal />
     </>
   );
 }
@@ -228,7 +230,7 @@ export function Transactions() {
             <tbody>
               {data.items.map((t: any) => (
                 <tr key={t.id}>
-                  <td className="ava-cell"><span className="ava">{t.icon}</span></td>
+                  <td className="ava-cell"><Logo src={t.logo} icon={t.icon} /></td>
                   <td><span className="muted small nowrap">{day(t.date)} · </span><a className="plain" href={`#transactions/${t.id}`} title="Open the details"><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b></a>{t.recurring && <span className="tag">recurring</span>} <TagChips tags={t.tags} /><div className="muted small">{t.description} · {t.account}</div></td>
                   <td>
                     <select className="quiet" value={t.categoryId} onChange={(e) => setCat(t.id, e.target.value)} aria-label="Category">

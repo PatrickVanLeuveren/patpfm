@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, day, dayLong, money } from './api';
 import { useData } from './main';
+import { Logo, MerchantCard } from './merchant';
 
 const who = (t: any) => (t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant);
 export const Amt = ({ v }: { v: number }) => <span className={v > 0 ? 'pos' : ''}>{v > 0 ? '+' : ''}{money(v)}</span>;
@@ -17,7 +18,7 @@ export function TxTable({ title, query }: { title: string; query: string }) {
           <tbody>
             {data.items.map((t: any) => (
               <tr key={t.id} className="click" onClick={() => (location.hash = `transactions/${t.id}`)}>
-                <td className="ava-cell"><span className="ava">{t.icon}</span></td>
+                <td className="ava-cell"><Logo src={t.logo} icon={t.icon} /></td>
                 <td><span className="muted small nowrap">{day(t.date)} · </span><b>{who(t)}</b> <TagChips tags={t.tags} /><div className="muted small">{t.category}</div></td>
                 <td className="right"><Amt v={t.amount} /></td>
               </tr>
@@ -52,23 +53,25 @@ export function TagEditor({ id, tags, onChange }: { id: string; tags: string[]; 
 export function TransactionDetail({ id }: { id: string }) {
   const { data, error, reload } = useData<any>(`/transactions/${id}`);
   const cats = useData<any[]>('/categories');
+  const me = useData<any>('/me');
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
   const leaf = (cats.data ?? []).filter((c) => !cats.data!.some((x) => x.parentId === c.id));
   const setCat = (categoryId: string) => api(`/transactions/${id}`, { method: 'PATCH', body: { categoryId } }).then(reload);
   const SOURCE: Record<string, string> = { user: 'chosen by you', user_rule: 'from your own rule', external: 'from the bank', system: 'recognised automatically', none: 'not recognised' };
   const facts: [string, any][] = [
     ['Date', dayLong(data.date)], ['Account', `${data.account} · ${data.accountRef}`], ['Counterparty', data.counterparty], ['Counterparty account', data.counterpartyAccount],
-    ['Description', data.description], ['Status', data.status], ['Came in through', data.source], ['Received', new Date(data.receivedAt).toLocaleString('en-GB')],
+    ['Description', data.description], ['Reference', data.externalId], ['Status', data.status], ['Came in through', data.source], ['Received', new Date(data.receivedAt).toLocaleString('en-GB')],
   ];
   return (
     <>
       <div className="page-head"><div><a href="#transactions" onClick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>‹ Back</a><h1>{who(data)}</h1></div></div>
       <div className="grid2">
         <section className="card">
-          <div className="row"><span className="ava">{data.icon}</span><div className="hero small"><Amt v={data.amount} /></div></div>
+          <div className="row"><Logo src={data.merchantLogo} icon={data.icon} /><div className="hero small"><Amt v={data.amount} /></div></div>
           {data.internal && <p className="muted">Transfer between your own accounts; not counted as spending or income.</p>}
           <dl className="facts">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         </section>
+        {!data.internal && <MerchantCard tx={data} canEdit={me.data?.role === 'administrator'} onChange={reload} />}
         <section className="card">
           <h2>Category</h2>
           <select value={data.categoryId} onChange={(e) => setCat(e.target.value)} aria-label="Category">{leaf.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}</select>

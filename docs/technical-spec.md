@@ -29,6 +29,7 @@ cache and rate limits), Apple Push Notification service.
 | `pfm.transactions.v1` | in | account reference | Live transaction records | 7 days |
 | `pfm.transactions.backfill.v1` | in | account reference | Historical records for onboarding | 7 days |
 | `pfm.transaction-categories.v1` | in | transaction id | Category per transaction | 7 days |
+| `pfm.merchants.v1` | in | merchant name | Merchant data: name, logo, website, location, statement texts | compacted |
 | `pfm.events.v1` | internal / out | user id | Domain events (see 2.5) | 7 days |
 | `pfm.<topic>.dlq` | internal | original key | Records that failed, with error headers | 30 days |
 
