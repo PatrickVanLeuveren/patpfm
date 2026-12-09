@@ -284,6 +284,19 @@ and reports per record what was refused.
 | `POST /api/feeds/categories` | `pfm.transaction-categories.v1` | `transactionId`, `scheme` (`pfm`), `code` (category path such as `living.groceries`); optional `confidence`, `sourceSystem`, `decidedAt`. A category you chose yourself is kept. A category for a transaction that has not arrived waits for it for 30 days. |
 | `POST /api/feeds/merchants` | `pfm.merchants.v1` | `name`; optional `logoUrl`, `website` (https), `latitude` + `longitude`, `address`, `city`, `country`, `categoryCode`, `descriptors` (texts on the statement), `subscription`. Administrators only. Earlier payments without a merchant that carry a descriptor get this merchant. |
 
+| `POST /api/feeds/direct-debits` | `pfm.direct-debits.v1` | `directDebitId`, `accountRef`, `creditorName`, `amount` (cents), `collectionDate`; optional `currency`, `creditorId`, `mandateId`, `description` or `invoiceRef`, `operation` (`UPSERT`, `CANCEL`). |
+| `POST /api/feeds/payment-orders` | `pfm.payment-orders.v1` | `orderId`, `accountRef`, `counterpartyName`, `amount` (cents), `executionDate` (first or next date); optional `frequency` (`once`, `weekly`, `four_weekly`, `monthly`, `quarterly`, `half_yearly`, `yearly`), `endDate`, `counterpartyAccount`, `description`, `operation`. |
+
+**Reservations and bookings.** A transaction record with `status: PENDING` is a reservation: it lowers the balance but is not counted as spending yet.
+The same `transactionId` sent again with `status: BOOKED` turns it into the booking, with the final date and amount. A booking is final; later records for that id are ignored.
+
+**Announced and scheduled payments.** An open direct debit or payment order is shown in the outlook on its date(s) with its exact amount, and counts in free to spend.
+- *Against a prediction:* when it belongs to a detected recurring pattern (same account and merchant or counterparty), the predicted payment nearest to its date is taken out, so the payment is counted once, with the invoiced amount.
+- *Against the booking:* when the booking arrives, the announcement is settled and leaves the outlook. A booking settles it when it names it (`directDebitId` or `paymentOrderId` on the transaction record), or when account, amount and counterparty match within 7 days before to 14 days after the date. A repeating order then moves to its next date.
+- A reservation for it hides the announcement, because the balance already reflects it.
+
+`GET /api/commitments` lists them with what they replaced and how they were settled; `DELETE /api/commitments/:id` cancels one.
+
 `GET /api/feeds` returns the topic names, your account references and whether you may send merchants.
 
 ### Merchants

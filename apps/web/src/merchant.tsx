@@ -84,10 +84,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 const EXAMPLES: Record<string, string> = {
   transactions: `[{"transactionId": "tx-1001", "accountRef": "NL00BANK0123456789", "bookingDate": "${today()}", "amount": -1250, "currency": "EUR", "description": "BEA Bakkerij Zon", "counterpartyName": "Bakkerij Zon"}]`,
   categories: `[{"transactionId": "tx-1001", "scheme": "pfm", "code": "living.groceries", "confidence": 0.9, "sourceSystem": "bank"}]`,
+  'direct-debits': `[{"directDebitId": "dd-2001", "accountRef": "NL00BANK0123456789", "creditorName": "NoordEnergie", "amount": 23150, "collectionDate": "${today()}", "description": "Invoice 2026-12"}]`,
+  'payment-orders': `[{"orderId": "po-3001", "accountRef": "NL00BANK0123456789", "counterpartyName": "Landlord", "amount": 95000, "executionDate": "${today()}", "frequency": "monthly"}]`,
   merchants: `[{"name": "Bakkerij Zon", "logoUrl": "https://example.com/logo.png", "website": "https://example.com", "latitude": 52.3702, "longitude": 4.8952, "address": "Dam 1", "city": "Amsterdam", "categoryCode": "living.groceries", "descriptors": ["BAKKERIJ ZON"]}]`,
 };
 const summary = (feed: string, r: any) => {
-  const parts = feed === 'transactions' ? [`${r.inserted} added`, r.duplicates && `${r.duplicates} already known`, r.unknownAccount && `${r.unknownAccount} for an account you do not have`, r.categoriesApplied && `${r.categoriesApplied} categories applied`]
+  const parts = feed === 'direct-debits' || feed === 'payment-orders' ? [`${r.added} added`, r.updated && `${r.updated} updated`, r.cancelled && `${r.cancelled} cancelled`, r.unknownAccount && `${r.unknownAccount} for an account you do not have`, r.alreadySettled && `${r.alreadySettled} already collected`]
+    : feed === 'transactions' ? [`${r.inserted} added`, r.booked && `${r.booked} reservations became bookings`, r.duplicates && `${r.duplicates} already known`, r.unknownAccount && `${r.unknownAccount} for an account you do not have`, r.categoriesApplied && `${r.categoriesApplied} categories applied`]
     : feed === 'categories' ? [`${r.applied} applied`, r.kept && `${r.kept} kept (you chose the category yourself)`, r.waiting && `${r.waiting} waiting for a transaction that has not arrived`]
       : [`${r.created} added`, `${r.updated} updated`, r.matched && `${r.matched} earlier payments now carry the merchant`];
   return [...parts.filter(Boolean), ...(r.rejected ?? []).map((x: any) => `record ${x.index + 1} refused: ${x.error}`)].join(' · ');
@@ -100,21 +103,29 @@ export function Feeds() {
   const [feed, setFeed] = useState('transactions');
   const [json, setJson] = useState(false);
   const [raw, setRaw] = useState('');
-  const [tx, setTx] = useState({ transactionId: '', accountRef: '', bookingDate: today(), sign: '-1', amount: '', description: '', counterpartyName: '', categoryCode: '' });
+  const [tx, setTx] = useState({ transactionId: '', accountRef: '', bookingDate: today(), sign: '-1', amount: '', description: '', counterpartyName: '', categoryCode: '', status: 'BOOKED' });
   const [cat, setCat] = useState({ transactionId: '', code: '', confidence: '' });
   const [mer, setMer] = useState<Record<string, string>>(emptyMerchant);
+  const [due, setDue] = useState({ id: '', accountRef: '', name: '', amount: '', date: today(), frequency: 'once', endDate: '', description: '' });
   const [out, setOut] = useState<{ ok: boolean; text: string } | null>(null);
   if (!info.data) return null;
-  const tabs: [string, string][] = [['transactions', 'Transaction'], ['categories', 'Category'], ...(info.data.merchantsAllowed ? [['merchants', 'Merchant'] as [string, string]] : [])];
+  const tabs: [string, string][] = [['transactions', 'Transaction'], ['direct-debits', 'Direct debit'], ['payment-orders', 'Payment order'], ['categories', 'Category'], ...(info.data.merchantsAllowed ? [['merchants', 'Merchant'] as [string, string]] : [])];
   const leaf = (cats.data ?? []).filter((c) => c.kind !== 'transfer' && !cats.data!.some((x) => x.parentId === c.id));
   const record = () => feed === 'transactions' ? {
-    transactionId: tx.transactionId.trim() || `manual-${Date.now()}`, accountRef: tx.accountRef || info.data.accounts[0]?.ref, bookingDate: tx.bookingDate, status: 'BOOKED', operation: 'UPSERT',
+    transactionId: tx.transactionId.trim() || `manual-${Date.now()}`, accountRef: tx.accountRef || info.data.accounts[0]?.ref, bookingDate: tx.bookingDate, status: tx.status, operation: 'UPSERT',
     amount: Number(tx.sign) * Math.round(Number(tx.amount.replace(',', '.')) * 100), currency: 'EUR', description: tx.description, counterpartyName: tx.counterpartyName || undefined,
     category: tx.categoryCode ? { scheme: 'pfm', code: tx.categoryCode } : undefined,
+  } : feed === 'direct-debits' ? {
+    directDebitId: due.id.trim() || `dd-${Date.now()}`, accountRef: due.accountRef || info.data.accounts[0]?.ref, creditorName: due.name.trim(), amount: Math.round(Number(due.amount.replace(',', '.')) * 100),
+    currency: 'EUR', collectionDate: due.date, description: due.description || undefined,
+  } : feed === 'payment-orders' ? {
+    orderId: due.id.trim() || `po-${Date.now()}`, accountRef: due.accountRef || info.data.accounts[0]?.ref, counterpartyName: due.name.trim(), amount: Math.round(Number(due.amount.replace(',', '.')) * 100),
+    currency: 'EUR', executionDate: due.date, frequency: due.frequency, endDate: due.frequency !== 'once' && due.endDate ? due.endDate : undefined, description: due.description || undefined,
   } : feed === 'categories' ? { transactionId: cat.transactionId.trim(), scheme: 'pfm', code: cat.code, confidence: cat.confidence === '' ? undefined : Number(cat.confidence.replace(',', '.')), sourceSystem: 'manual' }
     : toRecord(mer);
   const ready = json ? raw.trim() !== '' : feed === 'transactions' ? Number(tx.amount.replace(',', '.')) > 0 && tx.description.trim() !== '' && info.data.accounts.length > 0
-    : feed === 'categories' ? cat.transactionId.trim() !== '' && cat.code !== '' : mer.name.trim() !== '';
+    : feed === 'direct-debits' || feed === 'payment-orders' ? Number(due.amount.replace(',', '.')) > 0 && due.name.trim() !== '' && info.data.accounts.length > 0
+      : feed === 'categories' ? cat.transactionId.trim() !== '' && cat.code !== '' : mer.name.trim() !== '';
   const send = async () => {
     let records: unknown;
     try { records = json ? JSON.parse(raw) : [record()]; } catch { return setOut({ ok: false, text: 'This is not valid JSON.' }); }
@@ -123,12 +134,13 @@ export function Feeds() {
       const r = await api(`/feeds/${feed}`, { method: 'POST', body: { records } });
       setOut({ ok: !(r.rejected ?? []).length, text: summary(feed, r) });
       if (!json && feed === 'transactions') setTx({ ...tx, transactionId: '', amount: '', description: '', counterpartyName: '' });
+      if (!json && (feed === 'direct-debits' || feed === 'payment-orders')) setDue({ ...due, id: '', name: '', amount: '', description: '' });
     } catch (e: any) { setOut({ ok: false, text: e.message }); }
   };
   return (
     <section className="card feeds">
       <h2>Data feeds</h2>
-      <p className="muted small">Transactions, their categories and merchant data normally arrive as a stream. Here you enter the same records by hand; they are handled exactly as streamed ones.</p>
+      <p className="muted small">Transactions, announced direct debits, scheduled payment orders, categories and merchant data normally arrive as a stream. Here you enter the same records by hand; they are handled exactly as streamed ones.</p>
       <div className="row between">
         <div className="seg">{tabs.map(([k, v]) => <button key={k} className={k === feed ? 'on' : ''} onClick={() => { setFeed(k); setOut(null); setRaw(''); }}>{v}</button>)}</div>
         <label className="inline muted small"><input type="checkbox" checked={json} onChange={(e) => { setJson(e.target.checked); setOut(null); }} /> Paste records as JSON</label>
@@ -146,7 +158,21 @@ export function Feeds() {
           <label className="wide">Description, as on the statement<input placeholder="BEA Bakkerij Zon" value={tx.description} onChange={(e) => setTx({ ...tx, description: e.target.value })} /></label>
           <label>Counterparty<input value={tx.counterpartyName} onChange={(e) => setTx({ ...tx, counterpartyName: e.target.value })} /></label>
           <label>Category (optional)<select value={tx.categoryCode} onChange={(e) => setTx({ ...tx, categoryCode: e.target.value })}><option value="">Let the app decide</option>{leaf.map((c) => <option key={c.id} value={c.path}>{c.icon} {c.label}</option>)}</select></label>
+          <label>State<select value={tx.status} onChange={(e) => setTx({ ...tx, status: e.target.value })}><option value="BOOKED">Booking (final)</option><option value="PENDING">Reservation (not final yet)</option></select></label>
           <label>Transaction id (optional)<input placeholder="made up when left empty" value={tx.transactionId} onChange={(e) => setTx({ ...tx, transactionId: e.target.value })} /></label>
+          <p className="muted small wide">A reservation becomes a booking when you send the same transaction id again as a booking, with the final date and amount. A booking is final. A booking that matches an announced direct debit or a scheduled order settles it.</p>
+        </div>
+      ) : feed === 'direct-debits' || feed === 'payment-orders' ? (
+        <div className="fields">
+          <label>Account<select value={due.accountRef} onChange={(e) => setDue({ ...due, accountRef: e.target.value })}>{info.data.accounts.map((a: any) => <option key={a.ref} value={a.ref}>{a.name} · {a.ref}</option>)}</select></label>
+          <label>{feed === 'direct-debits' ? 'Who collects it' : 'Who you pay'}<input placeholder={feed === 'direct-debits' ? 'NoordEnergie' : 'Landlord'} value={due.name} onChange={(e) => setDue({ ...due, name: e.target.value })} /></label>
+          <label>Amount in euros<input inputMode="decimal" placeholder="231,50" value={due.amount} onChange={(e) => setDue({ ...due, amount: e.target.value })} /></label>
+          <label>{feed === 'direct-debits' ? 'Collection date' : 'First or next date'}<input type="date" value={due.date} onChange={(e) => setDue({ ...due, date: e.target.value })} /></label>
+          {feed === 'payment-orders' && <label>How often<select value={due.frequency} onChange={(e) => setDue({ ...due, frequency: e.target.value })}>{[['once', 'Once'], ['weekly', 'Weekly'], ['four_weekly', 'Every 4 weeks'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['half_yearly', 'Half-yearly'], ['yearly', 'Yearly']].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
+          {feed === 'payment-orders' && due.frequency !== 'once' && <label>Until (optional)<input type="date" value={due.endDate} onChange={(e) => setDue({ ...due, endDate: e.target.value })} /></label>}
+          <label className="wide">{feed === 'direct-debits' ? 'Invoice or description (optional)' : 'Description (optional)'}<input value={due.description} onChange={(e) => setDue({ ...due, description: e.target.value })} /></label>
+          <label>{feed === 'direct-debits' ? 'Direct debit id' : 'Order id'} (optional)<input placeholder="made up when left empty" value={due.id} onChange={(e) => setDue({ ...due, id: e.target.value })} /></label>
+          <p className="muted small wide">{feed === 'direct-debits' ? 'An announced direct debit takes the place of the predicted payment to the same party around that date, with the exact amount.' : 'A scheduled order counts in your outlook on each of its dates, and takes the place of predicted payments to the same party.'} Send the same id again to change it.</p>
         </div>
       ) : feed === 'categories' ? (
         <div className="fields">

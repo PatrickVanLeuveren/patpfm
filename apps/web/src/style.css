@@ -259,3 +259,6 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
 .chart svg path.flat { filter:none !important; }
 @media (max-width:860px) { .stats.three { grid-template-columns:1fr; } .map iframe { height:200px; } .seasonal .row.between { flex-direction:column; align-items:stretch; gap:10px; } .seasonal .row.between .row { flex-wrap:wrap; } }
 .seg.views { margin:10px 0 4px; max-width:100%; overflow-x:auto; scrollbar-width:none; } .seg.views button { white-space:nowrap; }
+.fields p.wide { grid-column:1 / -1; margin:0; } tr.off td { opacity:.55; }
+.feeds .seg { max-width:100%; overflow-x:auto; scrollbar-width:none; } .feeds .seg button { white-space:nowrap; }
+@media (max-width:860px) { .feeds .row.between { flex-direction:column; align-items:stretch; gap:8px; } }

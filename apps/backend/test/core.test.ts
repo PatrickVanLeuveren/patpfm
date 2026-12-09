@@ -232,3 +232,12 @@ function mean6(daily: number[], date: (i: number) => Date) {
   const xs = daily.filter((_, i) => date(i).getUTCDate() === 1 && date(i).getUTCMonth() >= 1 && date(i).getUTCMonth() <= 5);
   return xs.reduce((a, b) => a + b, 0) / xs.length;
 }
+
+test('a scheduled order lists its dates inside the horizon and stops at its end date', async () => {
+  const { dueDates, counterpartyKey } = await import('../src/commitments.js');
+  assert.deepEqual(dueDates('2026-12-15', null, null, '2027-03-01'), ['2026-12-15']);
+  assert.deepEqual(dueDates('2026-12-31', 'monthly', null, '2027-03-01'), ['2026-12-31', '2027-01-31', '2027-02-28']);
+  assert.deepEqual(dueDates('2026-12-20', 'weekly', '2027-01-03', '2027-03-01'), ['2026-12-20', '2026-12-27', '2027-01-03']);
+  assert.deepEqual(dueDates('2027-06-01', 'monthly', null, '2027-03-01'), []);
+  assert.equal(counterpartyKey('Woonstad huur 44812'), 'WOONSTAD HUUR');
+});

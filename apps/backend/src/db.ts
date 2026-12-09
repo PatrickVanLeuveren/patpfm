@@ -35,6 +35,44 @@ const UPGRADES = `
   ALTER TABLE merchant ADD COLUMN IF NOT EXISTS address text;
   ALTER TABLE merchant ADD COLUMN IF NOT EXISTS city text;
   ALTER TABLE merchant ADD COLUMN IF NOT EXISTS country char(2);
+  CREATE TABLE IF NOT EXISTS payment_commitment (      -- announced direct debits and scheduled payment orders
+      id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id               uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      kind                  text NOT NULL CHECK (kind IN ('direct_debit','payment_order')),
+      external_id           text NOT NULL,
+      account_id            uuid NOT NULL REFERENCES account ON DELETE CASCADE,
+      counterparty_name     text NOT NULL,
+      counterparty_account  text,
+      creditor_id           text,
+      mandate_id            text,
+      description           text,
+      amount                bigint NOT NULL,              -- signed; negative = leaves the account
+      currency              char(3) NOT NULL,
+      due_date              date NOT NULL,                -- the next (or only) date
+      cadence               text,                         -- null = once
+      end_date              date,
+      merchant_id           uuid,
+      category_id           uuid,
+      status                text NOT NULL DEFAULT 'open' CHECK (status IN ('open','collected','cancelled')),
+      replaces_series_id    uuid,                         -- the predicted payment it stands in for, if any
+      replaces_amount       bigint,
+      replaces_date         date,
+      created_at            timestamptz NOT NULL DEFAULT now(),
+      updated_at            timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, kind, external_id)
+  );
+  CREATE INDEX IF NOT EXISTS payment_commitment_open_idx ON payment_commitment (user_id, status, due_date);
+  CREATE TABLE IF NOT EXISTS commitment_settlement (    -- which booking paid which commitment
+      commitment_id   uuid NOT NULL REFERENCES payment_commitment ON DELETE CASCADE,
+      transaction_id  uuid NOT NULL PRIMARY KEY,
+      due_date        date NOT NULL,
+      booking_date    date NOT NULL,
+      settled_at      timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS commitment_settlement_commitment_idx ON commitment_settlement (commitment_id);
+  ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS commitment_id uuid;
+  ALTER TABLE forecast_item DROP CONSTRAINT IF EXISTS forecast_item_source_check;
+  ALTER TABLE forecast_item ADD CONSTRAINT forecast_item_source_check CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order'));
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));

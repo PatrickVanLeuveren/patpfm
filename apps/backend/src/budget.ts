@@ -1,3 +1,4 @@
+import { applyCommitments, settleCommitments } from './commitments.js';
 import type { Client } from './db.js';
 import { evaluateGraph } from './calc.js';
 import { dataResolver, periodEnd } from './calcdata.js';
@@ -27,7 +28,9 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
   await c.query(`INSERT INTO budget_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [userId]);
   const settings = (await c.query(`SELECT safety_buffer, missed_grace_days FROM budget_settings WHERE user_id = $1`, [userId])).rows[0];
   const changes = await refreshRecurring(c, userId, today);
+  await settleCommitments(c, userId, today);
   const missed = await refreshForecast(c, userId, today, settings.missed_grace_days);
+  await applyCommitments(c, userId, today, settings.missed_grace_days);
 
   // Free to spend is the system calculation sys.free_to_spend: the same kind of graph the editor builds,
   // evaluated by the same engine. Its intermediate blocks are the build-up the app shows.

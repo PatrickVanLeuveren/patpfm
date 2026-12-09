@@ -20,6 +20,7 @@ export interface IngestResult {
   inserted: number;
   duplicates: number;
   unknownAccount: number;
+  booked: number; // reservations that became final bookings
 }
 
 async function ensurePartitions(c: Client, from: Day, to: Day) {
@@ -64,7 +65,7 @@ export async function applyRollup(c: Client, userId: string, ids: string[], sign
 
 /** Idempotent ingestion: dedupe → enrich → ledger → rollups, in the caller's database transaction. */
 export async function ingest(c: Client, userId: string, items: IncomingTransaction[], opts: { source: string; historical?: boolean; createAccounts?: boolean }): Promise<IngestResult> {
-  const res: IngestResult = { received: items.length, inserted: 0, duplicates: 0, unknownAccount: 0 };
+  const res: IngestResult = { received: items.length, inserted: 0, duplicates: 0, unknownAccount: 0, booked: 0 };
   if (!items.length) return res;
   const enricher = await Enricher.load(c);
   const acc = await c.query(`SELECT id, external_ref, currency FROM account WHERE user_id = $1`, [userId]);
@@ -96,7 +97,21 @@ export async function ingest(c: Client, userId: string, items: IncomingTransacti
       [opts.source, it.externalId, it.bookingDate, userId],
     );
     if (!key.rowCount) {
-      res.duplicates++;
+      // Known already. A reservation (pending) may become a booking, with the final date and amount;
+      // a booking is final and is never changed by a later record.
+      const was = (it.status ?? 'booked') === 'booked'
+        ? (await c.query(
+            `SELECT t.id, t.amount, t.booking_date FROM transaction_key x JOIN transaction t ON t.id = x.transaction_id AND t.booking_date = x.booking_date
+             WHERE x.source = $1 AND x.external_id = $2 AND x.user_id = $3 AND t.status = 'pending'`, [opts.source, it.externalId, userId])).rows[0]
+        : undefined;
+      if (!was) { res.duplicates++; continue; }
+      await c.query(
+        `UPDATE transaction SET status = 'booked', amount = $3, booking_date = $4, description = $5, counterparty_name = coalesce($6, counterparty_name), updated_at = now()
+         WHERE user_id = $1 AND id = $2 AND booking_date = $7`, [userId, was.id, it.amount, it.bookingDate, it.description, it.counterpartyName ?? null, was.booking_date]);
+      await c.query(`UPDATE transaction_key SET booking_date = $3 WHERE source = $1 AND external_id = $2`, [opts.source, it.externalId, it.bookingDate]);
+      ids.push(was.id);
+      delta.set(account.id, (delta.get(account.id) ?? 0) + it.amount - Number(was.amount));
+      res.booked++;
       continue;
     }
     const id = key.rows[0].transaction_id as string;
@@ -118,7 +133,7 @@ export async function ingest(c: Client, userId: string, items: IncomingTransacti
   }
   await applyRollup(c, userId, ids, 1);
   for (const [accountId, d] of delta)
-    await c.query(
+    if (d !== 0 || res.inserted) await c.query(
       `UPDATE account SET balance = coalesce(balance, 0) + $2, balance_at = now(), last_transaction_at = now(), updated_at = now() WHERE id = $1`,
       [accountId, d],
     );
