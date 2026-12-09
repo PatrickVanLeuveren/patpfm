@@ -24,13 +24,15 @@ each one and detects recurring payment patterns. On top of that it offers:
 | [docs/database.md](docs/database.md) | Database structure with diagrams; draft DDL in `apps/backend/db/schema.sql` |
 | [docs/architecture.md](docs/architecture.md) | System architecture and the reasoning behind the main choices |
 | [docs/mockups/](docs/mockups/README.md) | Mock-ups of the configuration screens and the iPhone app |
+| [docs/deployment.md](docs/deployment.md) | Deploying the first version to a VPS with Docker Compose |
+| [docs/api.md](docs/api.md) | The API the web app uses today, with sample responses |
 
 ## Repository layout
 
 ```
 apps/
   backend/         TypeScript modular monolith (api · stream · worker)
-  web/             Next.js web app
+  web/             Web app (React, Vite)
   ios/             SwiftUI iPhone app
 packages/
   api-contract/    OpenAPI spec → generated TypeScript and Swift clients
@@ -42,5 +44,31 @@ docs/              Architecture and capability descriptions
 
 ## Status
 
-Specifications, architecture and mock-ups only. No application code yet – see the roadmap in
-[docs/capabilities.md](docs/capabilities.md#roadmap).
+A first working version is in the repository and can be deployed to a VPS with Docker Compose:
+see [docs/deployment.md](docs/deployment.md). The API is described in [docs/api.md](docs/api.md).
+
+Run it locally (needs Node 22, pnpm and a PostgreSQL 16):
+
+```bash
+pnpm install && pnpm --filter @patpfm/web build
+```
+
+```bash
+DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --filter @patpfm/backend dev
+```
+
+| In this version | Not yet (specified, see the roadmap in [docs/capabilities.md](docs/capabilities.md)) |
+|---|---|
+| Ingestion with duplicate detection, through an upload endpoint | Kafka consumers for transactions and categories |
+| Merchant recognition and categorisation from a built-in register and keyword rules | Category stream, user rules, model-based categorisation |
+| Category rollups on four levels; insights per category level and merchant | Budgets per category |
+| Recurring payment and income detection | Detection of amount changes as events |
+| Predicted payments and incomes, projected balance, overdue and missed payments | One-off expected items entered by the user |
+| Free to spend as system calculation with a change history | Visual calculation editor, custom calculations, screen placements |
+| Web app: Home, Insights, Outlook, Transactions, Recurring | Nudge rules and notifications; iPhone app; administration screens |
+| One household behind one password | User management, Sign in with Apple, passkeys |
+| Two years of demo transactions | |
+
+Two choices differ from the design documents and are deliberate for this stage: the web app is a
+React single-page app built with Vite and served by the backend (one container instead of a
+separate Next.js server), and everything runs in one process instead of three.

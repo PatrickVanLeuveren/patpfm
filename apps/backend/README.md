@@ -27,4 +27,17 @@ src/
   api.ts  stream.ts  worker.ts
 ```
 
-Status: not yet implemented.
+Status: first version. One process (`src/index.ts`) serves the API and the web app; the split into
+`api`, `stream` and `worker` follows when Kafka is connected.
+
+| File | Role |
+|---|---|
+| `src/ledger.ts` | Ingestion: duplicate check, enrichment, ledger insert, rollup update, re-categorisation |
+| `src/enrich.ts` | Descriptor cleaning, merchant recognition, categorisation |
+| `src/recurring.ts` | Recurring pattern detection |
+| `src/forecast.ts` | Predicted payments and incomes, day-to-day spending level |
+| `src/budget.ts` | Free to spend (`sys.free_to_spend`), its history, balance projection |
+| `src/seed.ts`, `src/reference.ts` | Demo transactions; categories and merchants |
+| `src/api.ts`, `src/auth.ts` | REST endpoints ([docs/api.md](../../docs/api.md)) and sign-in |
+
+`pnpm test` runs the unit tests of the detection, prediction and free-to-spend logic.

@@ -27,7 +27,7 @@ PostgreSQL 16. It is a design draft and will be split into migrations when imple
 | Reference | `category`, `category_mapping`, `merchant`, `merchant_alias` | Shared category tree and merchant registry |
 | Ledger | `transaction`, `transaction_key`, `transaction_split`, `transaction_raw`, `pending_category`, `parked_transaction`, `category_rule` | The transactions and everything needed to receive them correctly |
 | Rollups | `spend_daily`, `spend_monthly` | Pre-aggregated totals for fast insights and calculations |
-| Outlook | `recurring_series`, `forecast_item`, `goal`, `budget_settings`, `free_to_spend_snapshot` | Recurring payments, expected cash flows, free to spend |
+| Outlook | `recurring_series`, `forecast_item`, `goal`, `budget_settings` | Recurring payments, expected cash flows, free to spend |
 | Calculations | `calculation`, `calculation_version`, `calculation_dependency`, `calculation_usage`, `calculation_result`, `calculation_history`, `screen_placement`, `screen_placement_hidden` | Custom calculations and their cached results |
 | Nudges | `nudge_rule`, `nudge_rule_version`, `nudge_rule_calculation`, `rule_schedule`, `nudge`, `nudge_rule_user_state`, `nudge_guardrail` | Rules, their schedule, and the nudges they produce |
 | Operations | `batch_load`, `batch_staging`, `outbox` | Onboarding loads and event publishing |
@@ -307,8 +307,9 @@ erDiagram
 
 - A `forecast_item` is ticked off (`matched`) when the real transaction arrives, or becomes
   `missed`, which is an event a nudge rule can react to.
-- `free_to_spend_snapshot.breakdown` stores each term of the calculation, so the app can show how
-  the number is built up without recomputing it.
+- Free to spend has no table of its own: it is the system calculation `sys.free_to_spend`. Its
+  latest value, with each term of the build-up, is a row in `calculation_result`, and every
+  change is a row in `calculation_history`, exactly as for a custom calculation.
 
 ## 6. Custom calculations
 

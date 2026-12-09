@@ -334,7 +334,7 @@ enforced with PostgreSQL row-level security. Table-level detail is in the techni
 | Scheduled jobs | PostgreSQL-backed job queue | Transactional with the data; no extra system |
 | Calculation engine | Graph → SQL compiler | Lets the database do set-based work; one engine for calculations and rules |
 | Visual editor | React Flow on the web | Mature node-graph canvas |
-| Web | Next.js + React | Mature, good charting ecosystem |
+| Web | React (Vite single-page app in the first version; Next.js remains an option if server rendering is needed) | Mature, good charting ecosystem; one container to deploy |
 | iOS | Native SwiftUI | Widgets, notifications, biometrics |
 | API | REST + OpenAPI 3.1 | Good generators for TypeScript and Swift |
 | Language model | Claude via the Anthropic API | Unknown-merchant classification, insight wording |

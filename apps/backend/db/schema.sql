@@ -151,6 +151,7 @@ CREATE TABLE recurring_series (
     user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
     account_id       uuid REFERENCES account ON DELETE CASCADE,
     merchant_id      uuid REFERENCES merchant,
+    label            text,                             -- counterparty text when no merchant is known
     category_id      uuid REFERENCES category,
     type             text NOT NULL,                    -- subscription, utility, rent, salary, …
     direction        text NOT NULL CHECK (direction IN ('in','out')),
@@ -352,15 +353,6 @@ CREATE TABLE budget_settings (
     subtract_essentials   boolean NOT NULL DEFAULT false,
     period_anchor         text NOT NULL DEFAULT 'main_income', -- or 'calendar_month'
     missed_grace_days     smallint NOT NULL DEFAULT 3
-);
-
-CREATE TABLE free_to_spend_snapshot (                  -- latest computed value with its build-up
-    user_id      uuid PRIMARY KEY REFERENCES app_user ON DELETE CASCADE,
-    amount       bigint NOT NULL,
-    per_day      bigint NOT NULL,
-    period_end   date NOT NULL,
-    breakdown    jsonb NOT NULL,
-    computed_at  timestamptz NOT NULL DEFAULT now()
 );
 
 -- ───────────────────────── Custom calculations ─────────────────────────
