@@ -63,9 +63,9 @@ const eur = (v: number): Value => ({ type: 'money', value: v });
 test('free to spend graph follows the formula', async () => {
   const r = await evaluateGraph(FREE_TO_SPEND_GRAPH, fake({
     balance: eur(184250), expected_income: eur(29150), expected_payments: eur(1399), day_to_day: eur(5000),
-    days_left: { type: 'number', value: 15 }, goal_reservations: eur(0), safety_buffer: eur(10000),
+    days_left: { type: 'number', value: 15 }, goal_reservations: eur(0), bill_reserve: eur(321), safety_buffer: eur(10000),
   }));
-  assert.deepEqual(r.result.value, eur(184250 + 29150 - 1399 - 15 * 5000 - 10000));
+  assert.deepEqual(r.result.value, eur(184250 + 29150 - 1399 - 15 * 5000 - 10000 - 321));
   assert.equal(r.nodes.dayToDay.value!.value, 75000);
 });
 
@@ -293,4 +293,22 @@ test('the newer periods and the math and logic blocks behave', async () => {
   const between = (v: number) => run([k('v', v), k('lo', 10), k('hi', 20), { id: 'r', type: 'between' }], [{ from: 'v', to: 'r', port: 'a' }, { from: 'lo', to: 'r', port: 'b' }, { from: 'hi', to: 'r', port: 'cond' }], 'r');
   assert.deepEqual([(await between(10)).value?.value, (await between(20.01)).value?.value], [true, false]);
   assert.equal((await run([k('a', 1), k('b', 2), { id: 'r', type: 'compare', params: { op: 'neq' } }], [{ from: 'a', to: 'r', port: 'a' }, { from: 'b', to: 'r', port: 'b' }], 'r')).value?.value, true);
+});
+
+test('bill smoothing puts by a share of each long-cycle bill, and nothing extra for a bill that is due', async () => {
+  const { smoothBills } = await import('../src/setaside.js');
+  const bills = [
+    { id: 'a', name: 'Road tax', amount: 12_000, cadence: 'quarterly', next: '2026-06-15' },      // 45 days to go of 91
+    { id: 'b', name: 'Insurance', amount: 73_000, cadence: 'yearly', next: '2026-05-10' },         // due before the next income
+    { id: 'c', name: 'Council tax', amount: 36_500, cadence: 'yearly', next: '2027-05-01' },       // a full year away
+    { id: 'd', name: 'Unknown date', amount: 10_000, cadence: 'half_yearly', next: null },
+  ];
+  const [a, b, c, d] = smoothBills(bills, '2026-05-01', '2026-05-25');
+  assert.deepEqual([a.monthly, b.monthly, c.monthly, d.monthly], [4000, 6083, 3042, 1667]);
+  assert.equal(a.reserve, Math.round(12_000 * (1 - 45 / 91)));
+  assert.deepEqual([a.dueThisPeriod, b.dueThisPeriod, c.dueThisPeriod, d.dueThisPeriod], [false, true, false, true]);
+  assert.equal(c.reserve, 0);
+  assert.equal(d.reserve, 10_000);
+  // The day before it is due, nearly the whole bill is there.
+  assert.ok(smoothBills([bills[1]], '2026-05-09', '2026-05-01')[0].reserve > 72_700);
 });

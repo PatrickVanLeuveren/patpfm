@@ -103,7 +103,7 @@ function RuleForm({ id }: { id: string }) {
           <h3><span className="step">3</span> Then tell me</h3>
           <label>Title<input value={rule.message.title} placeholder="Heads up: {{value}} left until payday" onChange={(e) => set({ message: { ...rule.message, title: e.target.value } })} /></label>
           <label>Text<textarea rows={3} value={rule.message.body} onChange={(e) => set({ message: { ...rule.message, body: e.target.value } })} /></label>
-          <p className="small muted">Insert: {Object.entries(options.data.placeholders).filter(([, v]) => goalRule || !String(v).includes('(goal events)')).map(([k, v]) => <button key={k} className="chip" title={v as string} onClick={() => insert(k)}>{`{{${k}}}`}</button>)}</p>
+          <p className="small muted">Insert: {Object.entries(options.data.placeholders).filter(([, v]) => (goalRule || !String(v).includes('(goal events)')) && (trig === 'income_received' || !String(v).includes('(payday)'))).map(([k, v]) => <button key={k} className="chip" title={v as string} onClick={() => insert(k)}>{`{{${k}}}`}</button>)}</p>
 
           <h3><span className="step">4</span> How often</h3>
           <div className="row">

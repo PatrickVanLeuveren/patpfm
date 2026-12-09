@@ -85,6 +85,21 @@ const UPGRADES = `
   ALTER TABLE goal ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
   UPDATE goal SET target_date = start_date + 365 WHERE target_date IS NULL;
   ALTER TABLE goal ALTER COLUMN target_date SET NOT NULL;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS smooth_bills boolean NOT NULL DEFAULT false;
+  CREATE TABLE IF NOT EXISTS payday (                    -- pay yourself first: one row per arrival of the main income
+      id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id         uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      transaction_id  uuid NOT NULL UNIQUE,              -- the income transaction
+      pay_date        date NOT NULL,
+      income          bigint NOT NULL,
+      status          text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','skipped')),
+      plan            jsonb NOT NULL,                    -- [{goalId, name, amount}]: what to move, and after "done" what was moved
+      total           bigint NOT NULL,
+      decided_at      timestamptz,
+      decided_by      text,                              -- you | transfer (seen in the transactions) | next payday
+      created_at      timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS payday_user_idx ON payday (user_id, pay_date DESC);
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));

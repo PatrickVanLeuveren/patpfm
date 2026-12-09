@@ -5,6 +5,7 @@ import type { Client } from './db.js';
 import { dayToDayPerDay } from './forecast.js';
 import { categoryById } from './reference.js';
 import { goalStatus, loadGoals } from './goals.js';
+import { billReserve, latestPayday, loadBills, paydayPlan } from './setaside.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
@@ -44,7 +45,7 @@ export function periodRange(period: string, today: Day): { from: Day; to: Day; d
 }
 
 /** The day the next main income is expected; the end of the free-to-spend period. */
-export async function periodEnd(c: Client, userId: string, today: Day): Promise<Day> {
+export async function periodEnd(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<Day> {
   const r = await c.query(
     `SELECT f.expected_date FROM forecast_item f JOIN recurring_series s ON s.id = f.recurring_series_id
      JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
@@ -230,7 +231,15 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       case 'expected_income': return expected(n, 1);
       case 'days_left': return { type: 'number', value: Math.max(1, diffDays(await untilIncome(), today)) };
       case 'safety_buffer': return money((await c.query(`SELECT coalesce((SELECT safety_buffer FROM budget_settings WHERE user_id = $1), 0)::bigint AS v`, [userId])).rows[0].v);
-      case 'goal_reservations': return money((await c.query(`SELECT coalesce(sum(monthly_reservation), 0)::bigint AS v FROM goal WHERE user_id = $1 AND status = 'active'`, [userId])).rows[0].v);
+      case 'goal_reservations': {
+        // Once this payday's amounts are moved (or skipped) they are no longer in the account to keep apart.
+        const last = await latestPayday(c, userId);
+        if (last && last.status !== 'open') return money(0);
+        return money((await c.query(`SELECT coalesce(sum(monthly_reservation), 0)::bigint AS v FROM goal WHERE user_id = $1 AND status = 'active'`, [userId])).rows[0].v);
+      }
+      case 'bill_reserve': return money(await billReserve(c, userId, today));
+      case 'irregular_bills_monthly': return money((await loadBills(c, userId, today)).reduce((t, b) => t + b.monthly, 0));
+      case 'payday_set_aside': return money((await paydayPlan(c, userId, today)).reduce((t, l) => t + l.amount, 0));
       case 'goal_balance': case 'goal_target': case 'goal_remaining': case 'goal_progress': case 'goal_pace': case 'goal_expected': case 'goal_needed_per_month': case 'goal_days_left': {
         const chosen = n.params?.goal;
         if (chosen && !isUuid(chosen)) throw new CalcError('Choose a goal');

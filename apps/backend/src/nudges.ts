@@ -8,12 +8,13 @@ import { toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
 
 export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive",
+  income_received: 'Your main income comes in (payday)',
   goal_milestone: 'A savings goal reaches a milestone (25, 50, 75 or 100%)', goal_checked: 'Every day, for each savings goal' };
 /** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
-const SUBJECT_EVENTS = new Set(['payment_missed', 'goal_milestone', 'goal_checked']);
+const SUBJECT_EVENTS = new Set(['payment_missed', 'income_received', 'goal_milestone', 'goal_checked']);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
-export type NudgeEvent = 'transaction_received' | 'payment_missed' | 'goal_milestone' | 'goal_checked' | 'schedule';
+export type NudgeEvent = 'transaction_received' | 'payment_missed' | 'income_received' | 'goal_milestone' | 'goal_checked' | 'schedule';
 
 export interface RuleInput {
   name: string;

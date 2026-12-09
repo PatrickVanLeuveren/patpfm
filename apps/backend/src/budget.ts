@@ -6,6 +6,7 @@ import { addDays, diffDays, type Day } from './dates.js';
 import { refreshForecast } from './forecast.js';
 import { ensureDefaultRules, evaluateRules } from './nudges.js';
 import { checkGoals } from './goals.js';
+import { ensureSetAsideExample, trackPayday } from './setaside.js';
 import { refreshRecurring } from './recurring.js';
 
 export interface FreeToSpend {
@@ -13,7 +14,7 @@ export interface FreeToSpend {
   perDay: number;
   periodEnd: Day;
   daysLeft: number;
-  breakdown: { balance: number; expectedIncome: number; expectedPayments: number; dayToDay: number; dayToDayPerDay: number; goals: number; buffer: number };
+  breakdown: { balance: number; expectedIncome: number; expectedPayments: number; dayToDay: number; dayToDayPerDay: number; goals: number; bills: number; buffer: number };
 }
 
 export interface Cause {
@@ -32,6 +33,7 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
   await settleCommitments(c, userId, today);
   const missed = await refreshForecast(c, userId, today, settings.missed_grace_days);
   await applyCommitments(c, userId, today, settings.missed_grace_days);
+  const payday = cause.detail?.historical ? null : await trackPayday(c, userId, today);
 
   // Free to spend is the system calculation sys.free_to_spend: the same kind of graph the editor builds,
   // evaluated by the same engine. Its intermediate blocks are the build-up the app shows.
@@ -43,7 +45,7 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
   const daysLeft = n('daysLeft');
   const fts: FreeToSpend = {
     amount: n('result'), perDay: Math.round(n('result') / daysLeft), periodEnd: await periodEnd(c, userId, today), daysLeft,
-    breakdown: { balance: n('balance'), expectedIncome: n('expectedIncome'), expectedPayments: n('expectedPayments'), dayToDay: n('dayToDay'), dayToDayPerDay: n('dayToDayPerDay'), goals: n('goals'), buffer: n('buffer') },
+    breakdown: { balance: n('balance'), expectedIncome: n('expectedIncome'), expectedPayments: n('expectedPayments'), dayToDay: n('dayToDay'), dayToDayPerDay: n('dayToDayPerDay'), goals: n('goals'), bills: n('bills'), buffer: n('buffer') },
   };
 
   // Free to spend is the system calculation sys.free_to_spend: its latest value sits in the generic
@@ -75,6 +77,7 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
       `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'A payment') AS name FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id WHERE s.user_id = $1`, [userId])).rows.map((r) => [r.id, r.name]));
     await evaluateRules(c, userId, today, 'payment_missed', missed.map((m) => ({ id: m.seriesId, name: names.get(m.seriesId) ?? 'A payment', amount: m.amount, date: m.date })));
   }
+  if (payday) { await ensureSetAsideExample(c, userId); await evaluateRules(c, userId, today, 'income_received', [payday]); }
   if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
   if (cause.type === 'day_passed' || cause.type === 'initial') { await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); }
   return fts;

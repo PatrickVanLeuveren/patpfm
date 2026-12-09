@@ -50,7 +50,7 @@ export function Home() {
   const { data, error } = useData<any>('/home');
   if (!data) return <Loading error={error} />;
   const f = data.freeToSpend, b = f.breakdown;
-  const lines: [string, number][] = [['In your account', b.balance], ['Still coming in', b.expectedIncome], ['Bills on the way', -b.expectedPayments], [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Set aside for goals', -b.goals], ['Safety buffer', -b.buffer]];
+  const lines: [string, number][] = [['In your account', b.balance], ['Still coming in', b.expectedIncome], ['Bills on the way', -b.expectedPayments], [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Set aside for goals', -b.goals], ...(b.bills ? [['Set aside for yearly bills', -b.bills] as [string, number]] : []), ['Safety buffer', -b.buffer]];
   return (
     <>
       {data.nudges.length > 0 ? <section className="card"><div className="row between"><h2>New for you</h2><a href="#nudges">All nudges ›</a></div><NudgeList items={data.nudges} /></section> : <Missed items={data.missed} />}

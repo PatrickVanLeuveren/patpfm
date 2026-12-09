@@ -85,26 +85,90 @@ function GoalCard({ g, milestones, onEdit, reload }: { g: any; milestones: numbe
   );
 }
 
+const CYCLE: Record<string, string> = { quarterly: 'every quarter', half_yearly: 'twice a year', yearly: 'once a year' };
+
+/** Pay yourself first: the transfer to make when the income arrives, and what the next payday will ask. */
+function Payday({ d, reload }: { d: any; reload: () => void }) {
+  const p = d.payday;
+  const [error, setError] = useState('');
+  const answer = (action: string) => api(`/set-aside/payday/${p.id}`, { method: 'POST', body: { action } }).then(reload).catch((e) => setError(e.message));
+  const useNeeded = (x: any) => api(`/goals/${x.id}`, { method: 'PATCH', body: { monthlyReservation: x.neededPerMonth } }).then(reload).catch((e) => setError(e.message));
+  const open = p?.status === 'open';
+  return (
+    <section className={`card setaside ${open ? 'due' : ''}`}>
+      <div className="row between"><h2>💸 Pay yourself first</h2>{open && <span className="status warn">To do</span>}</div>
+      {open ? (
+        <>
+          <p>Your income of <b>{money0(p.income)}</b> came in on {dayYear(p.payDate)}. Move <b>{money(p.total)}</b> to your savings now, before the month starts spending it.</p>
+          <table className="cards plain"><tbody>{p.plan.map((l: any) => <tr key={l.goalId}><td>🎯 {l.name}</td><td className="right num">{money(l.amount)}</td></tr>)}</tbody></table>
+          <div className="row end"><button onClick={() => answer('skip')}>Skip this month</button><button className="primary" onClick={() => answer('done')}>I moved it</button></div>
+          <p className="muted small">"I moved it" adds the amounts to your goals. A transfer of at least this amount to one of your own accounts ticks it off by itself.</p>
+        </>
+      ) : (
+        <>
+          <p className="muted">{d.planTotal > 0
+            ? <>When your next income arrives (expected {dayYear(d.nextIncome)}) you get a nudge to move <b>{money(d.planTotal)}</b> to your goals first: {d.plan.map((l: any) => `${l.name} ${money0(l.amount)}`).join(' · ')}.</>
+            : 'Give a goal a monthly amount and you get a nudge on payday to move it before you spend.'}
+            {p && p.status !== 'open' && <> Last payday ({dayYear(p.payDate)}): {p.status === 'done' ? `${money(p.total)} moved${p.decidedBy === 'transfer' ? ', seen in your transactions' : ''}` : 'skipped'}.</>}</p>
+          {d.goals.filter((x: any) => x.monthly !== x.neededPerMonth).map((x: any) => (
+            <div className="row between suggest" key={x.id}><span>🎯 {x.name}: {x.monthly ? `${money0(x.monthly)} a month now` : 'no monthly amount yet'}; {money0(x.neededPerMonth)} gets you there in time</span>
+              <button onClick={() => useNeeded(x)}>Use {money0(x.neededPerMonth)}</button></div>
+          ))}
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+/** Bill smoothing: quarterly to yearly bills build up a reserve inside free to spend. */
+function BillPot({ d, reload }: { d: any; reload: () => void }) {
+  const b = d.bills;
+  const toggle = () => api('/set-aside', { method: 'PATCH', body: { smoothBills: !b.smoothing } }).then(reload);
+  return (
+    <section className="card setaside">
+      <div className="row between"><h2>🧾 Smooth your yearly bills</h2>
+        <button className={`switch ${b.smoothing ? 'on' : ''}`} role="switch" aria-checked={b.smoothing} title={b.smoothing ? 'Switch off' : 'Switch on'} onClick={toggle}><i /></button></div>
+      {!b.items.length ? <p className="muted">No quarterly, half-yearly or yearly bills found yet. They appear here once they are recognised under Recurring.</p> : (
+        <>
+          <p className="muted">{b.smoothing
+            ? <>Free to spend keeps <b>{money(b.reserved)}</b> apart for bills that are not due yet, growing by about {money0(b.monthly)} a month. When a bill lands, the money is already there.</>
+            : <>Your yearly bills come to <b>{money0(b.monthly)} a month</b>. Switch this on and free to spend sets that aside bit by bit ({money(b.shouldHold)} by today), so a big bill does not empty the month it lands in.</>}</p>
+          <table className="cards plain"><tbody>
+            {b.items.map((x: any) => (
+              <tr key={x.id}><td><b>{x.name}</b><div className="muted small">{money0(x.amount)} {CYCLE[x.cadence]}{x.next ? ` · next ${dayYear(x.next)}` : ''}</div></td>
+                <td className="right"><span className="num">{money0(x.monthly)}</span><div className="muted small">a month</div></td>
+                <td className="right"><span className="num">{x.dueThisPeriod ? money0(x.amount) : money0(x.reserve)}</span><div className="muted small">{x.dueThisPeriod ? 'due before payday' : 'put by now'}</div></td></tr>
+            ))}
+          </tbody></table>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Goals() {
   const { data, error, reload } = useData<any>('/goals');
   const categories = useData<any[]>('/categories');
+  const aside = useData<any>('/set-aside');
   const [form, setForm] = useState<string | null>(null);
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-  const done = () => { setForm(null); reload(); };
+  const done = () => { setForm(null); reload(); aside.reload(); };
   const total = data.goals.reduce((a: number, g: any) => a + g.balance, 0);
   return (
     <>
       <div className="page-head">
-        <div><h1>Goals</h1><p className="muted">Save towards something with a target and a date. The marker on each bar shows where a steady saver would be today.</p></div>
+        <div><h1>Goals</h1><p className="muted">Save towards something with a target and a date, move the money on payday, and spread your big bills over the year.</p></div>
         <div className="row"><button className="primary" onClick={() => setForm('new')}>+ New goal</button></div>
       </div>
+      {aside.data && <div className="grid2 goals"><Payday d={aside.data} reload={done} /><BillPot d={aside.data} reload={done} /></div>}
       {form === 'new' && <GoalForm categories={categories.data ?? []} onDone={done} />}
       {!data.goals.length && form !== 'new' && <section className="card"><p className="muted">No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.</p></section>}
       {data.goals.length > 1 && <p className="muted">{money(total)} saved across {data.goals.length} goals.</p>}
       <div className="grid2 goals">
         {data.goals.map((g: any) => form === g.id
           ? <GoalForm key={g.id} goal={g} categories={categories.data ?? []} onDone={done} />
-          : <GoalCard key={g.id} g={g} milestones={data.milestones} onEdit={() => setForm(g.id)} reload={reload} />)}
+          : <GoalCard key={g.id} g={g} milestones={data.milestones} onEdit={() => setForm(g.id)} reload={done} />)}
       </div>
       {data.goals.length > 0 && <p className="muted small">Nudges for goals: a message at every milestone, and one when your pace drops below {data.onTrackFrom}% of schedule. Change the wording or the limits under <a href="#nudges/rules">Nudges</a>; the number behind it is the calculation <a href="#calculations">Savings pace</a>.</p>}
     </>
