@@ -23,6 +23,14 @@ export async function tx<T>(fn: (c: Client) => Promise<T>): Promise<T> {
   }
 }
 
+/** Changes since the first schema. Every statement can run again safely; they run at each start. */
+const UPGRADES = `
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS login text;
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_hash text;
+  CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
+`;
+export const upgrade = () => tx((c) => c.query(UPGRADES));
+
 /** Applies the schema on an empty database. Later changes will become numbered migrations. */
 export async function migrate() {
   const { rows } = await pool.query(`SELECT to_regclass('public.app_user') AS t`);

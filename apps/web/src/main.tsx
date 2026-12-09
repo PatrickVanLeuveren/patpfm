@@ -4,6 +4,7 @@ import { api, Unauthorized } from './api';
 import '@fontsource-variable/plus-jakarta-sans';
 import { Calculations } from './calc';
 import { Nudges } from './nudges';
+import { Admin } from './admin';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
 
@@ -11,7 +12,7 @@ const PAGES = [
   ['home', 'Home', '🏠'],
   ['insights', 'Insights', '📊'],
   ['outlook', 'Outlook', '🔮'],
-  ['transactions', 'Activity', '🧾'],
+  ['transactions', 'Transactions', '🧾'],
   ['recurring', 'Recurring', '🔁'],
   ['calculations', 'Calculations', '🧮'],
   ['nudges', 'Nudges', '🔔'],
@@ -31,15 +32,17 @@ export function useData<T>(path: string) {
 
 function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    api('/login', { method: 'POST', body: { password } }).then(onDone).catch((x) => setError(x.message));
+    api('/login', { method: 'POST', body: { password, name } }).then(onDone).catch((x) => setError(x.message));
   };
   return (
     <form className="login card" onSubmit={submit} data-login>
       <h1 className="logo">pfm<i>.</i></h1>
       <p className="muted">Your money, minus the stress. Sign in to pick up where you left off.</p>
+      <label>Name <span className="muted small">(leave empty if you are the owner)</span><input autoCapitalize="none" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>Password<input type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       {error && <p className="error">{error}</p>}
       <button className="primary" disabled={!password}>Sign in</button>
@@ -49,11 +52,12 @@ function Login({ onDone }: { onDone: () => void }) {
 
 function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [me, setMe] = useState<any>(null);
   const [{ page, sub }, setRoute] = useState(route());
   const [dark, setDark] = useState(() => (localStorage.getItem('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark');
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
   useEffect(() => {
-    api('/me').then(() => setSignedIn(true)).catch(() => setSignedIn(false));
+    api('/me').then((m) => { setMe(m); setSignedIn(true); }).catch(() => setSignedIn(false));
     const out = () => setSignedIn(false);
     const hash = () => setRoute(route());
     window.addEventListener('signed-out', out);
@@ -70,19 +74,21 @@ function App() {
     return () => window.removeEventListener('nudges-seen', load);
   }, [signedIn, page]);
   if (signedIn === null) return null;
-  if (!signedIn) return <Login onDone={() => setSignedIn(true)} />;
-  const links = PAGES.map(([id, name, icon]) => <a key={id} href={`#${id}`} className={id === page ? 'on' : ''}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>);
+  if (!signedIn) return <Login onDone={() => api('/me').then((m) => { setMe(m); setSignedIn(true); })} />;
+  const links = PAGES.map(([id, name, icon]) => <a key={id} href={`#${id}`} className={id === page ? 'on' : ''}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>);
   return (
     <>
       <header>
         <a href="#home" className="logo">pfm<i>.</i></a>
         <nav>{links}</nav>
+        <span className="who muted small">{me?.name}</span>
+        <a className={`icon ${page === 'admin' ? 'on' : ''}`} href="#admin" title="Admin: accounts and users">⚙️</a>
         <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { localStorage.setItem('theme', dark ? 'light' : 'dark'); setDark(!dark); }}>{dark ? '☀️' : '🌙'}</button>
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? <Transactions /> : page === 'recurring' ? <Recurring />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : <Home />}
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>
     </>

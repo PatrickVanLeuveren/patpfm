@@ -13,7 +13,7 @@ export interface NodeResult { value?: Value; error?: string }
 type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation';
 export interface NodeDef {
   type: string;
-  group: 'Your money' | 'What is coming' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
+  group: 'Your money' | 'Your habits' | 'What is coming' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
   label: string;
   hint: string;
   inputs: { port: string; label: string }[];
@@ -23,9 +23,14 @@ export interface NodeDef {
 
 export const PERIODS: Record<string, string> = {
   this_month: 'This month so far', last_month: 'Last month', same_days_last_month: 'Same days last month',
-  last_30_days: 'Last 30 days', previous_30_days: '30 days before that', avg_3_months: 'Average of last 3 months', this_year: 'This year',
+  this_week: 'This week so far', last_week: 'Last week', last_7_days: 'Last 7 days',
+  last_30_days: 'Last 30 days', previous_30_days: '30 days before that',
+  avg_3_months: 'Average of last 3 months', avg_6_months: 'Average of last 6 months', avg_12_months: 'Average of last 12 months',
+  same_month_last_year: 'Same month last year', this_year: 'This year',
 };
-export const WINDOWS: Record<string, string> = { until_income: 'Until next income', next_7_days: 'Next 7 days', next_30_days: 'Next 30 days' };
+export const WINDOWS: Record<string, string> = { until_income: 'Until next income', next_7_days: 'Next 7 days', next_14_days: 'Next 14 days', next_30_days: 'Next 30 days', next_90_days: 'Next 90 days', month_end: 'Until the end of this month' };
+/** Days a forward window covers, counted from today; until_income is resolved from the forecast. */
+export const WINDOW_DAYS: Record<string, number> = { next_7_days: 7, next_14_days: 14, next_30_days: 30, next_90_days: 90 };
 export const OPS: Record<string, string> = { gt: 'is more than', gte: 'is at least', lt: 'is less than', lte: 'is at most', eq: 'equals' };
 export const UNITS: Record<string, string> = { money: 'Amount (€)', number: 'Number', percentage: 'Percentage (%)' };
 
@@ -40,6 +45,14 @@ export const CATALOG: NodeDef[] = [
   { type: 'transaction_count', group: 'Your money', label: 'Number of payments', hint: 'How many payments in a period', inputs: [], params: [period, category], source: true },
   { type: 'balance', group: 'Your money', label: 'Balance', hint: 'What is in your accounts now', inputs: [], params: [{ name: 'scope', label: 'Accounts', kind: 'scope', default: 'free_to_spend' }], source: true },
   { type: 'day_to_day', group: 'Your money', label: 'Usual spending per day', hint: 'Your typical day-to-day spending, without fixed costs', inputs: [], params: [], source: true },
+  { type: 'largest_payment', group: 'Your habits', label: 'Largest payment', hint: 'Your biggest single payment in a period', inputs: [], params: [period, category], source: true },
+  { type: 'latest_payment', group: 'Your habits', label: 'Latest payment', hint: 'The amount of your most recent payment; handy with "a transaction comes in"', inputs: [], params: [category], source: true },
+  { type: 'days_since_payment', group: 'Your habits', label: 'Days since last payment', hint: 'How long ago you last paid in a category', inputs: [], params: [category], source: true },
+  { type: 'no_spend_days', group: 'Your habits', label: 'Days without spending', hint: 'Days in a period on which you spent nothing', inputs: [], params: [period, category], source: true },
+  { type: 'fixed_costs', group: 'Your habits', label: 'Fixed costs per month', hint: 'All your recurring payments together, per month', inputs: [], params: [], source: true },
+  { type: 'projected_spending', group: 'What is coming', label: 'Spending by month end', hint: 'Where this month ends if you keep spending at this pace', inputs: [], params: [category], source: true },
+  { type: 'projected_balance', group: 'What is coming', label: 'Balance later', hint: 'Your predicted balance at the end of a period', inputs: [], params: [window], source: true },
+  { type: 'lowest_balance', group: 'What is coming', label: 'Lowest balance ahead', hint: 'The lowest point your balance is predicted to reach', inputs: [], params: [window], source: true },
   { type: 'expected_payments', group: 'What is coming', label: 'Expected payments', hint: 'Predicted recurring payments', inputs: [], params: [window], source: true },
   { type: 'expected_income', group: 'What is coming', label: 'Expected income', hint: 'Predicted income', inputs: [], params: [window], source: true },
   { type: 'days_left', group: 'What is coming', label: 'Days until income', hint: 'Days until your next main income', inputs: [], params: [], source: true },

@@ -3,6 +3,7 @@ import { api, change, day, dayLong, iso, money, money0, month, monthYear } from 
 import { Bars, Line, Ranked } from './charts';
 import { useData } from './main';
 import { NudgeList } from './nudges';
+import { Tiles } from './admin';
 
 const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
 const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a recurring payment' };
@@ -50,6 +51,7 @@ export function Home() {
   return (
     <>
       {data.nudges.length > 0 ? <section className="card"><div className="row between"><h2>New for you</h2><a href="#nudges">All nudges ›</a></div><NudgeList items={data.nudges} /></section> : <Missed items={data.missed} />}
+      <Tiles slot="home.tiles" />
       <div className="grid2">
         <section className="card hero-card">
           <span className="eyebrow">Free to spend</span>
@@ -111,6 +113,7 @@ export function Insights() {
         <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} onClick={() => setPeriod(p)}>{p.name}</button>)}</div>
         <div className="seg">{[['out', 'Spending'], ['in', 'Income']].map(([id, name]) => <button key={id} className={id === direction ? 'on' : ''} onClick={() => { setDirection(id); setParent(''); }}>{name}</button>)}</div>
       </div>
+      <Tiles slot="insights.tiles" />
       {!data ? <Loading error={error} /> : (
         <>
           <div className="grid2">
@@ -143,6 +146,7 @@ export function Outlook() {
     <>
       <div className="toolbar"><div className="seg">{[30, 60, 90].map((d) => <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}</div></div>
       <Missed items={data.missed} />
+      <Tiles slot="outlook.tiles" />
       <div className="stats">
         <div className="card stat"><span>Balance now</span><b>{money(data.balance)}</b></div>
         <div className="card stat"><span>Expected income</span><b>{money(data.totals.income)}</b></div>
@@ -166,9 +170,13 @@ export function Transactions() {
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [account, setAccount] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [offset, setOffset] = useState(0);
+  const accounts = useData<any[]>('/accounts');
   const cats = useData<any[]>('/categories');
-  const { data, error, reload } = useData<any>(`/transactions?limit=50&offset=${offset}&q=${encodeURIComponent(search)}${category ? `&category=${category}` : ''}`);
+  const { data, error, reload } = useData<any>(`/transactions?limit=50&offset=${offset}&q=${encodeURIComponent(search)}${category ? `&category=${category}` : ''}${account ? `&account=${account}` : ''}${from ? `&from=${from}` : ''}${to ? `&to=${to}` : ''}`);
   useEffect(() => { const t = setTimeout(() => { setSearch(q); setOffset(0); }, 250); return () => clearTimeout(t); }, [q]);
   const setCat = (id: string, categoryId: string) => api(`/transactions/${id}`, { method: 'PATCH', body: { categoryId } }).then(reload);
   const leaf = (cats.data ?? []).filter((c) => !cats.data!.some((x) => x.parentId === c.id));
@@ -180,6 +188,13 @@ export function Transactions() {
           <option value="">All categories</option>
           {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{'  '.repeat(c.level - 1)}{c.name}</option>)}
         </select>
+        <select value={account} onChange={(e) => { setAccount(e.target.value); setOffset(0); }}>
+          <option value="">All accounts</option>
+          {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <label className="inline muted small">From<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} /></label>
+        <label className="inline muted small">to<input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} /></label>
+        {data && <span className="muted small">{data.total} transactions</span>}
       </div>
       {!data ? <Loading error={error} /> : (
         <>

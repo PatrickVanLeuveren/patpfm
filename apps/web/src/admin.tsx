@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import { api, day, money } from './api';
+import { useData } from './main';
+
+const TYPES: Record<string, string> = { current: 'Current account', savings: 'Savings', credit_card: 'Credit card', cash: 'Cash', other: 'Other' };
+const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
+
+/** Runs a change, shows what went wrong, reloads the list. */
+function useAction(reload: () => void) {
+  const [error, setError] = useState('');
+  const run = (p: Promise<unknown>) => p.then(() => { setError(''); reload(); return true; }).catch((e) => { setError(e.message); return false; });
+  return { error, run };
+}
+
+function Accounts() {
+  const { data, error, reload } = useData<any[]>('/accounts');
+  const act = useAction(reload);
+  const [form, setForm] = useState<any>(null);
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  const patch = (id: string, body: any) => act.run(api(`/accounts/${id}`, { method: 'PATCH', body }));
+  const add = async () => { if (await act.run(api('/accounts', { method: 'POST', body: { name: form.name, ref: form.ref, type: form.type, balance: euros(form.balance || '0') } }))) setForm(null); };
+  return (
+    <section className="card">
+      <div className="row between"><h2>Accounts</h2>{!form && <button onClick={() => setForm({ name: '', ref: '', type: 'current', balance: '' })}>+ Add account</button>}</div>
+      <p className="muted small">Uploads find an account by its number. "Counts for free to spend" decides whether its balance and payments are part of your free-to-spend amount.</p>
+      {form && (
+        <div className="row form-row">
+          <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input placeholder="Account number (IBAN)" value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })} />
+          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <input placeholder="Balance in €" inputMode="decimal" value={form.balance} onChange={(e) => setForm({ ...form, balance: e.target.value })} />
+          <button className="primary" disabled={!form.name.trim() || !form.ref.trim() || Number.isNaN(euros(form.balance || '0'))} onClick={add}>Add</button>
+          <button onClick={() => setForm(null)}>Cancel</button>
+        </div>
+      )}
+      {act.error && <p className="error">{act.error}</p>}
+      <table className="tx admin">
+        <thead><tr><th>Name</th><th>Number</th><th>Kind</th><th className="num">Balance</th><th>Counts for free to spend</th><th className="num">Transactions</th><th /></tr></thead>
+        <tbody>
+          {data.map((a) => (
+            <tr key={a.id} className={a.status === 'archived' ? 'off' : ''}>
+              <td><input className="bare" defaultValue={a.name} onBlur={(e) => e.target.value.trim() && e.target.value !== a.name && patch(a.id, { name: e.target.value })} /></td>
+              <td className="muted small">{a.ref}</td>
+              <td><select value={a.type} onChange={(e) => patch(a.id, { type: e.target.value })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+              <td className="num"><input className="bare num" key={a.balance} defaultValue={(a.balance / 100).toFixed(2)} title={money(a.balance)}
+                onBlur={(e) => !Number.isNaN(euros(e.target.value)) && euros(e.target.value) !== Number(a.balance) && patch(a.id, { balance: euros(e.target.value) })} /></td>
+              <td><button className={`switch ${a.inFreeToSpend ? 'on' : ''}`} role="switch" aria-checked={a.inFreeToSpend} onClick={() => patch(a.id, { inFreeToSpend: !a.inFreeToSpend })}><i /></button></td>
+              <td className="num"><a href="#transactions">{a.transactions}</a></td>
+              <td className="num"><button className="link" onClick={() => patch(a.id, { status: a.status === 'active' ? 'archived' : 'active' })}>{a.status === 'active' ? 'Archive' : 'Restore'}</button></td>
+            </tr>
+          ))}
+          {!data.length && <tr><td colSpan={7} className="muted">No accounts yet. Add one, or upload transactions: unknown account numbers are added by themselves.</td></tr>}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function Users() {
+  const { data, error, reload } = useData<any[]>('/admin/users');
+  const act = useAction(reload);
+  const [form, setForm] = useState<any>(null);
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  const patch = (id: string, body: any) => act.run(api(`/admin/users/${id}`, { method: 'PATCH', body }));
+  const add = async () => { if (await act.run(api('/admin/users', { method: 'POST', body: form }))) setForm(null); };
+  const reset = (u: any) => { const p = prompt(`New password for ${u.name} (at least 10 characters)`); if (p) patch(u.id, { password: p }); };
+  return (
+    <section className="card">
+      <div className="row between"><h2>Users</h2>{!form && <button onClick={() => setForm({ name: '', login: '', password: '', role: 'user' })}>+ Add user</button>}</div>
+      <p className="muted small">Every user has their own accounts, transactions, calculations and nudges. Administrators can manage users; nobody sees another user's money.</p>
+      {form && (
+        <div className="row form-row">
+          <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input placeholder="Sign-in name" autoCapitalize="none" value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
+          <input placeholder="Password (10+ characters)" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="user">User</option><option value="administrator">Administrator</option></select>
+          <button className="primary" disabled={!form.name.trim() || !form.login.trim() || form.password.length < 10} onClick={add}>Add</button>
+          <button onClick={() => setForm(null)}>Cancel</button>
+        </div>
+      )}
+      {act.error && <p className="error">{act.error}</p>}
+      <table className="tx admin">
+        <thead><tr><th>Name</th><th>Signs in as</th><th>Role</th><th className="num">Accounts</th><th className="num">Transactions</th><th>Latest</th><th>Access</th><th /></tr></thead>
+        <tbody>
+          {data.map((u) => (
+            <tr key={u.id} className={u.status === 'active' ? '' : 'off'}>
+              <td><input className="bare" defaultValue={u.name} onBlur={(e) => e.target.value.trim() && e.target.value !== u.name && patch(u.id, { name: e.target.value })} />{u.you && <span className="chip">you</span>}</td>
+              <td className="muted small">{u.login ?? 'server password, no name'}</td>
+              <td><select value={u.role} disabled={u.you} onChange={(e) => patch(u.id, { role: e.target.value })}><option value="user">User</option><option value="administrator">Administrator</option></select></td>
+              <td className="num">{u.accounts}</td>
+              <td className="num">{u.transactions}</td>
+              <td className="muted small">{u.lastTransaction ? day(u.lastTransaction) : '—'}</td>
+              <td><button className={`switch ${u.status === 'active' ? 'on' : ''}`} role="switch" aria-checked={u.status === 'active'} disabled={u.you} title={u.status === 'active' ? 'Block sign-in' : 'Allow sign-in'}
+                onClick={() => patch(u.id, { status: u.status === 'active' ? 'suspended' : 'active' })}><i /></button></td>
+              <td className="num">{u.login && <button className="link" onClick={() => reset(u)}>New password</button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+export function Admin({ role }: { role: string }) {
+  return (
+    <>
+      <div className="page-head"><div><h1>Admin</h1><p className="muted">Accounts{role === 'administrator' ? ' and the people who can sign in' : ''}.</p></div></div>
+      <Accounts />
+      {role === 'administrator' && <Users />}
+    </>
+  );
+}
+
+/** Calculation results pinned to a screen. Shows nothing when none are pinned. */
+export function Tiles({ slot }: { slot: string }) {
+  const { data } = useData<any[]>(`/placements?slot=${slot}`);
+  if (!data?.length) return null;
+  return (
+    <div className="tiles">
+      {data.map((p) => (
+        <a key={p.id} className="card tile" href={`#calculations/${p.calculationId}`} title={p.description ?? 'Open the calculation'}>
+          <span className="muted small">{p.name}</span>
+          <b className={p.error ? 'error' : ''}>{p.error ? 'Needs fixing' : p.text}</b>
+        </a>
+      ))}
+    </div>
+  );
+}

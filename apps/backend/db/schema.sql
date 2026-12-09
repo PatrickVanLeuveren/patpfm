@@ -18,6 +18,8 @@ CREATE TABLE app_user (
     role           text NOT NULL DEFAULT 'user' CHECK (role IN ('user','administrator')),
     status         text NOT NULL DEFAULT 'active' CHECK (status IN ('provisioned','active','suspended','deleting')),
     display_name   text,
+    login          text,                              -- sign-in name of an added user; unique without regard to case
+    password_hash  text,                              -- salt:scrypt; NULL for the owner, who signs in with APP_PASSWORD
     locale         text NOT NULL DEFAULT 'en',
     time_zone      text NOT NULL DEFAULT 'Europe/Amsterdam',
     base_currency  char(3) NOT NULL DEFAULT 'EUR',

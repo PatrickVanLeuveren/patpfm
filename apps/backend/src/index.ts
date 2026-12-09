@@ -7,7 +7,7 @@ import { password, passwordWasGenerated } from './auth.js';
 import { recompute } from './budget.js';
 import { config } from './config.js';
 import { today } from './dates.js';
-import { migrate, pool, tx, waitForDb } from './db.js';
+import { migrate, upgrade, pool, tx, waitForDb } from './db.js';
 import { seedReference } from './reference.js';
 import { seedDemo } from './seed.js';
 
@@ -21,6 +21,7 @@ async function refreshAll(cause: 'day_passed' | 'initial') {
 async function main() {
   await waitForDb();
   if (await migrate()) app.log.info('database schema created');
+  await upgrade();
   await tx(seedReference);
   if (config.seedDemo) {
     const user = await tx((c) => seedDemo(c, today()));

@@ -36,13 +36,12 @@ function RuleForm({ id }: { id: string }) {
 
   if (!rule || !options.data || !calcs.data) return <p className={message ? 'error' : 'muted'}>{message || 'Loading…'}</p>;
   const set = (patch: any) => { setRule({ ...rule, ...patch }); setMessage(''); };
-  const calc = calcs.data.calculations.find((c: any) => c.id === rule.condition?.calculation);
-  const unit = calc?.type === 'money' ? '€' : calc?.type === 'percentage' ? '%' : '';
-  const pickCalc = (cid: string) => {
-    if (!cid) return set({ condition: null });
-    const c = calcs.data.calculations.find((x: any) => x.id === cid);
-    set({ condition: c.type === 'boolean' ? { calculation: cid } : { calculation: cid, op: rule.condition?.op ?? 'lt', value: rule.condition?.value ?? 0 } });
-  };
+  const calcOf = (id?: string) => calcs.data.calculations.find((c: any) => c.id === id);
+  const checks: any[] = rule.condition?.checks ?? [];
+  const setChecks = (list: any[], match = rule.condition?.match ?? 'all') => set({ condition: list.length ? { match, checks: list } : null });
+  const setCheck = (i: number, patch: any) => setChecks(checks.map((k, n) => (n === i ? { ...k, ...patch } : k)));
+  const fresh = (cid: string, old: any = {}) => (calcOf(cid)?.type === 'boolean' ? { calculation: cid } : { calculation: cid, op: old.op ?? 'lt', value: old.compareTo ? undefined : old.value ?? 0, compareTo: old.compareTo });
+  const firstCalc = calcs.data.calculations[0]?.id;
   const trig = rule.trigger.type === 'event' ? rule.trigger.event : rule.trigger.every;
   const pickTrigger = (v: string) => set({ trigger: v in options.data.events ? { type: 'event', event: v } : { type: 'schedule', every: v, ...(v === 'week' ? { weekday: 1 } : v === 'month' ? { dayOfMonth: 1 } : {}) } });
   const save = () => (isNew ? api('/nudge-rules', { method: 'POST', body }) : api(`/nudge-rules/${id}`, { method: 'PUT', body }))
@@ -68,20 +67,35 @@ function RuleForm({ id }: { id: string }) {
           </div>
 
           <h3><span className="step">2</span> If</h3>
-          <div className="row">
-            <select value={rule.condition?.calculation ?? ''} onChange={(e) => pickCalc(e.target.value)}>
-              <option value="">Always (no condition)</option>
-              {calcs.data.calculations.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            {rule.condition && calc?.type !== 'boolean' && (
-              <>
-                <select value={rule.condition.op} onChange={(e) => set({ condition: { ...rule.condition, op: e.target.value } })}>{Object.entries(options.data.operators).map(([k, v]) => <option key={k} value={k}>{v as string}</option>)}</select>
-                <label className="inline">{unit === '€' && '€'}<input type="number" step="any" value={rule.condition.value} onChange={(e) => set({ condition: { ...rule.condition, value: e.target.value === '' ? '' : Number(e.target.value) } })} />{unit === '%' && '%'}</label>
-              </>
-            )}
-            {rule.condition && calc?.type === 'boolean' && <span className="muted">is true</span>}
-          </div>
-          <p className="muted small">Conditions use your calculations. Need a new number? <a href="#calculations/new">Build a calculation</a> first, then pick it here.</p>
+          {checks.length > 1 && (
+            <div className="row"><div className="seg">
+              <button className={rule.condition.match === 'all' ? 'on' : ''} onClick={() => setChecks(checks, 'all')}>All of these are true</button>
+              <button className={rule.condition.match === 'any' ? 'on' : ''} onClick={() => setChecks(checks, 'any')}>At least one is true</button>
+            </div></div>
+          )}
+          {!checks.length && <p className="muted">No condition: the rule fires every time its "when" happens.</p>}
+          {checks.map((k, i) => {
+            const c = calcOf(k.calculation), unit = c?.type === 'money' ? '€' : c?.type === 'percentage' ? '%' : '';
+            const peers = calcs.data.calculations.filter((x: any) => x.type === c?.type && x.id !== k.calculation);
+            return (
+              <div className="row check" key={i}>
+                <select value={k.calculation} onChange={(e) => setCheck(i, fresh(e.target.value, k))}>{calcs.data.calculations.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                {c?.type === 'boolean' ? <span className="muted">is true</span> : (
+                  <>
+                    <select value={k.op} onChange={(e) => setCheck(i, { op: e.target.value })}>{Object.entries(options.data.operators).map(([o, v]) => <option key={o} value={o}>{v as string}</option>)}</select>
+                    <select value={k.compareTo ?? ''} onChange={(e) => setCheck(i, e.target.value ? { compareTo: e.target.value, value: undefined } : { compareTo: undefined, value: 0 })}>
+                      <option value="">a value</option>
+                      {peers.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </select>
+                    {!k.compareTo && <label className="inline">{unit === '€' && '€'}<input type="number" step="any" value={k.value ?? ''} onChange={(e) => setCheck(i, { value: e.target.value === '' ? '' : Number(e.target.value) })} />{unit === '%' && '%'}</label>}
+                  </>
+                )}
+                <button className="block-x" title="Remove this condition" onClick={() => setChecks(checks.filter((_, n) => n !== i))}>×</button>
+              </div>
+            );
+          })}
+          {checks.length < 5 && firstCalc && <button onClick={() => setChecks([...checks, fresh(firstCalc)])}>+ {checks.length ? 'Another condition' : 'Add a condition'}</button>}
+          <p className="muted small">Conditions use your calculations: they can look back (averages, last week, last year), look ahead (lowest balance, spending by month end) and at habits (largest payment, days without spending). Need a new number? <a href="#calculations/new">Build a calculation</a> first, then pick it here.</p>
 
           <h3><span className="step">3</span> Then tell me</h3>
           <label>Title<input value={rule.message.title} placeholder="Heads up: {{value}} left until payday" onChange={(e) => set({ message: { ...rule.message, title: e.target.value } })} /></label>
@@ -110,7 +124,7 @@ function RuleForm({ id }: { id: string }) {
             <>
               <p className={`verdict ${test.outcome ? 'yes' : 'no'}`}>{test.outcome ? '🔔 Would send a nudge right now' : '😴 Would stay quiet right now'}</p>
               {test.error && <p className="error">{test.error}</p>}
-              {rule.condition && <p className="muted">{calc?.name} is <b>{test.valueText}</b> today.</p>}
+              {checks.map((k, i) => <p className="muted" key={i}>{calcOf(k.calculation)?.name} is <b>{test.values?.[i] ?? '—'}</b> today.</p>)}
               <div className="nudge preview"><span className="ava">🔔</span><div><b>{test.title || 'Your title'}</b><p>{test.body}</p></div></div>
               <p className="muted small">Missed-payment placeholders are filled with an example here.</p>
             </>
@@ -124,6 +138,8 @@ function RuleForm({ id }: { id: string }) {
 function Rules() {
   const { data, error, reload } = useData<any[]>('/nudge-rules');
   const options = useData<any>('/nudge-rules/options');
+  const calcs = useData<any>('/calculations/catalog');
+  const names: Record<string, string> = Object.fromEntries((calcs.data?.calculations ?? []).map((c: any) => [c.id, c.name]));
   if (!data || !options.data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
   const toggle = (r: any) => api(`/nudge-rules/${r.id}`, { method: 'PATCH', body: { enabled: !r.enabled } }).then(reload);
   return (
@@ -133,7 +149,7 @@ function Rules() {
           <div className="row between"><span className="chip">{when(r, options.data.events)}</span>
             <button className={`switch ${r.enabled ? 'on' : ''}`} role="switch" aria-checked={r.enabled} title={r.enabled ? 'Switch off' : 'Switch on'} onClick={() => toggle(r)}><i /></button></div>
           <a href={`#nudges/rule-${r.id}`}><h2>{r.name}</h2></a>
-          <p className="muted small">{r.condition ? <>If <b>{r.calculation}</b> {r.condition.op ? `${options.data.operators[r.condition.op]} ${r.condition.value}` : 'is true'}</> : 'Always'} → “{r.message.title}”</p>
+          <p className="muted small">{r.condition ? r.condition.checks.map((k: any, i: number) => <span key={i}>{i ? (r.condition.match === 'any' ? ' or ' : ' and ') : 'If '}<b>{names[k.calculation] ?? 'a calculation'}</b> {k.op ? `${options.data.operators[k.op]} ${k.compareTo ? names[k.compareTo] ?? 'a calculation' : k.value}` : 'is true'}</span>) : 'Always'} → “{r.message.title}”</p>
           <p className="muted small">{r.fired ? `Sent ${r.fired}× · last ${ago(r.lastFiredAt)}` : 'Not sent yet'}</p>
         </div>
       ))}

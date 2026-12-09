@@ -1,11 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { checkPassword, checkToken, issueSession, readSession, recordFailure, tooManyAttempts } from './auth.js';
+import { adminRoutes, SLOTS } from './admin.js';
+import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { CATALOG, CalcError, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
-import { EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, type RuleInput } from './nudges.js';
+import { EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
 import { pool, tx, type Client } from './db.js';
 import { ingest, recategorise, type IncomingTransaction } from './ledger.js';
 import { allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
@@ -15,7 +16,7 @@ const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 declare module 'fastify' {
-  interface FastifyRequest { userId: string }
+  interface FastifyRequest { userId: string; role: string }
 }
 
 async function demoUserId() {
@@ -33,10 +34,17 @@ export async function routes(app: FastifyInstance) {
 
   app.post('/api/login', async (req, reply) => {
     if (tooManyAttempts(req.ip)) return reply.code(429).send({ error: 'Too many attempts. Try again in 15 minutes.' });
-    const userId = await demoUserId();
-    if (!userId || !checkPassword((req.body as { password?: string } | null)?.password)) {
+    const b = (req.body ?? {}) as { name?: unknown; password?: unknown };
+    const name = typeof b.name === 'string' ? b.name.trim().toLowerCase() : '';
+    // With a name: an added user with their own password. Without: the first user, with the password set on the server.
+    let userId: string | undefined;
+    if (name) {
+      const u = (await pool.query(`SELECT id, password_hash FROM app_user WHERE lower(login) = $1 AND status = 'active'`, [name])).rows[0];
+      if (u && verifyPassword(b.password, u.password_hash)) userId = u.id;
+    } else if (checkPassword(b.password)) userId = await demoUserId();
+    if (!userId) {
       recordFailure(req.ip);
-      return reply.code(401).send({ error: 'Wrong password' });
+      return reply.code(401).send({ error: name ? 'Wrong name or password' : 'Wrong password' });
     }
     const s = issueSession(userId);
     reply.setCookie(COOKIE, s.value, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.secureCookie, maxAge: s.maxAge });
@@ -50,16 +58,19 @@ export async function routes(app: FastifyInstance) {
   const guard = async (req: FastifyRequest, reply: FastifyReply) => {
     let userId = readSession(req.cookies[COOKIE]);
     if (!userId && checkToken(req.headers.authorization?.replace(/^Bearer /, ''))) userId = (await demoUserId()) ?? null;
-    if (!userId) return reply.code(401).send({ error: 'Not signed in' });
-    req.userId = userId;
+    const u = userId && (await pool.query(`SELECT role FROM app_user WHERE id = $1 AND status = 'active'`, [userId])).rows[0];
+    if (!u) return reply.code(401).send({ error: 'Not signed in' });
+    req.userId = userId!;
+    req.role = u.role;
   };
 
   app.register(async (api) => {
     api.addHook('preHandler', guard);
+    await adminRoutes(api);
 
     api.get('/api/me', async (req) => {
-      const u = (await pool.query(`SELECT display_name, base_currency FROM app_user WHERE id = $1`, [req.userId])).rows[0];
-      return { name: u.display_name, currency: u.base_currency, today: today() };
+      const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
+      return { name: u.display_name, login: u.login, role: u.role, currency: u.base_currency, today: today() };
     });
 
     api.get('/api/categories', async () =>
@@ -180,6 +191,7 @@ export async function routes(app: FastifyInstance) {
       if (q.q) { args.push(`%${q.q.replace(/[%_\\]/g, '\\$&')}%`); where.push(`(t.description ILIKE $${args.length} OR m.display_name ILIKE $${args.length} OR t.counterparty_name ILIKE $${args.length})`); }
       if (isUuid(q.category)) { args.push(q.category); where.push(`k.path <@ (SELECT path FROM category WHERE id = $${args.length})`); }
       if (isUuid(q.merchant)) { args.push(q.merchant); where.push(`t.merchant_id = $${args.length}`); }
+      if (isUuid(q.account)) { args.push(q.account); where.push(`t.account_id = $${args.length}`); }
       if (isUuid(q.series)) { args.push(q.series); where.push(`t.recurring_series_id = $${args.length}`); }
       if (isDay(q.from)) { args.push(q.from); where.push(`t.booking_date >= $${args.length}`); }
       if (isDay(q.to)) { args.push(q.to); where.push(`t.booking_date <= $${args.length}`); }
@@ -243,15 +255,16 @@ export async function routes(app: FastifyInstance) {
 
     api.patch('/api/accounts/:id', async (req, reply) => {
       const { id } = req.params as { id: string };
-      const b = (req.body ?? {}) as { name?: string; balance?: number; inFreeToSpend?: boolean };
+      const b = (req.body ?? {}) as { name?: string; balance?: number; inFreeToSpend?: boolean; type?: string; status?: string };
       if (!isUuid(id) || (b.name !== undefined && (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 80)) ||
-          (b.balance !== undefined && !Number.isInteger(b.balance)) || (b.inFreeToSpend !== undefined && typeof b.inFreeToSpend !== 'boolean'))
-        return reply.code(400).send({ error: 'name (text), balance (integer cents) and inFreeToSpend (true/false) are accepted' });
+          (b.balance !== undefined && !Number.isInteger(b.balance)) || (b.inFreeToSpend !== undefined && typeof b.inFreeToSpend !== 'boolean') ||
+          (b.type !== undefined && !['current', 'savings', 'credit_card', 'cash', 'other'].includes(b.type)) || (b.status !== undefined && !['active', 'archived'].includes(b.status)))
+        return reply.code(400).send({ error: 'name (text), balance (integer cents), inFreeToSpend (true/false), type and status (active/archived) are accepted' });
       const n = await tx(async (c) => {
         const r = await c.query(
-          `UPDATE account SET name = coalesce($3, name), balance = coalesce($4, balance), in_free_to_spend = coalesce($5, in_free_to_spend),
+          `UPDATE account SET name = coalesce($3, name), balance = coalesce($4, balance), in_free_to_spend = coalesce($5, in_free_to_spend), type = coalesce($6, type), status = coalesce($7, status),
                   balance_at = now(), updated_at = now() WHERE user_id = $1 AND id = $2`,
-          [req.userId, id, b.name?.trim() ?? null, b.balance ?? null, b.inFreeToSpend ?? null]);
+          [req.userId, id, b.name?.trim() ?? null, b.balance ?? null, b.inFreeToSpend ?? null, b.type ?? null, b.status ?? null]);
         if (r.rowCount) await recompute(c, req.userId, today(), { type: 'settings', detail: { account: id } });
         return r.rowCount;
       });
@@ -275,7 +288,7 @@ export async function routes(app: FastifyInstance) {
     /** What the editor's palette offers: the block types, the option lists, and existing calculations as blocks. */
     api.get('/api/calculations/catalog', async (req) => ({
       blocks: CATALOG,
-      periods: PERIODS, windows: WINDOWS, operators: OPS, units: UNITS,
+      slots: SLOTS, periods: PERIODS, windows: WINDOWS, operators: OPS, units: UNITS,
       scopes: { free_to_spend: 'Accounts in free to spend', all: 'All accounts' },
       calculations: (await pool.query(
         `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type FROM calculation k
@@ -288,10 +301,11 @@ export async function routes(app: FastifyInstance) {
         const rows = (await c.query(
           `SELECT ${calcSummary}, v.graph FROM calculation k JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version
            WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows;
+        const pins = (await c.query(`SELECT calculation_id, slot FROM screen_placement WHERE owner_user_id = $1`, [req.userId])).rows;
         const out = [];
         for (const { graph, ...r } of rows) {
           const run = await evaluateGraph(graph, dataResolver(c, req.userId, today(), [r.id]));
-          out.push({ ...r, blocks: graph.nodes.length, result: run.result });
+          out.push({ ...r, blocks: graph.nodes.length, result: run.result, slots: pins.filter((p) => p.calculation_id === r.id).map((p) => p.slot) });
         }
         return out;
       }));
@@ -402,12 +416,11 @@ export async function routes(app: FastifyInstance) {
     const ruleOut = (r: any) => ({
       id: r.id, name: r.name, enabled: r.status === 'active', version: r.version,
       trigger: r.trigger_type === 'event' ? { type: 'event', event: r.trigger_event } : { type: 'schedule', ...r.trigger_schedule },
-      condition: r.condition_graph.spec, message: r.message.en, firingMode: r.firing_mode, cooldownDays: r.cooldown_days,
-      calculation: r.calc_name ?? null, fired: r.fired, lastFiredAt: r.last_fired,
+      condition: normaliseCondition(r.condition_graph.spec), message: r.message.en, firingMode: r.firing_mode, cooldownDays: r.cooldown_days,
+      fired: r.fired, lastFiredAt: r.last_fired,
     });
     const ruleSql = `SELECT r.id, r.name, r.status, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
                             coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days,
-                            (SELECT k.name FROM nudge_rule_calculation x JOIN calculation k ON k.id = x.calculation_id WHERE x.rule_id = r.id AND x.version = v.version) AS calc_name,
                             (SELECT count(*)::int FROM nudge n WHERE n.rule_id = r.id) AS fired, (SELECT max(created_at) FROM nudge n WHERE n.rule_id = r.id) AS last_fired
                      FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
                      WHERE r.owner_user_id = $1 AND r.status <> 'archived'`;
@@ -416,7 +429,7 @@ export async function routes(app: FastifyInstance) {
     /** Option lists for the rule form. */
     api.get('/api/nudge-rules/options', async () => ({
       events: EVENTS, operators: OPS,
-      placeholders: { value: 'the value of the calculation', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)' },
+      placeholders: { value: 'the value of the first condition', value2: 'the value of the second condition', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)' },
     }));
     api.get('/api/nudge-rules/:id', async (req, reply) => {
       const { id } = req.params as { id: string };
@@ -427,25 +440,27 @@ export async function routes(app: FastifyInstance) {
     /** Evaluates an unsaved rule against today's numbers and shows the message it would send. Nothing is stored. */
     api.post('/api/nudge-rules/test', async (req, reply) => {
       const rule = req.body as RuleInput;
+      if (rule && typeof rule === 'object') rule.condition = normaliseCondition(rule.condition);
       const problem = validateRule(rule);
       if (problem) return reply.code(400).send({ error: problem });
       return tx(async (c) => {
-        let type: Value['type'] | null = null;
-        if (rule.condition) {
-          const g = await loadGraph(c, req.userId, rule.condition.calculation);
-          const run = g && (await evaluateGraph(g, dataResolver(c, req.userId, today(), [rule.condition.calculation])));
-          type = run?.result.value?.type ?? null;
+        const types: (Value['type'] | null)[] = [];
+        for (const k of rule.condition?.checks ?? []) {
+          const g = await loadGraph(c, req.userId, k.calculation);
+          const run = g && (await evaluateGraph(g, dataResolver(c, req.userId, today(), [k.calculation])));
+          types.push(run?.result.value?.type ?? null);
         }
-        const cond = await evaluateCondition(c, req.userId, today(), conditionGraph(rule.condition, type));
+        const cond = await evaluateCondition(c, req.userId, today(), conditionGraph(rule.condition, types));
         const fts = await freeToSpend(req.userId);
-        const vars = { value: formatValue(cond.value), threshold: String(rule.condition?.value ?? ''), free_to_spend: fts ? formatValue({ type: 'money', value: fts.amount }) : '',
+        const vars = { ...valueVars(cond.values), threshold: String(rule.condition?.checks[0]?.value ?? ''), free_to_spend: fts ? formatValue({ type: 'money', value: fts.amount }) : '',
           per_day: fts ? formatValue({ type: 'money', value: fts.perDay }) : '', name: 'FitPoint', amount: '€29.95', date: '5 Dec' };
-        return { outcome: cond.outcome, error: cond.error ?? null, value: cond.value ?? null, valueText: formatValue(cond.value), title: render(rule.message.title, vars).trim(), body: render(rule.message.body, vars).trim() };
+        return { outcome: cond.outcome, error: cond.error ?? null, values: (cond.values ?? []).map((v) => formatValue(v)), title: render(rule.message.title, vars).trim(), body: render(rule.message.body, vars).trim() };
       });
     });
 
     const writeRule = async (req: FastifyRequest, reply: FastifyReply, id: string | null) => {
       const rule = req.body as RuleInput;
+      if (rule && typeof rule === 'object') rule.condition = normaliseCondition(rule.condition);
       const problem = validateRule(rule);
       if (problem) return reply.code(400).send({ error: problem });
       const out = await tx((c) => saveRule(c, req.userId, id, rule)).catch((e) => (e instanceof CalcError ? { error: e.message } : Promise.reject(e)));
@@ -471,6 +486,7 @@ export async function routes(app: FastifyInstance) {
     });
 
     api.get('/api/accounts', async (req) =>
-      (await pool.query(`SELECT id, external_ref AS ref, name, type, currency, balance, in_free_to_spend AS "inFreeToSpend" FROM account WHERE user_id = $1 ORDER BY type`, [req.userId])).rows);
+      (await pool.query(`SELECT id, external_ref AS ref, name, type, currency, balance, in_free_to_spend AS "inFreeToSpend", status,
+                                (SELECT count(*)::int FROM transaction t WHERE t.account_id = account.id) AS transactions FROM account WHERE user_id = $1 ORDER BY status, type, name`, [req.userId])).rows);
   });
 }
