@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, iso, money, money0 } from './api';
 import { useData } from './main';
+import { Measures } from './widgets';
 
 const STATE: Record<string, [string, string]> = {
   reached: ['Reached 🎉', 'good'], ahead: ['Ahead of schedule', 'good'], on_track: ['On track', 'good'],
@@ -181,6 +182,7 @@ export function Goals() {
         <div><h1>Goals</h1><p className="muted">Save towards something with a target and a date, move the money on payday, and spread your big bills over the year.</p></div>
         <div className="row"><button className="primary" onClick={() => setForm('new')}>+ New goal</button></div>
       </div>
+      <Measures screen="goals" />
       {aside.data && <div className="grid2 goals"><Payday d={aside.data} reload={done} /><BillPot d={aside.data} reload={done} /></div>}
       {form === 'new' && <GoalForm categories={categories.data ?? []} onDone={done} />}
       {!data.goals.length && form !== 'new' && <section className="card"><p className="muted">No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.</p></section>}

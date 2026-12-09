@@ -4,6 +4,7 @@ import { Bars, Line, Ranked } from './charts';
 import { useData } from './main';
 import { NudgeList } from './nudges';
 import { Tiles } from './admin';
+import { Measures } from './widgets';
 import { TagChips, TxTable } from './tx';
 import { Logo, Seasonal } from './merchant';
 
@@ -54,6 +55,7 @@ export function Home() {
   return (
     <>
       {data.nudges.length > 0 ? <section className="card"><div className="row between"><h2>New for you</h2><a href="#nudges">All nudges ›</a></div><NudgeList items={data.nudges} /></section> : <Missed items={data.missed} />}
+      <Measures screen="home" />
       <Tiles slot="home.tiles" />
       <div className="grid2">
         <section className="card hero-card">
@@ -131,6 +133,7 @@ export function Insights() {
           </div>
         )}
       </div>
+      <Measures screen="insights" />
       <Tiles slot="insights.tiles" />
       {!data ? <Loading error={error} /> : (
         <>
@@ -175,6 +178,7 @@ export function Outlook() {
     <>
       <div className="toolbar"><div className="seg">{[30, 60, 90].map((d) => <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}</div></div>
       <Missed items={data.missed} />
+      <Measures screen="outlook" />
       <Tiles slot="outlook.tiles" />
       <div className="stats">
         <div className="card stat"><span>Balance now</span><b>{money(data.balance)}</b></div>

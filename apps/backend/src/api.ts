@@ -5,6 +5,7 @@ import { merchantRoutes } from './merchants.js';
 import { goalRoutes, goalSubject, loadGoals } from './goals.js';
 import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
+import { measureRoutes } from './measures.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
@@ -78,6 +79,7 @@ export async function routes(app: FastifyInstance) {
     await goalRoutes(api);
     await setAsideRoutes(api);
     await transferRoutes(api);
+    await measureRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
