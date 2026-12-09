@@ -73,6 +73,18 @@ const UPGRADES = `
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS commitment_id uuid;
   ALTER TABLE forecast_item DROP CONSTRAINT IF EXISTS forecast_item_source_check;
   ALTER TABLE forecast_item ADD CONSTRAINT forecast_item_source_check CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order'));
+  DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'goal' AND column_name = 'reserved_amount') THEN
+      ALTER TABLE goal RENAME COLUMN reserved_amount TO balance;
+    END IF;
+  END $$;
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS category_id uuid REFERENCES category;
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS start_date date NOT NULL DEFAULT current_date;
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS start_balance bigint NOT NULL DEFAULT 0;
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS last_milestone smallint NOT NULL DEFAULT 0;
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+  UPDATE goal SET target_date = start_date + 365 WHERE target_date IS NULL;
+  ALTER TABLE goal ALTER COLUMN target_date SET NOT NULL;
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));

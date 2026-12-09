@@ -4,6 +4,7 @@ import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { dayToDayPerDay } from './forecast.js';
 import { categoryById } from './reference.js';
+import { goalStatus, loadGoals } from './goals.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
@@ -43,7 +44,10 @@ export async function periodEnd(c: Client, userId: string, today: Day): Promise<
 }
 
 /** Reads the data blocks from the database. Calculation blocks evaluate the referenced graph. */
-export function dataResolver(c: Client, userId: string, today: Day, stack: string[] = []): SourceResolver {
+/** What a calculation is evaluated for: in a goal nudge, goal blocks without a chosen goal mean that goal. */
+export interface CalcContext { goalId?: string }
+
+export function dataResolver(c: Client, userId: string, today: Day, stack: string[] = [], ctx: CalcContext = {}): SourceResolver {
   const money = (v: unknown): Value => ({ type: 'money', value: Number(v) });
   let end: Promise<Day> | undefined;
   const untilIncome = () => (end ??= periodEnd(c, userId, today));
@@ -171,6 +175,25 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       case 'days_left': return { type: 'number', value: Math.max(1, diffDays(await untilIncome(), today)) };
       case 'safety_buffer': return money((await c.query(`SELECT coalesce((SELECT safety_buffer FROM budget_settings WHERE user_id = $1), 0)::bigint AS v`, [userId])).rows[0].v);
       case 'goal_reservations': return money((await c.query(`SELECT coalesce(sum(monthly_reservation), 0)::bigint AS v FROM goal WHERE user_id = $1 AND status = 'active'`, [userId])).rows[0].v);
+      case 'goal_balance': case 'goal_target': case 'goal_remaining': case 'goal_progress': case 'goal_pace': case 'goal_expected': case 'goal_needed_per_month': case 'goal_days_left': {
+        const chosen = n.params?.goal;
+        if (chosen && !isUuid(chosen)) throw new CalcError('Choose a goal');
+        const goals = await loadGoals(c, userId, (chosen as string | undefined) ?? ctx.goalId);
+        if (chosen && !goals.length) throw new CalcError('That goal no longer exists');
+        const st = goals.map((g) => ({ g, s: goalStatus(g, today) }));
+        const sum = (f: (x: (typeof st)[number]) => number) => st.reduce((a, x) => a + f(x), 0);
+        const pct = (a: number, b: number): Value => ({ type: 'percentage', value: b > 0 ? (a / b) * 100 : null });
+        switch (n.type) {
+          case 'goal_balance': return money(sum((x) => x.g.balance));
+          case 'goal_target': return money(sum((x) => x.g.target));
+          case 'goal_remaining': return money(sum((x) => x.s.remaining));
+          case 'goal_expected': return money(sum((x) => x.s.expectedByNow));
+          case 'goal_needed_per_month': return money(sum((x) => x.s.neededPerMonth));
+          case 'goal_progress': return pct(sum((x) => x.g.balance), sum((x) => x.g.target));
+          case 'goal_pace': return pct(sum((x) => x.g.balance), sum((x) => x.s.expectedByNow));
+          default: { const open = st.filter((x) => x.s.remaining > 0); return { type: 'number', value: open.length ? Math.max(0, Math.min(...open.map((x) => x.s.daysLeft))) : null }; }
+        }
+      }
       case 'calculation': {
         const id = n.params?.calculation;
         if (!isUuid(id)) throw new CalcError('Choose a calculation');
@@ -178,7 +201,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         if (stack.length > 8) throw new CalcError('Calculations are nested too deep');
         const g = await loadGraph(c, userId, id);
         if (!g) throw new CalcError('That calculation no longer exists');
-        const r = await evaluateGraph(g, dataResolver(c, userId, today, [...stack, id]));
+        const r = await evaluateGraph(g, dataResolver(c, userId, today, [...stack, id], ctx));
         if (!r.result.value) throw new CalcError('The calculation it uses has a problem');
         return r.result.value;
       }

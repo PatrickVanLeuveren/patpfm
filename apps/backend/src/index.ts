@@ -10,6 +10,7 @@ import { today } from './dates.js';
 import { migrate, upgrade, pool, tx, waitForDb } from './db.js';
 import { seedReference } from './reference.js';
 import { seedDemo } from './seed.js';
+import { seedDemoGoals } from './goals.js';
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
 
@@ -25,7 +26,7 @@ async function main() {
   await tx(seedReference);
   if (config.seedDemo) {
     const user = await tx((c) => seedDemo(c, today()));
-    if (user) app.log.info('demo data loaded');
+    if (user) { await tx((c) => seedDemoGoals(c, user, today())); app.log.info('demo data loaded'); }
   }
   // Without demo data there is still one (empty) household to sign in to.
   await pool.query(`INSERT INTO app_user (external_ref, display_name, role) SELECT 'owner', 'My household', 'administrator' WHERE NOT EXISTS (SELECT 1 FROM app_user)`);

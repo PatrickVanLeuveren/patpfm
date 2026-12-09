@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { adminRoutes, SLOTS } from './admin.js';
 import { planRoutes } from './plans.js';
 import { merchantRoutes } from './merchants.js';
+import { goalRoutes, goalSubject, loadGoals } from './goals.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
@@ -9,7 +10,7 @@ import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { CATALOG, CalcError, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
-import { EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
+import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
 import { pool, tx, type Client } from './db.js';
 import { ingest, recategorise, type IncomingTransaction } from './ledger.js';
 import { allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
@@ -72,6 +73,7 @@ export async function routes(app: FastifyInstance) {
     await adminRoutes(api);
     await planRoutes(api);
     await merchantRoutes(api);
+    await goalRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
@@ -323,6 +325,7 @@ export async function routes(app: FastifyInstance) {
       calculations: (await pool.query(
         `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type FROM calculation k
          JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows,
+      goals: (await loadGoals(pool, req.userId)).map((g) => ({ id: g.id, name: g.name })),
     }));
 
     /** All calculations with their current value. */
@@ -459,7 +462,11 @@ export async function routes(app: FastifyInstance) {
     /** Option lists for the rule form. */
     api.get('/api/nudge-rules/options', async () => ({
       events: EVENTS, operators: OPS,
-      placeholders: { value: 'the value of the first condition', value2: 'the value of the second condition', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)' },
+      placeholders: { value: 'the value of the first condition', value2: 'the value of the second condition', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)',
+        goal: 'the name of the goal (goal events)', milestone: 'the milestone that was reached (goal events)', balance: 'what is saved (goal events)', target: 'the target amount (goal events)',
+        remaining: 'what is still to save (goal events)', progress: 'saved as % of the target (goal events)', pace: 'saved as % of where you should be by now (goal events)',
+        needed_per_month: 'what to set aside each month to make it (goal events)', target_date: 'the target date (goal events)', days_left: 'days to the target date (goal events)' },
+      goalEvents: [...GOAL_EVENTS],
     }));
     api.get('/api/nudge-rules/:id', async (req, reply) => {
       const { id } = req.params as { id: string };
@@ -480,10 +487,22 @@ export async function routes(app: FastifyInstance) {
           const run = g && (await evaluateGraph(g, dataResolver(c, req.userId, today(), [k.calculation])));
           types.push(run?.result.value?.type ?? null);
         }
-        const cond = await evaluateCondition(c, req.userId, today(), conditionGraph(rule.condition, types));
+        // A goal rule is tried on one goal: the first that meets the condition, else the first.
+        const goalRule = rule.trigger.type === 'event' && GOAL_EVENTS.has(rule.trigger.event);
+        const graph = conditionGraph(rule.condition, types);
+        let cond = await evaluateCondition(c, req.userId, today(), graph);
+        let sample: Record<string, string> = {};
+        if (goalRule) {
+          const goals = await loadGoals(c, req.userId);
+          if (!goals.length) return { outcome: false, error: 'Add a savings goal first: this rule runs for each goal', values: [], title: '', body: '' };
+          let pick = goals[0];
+          for (const g of goals) { const r = await evaluateCondition(c, req.userId, today(), graph, g.id); if (g === goals[0] || r.outcome) { cond = r; pick = g; } if (r.outcome) break; }
+          sample = goalSubject(pick, today()).vars!;
+          if (rule.trigger.type === 'event' && rule.trigger.event === 'goal_milestone' && sample.milestone === '0%') sample.milestone = '25%';
+        }
         const fts = await freeToSpend(req.userId);
         const vars = { ...valueVars(cond.values), threshold: String(rule.condition?.checks[0]?.value ?? ''), free_to_spend: fts ? formatValue({ type: 'money', value: fts.amount }) : '',
-          per_day: fts ? formatValue({ type: 'money', value: fts.perDay }) : '', name: 'FitPoint', amount: '€29.95', date: '5 Dec' };
+          per_day: fts ? formatValue({ type: 'money', value: fts.perDay }) : '', name: 'FitPoint', amount: '€29.95', date: '5 Dec', ...sample };
         return { outcome: cond.outcome, error: cond.error ?? null, values: (cond.values ?? []).map((v) => formatValue(v)), title: render(rule.message.title, vars).trim(), body: render(rule.message.body, vars).trim() };
       });
     });

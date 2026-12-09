@@ -7,8 +7,13 @@ import { dataResolver, loadGraph } from './calcdata.js';
 import { toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
 
-export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive" };
-export type NudgeEvent = 'transaction_received' | 'payment_missed' | 'schedule';
+export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive",
+  goal_milestone: 'A savings goal reaches a milestone (25, 50, 75 or 100%)', goal_checked: 'Every day, for each savings goal' };
+/** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
+const SUBJECT_EVENTS = new Set(['payment_missed', 'goal_milestone', 'goal_checked']);
+/** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
+export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
+export type NudgeEvent = 'transaction_received' | 'payment_missed' | 'goal_milestone' | 'goal_checked' | 'schedule';
 
 export interface RuleInput {
   name: string;
@@ -126,12 +131,13 @@ export function shouldFire(o: { outcome: boolean; hasCondition: boolean; firingM
   return true;
 }
 
-export interface Subject { id: string; name: string; amount: number; date: Day }
+/** `key` tells two nudges about the same subject on the same day apart; `vars` are extra message placeholders. */
+export interface Subject { id: string; name: string; amount: number; date: Day; key?: string; vars?: Record<string, string> }
 
 /** Evaluates a condition now. Returns the outcome and the value of the calculation it looks at. */
-export async function evaluateCondition(c: Client, userId: string, today: Day, graph: Graph): Promise<{ outcome: boolean; value?: Value; values?: (Value | undefined)[]; error?: string }> {
+export async function evaluateCondition(c: Client, userId: string, today: Day, graph: Graph, goalId?: string): Promise<{ outcome: boolean; value?: Value; values?: (Value | undefined)[]; error?: string }> {
   if (!graph.nodes.length) return { outcome: true };
-  const run = await evaluateGraph(graph, dataResolver(c, userId, today));
+  const run = await evaluateGraph(graph, dataResolver(c, userId, today, [], { goalId }));
   if (!run.result.value) return { outcome: false, error: run.result.error };
   if (run.result.value.type !== 'boolean') return { outcome: false, error: 'The condition needs a yes/no result: add a comparison' };
   // Graphs stored by the first version have a single node "calc".
@@ -151,9 +157,10 @@ export async function evaluateRules(c: Client, userId: string, today: Day, event
   for (const r of rules) {
     const due = event === 'schedule' ? r.trigger_type === 'schedule' && scheduleDue(r.trigger_schedule, today) : r.trigger_type === 'event' && r.trigger_event === event;
     if (!due) continue;
-    const cond = await evaluateCondition(c, userId, today, r.condition_graph);
+    const shared = GOAL_EVENTS.has(event) ? null : await evaluateCondition(c, userId, today, r.condition_graph);
     const spec = normaliseCondition(r.condition_graph.spec);
-    for (const s of event === 'payment_missed' ? subjects : [null]) {
+    for (const s of SUBJECT_EVENTS.has(event) ? subjects : [null]) {
+      const cond = shared ?? (await evaluateCondition(c, userId, today, r.condition_graph, s!.id));
       const subject = s?.id ?? NO_SUBJECT;
       const st = (await c.query(
         `SELECT last_outcome, muted, extract(epoch FROM now() - last_fired_at) / 86400 AS days FROM nudge_rule_user_state WHERE user_id = $1 AND rule_id = $2 AND subject_ref = $3`,
@@ -166,12 +173,13 @@ export async function evaluateRules(c: Client, userId: string, today: Day, event
           ...valueVars(cond.values), threshold: spec?.checks[0]?.value !== undefined ? String(spec.checks[0].value) : '',
           free_to_spend: fts ? eur.format(fts.amount / 100) : '', per_day: fts ? eur.format(fts.perDay / 100) : '',
           name: s?.name ?? '', amount: s ? eur.format(Math.abs(s.amount) / 100) : '', date: s ? toDate(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '',
+          ...s?.vars,
         };
         const msg = r.message.en;
         inserted = (await c.query(
           `INSERT INTO nudge (user_id, rule_id, rule_version, dedupe_key, subject_ref, title, body, reason, priority, channel, state, delivered_at)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'inbox','delivered',now()) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
-          [userId, r.id, r.version, `${r.id}:${s ? `${s.id}:${s.date}` : today}`, s?.id ?? null, render(msg.title, vars).trim(), render(msg.body, vars).trim(),
+          [userId, r.id, r.version, `${r.id}:${s ? `${s.id}:${s.date}${s.key ? `:${s.key}` : ''}` : today}`, s?.id ?? null, render(msg.title, vars).trim(), render(msg.body, vars).trim(),
            JSON.stringify({ rule: r.name, event, value: cond.value ?? null, condition: spec ?? null }), r.priority])).rowCount ?? 0;
         created += inserted;
       }

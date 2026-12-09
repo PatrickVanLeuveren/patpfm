@@ -5,6 +5,7 @@ import { dataResolver, periodEnd } from './calcdata.js';
 import { addDays, diffDays, type Day } from './dates.js';
 import { refreshForecast } from './forecast.js';
 import { ensureDefaultRules, evaluateRules } from './nudges.js';
+import { checkGoals } from './goals.js';
 import { refreshRecurring } from './recurring.js';
 
 export interface FreeToSpend {
@@ -75,7 +76,7 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
     await evaluateRules(c, userId, today, 'payment_missed', missed.map((m) => ({ id: m.seriesId, name: names.get(m.seriesId) ?? 'A payment', amount: m.amount, date: m.date })));
   }
   if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
-  if (cause.type === 'day_passed' || cause.type === 'initial') await evaluateRules(c, userId, today, 'schedule');
+  if (cause.type === 'day_passed' || cause.type === 'initial') { await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); }
   return fts;
 }
 

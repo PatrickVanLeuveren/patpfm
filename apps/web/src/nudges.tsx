@@ -43,6 +43,7 @@ function RuleForm({ id }: { id: string }) {
   const fresh = (cid: string, old: any = {}) => (calcOf(cid)?.type === 'boolean' ? { calculation: cid } : { calculation: cid, op: old.op ?? 'lt', value: old.compareTo ? undefined : old.value ?? 0, compareTo: old.compareTo });
   const firstCalc = calcs.data.calculations[0]?.id;
   const trig = rule.trigger.type === 'event' ? rule.trigger.event : rule.trigger.every;
+  const goalRule = rule?.trigger.type === 'event' && (options.data?.goalEvents ?? []).includes(rule.trigger.event);
   const pickTrigger = (v: string) => set({ trigger: v in options.data.events ? { type: 'event', event: v } : { type: 'schedule', every: v, ...(v === 'week' ? { weekday: 1 } : v === 'month' ? { dayOfMonth: 1 } : {}) } });
   const save = () => (isNew ? api('/nudge-rules', { method: 'POST', body }) : api(`/nudge-rules/${id}`, { method: 'PUT', body }))
     .then(() => (location.hash = 'nudges/rules')).catch((e) => setMessage(e.message));
@@ -65,6 +66,8 @@ function RuleForm({ id }: { id: string }) {
             {rule.trigger.every === 'week' && <select value={rule.trigger.weekday} onChange={(e) => set({ trigger: { ...rule.trigger, weekday: Number(e.target.value) } })}>{DAYS.map((d, i) => <option key={d} value={i + 1}>on {d}</option>)}</select>}
             {rule.trigger.every === 'month' && <label className="inline">on day<input type="number" min={1} max={28} value={rule.trigger.dayOfMonth} onChange={(e) => set({ trigger: { ...rule.trigger, dayOfMonth: Number(e.target.value) } })} /></label>}
           </div>
+
+          {goalRule && <p className="muted small">Runs for each savings goal separately. In the conditions, goal numbers such as <i>Savings pace</i> are those of that one goal, and the message can name it with {'{{goal}}'}.</p>}
 
           <h3><span className="step">2</span> If</h3>
           {checks.length > 1 && (
@@ -100,7 +103,7 @@ function RuleForm({ id }: { id: string }) {
           <h3><span className="step">3</span> Then tell me</h3>
           <label>Title<input value={rule.message.title} placeholder="Heads up: {{value}} left until payday" onChange={(e) => set({ message: { ...rule.message, title: e.target.value } })} /></label>
           <label>Text<textarea rows={3} value={rule.message.body} onChange={(e) => set({ message: { ...rule.message, body: e.target.value } })} /></label>
-          <p className="small muted">Insert: {Object.entries(options.data.placeholders).map(([k, v]) => <button key={k} className="chip" title={v as string} onClick={() => insert(k)}>{`{{${k}}}`}</button>)}</p>
+          <p className="small muted">Insert: {Object.entries(options.data.placeholders).filter(([, v]) => goalRule || !String(v).includes('(goal events)')).map(([k, v]) => <button key={k} className="chip" title={v as string} onClick={() => insert(k)}>{`{{${k}}}`}</button>)}</p>
 
           <h3><span className="step">4</span> How often</h3>
           <div className="row">

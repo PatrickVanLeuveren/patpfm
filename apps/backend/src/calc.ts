@@ -10,10 +10,10 @@ export interface GraphEdge { from: string; to: string; port: string }
 export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string | null }
 export interface NodeResult { value?: Value; error?: string }
 
-type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation';
+type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal';
 export interface NodeDef {
   type: string;
-  group: 'Your money' | 'Your habits' | 'What is coming' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
+  group: 'Your money' | 'Your habits' | 'What is coming' | 'Your goals' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
   label: string;
   hint: string;
   inputs: { port: string; label: string }[];
@@ -37,6 +37,7 @@ export const UNITS: Record<string, string> = { money: 'Amount (€)', number: 'N
 const ab = [{ port: 'a', label: 'A' }, { port: 'b', label: 'B' }];
 const period = { name: 'period', label: 'Period', kind: 'period' as const, default: 'this_month' };
 const category = { name: 'category', label: 'Category', kind: 'category' as const, optional: true };
+const goal = { name: 'goal', label: 'Goal', kind: 'goal' as const, optional: true };
 const window = { name: 'window', label: 'When', kind: 'window' as const, default: 'until_income' };
 
 export const CATALOG: NodeDef[] = [
@@ -61,6 +62,14 @@ export const CATALOG: NodeDef[] = [
   { type: 'days_left', group: 'What is coming', label: 'Days until income', hint: 'Days until your next main income', inputs: [], params: [], source: true },
   { type: 'safety_buffer', group: 'What is coming', label: 'Safety buffer', hint: 'The amount you always want to keep', inputs: [], params: [], source: true },
   { type: 'goal_reservations', group: 'What is coming', label: 'Set aside for goals', hint: 'Monthly reservations for your goals', inputs: [], params: [], source: true },
+  { type: 'goal_balance', group: 'Your goals', label: 'Saved for a goal', hint: 'What is in a savings goal now. Without a goal chosen: all goals together, or in a goal nudge the goal it is about', inputs: [], params: [goal], source: true },
+  { type: 'goal_target', group: 'Your goals', label: 'Goal target', hint: 'The amount you want to save', inputs: [], params: [goal], source: true },
+  { type: 'goal_remaining', group: 'Your goals', label: 'Still to save', hint: 'Target minus what is saved', inputs: [], params: [goal], source: true },
+  { type: 'goal_progress', group: 'Your goals', label: 'Goal progress', hint: 'What is saved as a percentage of the target', inputs: [], params: [goal], source: true },
+  { type: 'goal_pace', group: 'Your goals', label: 'Savings pace', hint: 'What is saved as a percentage of where a steady saver would be by now. 100% is on schedule, lower is behind', inputs: [], params: [goal], source: true },
+  { type: 'goal_expected', group: 'Your goals', label: 'Should be saved by now', hint: 'Where a steady saver would be today, on a straight line from the start date to the target date', inputs: [], params: [goal], source: true },
+  { type: 'goal_needed_per_month', group: 'Your goals', label: 'Needed per month', hint: 'What to set aside each month from now to reach the target in time', inputs: [], params: [goal], source: true },
+  { type: 'goal_days_left', group: 'Your goals', label: 'Days to the target date', hint: 'With several goals: the nearest date', inputs: [], params: [goal], source: true },
   { type: 'constant', group: 'Numbers', label: 'Fixed value', hint: 'A number you type in', inputs: [], params: [{ name: 'value', label: 'Value', kind: 'number', default: 0 }, { name: 'unit', label: 'Kind', kind: 'unit', default: 'number' }] },
   { type: 'add', group: 'Math', label: 'A + B', hint: 'Add', inputs: ab, params: [] },
   { type: 'subtract', group: 'Math', label: 'A − B', hint: 'Subtract', inputs: ab, params: [] },
