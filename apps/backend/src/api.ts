@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { adminRoutes, SLOTS } from './admin.js';
 import { planRoutes } from './plans.js';
+import { merchantRoutes } from './merchants.js';
+import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
@@ -69,6 +71,7 @@ export async function routes(app: FastifyInstance) {
     api.addHook('preHandler', guard);
     await adminRoutes(api);
     await planRoutes(api);
+    await merchantRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
@@ -189,6 +192,36 @@ export async function routes(app: FastifyInstance) {
       };
     });
 
+    /** Seasonal forecast per month with a band; the band is as wide as your history is irregular. */
+    api.get('/api/seasonal', async (req, reply) => {
+      const q = req.query as { category?: string; direction?: string; months?: string };
+      const category = q.category ? (isUuid(q.category) ? categoryById(q.category) : undefined) : null;
+      if (category === undefined) return reply.code(400).send({ error: 'Unknown category' });
+      const direction = q.direction === 'in' ? 'in' : 'out';
+      const horizon = Math.min(12, Math.max(1, Number(q.months) || 6));
+      const t = today();
+      const { first, history, current } = await monthlyHistory(pool, req.userId, t, direction, category ?? undefined);
+      const model = seasonalForecast(history, first, horizon);
+      const daysInMonth = diffDays(addMonths(monthStart(t), 1), monthStart(t));
+      return {
+        direction, category: category ? { id: category.id, name: category.name } : null,
+        history: history.map((amount, i) => ({ month: addMonths(first, i), amount })),
+        current: { month: monthStart(t), amount: current, dayOfMonth: diffDays(t, monthStart(t)) + 1, daysInMonth },
+        forecast: model.forecast, months: model.months, level: model.level, trendPerMonth: model.trendPerMonth, factors: model.factors,
+        seasonalStrength: model.seasonalStrength, spread: model.spread, certainty: model.certainty, shape: model.shape,
+      };
+    });
+
+    /** The rhythm inside the months: per week, per day of the month and per weekday, and how spiky it is. */
+    api.get('/api/rhythm', async (req, reply) => {
+      const q = req.query as { category?: string; direction?: string };
+      const category = q.category ? (isUuid(q.category) ? categoryById(q.category) : undefined) : null;
+      if (category === undefined) return reply.code(400).send({ error: 'Unknown category' });
+      const direction = q.direction === 'in' ? 'in' : 'out';
+      const { first, daily } = await dailyHistory(pool, req.userId, today(), direction, category ?? undefined);
+      return { direction, from: first, ...rhythm(daily, first) };
+    });
+
     api.get('/api/transactions', async (req) => {
       const q = req.query as Record<string, string>;
       const limit = Math.min(200, Math.max(1, Number(q.limit) || 50));
@@ -209,7 +242,7 @@ export async function routes(app: FastifyInstance) {
       const total = (await pool.query(`SELECT count(*)::int AS n ${sql}`, args)).rows[0].n;
       const rows = (await pool.query(
         `SELECT t.id, t.booking_date AS date, t.amount, t.description, t.counterparty_name AS counterparty, m.display_name AS merchant,
-                t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account, t.tags, t.merchant_id AS "merchantId",
+                t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account, t.tags, t.merchant_id AS "merchantId", m.logo_url AS logo,
                 t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal
          ${sql} ORDER BY t.booking_date DESC, t.created_at DESC, t.id LIMIT ${limit} OFFSET ${offset}`, args)).rows;
       return { total, items: rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })) };

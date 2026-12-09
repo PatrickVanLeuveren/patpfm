@@ -271,3 +271,37 @@ hashes. A blocked user is signed out at the next request.
 `GET /api/transactions` filters on `q`, `category`, `merchant`, `account`, `tag`, `series`,
 `direction` (`in`/`out`), `from` and `to`. Tags are lower case, at most 30 characters and at most
 10 per transaction. `GET /api/insights` also returns `tags`: the amount per tag in the period.
+
+### Data feeds: the Kafka records, by hand
+
+Until the Kafka consumers exist, the same records can be posted or typed in under Admin → Data feeds.
+They go through the handlers a consumer would call. Each call takes `{"records": [...]}` with 1 to 5000 records
+and reports per record what was refused.
+
+| Endpoint | Topic it stands in for | Record |
+|---|---|---|
+| `POST /api/feeds/transactions` | `pfm.transactions.v1` | `transactionId`, `accountRef`, `bookingDate`, `amount` (cents, negative = payment), `description`; optional `currency`, `status` (`BOOKED`/`PENDING`), `counterpartyName`, `counterpartyAccount`, `category` (a category record without `transactionId`). Add `"backfill": true` next to `records` for history (no nudges). |
+| `POST /api/feeds/categories` | `pfm.transaction-categories.v1` | `transactionId`, `scheme` (`pfm`), `code` (category path such as `living.groceries`); optional `confidence`, `sourceSystem`, `decidedAt`. A category you chose yourself is kept. A category for a transaction that has not arrived waits for it for 30 days. |
+| `POST /api/feeds/merchants` | `pfm.merchants.v1` | `name`; optional `logoUrl`, `website` (https), `latitude` + `longitude`, `address`, `city`, `country`, `categoryCode`, `descriptors` (texts on the statement), `subscription`. Administrators only. Earlier payments without a merchant that carry a descriptor get this merchant. |
+
+`GET /api/feeds` returns the topic names, your account references and whether you may send merchants.
+
+### Merchants
+
+`GET /api/merchants?q=` lists the directory with what you spent at each; `GET /api/merchants/:id` gives one with its statement texts.
+`POST /api/merchants` and `PATCH /api/merchants/:id` take a merchant record (administrators only).
+`GET /api/transactions/:id` carries `merchantLogo`, `merchantWebsite`, `merchantAddress`, `merchantCity`, `latitude`, `longitude` and `externalId`;
+the page shows an OpenStreetMap map when the location is known (the map is loaded from openstreetmap.org by the browser).
+
+### Seasonal forecast and rhythm
+
+`GET /api/seasonal?direction=out|in&category=<id>&months=6` returns complete months of history (three years at most), a forecast per month
+with `expected`, `low` and `high`, the factor per calendar month, `certainty` (0–1) and `shape` (`too_short`, `steady`, `seasonal`, `trending`, `irregular`).
+The range is meant to hold about 8 months in 10: it follows how far past months strayed from the pattern, and widens with a short history and further ahead.
+
+`GET /api/rhythm?direction=&category=` looks inside the months over the last year: totals per week with the next four weeks and their range,
+the average per day of the month with how much of a month is usually done by each day, the pace of the running month (`projected`, `low`, `high`),
+the average and usual range per weekday, and `spikiness` (share of the total on the heaviest tenth of days: `even`, `mixed`, `spiky`).
+
+Calculation blocks `seasonal_expected`, `seasonal_high` and `seasonal_low` give this month's expectation and range for use in calculations and nudge rules,
+for example "spending this month is above the upper limit for the time of year".

@@ -95,3 +95,66 @@ export function Ranked({ rows, format, onPick }: { rows: { id: string; name: str
     </div>
   );
 }
+
+/**
+ * History as a line, the forecast as a dashed line inside its likely range. One measure, one hue:
+ * the range is the same hue, lighter. `now` marks the running month (not complete yet).
+ */
+export function Band({ history, forecast, now, format, label, tick = label, unit = 'months', height = 240 }: {
+  history: { x: string; y: number }[]; forecast: { x: string; y: number; low: number; high: number }[]; now?: { x: string; y: number };
+  format: (v: number) => string; label: (x: string) => string; tick?: (x: string) => string; unit?: string; height?: number;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const ref = useRef<SVGSVGElement>(null);
+  const W = 640, pad = { l: 8, r: 8, t: 16, b: 22 };
+  const n = history.length + forecast.length;
+  const hi = Math.max(1, ...history.map((d) => d.y), ...forecast.map((d) => d.high), now?.y ?? 0);
+  const X = (i: number) => pad.l + (i / Math.max(1, n - 1)) * (W - pad.l - pad.r);
+  const Y = (v: number) => pad.t + (1 - v / hi) * (height - pad.t - pad.b);
+  const line = (pts: [number, number][]) => pts.map(([i, v], k) => `${k ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const h0 = history.length;
+  const past = line(history.map((d, i) => [i, d.y]));
+  // The forecast starts where history ends, so the two lines meet.
+  const lead: [number, number][] = h0 ? [[h0 - 1, history[h0 - 1].y]] : [];
+  const ahead = line([...lead, ...forecast.map((d, i) => [h0 + i, d.y] as [number, number])]);
+  const area = forecast.length
+    ? `${line([...lead, ...forecast.map((d, i) => [h0 + i, d.high] as [number, number])])} ${[...forecast].reverse().map((d, i) => `L${X(h0 + forecast.length - 1 - i).toFixed(1)},${Y(d.low).toFixed(1)}`).join(' ')}${h0 ? ` L${X(h0 - 1).toFixed(1)},${Y(history[h0 - 1].y).toFixed(1)}` : ''} Z`
+    : '';
+  const move = (e: React.MouseEvent) => {
+    const box = ref.current!.getBoundingClientRect();
+    const i = Math.round((((e.clientX - box.left) / box.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, n - 1)));
+    setHover(Math.max(0, Math.min(n - 1, i)));
+  };
+  const xs = [...history.map((d) => d.x), ...forecast.map((d) => d.x)];
+  const ticks = xs.map((x, i) => ({ x, i })).filter(({ i }) => i % Math.ceil(n / 7) === 0);
+  const f = hover !== null && hover >= h0 ? forecast[hover - h0] : null;
+  const isNow = f && now && f.x === now.x;
+  return (
+    <div className="chart">
+      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label="Past months and the forecast with its likely range">
+        <line x1={pad.l} x2={W - pad.r} y1={Y(hi)} y2={Y(hi)} className="grid" />
+        <line x1={pad.l} x2={W - pad.r} y1={Y(hi / 2)} y2={Y(hi / 2)} className="grid" />
+        <line x1={pad.l} x2={W - pad.r} y1={Y(0)} y2={Y(0)} className="axis" />
+        {area && <path d={area} fill={BLUE} opacity={0.18} className="flat" />}
+        {h0 > 0 && <path d={past} fill="none" stroke={BLUE} strokeWidth={2} strokeLinejoin="round" />}
+        {forecast.length > 0 && <path d={ahead} fill="none" stroke={BLUE} strokeWidth={2} strokeDasharray="5 5" strokeLinejoin="round" />}
+        {forecast.length > 0 && <line x1={X(h0 - 0.5)} x2={X(h0 - 0.5)} y1={pad.t} y2={Y(0)} className="marker" />}
+        {forecast.length > 0 && h0 > 0 && <text x={Math.min(X(h0 - 0.5) + 5, W - 60)} y={pad.t + 2} className="tick">Forecast</text>}
+        {now && forecast.some((d) => d.x === now.x) && <circle cx={X(h0 + forecast.findIndex((d) => d.x === now.x))} cy={Y(now.y)} r={5} fill={BLUE} stroke="#fff" strokeWidth={2} />}
+        {ticks.map(({ x, i }) => <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="tick">{tick(x)}</text>)}
+        {hover !== null && <g><line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={Y(0)} className="cross" /><circle cx={X(hover)} cy={Y(f ? f.y : history[hover].y)} r={4.5} fill={BLUE} stroke="#fff" strokeWidth={2} /></g>}
+      </svg>
+      {hover !== null && (
+        <Tip x={Math.min(88, Math.max(12, (X(hover) / W) * 100))} y={0}>
+          {f ? <><b>About {format(f.y)}</b><span>{label(f.x)} · likely {format(f.low)} to {format(f.high)}{isNow ? ` · so far ${format(now!.y)}` : ''}</span></>
+            : <><b>{format(history[hover].y)}</b><span>{label(history[hover].x)}</span></>}
+        </Tip>
+      )}
+      <div className="legend">
+        <span><i className="key line" />Past {unit}</span><span><i className="key dash" />Expected</span><span><i className="key range" />Likely range (about 8 in 10 {unit})</span>
+        {now && <span><i className="key dot" />This month so far</span>}
+      </div>
+      <div className="chart-note">Scale: 0 to {format(hi)}</div>
+    </div>
+  );
+}

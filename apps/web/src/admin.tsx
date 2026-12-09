@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, day, money } from './api';
 import { useData } from './main';
+import { Feeds } from './merchant';
 
 const TYPES: Record<string, string> = { current: 'Current account', savings: 'Savings', credit_card: 'Credit card', cash: 'Cash', other: 'Other' };
 const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
@@ -104,9 +105,10 @@ function Users() {
 export function Admin({ role }: { role: string }) {
   return (
     <>
-      <div className="page-head"><div><h1>Admin</h1><p className="muted">Accounts{role === 'administrator' ? ' and the people who can sign in' : ''}.</p></div></div>
+      <div className="page-head"><div><h1>Admin</h1><p className="muted">Accounts{role === 'administrator' ? ', the people who can sign in' : ''} and manual entry for the data feeds.</p></div></div>
       <Accounts />
       {role === 'administrator' && <Users />}
+      <Feeds />
     </>
   );
 }

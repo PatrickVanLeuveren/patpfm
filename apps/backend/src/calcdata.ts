@@ -1,4 +1,5 @@
 import { CalcError, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
+import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { dayToDayPerDay } from './forecast.js';
@@ -155,6 +156,13 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         const spent = Number((await c.query(`SELECT coalesce(sum(s.amount_sum), 0)::bigint AS v FROM spend_daily s JOIN category k ON k.id = s.category_id
           WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = 'out' AND k.kind <> 'transfer' ${scope}`, args)).rows[0].v);
         return money(Math.round((spent / (diffDays(today, m) + 1)) * diffDays(addMonths(m, 1), m)));
+      }
+      case 'seasonal_expected': case 'seasonal_high': case 'seasonal_low': {
+        const cat = n.params?.category ? (isUuid(n.params.category) ? categoryById(n.params.category) : undefined) : null;
+        if (cat === undefined) throw new CalcError('Unknown category');
+        const { first, history } = await monthlyHistory(c, userId, today, 'out', cat ?? undefined);
+        const f = seasonalForecast(history, first, 1).forecast[0];
+        return money(n.type === 'seasonal_expected' ? f.expected : n.type === 'seasonal_high' ? f.high : f.low);
       }
       case 'projected_balance': { const p = await projection(n); return money(Math.round(p[p.length - 1])); }
       case 'lowest_balance': return money(Math.round(Math.min(...(await projection(n)))));

@@ -142,3 +142,46 @@ export async function recategorise(c: Client, userId: string, transactionId: str
   await c.query(`UPDATE app_user SET data_version = data_version + 1 WHERE id = $1`, [userId]);
   return true;
 }
+
+async function dropEmptyRollups(c: Client, userId: string) {
+  await c.query(`DELETE FROM spend_daily WHERE user_id = $1 AND txn_count = 0`, [userId]);
+  await c.query(`DELETE FROM spend_monthly WHERE user_id = $1 AND txn_count = 0`, [userId]);
+  await c.query(`UPDATE app_user SET data_version = data_version + 1 WHERE id = $1`, [userId]);
+}
+
+/**
+ * A category from the category feed. It is always remembered on the transaction; it replaces the
+ * current category unless the user chose that one (a user correction outranks everything).
+ */
+export async function applyExternalCategory(c: Client, userId: string, transactionId: string, categoryId: string, confidence: number | null): Promise<'applied' | 'kept' | 'missing'> {
+  const t = (await c.query(`SELECT category_source, is_internal_transfer FROM transaction WHERE user_id = $1 AND id = $2`, [userId, transactionId])).rows[0];
+  if (!t) return 'missing';
+  if (t.category_source === 'user' || t.category_source === 'user_rule' || t.is_internal_transfer) {
+    await c.query(`UPDATE transaction SET external_category_id = $3, updated_at = now() WHERE user_id = $1 AND id = $2`, [userId, transactionId, categoryId]);
+    return 'kept';
+  }
+  await applyRollup(c, userId, [transactionId], -1);
+  await c.query(
+    `UPDATE transaction SET category_id = $3, external_category_id = $3, category_source = 'external', category_confidence = $4, updated_at = now()
+     WHERE user_id = $1 AND id = $2`, [userId, transactionId, categoryId, confidence]);
+  await applyRollup(c, userId, [transactionId], 1);
+  await dropEmptyRollups(c, userId);
+  return 'applied';
+}
+
+/**
+ * Moves transactions to a merchant that became known after they were booked. The merchant's usual
+ * category comes with it, except where the user or the category feed already decided.
+ */
+export async function assignMerchant(c: Client, userId: string, ids: string[], merchantId: string, categoryId: string | null) {
+  if (!ids.length) return;
+  await applyRollup(c, userId, ids, -1);
+  await c.query(
+    `UPDATE transaction SET merchant_id = $3, updated_at = now(),
+            system_category_id = coalesce($4, system_category_id),
+            category_id = CASE WHEN $4::uuid IS NOT NULL AND category_source IN ('system','none') AND NOT is_internal_transfer THEN $4 ELSE category_id END,
+            category_confidence = CASE WHEN $4::uuid IS NOT NULL AND category_source IN ('system','none') THEN 0.95 ELSE category_confidence END
+     WHERE user_id = $1 AND id = ANY($2::uuid[])`, [userId, ids, merchantId, categoryId]);
+  await applyRollup(c, userId, ids, 1);
+  await dropEmptyRollups(c, userId);
+}
