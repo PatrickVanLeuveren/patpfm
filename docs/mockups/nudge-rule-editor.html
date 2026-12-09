@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Nudge rule editor</title><link rel="stylesheet" href="mock.css">
+<style>
+.wrap{display:grid;grid-template-columns:1fr 380px;gap:20px;padding:20px 24px;align-items:start}
+.sec{margin-bottom:16px}.stepn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1f5eff;color:#fff;font-size:12px;font-weight:700;margin-right:8px}
+.cond{display:grid;grid-template-columns:70px 1fr 140px 1fr 30px;gap:8px;align-items:center;margin-bottom:8px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.phone{background:#1c2330;border-radius:22px;padding:14px}.push{background:#fff;border-radius:14px;padding:12px 14px}
+.tl{display:flex;gap:3px;align-items:flex-end;height:44px;margin:10px 0}.tl i{flex:1;background:#dfe4ee;border-radius:2px;height:6px}.tl i.f{background:#1f5eff;height:100%}
+</style>
+<script src="ui.js"></script><script>topbar('Nudges')</script>
+<div class="head">
+  <div><div class="crumb">Nudges › Rules ›</div><h1>Eating out above usual</h1></div>
+  <span class="badge y">Draft · v2</span><span class="badge b">Personal rule</span>
+  <div class="sp"></div>
+  <button class="btn">Test on my history</button><button class="btn">Save draft</button><button class="btn pri">Activate</button>
+</div>
+<div class="wrap"><div>
+  <div class="card sec"><h2><span class="stepn">1</span>When should this rule be checked?</h2>
+    <div class="row" style="margin-bottom:14px"><div class="seg"><span class="on">When something happens</span><span>On a schedule</span></div>
+      <span class="muted small">Schedule: daily · weekly · monthly · days before payday · days before a payment</span></div>
+    <div class="g2"><div><label class="l">Event</label><div class="field sel">Transaction received</div></div>
+      <div><label class="l">Only for</label><div class="field"><span class="chip gr">Spending</span><span class="chip">Category under Leisure › Eating out</span><span class="muted">Add filter…</span></div></div></div>
+  </div>
+  <div class="card sec"><div class="row"><h2 style="flex:1"><span class="stepn">2</span>Under which condition?</h2><a class="small" style="color:#1f5eff;margin-bottom:12px">Open in visual editor ↗</a></div>
+    <div class="cond"><span class="muted">If</span><div class="field sel"><span class="chip pu">Calculation</span> Eating out this month</div><div class="field sel">is more than</div><div class="field sel"><span class="chip pu">Calculation</span> Eating out, 12-month average</div><span class="muted">✕</span></div>
+    <div class="cond"><div class="field sel" style="min-height:32px">and</div><div class="field sel"><span class="chip">Core data</span> Free to spend per day</div><div class="field sel">is less than</div><div class="field">€ 25.00</div><span class="muted">✕</span></div>
+    <div class="row"><button class="btn">+ Add condition</button><button class="btn">+ Add group</button><div class="sp" style="flex:1"></div>
+      <span class="small muted">Right now:</span><span class="badge g">€ 214.60 &gt; € 141.20 ✓</span><span class="badge">€ 31.40 &lt; € 25.00 ✗</span></div>
+  </div>
+  <div class="card sec"><h2><span class="stepn">3</span>What should the message say?</h2>
+    <div class="row" style="margin-bottom:12px"><div class="seg"><span class="on">English</span><span>Nederlands</span></div></div>
+    <label class="l">Title</label><div class="field" style="margin-bottom:10px">Eating out</div>
+    <label class="l">Text</label><div class="field" style="margin-bottom:10px">You've spent <span class="chip pu">Eating out this month</span> on eating out this month, <span class="chip or">difference</span> more than usual.</div>
+    <div class="g2"><div><label class="l">Insert value</label><div class="field sel muted">Event · Core data · Calculation</div></div>
+      <div><label class="l">Action when tapped</label><div class="field sel">Open Insights › Eating out</div></div></div>
+  </div>
+  <div class="card sec"><h2><span class="stepn">4</span>How should it be delivered?</h2>
+    <div class="g3"><div><label class="l">Channels</label><div class="row"><span class="tog on"></span>Push</div><div class="row" style="margin-top:6px"><span class="tog on"></span>Inbox</div><div class="row" style="margin-top:6px"><span class="tog"></span>Weekly digest</div></div>
+      <div><label class="l">Priority</label><div class="seg"><span>Low</span><span class="on">Normal</span><span>High</span></div>
+        <label class="l" style="margin-top:12px">Expires after</label><div class="field sel">3 days</div></div>
+      <div><label class="l">Don't repeat within</label><div class="field sel">14 days</div>
+        <div class="small muted" style="margin-top:12px">Quiet hours (22:00–08:00) and the daily limit of 3 push messages always apply.</div></div></div>
+  </div>
+</div><div>
+  <div class="card sec"><h3>Preview</h3><div class="phone"><div class="push"><div class="row small muted"><b style="color:#1f5eff">patpfm</b><span class="sp" style="flex:1"></span>now</div>
+    <b>Eating out</b><div>You've spent € 214.60 on eating out this month, € 73.40 more than usual.</div></div></div></div>
+  <div class="card sec"><h3>Test on my history · last 12 months</h3>
+    <div style="font-size:22px;font-weight:700">Would have fired 5 times</div><div class="muted small">checked on 131 transactions · 9 times the condition was true, 4 held back by the 14-day repeat limit</div>
+    <div class="tl"><i></i><i></i><i class="f"></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="row small muted"><span>Dec 2025</span><span style="flex:1"></span><span>Nov 2026</span></div>
+    <table style="margin-top:8px"><tr><td>21 Nov 2026</td><td class="num">€ 188.20 vs € 139.90</td></tr><tr><td>18 Jul 2026</td><td class="num">€ 231.75 vs € 133.10</td></tr><tr><td>27 Jun 2026</td><td class="num">€ 164.00 vs € 130.40</td></tr></table>
+    <div class="muted small" style="margin-top:8px">Nothing is sent during a test.</div></div>
+  <div class="card"><h3>Used in this rule</h3><div style="margin-bottom:6px"><span class="chip pu">Calculation</span> Eating out this month</div><div><span class="chip pu">Calculation</span> Eating out, 12-month average</div></div>
+</div></div>

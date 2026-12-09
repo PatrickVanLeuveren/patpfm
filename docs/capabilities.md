@@ -18,15 +18,16 @@ Everything below builds on three things the system does automatically for every 
 
 | Capability | What the user gets |
 |---|---|
-| **Receive transactions** | Bank accounts linked through open banking, file import (CSV, CAMT.053, MT940), manual entry. Multiple accounts and banks in one view. |
-| **Categorise** | Every transaction gets a category (e.g. *Groceries*, *Housing › Energy*). Corrections are one tap, are remembered, and can become a rule. Transactions can be split or tagged. Transfers between own accounts are recognised and not counted as spending. |
+| **Receive transactions** | Transactions stream in over Kafka and appear within seconds. Two years of history is loaded in one batch at onboarding. File import and manual entry cover accounts without a feed. |
+| **Categorise** | Every transaction gets a category in a multi-level tree (e.g. *Living › Housing › Energy*), determined by the system or received from an external category stream. Corrections are one tap, are remembered, and can become a rule. Transactions can be split or tagged. Transfers between own accounts are recognised and not counted as spending. |
 | **Recognise the merchant** | A cryptic bank descriptor becomes a clear name with a logo, website and type of business. All payments to the same merchant are grouped, whatever the descriptor says. |
+| **Manage users and accounts** | Profile, consent, devices, data export and deletion. Multiple accounts per user, each with its own settings for insights, free-to-spend and nudges. |
 | **Detect recurring patterns** | Subscriptions, rent or mortgage, utilities, insurance, loans, salary and benefits are recognised with their rhythm, usual amount and next expected date. |
 
 ## 1. Insight in expenses – "where did I spend my money?"
 
-- **Spending by category** per month, per pay period or per year, with drill-down to merchant
-  and transaction.
+- **Spending by category** at every level of the category tree, per month, pay period or year,
+  with instant drill-down to the level below, to merchant and to transaction.
 - **Top merchants**: where the most money and the most visits go.
 - **Trends and comparisons**: this month versus last month, versus your own average, versus the
   same month last year.
@@ -105,6 +106,38 @@ Supporting capabilities:
 - **Ask a question**: natural-language questions about your own finances ("how much did I spend
   on the car this year?"), answered from the user's actual data.
 
+## 6. Custom calculations
+
+Build your own financial calculations by connecting blocks on a canvas – no formulas to type.
+
+- **Blocks**: data (transactions, balances, recurring payments, upcoming items, free-to-spend,
+  other calculations), filters (category, merchant, account, amount, tag), time windows,
+  aggregations (sum, average, count, min, max, median), math and logic.
+- **Live preview** on your own data at every block while you build.
+- **Results** as an amount, percentage, yes/no, a trend over time or a breakdown by group.
+- **Pin** a calculation as a tile on the home screen of the iPhone and web app.
+- **Use in nudges**: any calculation can be the condition or a value in a nudge rule.
+- **Templates**: ready-made calculations to start from.
+- **Fast**: results are kept up to date as transactions arrive, also over two years of history.
+
+Examples: savings rate per pay period · total cost of the car this year · subscriptions as a share
+of income · "am I spending more on eating out than my 12-month average?"
+
+## 7. Configurable nudge rules
+
+The nudges of section 4 are not hard-coded; each is a rule that can be managed.
+
+- **Trigger**: an event (a transaction received, a category changed, a recurring payment missed,
+  a calculation result changed …) or a schedule (daily, weekly, monthly, or relative to payday or
+  a due date).
+- **Condition**: built with the same blocks as calculations, on core data and on your own
+  calculations.
+- **Message and action**: text with live values, in multiple languages, optionally with an action.
+- **Delivery**: channel, priority, cooldown.
+- **Test first**: see when a rule would have fired in the past before switching it on.
+- **Two kinds**: system rules managed by administrators, and personal rules you make yourself.
+
+## Where each capability lives
 ## Where each capability lives
 
 | | iPhone app | Web app |
@@ -114,20 +147,20 @@ Supporting capabilities:
 | Quick recategorisation | Yes | Yes, plus bulk |
 | Deep analytics, year overview | Summary | Primary |
 | File import, rules, data export | – | Primary |
+| Custom calculations | Results, tiles, parameters | Visual editor |
+| Nudge rules | Receive, mute, simple rules | Full editor and testing |
+| User and account management | Own profile and accounts | Same, plus admin section |
 | Linking bank accounts | Yes | Yes |
 
 ## Roadmap
 
 | Phase | Theme | Scope |
 |---|---|---|
-| **0** | Foundations | Monorepo tooling, CI, API contract, database schema, authentication |
-| **1** | Understand | File import, categorisation cascade, merchant registry, transaction list and spending-by-category in the web app |
-| **2** | Recognise | Recurring detection, subscriptions overview, user confirmation and correction flows |
+| **0** | Foundations | Monorepo tooling, CI, API and stream contracts, database schema, authentication, user and account management |
+| **1** | Receive and understand | Kafka transaction and category consumers, batch load, categorisation, merchant registry, rollups, spending insights in the web app |
+| **2** | Recognise | Recurring detection, subscriptions overview, confirmation and correction flows |
 | **3** | Look ahead | Forecast, balance projection, free-to-spend; iPhone app with home, outlook and widget |
-| **4** | Guide | Nudge engine with the first set of nudges, push notifications, monthly recap |
-| **5** | Connect | Open-banking connection for automatic daily transactions |
+| **4** | Calculate | Calculation engine, visual editor, pinned tiles, system templates |
+| **5** | Guide | Nudge rule engine (event and scheduled), rule editor, back-testing, push notifications |
 | **6** | Decide | Goals and reservations, advice-level suggestions, what-if, natural-language questions |
 | **7** | Act | Automated actions through payment initiation (subject to licensing) |
-
-Phases 1–4 can be built and used entirely on imported files, which postpones the provider
-contract and regulatory work until the core value is proven.
