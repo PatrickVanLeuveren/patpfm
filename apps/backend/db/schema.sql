@@ -350,7 +350,8 @@ CREATE TABLE budget_settings (
     user_id               uuid PRIMARY KEY REFERENCES app_user ON DELETE CASCADE,
     safety_buffer         bigint NOT NULL DEFAULT 0,
     subtract_essentials   boolean NOT NULL DEFAULT false,
-    period_anchor         text NOT NULL DEFAULT 'main_income'  -- or 'calendar_month'
+    period_anchor         text NOT NULL DEFAULT 'main_income', -- or 'calendar_month'
+    missed_grace_days     smallint NOT NULL DEFAULT 3
 );
 
 CREATE TABLE free_to_spend_snapshot (                  -- latest computed value with its build-up
@@ -371,6 +372,7 @@ CREATE TABLE calculation (
     name             text NOT NULL,
     description      text,
     folder           text,
+    track_history    boolean NOT NULL DEFAULT false,
     status           text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','active','archived')),
     active_version   integer,
     created_at       timestamptz NOT NULL DEFAULT now(),
@@ -428,6 +430,19 @@ CREATE TABLE calculation_result (                      -- result cache
     compute_ms       integer,
     PRIMARY KEY (user_id, calculation_id, version, params_hash)
 );
+
+CREATE TABLE calculation_history (                     -- one row per change of a tracked calculation
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    calculation_id   uuid NOT NULL REFERENCES calculation ON DELETE CASCADE,
+    at               timestamptz NOT NULL DEFAULT now(),
+    previous_value   jsonb,
+    value            jsonb NOT NULL,
+    cause_type       text NOT NULL,                    -- transaction, recurring_detected, forecast_missed, day_passed, settings, …
+    cause_ref        uuid,                             -- the transaction, series or forecast item
+    cause_detail     jsonb NOT NULL DEFAULT '{}'       -- what the timeline shows: merchant, expected vs actual, …
+);
+CREATE INDEX ON calculation_history (user_id, calculation_id, at DESC);
 
 -- ───────────────────────── Nudges ─────────────────────────
 

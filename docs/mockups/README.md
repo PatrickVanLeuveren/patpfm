@@ -1,6 +1,6 @@
-# Mock-ups of the configuration screens
+# Mock-ups
 
-Illustrative mock-ups of the web app's configuration screens. They show the intended structure
+Illustrative mock-ups of the web app's configuration screens and of the iPhone app. They show the intended structure
 and content, not a final visual design. All names and figures are made-up sample data.
 
 Each screen is a static HTML file (open it in a browser) with a rendered image next to it.
@@ -35,3 +35,25 @@ Accounts with per-account switches for insights, free-to-spend and nudges, the s
 data feed, and progress of the two-year history load. Requirements: AM-1 to AM-7, BL-3.
 
 ![Account management](accounts.png)
+
+## 5. Calculation history (free to spend)
+
+A calculation with *Track history* on: its current value, how it is built up, the spending
+pattern behind it, and a timeline of what changed it and why – payments, new patterns, expected
+payments that did not occur. See [worked example 2](../examples.md#example-2--free-to-spend-built-from-blocks-and-tracked-over-time).
+
+![Calculation history](calculation-history.png)
+
+## 6. iPhone app
+
+Home with free to spend, the latest nudge, upcoming payments and pinned calculations; the
+free-to-spend detail with build-up and history; the outlook with the projected balance.
+
+![iPhone: home, free to spend, outlook](iphone-1.png)
+
+Insights with drill-down through the category levels and merchants; the nudge inbox with actions
+and "why do I see this?"; lock-screen widgets and push notifications.
+
+![iPhone: insights, nudges, lock screen](iphone-2.png)
+
+Not shown: account settings, changing the parameters of a calculation, simple personal rules.

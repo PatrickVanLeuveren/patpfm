@@ -320,7 +320,20 @@ flowchart LR
 - **Live preview.** `POST /calculations/preview` evaluates an unsaved graph, returning the value
   of every node; the editor debounces calls.
 
-### 5.4 Editor
+### 5.4 History
+
+A calculation with `track_history` writes a row to `calculation_history` whenever an eager
+recomputation yields a different value: previous value, new value, and the cause – the type and
+reference of the domain event that triggered the recomputation (a transaction, a recurring series,
+a missed forecast item, a period roll-over, a settings change). Because one user's events are
+processed in order, each change is attributed to exactly one cause. The same data is put on the
+`calculation.result_changed` event. History is kept per period in full and thinned to one point
+per day after 13 months.
+
+Free to spend is the system calculation `sys.free_to_spend` with history on; the `budget` module
+shrinks to its settings, the goals and the grace-period handling of missed forecast items.
+
+### 5.5 Editor
 
 Web app, built on a node-graph canvas library (React Flow). The palette, validation messages and
 type colours are generated from the node catalogue served by `GET /calculations/node-types`, so

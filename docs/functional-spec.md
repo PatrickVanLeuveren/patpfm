@@ -127,6 +127,7 @@ tax filing.
 | OL-2 | A user can see the projected balance per day and the lowest point before the next income. | M |
 | OL-3 | A user can see a free-to-spend amount, in total and per day, and how it is built up. | M |
 | OL-4 | A user can configure the safety buffer, the accounts that count and reservations for goals. | S |
+| OL-5 | An expected payment or income that does not occur is marked as missed after a configurable grace period (default 3 days); the user can answer "still coming" or "cancelled". | M |
 
 ## 11. Custom calculations
 
@@ -162,6 +163,10 @@ blocks visually, without writing code.
 | CC-25 | A calculation that is in use cannot be deleted or changed in result type; every calculation shows where it is used. | M |
 | CC-26 | Loops through saved calculations are prevented in the palette. | M |
 | CC-27 | A saved calculation can be inserted as a copy of its blocks instead of as a reference. | S |
+| CC-28 | A calculation can track its history: each change is stored with previous value, new value and cause, and is shown as a trend and a timeline. | M |
+| CC-29 | The history of a calculation is available as data in other calculations and in rules. | S |
+| CC-30 | Tables can have several columns; math works row by row on tables; rows can be filtered and counted. | M |
+| CC-31 | Free to spend is delivered as a system calculation that users can inspect, copy and adjust. | M |
 
 Details of all options: [configuration-reference.md](configuration-reference.md).
 
@@ -198,8 +203,12 @@ Examples a user should be able to build:
 | NR-19 | System rules may refer only to system calculations; personal rules to the user's own calculations and templates. A rule cannot be activated while a referenced calculation is not active. | M |
 | NR-20 | A rule has a kind that users can switch on or off, an optional validity period, and per placeholder a fallback for a missing value. | M |
 | NR-21 | The repeat limit can apply per user or per subject (merchant, recurring series, account). | M |
+| NR-22 | A rule can act for each row of a table calculation: one nudge per row or one bundled message, with a maximum. | M |
+| NR-23 | The "calculation result changed" trigger exposes the previous value, the new value and the cause. | M |
 
 Details of all options: [configuration-reference.md](configuration-reference.md).
+
+Worked examples: [examples.md](examples.md).
 
 Example rules:
 

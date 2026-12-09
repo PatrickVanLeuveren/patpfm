@@ -18,7 +18,7 @@ PostgreSQL 16. It is a design draft and will be split into migrations when imple
 
 ## Overview
 
-40 tables in eight groups.
+41 tables in nine groups.
 
 | Group | Tables | Purpose |
 |---|---|---|
@@ -28,7 +28,7 @@ PostgreSQL 16. It is a design draft and will be split into migrations when imple
 | Ledger | `transaction`, `transaction_key`, `transaction_split`, `transaction_raw`, `pending_category`, `parked_transaction`, `category_rule` | The transactions and everything needed to receive them correctly |
 | Rollups | `spend_daily`, `spend_monthly` | Pre-aggregated totals for fast insights and calculations |
 | Outlook | `recurring_series`, `forecast_item`, `goal`, `budget_settings`, `free_to_spend_snapshot` | Recurring payments, expected cash flows, free to spend |
-| Calculations | `calculation`, `calculation_version`, `calculation_dependency`, `calculation_usage`, `calculation_result` | Custom calculations and their cached results |
+| Calculations | `calculation`, `calculation_version`, `calculation_dependency`, `calculation_usage`, `calculation_result`, `calculation_history` | Custom calculations and their cached results |
 | Nudges | `nudge_rule`, `nudge_rule_version`, `nudge_rule_calculation`, `rule_schedule`, `nudge`, `nudge_rule_user_state`, `nudge_guardrail` | Rules, their schedule, and the nudges they produce |
 | Operations | `batch_load`, `batch_staging`, `outbox` | Onboarding loads and event publishing |
 
@@ -374,6 +374,10 @@ erDiagram
   rule. Those are refreshed immediately on change; all others are only marked stale.
 - **`calculation_result`** is the cache: the value, the `data_version` it was computed at, and
   for time-dependent results the moment it stops being valid (the next period boundary).
+
+- **`calculation_history`** holds, for calculations with history tracking on, one row per change:
+  previous value, new value and the cause (a payment, a newly detected pattern, a missed expected
+  payment, a day passing). It feeds the trend and the "what changed" timeline.
 
 ## 7. Nudges
 

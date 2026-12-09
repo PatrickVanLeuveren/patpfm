@@ -286,3 +286,18 @@ Referring to a calculation in a condition:
 | Action | Open Insights › Eating out |
 | Delivery | Push and inbox, normal priority, expires after 3 days |
 | Repeat limit | 14 days per user |
+
+## Part 4 – Additions from the worked examples
+
+Building the two [worked examples](examples.md) added the following options.
+
+| Where | Option |
+|---|---|
+| Calculation | **Track history**: store every change of the result with previous value, new value and cause; shows a trend and a "what changed" timeline |
+| Data blocks | **Reserved for goals** (amount) · **History of a calculation** (series; e.g. value yesterday, lowest this period) |
+| Aggregate | Function **standard deviation** |
+| Tables | May carry several named columns · **Combine columns** · **Keep rows where** (condition per row) · *Summarise* gets **count** (number of rows) |
+| Math | Works row by row on two tables that are grouped the same way |
+| Outlook settings | **Grace period** (default 3 days) before an expected payment or income counts as missed |
+| Rule trigger | *Calculation result changed* exposes **previous value**, **new value** and **cause** as event fields |
+| Rule | **For each row** of a table calculation: one nudge per row, or one message with the rows as a list, with a maximum and a sort order |

@@ -19,9 +19,10 @@ each one and detects recurring payment patterns. On top of that it offers:
 | [docs/functional-spec.md](docs/functional-spec.md) | Numbered functional requirements |
 | [docs/technical-spec.md](docs/technical-spec.md) | Kafka contracts, data model, calculation and rule engines, performance targets |
 | [docs/configuration-reference.md](docs/configuration-reference.md) | Every option for building calculations and nudge rules, and how they refer to each other |
+| [docs/examples.md](docs/examples.md) | Worked examples: significant spending changes per category; free to spend tracked over time |
 | [docs/database.md](docs/database.md) | Database structure with diagrams; draft DDL in `apps/backend/db/schema.sql` |
 | [docs/architecture.md](docs/architecture.md) | System architecture and the reasoning behind the main choices |
-| [docs/mockups/](docs/mockups/README.md) | Mock-ups of the configuration screens |
+| [docs/mockups/](docs/mockups/README.md) | Mock-ups of the configuration screens and the iPhone app |
 
 ## Repository layout
 
