@@ -1,0 +1,70 @@
+name: deploy-vps
+
+# Deploys after CI succeeded on main (not alongside it). Can also be started by hand.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only after a successful CI run of a push to main (so after a merge), not after a PR run.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      # The commit to deploy: the one CI tested, or the current main when started by hand.
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      # Automatic deploys only take what reached main through a merged pull request; a direct push
+      # to main is never deployed. A manual start is the owner's own decision and skips this check.
+      - name: Check that the commit comes from a merged PR
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh api "repos/${{ github.repository }}/commits/$SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "::error::Commit $SHA does not come from a merged pull request to main and is not deployed. Work on a feature branch and a PR."
+            exit 1
+          fi
+          echo "Commit $SHA comes from PR #$pr."
+      - name: Update and restart on the VPS
+        # Pinned to a commit (v1.2.5): this step receives the SSH key, so no moving tag.
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          # SHA256 fingerprint of the VPS host key. While the secret is empty the host key is not checked.
+          fingerprint: ${{ secrets.VPS_FINGERPRINT }}
+          script: |
+            set -e
+            cd ~/patpfm
+            # Deploy exactly the checked commit.
+            git fetch --quiet origin main
+            git merge --ff-only ${{ env.SHA }}
+            cd deploy/vps
+            docker compose -f docker-compose.traefik.yml build --pull
+            docker compose -f docker-compose.traefik.yml up -d
+            docker image prune -f
+      - name: Report a failed deployment
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh issue create --assignee "${{ github.repository_owner }}" \
+            --title "Deployment failed: ${SHA:0:7}" \
+            --body "Deploying commit $SHA to the VPS failed. The site still runs the previous version, unless the step 'Update and restart' failed halfway. See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

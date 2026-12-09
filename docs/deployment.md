@@ -1,82 +1,92 @@
 # Deploying to a VPS
 
-The first version runs as three containers on one server: PostgreSQL, the app (API and web app in
-one image) and Caddy, which obtains and renews the HTTPS certificate by itself.
+The app is meant to run at **https://patpfm.vanleuveren.nl**, behind the Traefik proxy that is
+already on the VPS, in the same way as architool: Traefik handles HTTPS (Let's Encrypt, resolver
+`myresolver`) and routes on host name; GitHub Actions deploys after a merge to `main`.
 
-## What you need
+## Once
 
-- A VPS with a public IP address, 1 GB of memory or more, running a current Linux (Ubuntu 24.04
-  or Debian 12 are fine).
-- A host name pointing at it, for example an `A` record `pfm.example.com → <server IP>`.
-- Ports 80 and 443 open to the internet. Nothing else has to be reachable.
+1. **DNS**: an A record `patpfm.vanleuveren.nl → <IP address of the VPS>`.
+2. **Traefik** is already running, with the external Docker network `proxy` and the entrypoint
+   `websecure`.
+3. **Get the code** in the home directory of the deploy user (the repository is public, so no
+   deploy key is needed):
+   ```bash
+   git clone https://github.com/PatrickVanLeuveren/patpfm.git ~/patpfm
+   ```
+4. **Settings**: create `~/patpfm/deploy/vps/.env`. It is not in git and stays on the VPS.
+   ```bash
+   cd ~/patpfm/deploy/vps && cp .env.example .env
+   ```
+   Fill in `APP_PASSWORD` (the password you sign in with; choose a long one) and generate
+   `POSTGRES_PASSWORD` and `SESSION_SECRET` with `openssl rand -hex 32`. `SEED_DEMO=true` loads
+   two years of demo transactions on the first start.
+5. **Start**:
+   ```bash
+   docker compose -f docker-compose.traefik.yml up -d --build
+   ```
 
-## First deployment
+About a minute later https://patpfm.vanleuveren.nl shows the sign-in page. Check with
+`curl -I https://patpfm.vanleuveren.nl` and `docker logs -f patpfm`.
 
-On the server:
+## Automatic deployment (GitHub Actions)
 
-```bash
-curl -fsSL https://get.docker.com | sh
-```
+Same chain as architool:
 
-```bash
-git clone https://github.com/patrickvanleuveren/patpfm.git && cd patpfm
-```
+1. A pull request runs the workflow `CI`: type check, unit tests, web build, a smoke test that
+   starts the server against PostgreSQL and calls the API, and a Docker build.
+2. After the merge, `CI` runs again on `main`.
+3. When that run succeeds, the workflow `deploy-vps` logs in to the VPS over SSH, fast-forwards
+   `~/patpfm` to exactly the tested commit, rebuilds with `deploy/vps/docker-compose.traefik.yml`
+   and restarts. The database volume and `.env` are untouched.
 
-```bash
-cp .env.example .env
-```
+Only commits that reached `main` through a merged pull request are deployed automatically; a
+direct push to `main` is refused. `deploy-vps` can also be started by hand (*Actions →
+deploy-vps → Run workflow*), which deploys the current `main`. A failed deployment opens an
+issue assigned to the owner.
 
-Fill in `.env`. Generate the two random values with `openssl rand -hex 32`:
+Secrets in this repository (*Settings → Secrets and variables → Actions*). They are per
+repository, so the ones in architool have to be entered here again, with the same values:
 
-| Setting | Meaning |
+| Secret | Content |
 |---|---|
-| `DOMAIN` | The host name that points at the server |
-| `APP_PASSWORD` | The password you sign in with. Use a long one: it is the only thing between the internet and the data |
-| `POSTGRES_PASSWORD` | Database password, only used inside the server |
-| `SESSION_SECRET` | Signs the sign-in cookie |
-| `INGEST_TOKEN` | Optional. Lets a script upload transactions (see [api.md](api.md)) |
-| `SEED_DEMO` | `true` loads two years of demo transactions on the first start; `false` starts empty |
+| `VPS_HOST` | Host name or IP of the VPS |
+| `VPS_USER` | SSH user |
+| `VPS_SSH_KEY` | Private SSH key of that user |
+| `VPS_FINGERPRINT` | SHA256 fingerprint of the VPS host key. While empty, the host key is not checked |
 
-Then start it:
+The repository needs a `main` branch as default branch for this to work.
 
-```bash
-docker compose up -d --build
-```
+## Without Traefik
 
-The first start creates the database schema, loads the reference data (categories, merchants) and,
-unless switched off, the demo transactions. After about a minute `https://<DOMAIN>` shows the
-sign-in page.
+On a server without a proxy, the `docker-compose.yml` in the repository root brings its own
+(Caddy, ports 80 and 443): copy `.env.example` to `.env`, fill it in including `DOMAIN`, and run
+`docker compose up -d --build`. Do not use it on the VPS above: Traefik already owns those ports.
 
 ## Day-to-day
 
-Update to the latest version:
+Commands run in `~/patpfm/deploy/vps`. Updating by hand (normally the workflow does this):
 
 ```bash
-git pull && docker compose up -d --build
-```
-
-Look at the logs:
-
-```bash
-docker compose logs -f app
+git pull --ff-only && docker compose -f docker-compose.traefik.yml up -d --build
 ```
 
 Back up the database (do this on a schedule and copy the file off the server):
 
 ```bash
-docker compose exec -T db pg_dump -U patpfm patpfm | gzip > patpfm-$(date +%F).sql.gz
+docker exec patpfm-db pg_dump -U patpfm patpfm | gzip > patpfm-$(date +%F).sql.gz
 ```
 
 Restore a backup into an empty database:
 
 ```bash
-gunzip -c patpfm-2026-12-09.sql.gz | docker compose exec -T db psql -U patpfm patpfm
+gunzip -c patpfm-2026-12-09.sql.gz | docker exec -i patpfm-db psql -U patpfm patpfm
 ```
 
 Start over with fresh demo data (this deletes everything):
 
 ```bash
-docker compose down -v && docker compose up -d --build
+docker compose -f docker-compose.traefik.yml down -v && docker compose -f docker-compose.traefik.yml up -d --build
 ```
 
 ## Things to know
@@ -90,16 +100,13 @@ docker compose down -v && docker compose up -d --build
 - **Schema changes.** The schema is created once on an empty database. Until numbered migrations
   exist, an update that changes the schema needs a fresh database (`down -v`). Updates that do
   so will say it in their description.
-- **Without a domain.** For a quick look without DNS, set `DOMAIN=:80` and `COOKIE_SECURE=false`
-  in `.env` and open `http://<server IP>`. That is unencrypted: do not use it with real data.
 - **Security.** One shared password protects the app; five wrong attempts block an address for
-  15 minutes. PostgreSQL is not exposed outside the Docker network. Keeping the server patched
+  15 minutes. PostgreSQL is only reachable from the app container. The app container runs as a normal user with a read-only file system and without Linux capabilities. Keeping the server patched
   and the backup file safe is up to you.
 
 ## How this was verified
 
-The image was built and the whole stack (database, app, Caddy) was started with Docker Compose,
-then exercised over HTTPS: sign-in, every screen's API, a batch upload (twice, to confirm
-duplicates are skipped), re-categorising a transaction, and a restart of the app container.
-What could not be tested here is the certificate request for a real domain, which needs your
-DNS record and open ports.
+The image was built and the Traefik compose file was started with Docker (database and hardened
+app container on a `proxy` network), then signed in to and called. Earlier the stand-alone stack
+was exercised over HTTPS through Caddy. Not tested here: the two GitHub workflows (they have
+not run yet), Traefik's routing and certificate on the real VPS, and the SSH step.
