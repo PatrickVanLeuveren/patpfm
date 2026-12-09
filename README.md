@@ -18,6 +18,7 @@ each one and detects recurring payment patterns. On top of that it offers:
 | [docs/capabilities.md](docs/capabilities.md) | What the product can do for the user, and the phased roadmap |
 | [docs/functional-spec.md](docs/functional-spec.md) | Numbered functional requirements |
 | [docs/technical-spec.md](docs/technical-spec.md) | Kafka contracts, data model, calculation and rule engines, performance targets |
+| [docs/database.md](docs/database.md) | Database structure with diagrams; draft DDL in `apps/backend/db/schema.sql` |
 | [docs/architecture.md](docs/architecture.md) | System architecture and the reasoning behind the main choices |
 | [docs/mockups/](docs/mockups/README.md) | Mock-ups of the configuration screens |
 

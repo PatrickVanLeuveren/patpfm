@@ -133,7 +133,8 @@ any other; the nudge engine ignores them (BL-5).
 
 ## 3. Data model
 
-PostgreSQL. All user data carries `user_id` and is protected by row-level security. Money is
+PostgreSQL. The full structure with diagrams is in [database.md](database.md) and the draft DDL in
+`apps/backend/db/schema.sql`. All user data carries `user_id` and is protected by row-level security. Money is
 `bigint` minor units plus a currency code.
 
 ### 3.1 Core tables
@@ -168,7 +169,8 @@ Columns: `id`, `user_id`, `account_id`, `source`, `external_id`, `status`, `amou
 `merchant_id`, `category_id`, `category_source`, `category_confidence`, `external_category_id`,
 `recurring_series_id`, `is_internal_transfer`, `is_historical`, `tags`, `created_at`, `updated_at`.
 
-- Unique on `(source, external_id)` – the idempotency key.
+- The idempotency key `(source, external_id)` lives in a separate, unpartitioned table
+  `transaction_key`, because uniqueness cannot be enforced across monthly partitions.
 - Partitioned by month on `booking_date`; primary index `(user_id, booking_date desc)`;
   secondary indexes on `(user_id, category_id, booking_date)` and `(user_id, merchant_id, booking_date)`.
 
