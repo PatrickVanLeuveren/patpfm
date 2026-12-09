@@ -29,6 +29,7 @@ function RuleForm({ id }: { id: string }) {
   // Live check against today's numbers: would it fire now, and what would it say?
   useEffect(() => {
     if (!rule) return;
+    if (!rule.message.title.trim()) return setTest({ empty: true });
     const t = setTimeout(() => api('/nudge-rules/test', { method: 'POST', body: { ...body, name: body.name || 'x', message: { ...body.message, title: body.message.title || ' ' } } }).then(setTest).catch((e) => setTest({ error: e.message })), 250);
     return () => clearTimeout(t);
   }, [key]);
@@ -105,7 +106,7 @@ function RuleForm({ id }: { id: string }) {
 
         <section className="card">
           <h2>Try it on today's numbers</h2>
-          {!test ? <p className="muted">Checking…</p> : test.error && !('outcome' in test) ? <p className="error">{test.error}</p> : (
+          {!test ? <p className="muted">Checking…</p> : test.empty ? <p className="muted">Write a title and you'll see here whether the rule would send a nudge right now, and what it would say.</p> : test.error && !('outcome' in test) ? <p className="error">{test.error}</p> : (
             <>
               <p className={`verdict ${test.outcome ? 'yes' : 'no'}`}>{test.outcome ? '🔔 Would send a nudge right now' : '😴 Would stay quiet right now'}</p>
               {test.error && <p className="error">{test.error}</p>}
