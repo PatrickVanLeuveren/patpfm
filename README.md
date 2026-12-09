@@ -2,30 +2,41 @@
 
 A monorepo for a Personal Finance Management (PFM) solution: an iPhone app, a web app and a backend.
 
-The system receives financial transactions, categorises them, resolves the merchant behind
+The system receives financial transactions over Kafka (and in batch for onboarding), categorises them, resolves the merchant behind
 each one and detects recurring payment patterns. On top of that it offers:
 
 - **Spending insight** – where did my money go?
 - **Outlook** – which payments and incomes are coming up?
 - **Free to spend** – what can I safely spend until my next income?
-- **Nudges** – timely, relevant messages based on events and the financial situation.
+- **Nudges** – timely, relevant messages from configurable rules, fired by events or on a schedule.
+- **Custom calculations** – your own financial calculations, built visually and usable in nudge rules.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | System architecture, data model, processing pipeline, technology choices |
 | [docs/capabilities.md](docs/capabilities.md) | What the product can do for the user, and the phased roadmap |
+| [docs/functional-spec.md](docs/functional-spec.md) | Numbered functional requirements |
+| [docs/technical-spec.md](docs/technical-spec.md) | Kafka contracts, data model, calculation and rule engines, performance targets |
+| [docs/configuration-reference.md](docs/configuration-reference.md) | Every option for building calculations and nudge rules, and how they refer to each other |
+| [docs/calculations-in-screens.md](docs/calculations-in-screens.md) | How shared and personal calculations are shown in screens of the web and iPhone app |
+| [docs/examples.md](docs/examples.md) | Worked examples: significant spending changes per category; free to spend tracked over time |
+| [docs/database.md](docs/database.md) | Database structure with diagrams; draft DDL in `apps/backend/db/schema.sql` |
+| [docs/architecture.md](docs/architecture.md) | System architecture and the reasoning behind the main choices |
+| [docs/mockups/](docs/mockups/README.md) | Mock-ups of the configuration screens and the iPhone app |
+| [docs/deployment.md](docs/deployment.md) | Deploying the first version to a VPS with Docker Compose |
+| [docs/api.md](docs/api.md) | The API the web app uses today, with sample responses |
 
 ## Repository layout
 
 ```
 apps/
-  backend/         TypeScript modular monolith (API + worker)
-  web/             Next.js web app
+  backend/         TypeScript modular monolith (api · stream · worker)
+  web/             Web app (React, Vite)
   ios/             SwiftUI iPhone app
 packages/
   api-contract/    OpenAPI spec → generated TypeScript and Swift clients
+  stream-contract/ Avro schemas for the Kafka topics
   domain/          Shared TypeScript domain types (money, categories, periods)
   design-tokens/   Shared colours/typography for web and iOS
 docs/              Architecture and capability descriptions
@@ -33,5 +44,32 @@ docs/              Architecture and capability descriptions
 
 ## Status
 
-Architecture and capability description only. No application code yet – see the roadmap in
-[docs/capabilities.md](docs/capabilities.md#roadmap).
+A first working version is in the repository and can be deployed to a VPS with Docker Compose:
+see [docs/deployment.md](docs/deployment.md). The API is described in [docs/api.md](docs/api.md).
+
+Run it locally (needs Node 22, pnpm and a PostgreSQL 16):
+
+```bash
+pnpm install && pnpm --filter @patpfm/web build
+```
+
+```bash
+DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --filter @patpfm/backend dev
+```
+
+| In this version | Not yet (specified, see the roadmap in [docs/capabilities.md](docs/capabilities.md)) |
+|---|---|
+| Ingestion with duplicate detection, through an upload endpoint | Kafka consumers for transactions and categories |
+| Merchant recognition and categorisation from a built-in register and keyword rules | Category stream, user rules, model-based categorisation |
+| Category rollups on four levels; insights per category level and merchant | Budgets per category |
+| Recurring payment and income detection | Detection of amount changes as events |
+| Predicted payments and incomes, projected balance, overdue and missed payments | One-off expected items entered by the user |
+| Visual calculation editor: build your own calculations from blocks, reuse saved ones as blocks, live values on every block | Calculations with table or series results, parameters, history for your own calculations, screen placements |
+| Free to spend as built-in calculation, evaluated by the same engine, with a change history | Compiling calculations to SQL (they are interpreted now; fine at this scale) |
+| Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Activity, Recurring, Calculations | Nudge rules and notifications; iPhone app; administration screens |
+| One household behind one password | User management, Sign in with Apple, passkeys |
+| Two years of demo transactions | |
+
+Two choices differ from the design documents and are deliberate for this stage: the web app is a
+React single-page app built with Vite and served by the backend (one container instead of a
+separate Next.js server), and everything runs in one process instead of three.

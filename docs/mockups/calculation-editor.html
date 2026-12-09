@@ -1,0 +1,95 @@
+<!doctype html><meta charset="utf-8"><title>Calculation editor</title><link rel="stylesheet" href="mock.css">
+<style>
+.body{display:grid;grid-template-columns:230px 1fr 300px;height:1250px}
+.pal{background:#fff;border-right:1px solid #e3e6eb;padding:16px;overflow:hidden}
+.pal .it{border:1px solid #e3e6eb;border-left:4px solid var(--c);border-radius:8px;padding:6px 10px;margin-bottom:6px;background:#fff;font-size:13px}
+.pal h3{margin-top:12px}.pal .sv{display:flex;justify-content:space-between;align-items:center;gap:6px}.pal .dis{opacity:.45}
+.canvas{position:relative;background:#f7f8fa;background-image:radial-gradient(#d5d9e0 1px,transparent 1px);background-size:20px 20px;overflow:hidden}
+.node{position:absolute;width:150px;background:#fff;border:1px solid #cfd5df;border-top:4px solid var(--c);border-radius:10px;box-shadow:0 1px 3px rgba(20,30,50,.08);z-index:2}
+.node.selx{outline:2px solid #1f5eff;outline-offset:2px}
+.node .t{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--c);font-weight:700;padding:7px 10px 0}
+.node .n{padding:2px 10px 6px;font-weight:600;font-size:13px}
+.node .pv{border-top:1px solid #eef0f4;padding:5px 10px;font-size:12px;color:#4a5365;background:#fafbfc;border-radius:0 0 10px 10px;font-variant-numeric:tabular-nums}
+.node .pv b{color:#1c2330}
+.port{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #8a93a3;margin-top:-5px}
+.port.i{left:-6px}.port.o{right:-6px}
+svg.w{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.res{position:absolute;left:16px;right:16px;bottom:16px;background:#fff;border:1px solid #e3e6eb;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:24px;z-index:3}
+.res .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.insp{background:#fff;border-left:1px solid #e3e6eb;padding:18px;display:flex;flex-direction:column;gap:14px}
+.tools{position:absolute;top:14px;right:14px;display:flex;gap:6px;z-index:3}
+.out{position:absolute;top:-11px;right:8px}
+</style>
+<script src="ui.js"></script><script>topbar('Calculations')</script>
+<div class="head">
+  <div><div class="crumb">Calculations ›</div><h1>Eating out: this month vs. usual</h1></div>
+  <span class="badge y">Draft · v3</span><span class="badge g">✓ Valid</span>
+  <div class="sp"></div>
+  <span class="muted small">Used by 1 nudge rule · pinned to Home</span>
+  <button class="btn">Show as formula</button><button class="btn">Versions</button><button class="btn pri">Save</button>
+</div>
+<div class="body">
+  <div class="pal">
+    <div class="field muted" style="margin-bottom:4px">🔍 Search blocks</div>
+    <h3>Data</h3>
+    <div class="it" style="--c:#1f5eff">Transactions</div><div class="it" style="--c:#1f5eff">Account balance</div>
+    <div class="it" style="--c:#1f5eff">Recurring payments</div><div class="it" style="--c:#1f5eff">Upcoming items</div>
+    <div class="it" style="--c:#1f5eff">Free to spend · Projected balance</div><div class="it" style="--c:#1f5eff">Period facts</div>
+    <h3>Saved calculations</h3>
+    <div class="seg" style="margin-bottom:8px;font-size:12px"><span class="on" style="padding:4px 10px">Mine 6</span><span style="padding:4px 10px">Templates 12</span></div>
+    <div class="it sv" style="--c:#4a5365">Eating out this month <span class="chip gr">€</span></div>
+    <div class="it sv" style="--c:#4a5365">Savings rate <span class="chip gr">%</span></div>
+    <div class="it sv" style="--c:#4a5365">Car costs per month <span class="chip gr">€</span></div>
+    <div class="it sv" style="--c:#4a5365">Subscriptions by merchant <span class="chip gr">table</span></div>
+    <div class="it sv dis" style="--c:#4a5365">Eating out above usual <span class="chip gr">uses this</span></div>
+    <div class="small" style="color:#1f5eff;margin:2px 0 0 4px">Show all…</div>
+    <h3>Filter</h3>
+    <div class="it" style="--c:#0a9a6a">Category</div><div class="it" style="--c:#0a9a6a">Merchant</div><div class="it" style="--c:#0a9a6a">Account · Amount · Tag</div>
+    <h3>Time</h3>
+    <div class="it" style="--c:#c27a00">Period</div><div class="it" style="--c:#c27a00">Rolling window</div><div class="it" style="--c:#c27a00">Shift (e.g. last year)</div>
+    <h3>Aggregate</h3>
+    <div class="it" style="--c:#8a3fd1">Sum · Average · Count</div><div class="it" style="--c:#8a3fd1">Min · Max · Median</div><div class="it" style="--c:#8a3fd1">Pick · Summarise · Change</div>
+    <h3>Math &amp; logic</h3>
+    <div class="it" style="--c:#d1345b">+ − × ÷ · Percentage</div><div class="it" style="--c:#d1345b">Compare · If · And / Or</div>
+  </div>
+  <div class="canvas" id="cv">
+    <svg class="w" id="svg"></svg>
+    <div class="tools"><button class="btn">−</button><button class="btn">100%</button><button class="btn">+</button><button class="btn">Tidy up</button></div>
+    <div class="node" id="n1" style="--c:#1f5eff;left:20px;top:200px"><div class="t">Data</div><div class="n">Transactions</div><div class="pv">Spending · all accounts<br><b>3,412</b> transactions</div><span class="port o"></span></div>
+    <div class="node selx" id="n2" style="--c:#0a9a6a;left:200px;top:200px"><div class="t">Filter</div><div class="n">Category</div><div class="pv">Leisure › Eating out<br><b>286</b> transactions</div><span class="port i"></span><span class="port o"></span></div>
+    <div class="node" id="n3" style="--c:#c27a00;left:380px;top:90px"><div class="t">Time</div><div class="n">This month</div><div class="pv">1 – 9 Dec 2026<br><b>9</b> transactions</div><span class="port i"></span><span class="port o"></span></div>
+    <div class="node" id="n4" style="--c:#8a3fd1;left:560px;top:90px"><div class="t">Aggregate</div><div class="n">Sum</div><div class="pv"><b>€ 214.60</b></div><span class="port i"></span><span class="port o"></span></div>
+    <div class="node" id="n5" style="--c:#c27a00;left:380px;top:320px"><div class="t">Time</div><div class="n">Last 12 months</div><div class="pv">Dec 2025 – Nov 2026<br><b>131</b> transactions</div><span class="port i"></span><span class="port o"></span></div>
+    <div class="node" id="n6" style="--c:#8a3fd1;left:560px;top:320px"><div class="t">Aggregate</div><div class="n">Average per month</div><div class="pv"><b>€ 141.20</b></div><span class="port i"></span><span class="port o"></span></div>
+    <div class="node" id="n7" style="--c:#d1345b;left:740px;top:205px"><span class="badge b out">Result</span><div class="t">Math</div><div class="n">Subtract</div><div class="pv"><b>€ 73.40</b></div><span class="port i"></span></div>
+    <div class="res">
+      <div><div class="muted small">Result · Amount</div><div class="big">€ 73.40</div></div>
+      <div class="muted">more than your usual month</div>
+      <div style="flex:1"></div>
+      <svg width="170" height="40" viewBox="0 0 170 40"><polyline fill="none" stroke="#1f5eff" stroke-width="2" points="0,28 15,30 30,22 45,26 60,31 75,20 90,24 105,27 120,18 135,25 150,21 170,8"/></svg>
+      <div class="small muted" style="text-align:right">Last 12 months<br>Computed in 18 ms</div>
+    </div>
+  </div>
+  <div class="insp">
+    <div><h3>Selected block</h3><h2 style="margin:0">Category filter</h2><span class="muted small">Transactions in → transactions out</span></div>
+    <div><label class="l">Categories</label><div class="field"><span class="chip">Leisure › Eating out ✕</span><span class="muted">Add…</span></div></div>
+    <div class="row"><span class="tog on"></span> Include sub-categories <span class="muted small">(Restaurants, Takeaway, Coffee)</span></div>
+    <div class="row"><span class="tog"></span> Exclude instead of include</div>
+    <div><label class="l">Preview at this block</label>
+      <div class="card" style="padding:0"><table>
+        <tr><td>Restaurants</td><td class="num">€ 1,122.10</td></tr><tr><td>Takeaway</td><td class="num">€ 498.30</td></tr><tr><td>Coffee</td><td class="num">€ 288.60</td></tr></table></div>
+      <div class="muted small" style="margin-top:6px">286 transactions · 2 years</div></div>
+    <div style="flex:1"></div>
+    <div><h3>Calculation settings</h3>
+      <div class="row" style="margin-bottom:8px"><span class="tog on"></span> Pin to Home as a tile</div>
+      <label class="l">Show as</label><div class="seg"><span class="on">Number</span><span>Trend</span><span>Breakdown</span></div></div>
+  </div>
+</div>
+<script>
+const E=[['n1','n2'],['n2','n3'],['n2','n5'],['n3','n4'],['n5','n6'],['n4','n7'],['n6','n7']];
+const cv=document.getElementById('cv').getBoundingClientRect();let d='';
+for(const[a,b]of E){const A=document.getElementById(a).getBoundingClientRect(),B=document.getElementById(b).getBoundingClientRect();
+const x1=A.right-cv.left,y1=A.top+A.height/2-cv.top,x2=B.left-cv.left,y2=B.top+B.height/2-cv.top,m=(x2-x1)/2;
+d+=`<path d="M${x1},${y1} C${x1+m},${y1} ${x2-m},${y2} ${x2},${y2}" fill="none" stroke="#8a93a3" stroke-width="2"/>`;}
+document.getElementById('svg').innerHTML=d;
+</script>

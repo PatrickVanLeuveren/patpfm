@@ -1,0 +1,68 @@
+# patpfm behind the Traefik proxy that already runs on the VPS (same set-up as architool).
+# Traefik handles HTTPS (Let's Encrypt, resolver "myresolver") and routes on host name.
+# Settings come from deploy/vps/.env (see .env.example there).
+# Use: docker compose -f docker-compose.traefik.yml up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: patpfm-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: patpfm
+      POSTGRES_USER: patpfm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U patpfm -d patpfm"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    networks:
+      - internal
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: patpfm
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://patpfm:${POSTGRES_PASSWORD}@db:5432/patpfm
+      APP_PASSWORD: ${APP_PASSWORD:?set APP_PASSWORD in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      INGEST_TOKEN: ${INGEST_TOKEN:-}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      COOKIE_SECURE: "true"
+      TZ: Europe/Amsterdam
+    # Hardening: read-only file system, no extra capabilities, no privilege escalation.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 200
+    mem_limit: 512m
+    networks:
+      - internal
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.patpfm.rule=Host(`${DOMAIN:-patpfm.vanleuveren.nl}`)
+      - traefik.http.routers.patpfm.entrypoints=websecure
+      - traefik.http.routers.patpfm.tls.certresolver=myresolver
+      - traefik.http.services.patpfm.loadbalancer.server.port=3000
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+  proxy:
+    external: true

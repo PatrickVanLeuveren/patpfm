@@ -1,0 +1,141 @@
+import type { Client } from './db.js';
+import { addDays, addMonths, diffDays, median, toDate, type Day } from './dates.js';
+import { UNKNOWN_MERCHANT } from './reference.js';
+
+export type Cadence = 'weekly' | 'four_weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
+
+const CADENCES: { cadence: Cadence; days: number; tolerance: number; min: number }[] = [
+  { cadence: 'weekly', days: 7, tolerance: 1, min: 5 },
+  { cadence: 'four_weekly', days: 28, tolerance: 1, min: 4 },
+  { cadence: 'monthly', days: 30.4, tolerance: 4, min: 3 },
+  { cadence: 'quarterly', days: 91.3, tolerance: 7, min: 3 },
+  { cadence: 'half_yearly', days: 182.6, tolerance: 10, min: 2 },
+  { cadence: 'yearly', days: 365.25, tolerance: 14, min: 2 },
+];
+
+export interface Occurrence {
+  id: string;
+  date: Day;
+  amount: number; // signed minor units
+}
+
+export interface DetectedSeries {
+  cadence: Cadence;
+  direction: 'in' | 'out';
+  amountExpected: number; // absolute
+  amountMin: number;
+  amountMax: number;
+  lastSeen: Day;
+  nextExpected: Day;
+  occurrences: number;
+  confidence: number;
+  status: 'active' | 'candidate' | 'ended';
+  transactionIds: string[];
+}
+
+export function nextDate(from: Day, cadence: Cadence, dayOfMonth?: number): Day {
+  switch (cadence) {
+    case 'weekly': return addDays(from, 7);
+    case 'four_weekly': return addDays(from, 28);
+    case 'monthly': return addMonths(from, 1, dayOfMonth);
+    case 'quarterly': return addMonths(from, 3, dayOfMonth);
+    case 'half_yearly': return addMonths(from, 6, dayOfMonth);
+    case 'yearly': return addMonths(from, 12, dayOfMonth);
+  }
+}
+
+/**
+ * Looks for a regular rhythm in the payments of one counterparty on one account.
+ * A series needs evenly spaced occurrences; the amount may drift (energy, price increases).
+ */
+export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | null {
+  const occ = [...input].sort((a, b) => a.date.localeCompare(b.date));
+  if (occ.length < 2) return null;
+  const gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date));
+  const typical = median(gaps);
+  const c = CADENCES.find((x) => Math.abs(typical - x.days) <= x.tolerance);
+  if (!c || occ.length < c.min) return null;
+  const regular = gaps.filter((g) => Math.abs(g - c.days) <= c.tolerance + 1).length / gaps.length;
+  if (regular < 0.75) return null;
+
+  const recent = occ.slice(-6).map((o) => Math.abs(o.amount));
+  const expected = c.cadence === 'monthly' || c.cadence === 'weekly' || c.cadence === 'four_weekly' ? median(recent.slice(-3)) : recent[recent.length - 1];
+  const spread = expected ? (Math.max(...recent) - Math.min(...recent)) / expected : 1;
+  const last = occ[occ.length - 1];
+  const dom = c.days > 28 ? median(occ.slice(-6).map((o) => toDate(o.date).getUTCDate())) : undefined;
+  const next = nextDate(last.date, c.cadence, dom);
+  const countScore = Math.min(1, occ.length / (c.min + 3));
+  const confidence = Math.round((0.5 * regular + 0.3 * countScore + 0.2 * Math.max(0, 1 - spread)) * 100) / 100;
+  // More than one and a half cycle without a payment: it has stopped.
+  const ended = diffDays(today, last.date) > c.days * 1.5 + c.tolerance;
+  return {
+    cadence: c.cadence,
+    direction: last.amount < 0 ? 'out' : 'in',
+    amountExpected: expected,
+    amountMin: Math.min(...recent),
+    amountMax: Math.max(...recent),
+    lastSeen: last.date,
+    nextExpected: next,
+    occurrences: occ.length,
+    confidence,
+    // Two sightings of a yearly payment are only convincing when the amounts are close (a tax bill, not a holiday).
+    status: ended ? 'ended' : confidence >= 0.7 && !(occ.length <= 2 && spread > 0.1) ? 'active' : 'candidate',
+    transactionIds: occ.map((o) => o.id),
+  };
+}
+
+const TYPE_BY_ROOT: Record<string, string> = { income: 'income', living: 'fixed cost', transport: 'fixed cost', finance: 'fixed cost', leisure: 'subscription', transfers: 'transfer' };
+
+/** Re-runs detection over the whole ledger of a user and stores the outcome. Returns what changed. */
+export async function refreshRecurring(c: Client, userId: string, today: Day) {
+  const { rows } = await c.query(
+    `SELECT t.id, t.account_id, t.merchant_id, t.category_id, t.booking_date, t.amount, t.currency,
+            t.counterparty_name, t.description, t.is_internal_transfer, split_part(k.path::text, '.', 1) AS root
+     FROM transaction t JOIN category k ON k.id = t.category_id
+     WHERE t.user_id = $1 AND t.status = 'booked' ORDER BY t.booking_date`,
+    [userId],
+  );
+  const groups = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const who = r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${(r.counterparty_name ?? r.description).toUpperCase().replace(/\d+/g, '').trim()}`;
+    const key = `${r.account_id}|${who}|${r.amount < 0 ? 'out' : 'in'}`;
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(r);
+  }
+  const existing = await c.query(`SELECT id, account_id, merchant_id, direction, label, status, confirmed_by_user FROM recurring_series WHERE user_id = $1`, [userId]);
+  const byKey = new Map(existing.rows.map((r) => [`${r.account_id}|${r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${r.label}`}|${r.direction}`, r]));
+  const changes = { detected: 0, ended: 0 };
+
+  for (const [key, g] of groups) {
+    const s = detectSeries(g.map((r) => ({ id: r.id, date: r.booking_date, amount: r.amount })), today);
+    const prev = byKey.get(key);
+    if (!s) continue;
+    const lastRow = g[g.length - 1];
+    const label = key.split('|')[1].startsWith('d:') ? key.split('|')[1].slice(2) : null;
+    let status: string = s.status;
+    if (prev && ['rejected', 'paused'].includes(prev.status)) status = prev.status;
+    else if (prev?.confirmed_by_user && s.status === 'candidate') status = 'active';
+    let id: string;
+    if (prev) {
+      id = prev.id;
+      if (prev.status !== 'ended' && status === 'ended') changes.ended++;
+      await c.query(
+        `UPDATE recurring_series SET cadence=$2, amount_expected=$3, amount_min=$4, amount_max=$5, next_expected=$6, last_seen=$7,
+                occurrences=$8, confidence=$9, status=$10, category_id=$11, updated_at=now() WHERE id=$1`,
+        [id, s.cadence, s.amountExpected, s.amountMin, s.amountMax, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, lastRow.category_id],
+      );
+    } else {
+      if (status !== 'ended') changes.detected++;
+      const ins = await c.query(
+        `INSERT INTO recurring_series (user_id, account_id, merchant_id, category_id, type, direction, cadence, amount_expected,
+                amount_min, amount_max, currency, next_expected, last_seen, occurrences, confidence, status, label)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+        [userId, lastRow.account_id, lastRow.merchant_id, lastRow.category_id,
+         lastRow.is_internal_transfer ? 'transfer' : TYPE_BY_ROOT[lastRow.root] ?? 'other', s.direction, s.cadence,
+         s.amountExpected, s.amountMin, s.amountMax, lastRow.currency, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, label],
+      );
+      id = ins.rows[0].id;
+    }
+    await c.query(`UPDATE transaction SET recurring_series_id = $3 WHERE user_id = $1 AND id = ANY($2::uuid[]) AND recurring_series_id IS DISTINCT FROM $3`, [userId, s.transactionIds, id]);
+  }
+  return changes;
+}

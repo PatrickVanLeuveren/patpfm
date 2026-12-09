@@ -1,0 +1,45 @@
+import { readFile } from 'node:fs/promises';
+import pg from 'pg';
+import { config } from './config.js';
+
+pg.types.setTypeParser(20, (v) => Number(v)); // bigint: amounts in minor units fit a JS number
+pg.types.setTypeParser(1082, (v) => v); // date stays 'YYYY-MM-DD'
+
+export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+export type Client = pg.PoolClient;
+
+export async function tx<T>(fn: (c: Client) => Promise<T>): Promise<T> {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const out = await fn(c);
+    await c.query('COMMIT');
+    return out;
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+/** Applies the schema on an empty database. Later changes will become numbered migrations. */
+export async function migrate() {
+  const { rows } = await pool.query(`SELECT to_regclass('public.app_user') AS t`);
+  if (rows[0].t) return false;
+  const sql = await readFile(config.schemaFile, 'utf8');
+  await tx((c) => c.query(sql));
+  return true;
+}
+
+export async function waitForDb(attempts = 30) {
+  for (let i = 0; ; i++) {
+    try {
+      await pool.query('SELECT 1');
+      return;
+    } catch (e) {
+      if (i >= attempts) throw e;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+}

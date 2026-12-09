@@ -1,0 +1,98 @@
+import type { Client } from './db.js';
+import { addDays, addMonths, diffDays, median, monthStart, type Day } from './dates.js';
+import { nextDate, type Cadence } from './recurring.js';
+
+export const HORIZON_DAYS = 92;
+
+export interface ForecastItem {
+  id?: string;
+  seriesId: string;
+  accountId: string;
+  date: Day;
+  amount: number; // signed: negative = payment
+  min: number;
+  max: number;
+  certainty: number;
+  status: 'expected' | 'missed';
+}
+
+export interface SeriesForForecast {
+  id: string;
+  accountId: string;
+  cadence: Cadence;
+  direction: 'in' | 'out';
+  amountExpected: number;
+  amountMin: number;
+  amountMax: number;
+  nextExpected: Day;
+  confidence: number;
+}
+
+/**
+ * Projects a series forward. Dates that passed without a payment stay 'expected' during the
+ * grace period and become 'missed' after it, so they stop counting towards the outlook.
+ */
+export function projectSeries(s: SeriesForForecast, today: Day, graceDays: number, horizon = HORIZON_DAYS): ForecastItem[] {
+  const out: ForecastItem[] = [];
+  const end = addDays(today, horizon);
+  const sign = s.direction === 'out' ? -1 : 1;
+  const dom = ['weekly', 'four_weekly'].includes(s.cadence) ? undefined : Number(s.nextExpected.slice(8));
+  for (let d = s.nextExpected, i = 0; d <= end && i < 60; d = nextDate(d, s.cadence, dom), i++) {
+    out.push({
+      seriesId: s.id, accountId: s.accountId, date: d, amount: sign * s.amountExpected,
+      min: s.amountMin, max: s.amountMax, certainty: s.confidence,
+      status: diffDays(today, d) > graceDays ? 'missed' : 'expected',
+    });
+  }
+  return out;
+}
+
+/** Typical day-to-day spending: the median of the daily average of the last six full months. */
+export function dayToDayFromMonths(months: { total: number; days: number }[]): number {
+  return Math.round(median(months.map((m) => m.total / m.days)));
+}
+
+export async function dayToDayPerDay(c: Client, userId: string, today: Day): Promise<number> {
+  const from = addMonths(monthStart(today), -6);
+  const { rows } = await c.query(
+    `SELECT m::date AS month, extract(day FROM m + interval '1 month' - interval '1 day')::int AS days,
+            coalesce((SELECT sum(-t.amount) FROM transaction t
+                      JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
+                      LEFT JOIN recurring_series s ON s.id = t.recurring_series_id AND s.status IN ('active','ended','paused')
+                      WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND s.id IS NULL
+                        AND t.booking_date >= m AND t.booking_date < m + interval '1 month'), 0)::bigint AS total
+     FROM generate_series($2::date, $3::date - interval '1 month', interval '1 month') m`,
+    [userId, from, monthStart(today)],
+  );
+  return dayToDayFromMonths(rows.filter((r) => r.total > 0));
+}
+
+/** Rebuilds the open forecast items from the active recurring series. Returns newly missed items. */
+export async function refreshForecast(c: Client, userId: string, today: Day, graceDays: number) {
+  const before = await c.query(`SELECT recurring_series_id, expected_date FROM forecast_item WHERE user_id = $1 AND status = 'missed'`, [userId]);
+  const known = new Set(before.rows.map((r) => `${r.recurring_series_id}|${r.expected_date}`));
+  await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring'`, [userId]);
+  const { rows } = await c.query(
+    `SELECT id, account_id, cadence, direction, amount_expected, amount_min, amount_max, next_expected, confidence, category_id, currency
+     FROM recurring_series WHERE user_id = $1 AND status = 'active' AND next_expected IS NOT NULL`,
+    [userId],
+  );
+  const newlyMissed: { seriesId: string; date: Day; amount: number }[] = [];
+  for (const r of rows) {
+    const items = projectSeries(
+      { id: r.id, accountId: r.account_id, cadence: r.cadence, direction: r.direction, amountExpected: r.amount_expected,
+        amountMin: r.amount_min, amountMax: r.amount_max, nextExpected: r.next_expected, confidence: r.confidence },
+      today, graceDays,
+    );
+    for (const it of items) {
+      await c.query(
+        `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source,
+                                    recurring_series_id, category_id, certainty, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'recurring',$8,$9,$10,$11)`,
+        [userId, it.accountId, it.date, it.amount, it.min, it.max, r.currency, it.seriesId, r.category_id, it.certainty, it.status],
+      );
+      if (it.status === 'missed' && !known.has(`${it.seriesId}|${it.date}`)) newlyMissed.push({ seriesId: it.seriesId, date: it.date, amount: it.amount });
+    }
+  }
+  return newlyMissed;
+}

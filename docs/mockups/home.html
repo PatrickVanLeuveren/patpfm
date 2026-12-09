@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Home</title><link rel="stylesheet" href="mock.css">
+<style>.wrap{display:grid;grid-template-columns:1fr 340px;gap:20px;padding:20px 24px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.tile{position:relative}.tile .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.slot{border:2px dashed #b9c6e8;border-radius:14px;padding:10px;margin-bottom:16px;position:relative}.slot>.lbl{position:absolute;top:-10px;left:12px;background:#f4f5f7;padding:0 6px;font-size:11px;font-weight:700;color:#1f5eff;letter-spacing:.04em}
+.src{font-size:11px;color:#6a2fc2;font-weight:600;margin-top:6px}.hd{position:absolute;top:14px;right:14px;color:#b8bec9}
+.av{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #eef0f4}.av:last-child{border:0}.up{color:#14713a}.dn{color:#b3261e}
+.kv{display:flex;justify-content:space-between;padding:6px 0;font-variant-numeric:tabular-nums}</style>
+<script src="ui.js"></script><script>topbar('Home')</script>
+<div class="head"><div><h1>Home</h1><div class="crumb">Wednesday 9 December · 16 days until payday</div></div><div class="sp"></div><span class="badge b">Customising</span><button class="btn">Reset to default</button><button class="btn pri">Done</button></div>
+<div class="wrap"><div>
+ <div class="slot"><span class="lbl">SLOT · HOME / HEADLINE</span><div class="grid" style="grid-template-columns:2fr 1fr">
+  <div class="card tile"><span class="hd">⠿</span><div class="muted small">Free to spend</div><div class="v" style="font-size:40px">€ 502.40</div><div class="muted">€ 31.40 per day</div>
+   <svg viewBox="0 0 500 60" style="width:100%;margin-top:6px"><polyline fill="none" stroke="#c9d3e6" stroke-width="2" stroke-dasharray="5 5" points="0,6 500,56"/><polyline fill="none" stroke="#1f5eff" stroke-width="2.5" points="0,6 30,10 60,8 90,16 120,14 150,21 180,19 210,26 230,28 245,25 255,22 262,26"/></svg>
+   <div class="src">ƒ sys.free_to_spend · shown as trend</div></div>
+  <div class="card tile"><span class="hd">⠿</span><div class="muted small">Lowest balance before payday</div><div class="v">€ 790</div><div class="muted">on 23 Dec</div><div class="src">ƒ sys.lowest_projected_balance · number</div></div></div></div>
+ <div class="slot"><span class="lbl">SLOT · HOME / TILES</span><div class="grid">
+  <div class="card tile"><span class="hd">⠿</span><div class="muted small">Savings rate</div><div class="v">18%</div><div class="small up">▲ 3 pts vs last period</div><div class="src">ƒ Savings rate · mine</div></div>
+  <div class="card tile"><span class="hd">⠿</span><div class="muted small">Car costs per month</div><div class="v">€ 287</div><div class="small muted">12-month average</div><div class="src">ƒ Car costs per month · mine · months = 12</div></div>
+  <div class="card tile"><span class="hd">⠿</span><div class="muted small">Eating out vs. usual</div><div class="v dn">+ € 73.40</div><div class="small muted">this month</div><div class="src">ƒ Eating out: this month vs. usual · mine</div></div>
+  <div class="card tile"><span class="hd">⠿</span><div class="muted small">Fixed costs per month</div><div class="v">€ 1,931</div><div class="small muted">67% of income</div><div class="src">ƒ sys.fixed_costs_per_month</div></div>
+  <div class="card tile" style="grid-column:span 2"><span class="hd">⠿</span><div class="muted small">Subscriptions by merchant</div>
+   <div class="kv"><span>StreamMax</span><b>€ 13.99</b></div><div class="kv"><span>MusicBox</span><b>€ 10.99</b></div><div class="kv"><span>CloudDrive</span><b>€ 2.99</b></div><div class="src">ƒ Subscriptions by merchant · mine · shown as breakdown, top 3</div></div></div></div>
+ <div class="card"><h2>Coming up</h2><table><tr><td>Health insurance</td><td class="muted">Sat 12 Dec</td><td class="num">− € 148.50</td></tr><tr><td>Phone</td><td class="muted">Mon 14 Dec</td><td class="num">≈ € 32.00</td></tr><tr><td>Internet</td><td class="muted">Tue 15 Dec</td><td class="num">− € 47.50</td></tr></table></div>
+</div><div>
+ <div class="card" style="margin-bottom:16px"><h3>Add a calculation</h3><div class="field muted" style="margin-bottom:8px">🔍 Search</div>
+  <div class="seg small" style="margin-bottom:6px"><span class="on" style="padding:4px 10px">Fits this slot</span><span style="padding:4px 10px">Mine</span><span style="padding:4px 10px">Templates</span></div>
+  <div class="av"><div style="flex:1"><b>Spent this month</b><div class="muted small">Template · amount</div></div><span class="chip">+ Add</span></div>
+  <div class="av"><div style="flex:1"><b>Buffer in months</b><div class="muted small">Template · number</div></div><span class="chip">+ Add</span></div>
+  <div class="av"><div style="flex:1"><b>Income vs. spending</b><div class="muted small">Template · trend</div></div><span class="chip">+ Add</span></div>
+  <div class="av"><div style="flex:1"><b>Spending change per category</b><div class="muted small">Mine · table</div></div><span class="chip">+ Add</span></div></div>
+ <div class="card" style="margin-bottom:16px"><h3>Selected tile</h3><h2 style="margin-bottom:10px">Car costs per month</h2>
+  <label class="l">Show as</label><div class="seg" style="margin-bottom:12px"><span class="on">Number</span><span>Trend</span><span>Breakdown</span></div>
+  <label class="l">Months</label><div class="field" style="margin-bottom:12px">12</div>
+  <label class="l">Size</label><div class="seg" style="margin-bottom:12px"><span class="on">Small</span><span>Wide</span></div>
+  <div class="row"><span class="tog on"></span> Also on my iPhone Home</div><div class="row" style="margin-top:8px"><span class="tog"></span> As iPhone widget</div></div>
+ <div class="note">Slots are outlined only while customising. The same tiles appear on the iPhone, in the same order.</div>
+</div></div>

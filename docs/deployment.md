@@ -1,0 +1,112 @@
+# Deploying to a VPS
+
+The app is meant to run at **https://patpfm.vanleuveren.nl**, behind the Traefik proxy that is
+already on the VPS, in the same way as architool: Traefik handles HTTPS (Let's Encrypt, resolver
+`myresolver`) and routes on host name; GitHub Actions deploys after a merge to `main`.
+
+## Once
+
+1. **DNS**: an A record `patpfm.vanleuveren.nl → <IP address of the VPS>`.
+2. **Traefik** is already running, with the external Docker network `proxy` and the entrypoint
+   `websecure`.
+3. **Get the code** in the home directory of the deploy user (the repository is public, so no
+   deploy key is needed):
+   ```bash
+   git clone https://github.com/PatrickVanLeuveren/patpfm.git ~/patpfm
+   ```
+4. **Settings**: create `~/patpfm/deploy/vps/.env`. It is not in git and stays on the VPS.
+   ```bash
+   cd ~/patpfm/deploy/vps && cp .env.example .env
+   ```
+   Fill in `APP_PASSWORD` (the password you sign in with; choose a long one) and generate
+   `POSTGRES_PASSWORD` and `SESSION_SECRET` with `openssl rand -hex 32`. `SEED_DEMO=true` loads
+   two years of demo transactions on the first start.
+5. **Start**:
+   ```bash
+   docker compose -f docker-compose.traefik.yml up -d --build
+   ```
+
+About a minute later https://patpfm.vanleuveren.nl shows the sign-in page. Check with
+`curl -I https://patpfm.vanleuveren.nl` and `docker logs -f patpfm`.
+
+## Automatic deployment (GitHub Actions)
+
+Same chain as architool:
+
+1. A pull request runs the workflow `CI`: type check, unit tests, web build, a smoke test that
+   starts the server against PostgreSQL and calls the API, and a Docker build.
+2. After the merge, `CI` runs again on `main`.
+3. When that run succeeds, the workflow `deploy-vps` logs in to the VPS over SSH, fast-forwards
+   `~/patpfm` to exactly the tested commit, rebuilds with `deploy/vps/docker-compose.traefik.yml`
+   and restarts. The database volume and `.env` are untouched.
+
+Only commits that reached `main` through a merged pull request are deployed automatically; a
+direct push to `main` is refused. `deploy-vps` can also be started by hand (*Actions →
+deploy-vps → Run workflow*), which deploys the current `main`. A failed deployment opens an
+issue assigned to the owner.
+
+Secrets in this repository (*Settings → Secrets and variables → Actions*). They are per
+repository, so the ones in architool have to be entered here again, with the same values:
+
+| Secret | Content |
+|---|---|
+| `VPS_HOST` | Host name or IP of the VPS |
+| `VPS_USER` | SSH user |
+| `VPS_SSH_KEY` | Private SSH key of that user |
+| `VPS_FINGERPRINT` | SHA256 fingerprint of the VPS host key. While empty, the host key is not checked |
+
+The repository needs a `main` branch as default branch for this to work.
+
+## Without Traefik
+
+On a server without a proxy, the `docker-compose.yml` in the repository root brings its own
+(Caddy, ports 80 and 443): copy `.env.example` to `.env`, fill it in including `DOMAIN`, and run
+`docker compose up -d --build`. Do not use it on the VPS above: Traefik already owns those ports.
+
+## Day-to-day
+
+Commands run in `~/patpfm/deploy/vps`. Updating by hand (normally the workflow does this):
+
+```bash
+git pull --ff-only && docker compose -f docker-compose.traefik.yml up -d --build
+```
+
+Back up the database (do this on a schedule and copy the file off the server):
+
+```bash
+docker exec patpfm-db pg_dump -U patpfm patpfm | gzip > patpfm-$(date +%F).sql.gz
+```
+
+Restore a backup into an empty database:
+
+```bash
+gunzip -c patpfm-2026-12-09.sql.gz | docker exec -i patpfm-db psql -U patpfm patpfm
+```
+
+Start over with fresh demo data (this deletes everything):
+
+```bash
+docker compose -f docker-compose.traefik.yml down -v && docker compose -f docker-compose.traefik.yml up -d --build
+```
+
+## Things to know
+
+- **Demo data and your own data.** With `SEED_DEMO=true` you get a demo household. To work with
+  your own transactions, set `SEED_DEMO=false` before the first start: you then sign in to an
+  empty household and load transactions with the upload endpoint ([api.md](api.md)). An account
+  is created the first time its reference appears; its balance starts at zero and follows the
+  uploaded transactions, so set the real balance once with `PATCH /api/accounts/{id}`. Do not mix:
+  the demo data cannot be removed separately, only by starting over.
+- **Schema changes.** The schema is created once on an empty database. Until numbered migrations
+  exist, an update that changes the schema needs a fresh database (`down -v`). Updates that do
+  so will say it in their description.
+- **Security.** One shared password protects the app; five wrong attempts block an address for
+  15 minutes. PostgreSQL is only reachable from the app container. The app container runs as a normal user with a read-only file system and without Linux capabilities. Keeping the server patched
+  and the backup file safe is up to you.
+
+## How this was verified
+
+The image was built and the Traefik compose file was started with Docker (database and hardened
+app container on a `proxy` network), then signed in to and called. Earlier the stand-alone stack
+was exercised over HTTPS through Caddy. Not tested here: the two GitHub workflows (they have
+not run yet), Traefik's routing and certificate on the real VPS, and the SSH step.

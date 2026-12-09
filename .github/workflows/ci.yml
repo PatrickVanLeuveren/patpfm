@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: patpfm
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: corepack enable
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @patpfm/backend build
+      - run: pnpm --filter @patpfm/backend test
+      - run: pnpm --filter @patpfm/web build
+      # Smoke test: start the server on an empty database (schema, demo data, predictions) and call the API.
+      - name: Smoke test against PostgreSQL
+        env:
+          DATABASE_URL: postgres://postgres:ci@localhost:5432/patpfm
+          APP_PASSWORD: ci-password
+          PORT: "3000"
+        run: |
+          node apps/backend/dist/index.js > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/healthz && break; sleep 1; done
+          curl -fs -c jar -H 'content-type: application/json' -d '{"password":"ci-password"}' http://localhost:3000/api/login
+          curl -fs -b jar http://localhost:3000/api/home | grep -q '"freeToSpend":{"type":"money"'
+          curl -fs -b jar http://localhost:3000/api/calculations | grep -q 'Free to spend'
+          curl -fs http://localhost:3000/ | grep -q '<div id="root">'
+      - if: failure()
+        run: cat server.log || true
+      # The image that the VPS builds must build here too.
+      - run: docker build -t patpfm:ci .

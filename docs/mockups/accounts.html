@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>Accounts</title><link rel="stylesheet" href="mock.css">
+<style>.wrap{display:grid;grid-template-columns:1fr 360px;gap:20px;padding:20px 24px;align-items:start}
+.acc{display:grid;grid-template-columns:44px 1fr 130px 90px 90px 90px 24px;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid #eef0f4}
+.acc.h{font-size:12px;color:#6b7485;font-weight:600;padding:10px 18px}.acc.on{background:#f5f8ff}
+.ic{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:700}
+.prog{height:8px;border-radius:4px;background:#dbe5ff;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:68%;background:#1f5eff}
+.c{text-align:center}</style>
+<script src="ui.js"></script><script>topbar('Accounts')</script>
+<div class="head"><div><h1>Accounts</h1><div class="crumb">Choose which accounts count for insights, free to spend and nudges</div></div><div class="sp"></div><button class="btn">Profile &amp; privacy</button><button class="btn pri">+ Add account</button></div>
+<div class="wrap"><div>
+  <div class="card" style="margin-bottom:16px;background:#f5f8ff;border-color:#c9d8ff"><div class="row"><b style="flex:1">Loading your history · Joint account</b><span class="muted small">13,580 of 19,940 transactions</span></div>
+    <div class="prog"><i></i></div><div class="muted small">Two years of transactions are being loaded. Insights up to March 2026 are ready; new transactions already come in as usual.</div></div>
+  <div class="card" style="padding:0">
+    <div class="acc h"><span></span><span>Account</span><span class="num">Balance</span><span class="c">Insights</span><span class="c">Free to spend</span><span class="c">Nudges</span><span></span></div>
+    <div class="acc on"><div class="ic" style="background:#1f5eff">C</div><div><b>Daily account</b> <span class="badge">Current</span><div class="muted small">NL•• •••• •••• ••42 17 · <span style="color:#14713a">● Live</span> · last transaction 12 min ago</div></div><div class="num"><b>€ 1,842.15</b></div><div class="c"><span class="tog on"></span></div><div class="c"><span class="tog on"></span></div><div class="c"><span class="tog on"></span></div><span class="muted">›</span></div>
+    <div class="acc"><div class="ic" style="background:#0a9a6a">J</div><div><b>Joint account</b> <span class="badge">Current</span><div class="muted small">NL•• •••• •••• ••08 55 · <span style="color:#1f5eff">● Loading history</span></div></div><div class="num"><b>€ 3,207.80</b></div><div class="c"><span class="tog on"></span></div><div class="c"><span class="tog on"></span></div><div class="c"><span class="tog on"></span></div><span class="muted">›</span></div>
+    <div class="acc"><div class="ic" style="background:#c27a00">S</div><div><b>Savings</b> <span class="badge">Savings</span><div class="muted small">NL•• •••• •••• ••91 03 · <span style="color:#14713a">● Live</span> · last transaction 3 days ago</div></div><div class="num"><b>€ 12,450.00</b></div><div class="c"><span class="tog on"></span></div><div class="c"><span class="tog"></span></div><div class="c"><span class="tog on"></span></div><span class="muted">›</span></div>
+    <div class="acc"><div class="ic" style="background:#8a3fd1">K</div><div><b>Credit card</b> <span class="badge">Credit card</span><div class="muted small">•••• 4471 · <span style="color:#a04a00">● No data for 6 days</span></div></div><div class="num"><b>− € 318.40</b></div><div class="c"><span class="tog on"></span></div><div class="c"><span class="tog on"></span></div><div class="c"><span class="tog"></span></div><span class="muted">›</span></div>
+    <div class="acc" style="opacity:.55;border:0"><div class="ic" style="background:#8a93a3">O</div><div><b>Old student account</b> <span class="badge">Archived</span><div class="muted small">History kept · not counted</div></div><div class="num">€ 0.00</div><div class="c">–</div><div class="c">–</div><div class="c">–</div><span class="muted">›</span></div>
+  </div></div>
+<div class="card" style="display:flex;flex-direction:column;gap:14px"><div><h3>Selected account</h3><h2 style="margin:0">Daily account</h2></div>
+  <div><label class="l">Name</label><div class="field">Daily account</div></div>
+  <div class="row"><div class="col"><label class="l">Type</label><div class="field sel">Current</div></div><div class="col"><label class="l">Currency</label><div class="field muted">EUR</div></div></div>
+  <div><label class="l">Account reference</label><div class="field muted">NL•• •••• •••• ••42 17</div><div class="small muted" style="margin-top:4px">Used to match incoming transactions</div></div>
+  <div class="row"><span class="tog on"></span> This is my own account <span class="muted small">(transfers are not spending)</span></div>
+  <div class="row"><span class="tog on"></span> My main income arrives here</div>
+  <div><label class="l">Data</label><div class="small muted">4,118 transactions · since 14 Dec 2024</div></div>
+  <div class="row"><button class="btn">Archive</button><button class="btn" style="color:#c0271e;border-color:#f0c4c0">Delete with history</button><div style="flex:1"></div><button class="btn pri">Save</button></div></div></div>
