@@ -13,11 +13,25 @@ export type NudgeEvent = 'transaction_received' | 'payment_missed' | 'schedule';
 export interface RuleInput {
   name: string;
   trigger: { type: 'event'; event: string } | { type: 'schedule'; every: 'day' | 'week' | 'month'; weekday?: number; dayOfMonth?: number };
-  /** null = always. For a yes/no calculation op and value are left out. value is in euros, percent or a plain number. */
-  condition: { calculation: string; op?: string; value?: number } | null;
+  /** null = always. */
+  condition: Condition | null;
   message: { title: string; body: string };
   firingMode: 'edge' | 'level';
   cooldownDays: number;
+}
+
+/**
+ * One check looks at a calculation: compared with a value (euros, percent or a plain number) or with
+ * another calculation. For a yes/no calculation op, value and compareTo are left out.
+ */
+export interface Check { calculation: string; op?: string; value?: number; compareTo?: string }
+export interface Condition { match: 'all' | 'any'; checks: Check[] }
+
+/** Accepts the first, single-check shape too. */
+export function normaliseCondition(c: any): Condition | null {
+  if (!c) return null;
+  if (Array.isArray(c.checks)) return { match: c.match === 'any' ? 'any' : 'all', checks: c.checks };
+  return { match: 'all', checks: [{ calculation: c.calculation, op: c.op, value: c.value }] };
 }
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
@@ -34,8 +48,14 @@ export function validateRule(r: RuleInput): string | null {
     if (t.every === 'month' && !(Number.isInteger(t.dayOfMonth) && t.dayOfMonth >= 1 && t.dayOfMonth <= 28)) return 'Choose a day of the month (1 to 28)';
   } else return 'Choose when the rule is checked';
   if (r.condition !== null) {
-    if (!isUuid(r.condition?.calculation)) return 'Choose a calculation for the condition';
-    if (r.condition.op !== undefined && (!(r.condition.op in OPS) || !Number.isFinite(r.condition.value))) return 'Complete the condition: comparison and value';
+    const checks = r.condition?.checks;
+    if (!Array.isArray(checks) || checks.length < 1 || checks.length > 5) return 'A rule has one to five conditions';
+    for (const k of checks) {
+      if (!isUuid(k?.calculation)) return 'Choose a calculation for every condition';
+      if (k.op === undefined) continue;
+      const withValue = Number.isFinite(k.value), withCalc = isUuid(k.compareTo);
+      if (!(k.op in OPS) || withValue === withCalc) return 'Complete every condition: a comparison with a value or with another calculation';
+    }
   }
   if (typeof r.message?.title !== 'string' || !r.message.title.trim() || r.message.title.length > 120) return 'Write a title (120 characters at most)';
   if (typeof r.message?.body !== 'string' || r.message.body.length > 500) return 'The text is too long (500 characters at most)';
@@ -44,16 +64,34 @@ export function validateRule(r: RuleInput): string | null {
   return null;
 }
 
-/** The condition as a calculation graph: [calculation] → [compare with a fixed value]. */
-export function conditionGraph(cond: RuleInput['condition'], valueType: Value['type'] | null): Graph & { spec: RuleInput['condition'] } {
+/**
+ * The condition as a calculation graph. Per check: [calculation] → [compare with a value or another calculation];
+ * the checks are joined with "both true" (all) or "either true" (any).
+ */
+export function conditionGraph(cond: Condition | null, valueTypes: (Value['type'] | null)[]): Graph & { spec: Condition | null } {
   if (!cond) return { spec: null, nodes: [], edges: [], output: null };
-  const calc = { id: 'calc', type: 'calculation', params: { calculation: cond.calculation }, x: 0, y: 0 };
-  if (cond.op === undefined) return { spec: cond, nodes: [calc], edges: [], output: 'calc' };
-  return {
-    spec: cond, output: 'check',
-    nodes: [calc, { id: 'limit', type: 'constant', params: { value: cond.value, unit: valueType ?? 'number' }, x: 0, y: 140 }, { id: 'check', type: 'compare', params: { op: cond.op }, x: 280, y: 60 }],
-    edges: [{ from: 'calc', to: 'check', port: 'a' }, { from: 'limit', to: 'check', port: 'b' }],
-  };
+  const g: Graph = { nodes: [], edges: [], output: null };
+  let joined: string | null = null;
+  cond.checks.forEach((k, i) => {
+    const y = i * 260;
+    g.nodes.push({ id: `calc${i}`, type: 'calculation', params: { calculation: k.calculation }, x: 0, y });
+    let result = `calc${i}`;
+    if (k.op !== undefined) {
+      g.nodes.push(k.compareTo
+        ? { id: `limit${i}`, type: 'calculation', params: { calculation: k.compareTo }, x: 0, y: y + 130 }
+        : { id: `limit${i}`, type: 'constant', params: { value: k.value, unit: valueTypes[i] ?? 'number' }, x: 0, y: y + 130 });
+      g.nodes.push({ id: `check${i}`, type: 'compare', params: { op: k.op }, x: 280, y: y + 60 });
+      g.edges.push({ from: `calc${i}`, to: `check${i}`, port: 'a' }, { from: `limit${i}`, to: `check${i}`, port: 'b' });
+      result = `check${i}`;
+    }
+    if (joined === null) joined = result;
+    else {
+      g.nodes.push({ id: `join${i}`, type: cond.match === 'any' ? 'or' : 'and', x: 560, y });
+      g.edges.push({ from: joined, to: `join${i}`, port: 'a' }, { from: result, to: `join${i}`, port: 'b' });
+      joined = `join${i}`;
+    }
+  });
+  return { ...g, output: joined, spec: cond };
 }
 
 const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
@@ -64,6 +102,10 @@ export function formatValue(v: Value | undefined): string {
   const n = Math.round((v.value as number) * 10) / 10;
   return v.type === 'percentage' ? `${n}%` : String(n);
 }
+
+/** {{value}} is the first condition's calculation, {{value2}} the second, and so on. */
+export const valueVars = (values: (Value | undefined)[] = []) =>
+  Object.fromEntries(values.map((v, i) => [i ? `value${i + 1}` : 'value', formatValue(v)]).concat(values.length ? [] : [['value', '—']]));
 
 /** Fills {{placeholders}}; unknown ones are left out rather than shown raw. */
 export const render = (text: string, vars: Record<string, string>) => text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => vars[k] ?? '');
@@ -87,12 +129,14 @@ export function shouldFire(o: { outcome: boolean; hasCondition: boolean; firingM
 export interface Subject { id: string; name: string; amount: number; date: Day }
 
 /** Evaluates a condition now. Returns the outcome and the value of the calculation it looks at. */
-export async function evaluateCondition(c: Client, userId: string, today: Day, graph: Graph): Promise<{ outcome: boolean; value?: Value; error?: string }> {
+export async function evaluateCondition(c: Client, userId: string, today: Day, graph: Graph): Promise<{ outcome: boolean; value?: Value; values?: (Value | undefined)[]; error?: string }> {
   if (!graph.nodes.length) return { outcome: true };
   const run = await evaluateGraph(graph, dataResolver(c, userId, today));
   if (!run.result.value) return { outcome: false, error: run.result.error };
   if (run.result.value.type !== 'boolean') return { outcome: false, error: 'The condition needs a yes/no result: add a comparison' };
-  return { outcome: run.result.value.value === true, value: run.nodes.calc?.value };
+  // Graphs stored by the first version have a single node "calc".
+  const values = Object.keys(run.nodes).filter((k) => /^calc\d*$/.test(k)).sort().map((k) => run.nodes[k]?.value);
+  return { outcome: run.result.value.value === true, value: values[0], values };
 }
 
 /** Runs the user's active rules for one event. Idempotent per rule, subject and day. Returns the number of new nudges. */
@@ -108,7 +152,7 @@ export async function evaluateRules(c: Client, userId: string, today: Day, event
     const due = event === 'schedule' ? r.trigger_type === 'schedule' && scheduleDue(r.trigger_schedule, today) : r.trigger_type === 'event' && r.trigger_event === event;
     if (!due) continue;
     const cond = await evaluateCondition(c, userId, today, r.condition_graph);
-    const spec = r.condition_graph.spec;
+    const spec = normaliseCondition(r.condition_graph.spec);
     for (const s of event === 'payment_missed' ? subjects : [null]) {
       const subject = s?.id ?? NO_SUBJECT;
       const st = (await c.query(
@@ -119,7 +163,7 @@ export async function evaluateRules(c: Client, userId: string, today: Day, event
       let inserted = 0;
       if (fire) {
         const vars: Record<string, string> = {
-          value: formatValue(cond.value), threshold: spec?.value !== undefined ? String(spec.value) : '',
+          ...valueVars(cond.values), threshold: spec?.checks[0]?.value !== undefined ? String(spec.checks[0].value) : '',
           free_to_spend: fts ? eur.format(fts.amount / 100) : '', per_day: fts ? eur.format(fts.perDay / 100) : '',
           name: s?.name ?? '', amount: s ? eur.format(Math.abs(s.amount) / 100) : '', date: s ? toDate(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '',
         };
@@ -142,15 +186,21 @@ export async function evaluateRules(c: Client, userId: string, today: Day, event
 
 /** Stores a rule as a new immutable version and makes it the active one. */
 export async function saveRule(c: Client, userId: string, ruleId: string | null, r: RuleInput): Promise<{ id: string; version: number }> {
-  let type: Value['type'] | null = null;
-  if (r.condition) {
-    const g = await loadGraph(c, userId, r.condition.calculation);
+  const now = new Date().toISOString().slice(0, 10);
+  const typeOf = async (id: string) => {
+    const g = await loadGraph(c, userId, id);
     if (!g) throw new CalcError('That calculation no longer exists');
-    const run = await evaluateGraph(g, dataResolver(c, userId, new Date().toISOString().slice(0, 10), [r.condition.calculation]));
-    type = run.result.value?.type ?? null;
-    if (!type) throw new CalcError('The chosen calculation has a problem; fix it first');
-    if (type === 'boolean' && r.condition.op !== undefined) throw new CalcError('A yes/no calculation needs no comparison');
-    if (type !== 'boolean' && r.condition.op === undefined) throw new CalcError('Complete the condition: comparison and value');
+    const t = (await evaluateGraph(g, dataResolver(c, userId, now, [id]))).result.value?.type;
+    if (!t) throw new CalcError('A chosen calculation has a problem; fix it first');
+    return t;
+  };
+  const types: Value['type'][] = [];
+  for (const k of r.condition?.checks ?? []) {
+    const type = await typeOf(k.calculation);
+    if (type === 'boolean' && k.op !== undefined) throw new CalcError('A yes/no calculation needs no comparison');
+    if (type !== 'boolean' && k.op === undefined) throw new CalcError('Complete every condition: comparison and value');
+    if (k.compareTo && (await typeOf(k.compareTo)) !== type) throw new CalcError('Compare like with like: an amount with an amount, a percentage with a percentage');
+    types.push(type);
   }
   let version = 1;
   if (ruleId) {
@@ -166,8 +216,9 @@ export async function saveRule(c: Client, userId: string, ruleId: string | null,
     `INSERT INTO nudge_rule_version (rule_id, version, trigger_type, trigger_event, trigger_schedule, condition_graph, condition_sql, message, channels, cooldown, firing_mode, created_by)
      VALUES ($1,$2,$3,$4,$5,$6,'',$7,'{inbox}', make_interval(days => $8), $9, $10)`,
     [ruleId, version, t.type, t.type === 'event' ? t.event : null, t.type === 'schedule' ? JSON.stringify({ every: t.every, weekday: t.weekday, dayOfMonth: t.dayOfMonth }) : null,
-     JSON.stringify(conditionGraph(r.condition, type)), JSON.stringify({ en: { title: r.message.title.trim(), body: r.message.body.trim() } }), r.cooldownDays, r.firingMode, userId]);
-  if (r.condition) await c.query(`INSERT INTO nudge_rule_calculation (rule_id, version, calculation_id) VALUES ($1,$2,$3)`, [ruleId, version, r.condition.calculation]);
+     JSON.stringify(conditionGraph(r.condition, types)), JSON.stringify({ en: { title: r.message.title.trim(), body: r.message.body.trim() } }), r.cooldownDays, r.firingMode, userId]);
+  const used = new Set((r.condition?.checks ?? []).flatMap((k) => (k.compareTo ? [k.calculation, k.compareTo] : [k.calculation])));
+  for (const id of used) await c.query(`INSERT INTO nudge_rule_calculation (rule_id, version, calculation_id) VALUES ($1,$2,$3)`, [ruleId, version, id]);
   // A changed rule starts fresh: "becomes true" is judged against the new condition.
   await c.query(`UPDATE nudge_rule_user_state SET last_outcome = NULL WHERE rule_id = $1`, [ruleId]);
   return { id: ruleId, version };
@@ -189,9 +240,9 @@ export async function ensureDefaultRules(c: Client, userId: string) {
   const rules: RuleInput[] = [
     { name: "Payment didn't arrive", trigger: { type: 'event', event: 'payment_missed' }, condition: null, firingMode: 'level', cooldownDays: 0,
       message: { title: "{{name}} didn't come in 👀", body: 'We expected {{amount}} on {{date}}. Cancelled it? Pause it under Recurring so your outlook stays right.' } },
-    { name: 'Running low before payday', trigger: { type: 'schedule', every: 'day' }, condition: { calculation: fts, op: 'lt', value: 100 }, firingMode: 'edge', cooldownDays: 3,
+    { name: 'Running low before payday', trigger: { type: 'schedule', every: 'day' }, condition: { match: 'all', checks: [{ calculation: fts, op: 'lt', value: 100 }] }, firingMode: 'edge', cooldownDays: 3,
       message: { title: 'Heads up: {{value}} left until payday', body: "That's {{per_day}} a day. Maybe a quiet week? 🫶" } },
-    { name: 'Spending is up', trigger: { type: 'event', event: 'transaction_received' }, condition: { calculation: calc, op: 'gt', value: 20 }, firingMode: 'edge', cooldownDays: 7,
+    { name: 'Spending is up', trigger: { type: 'event', event: 'transaction_received' }, condition: { match: 'all', checks: [{ calculation: calc, op: 'gt', value: 20 }] }, firingMode: 'edge', cooldownDays: 7,
       message: { title: "You're spending {{value}} more than last month 📈", body: 'Compared with the same days last month. Check Insights to see where it goes.' } },
   ];
   for (const r of rules) await saveRule(c, userId, null, r);

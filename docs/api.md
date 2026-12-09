@@ -45,6 +45,13 @@ target surface (calculations, nudges, screen placements) is in
 | `POST /api/nudge-rules/test` | Evaluates an unsaved rule on today's numbers: would it fire, and with what text |
 | `POST /api/nudge-rules`, `PUT /api/nudge-rules/{id}` | Create; save a new version |
 | `PATCH /api/nudge-rules/{id}`, `DELETE /api/nudge-rules/{id}` | Switch on or off (`{"enabled":false}`); delete |
+| `GET /api/transactions/{id}`, `PATCH /api/transactions/{id}` | One transaction with all details; change its `categoryId` and/or `tags` |
+| `GET /api/tags` | All tags in use, with count and amount spent |
+| `POST /api/recurring`, `DELETE /api/recurring/{id}` | Add a pattern by hand; delete one you added (detected ones are dismissed with `PATCH … {"status":"rejected"}`) |
+| `GET /api/expected`, `POST /api/expected`, `DELETE /api/expected/{id}` | One-off payments or incomes planned for a future date |
+| `GET /api/placements?slot=`, `PUT /api/calculations/{id}/placements` | Calculation results pinned to a screen (`home.tiles`, `insights.tiles`, `outlook.tiles`) |
+| `POST /api/accounts` | Add an account (`PATCH` also takes `type` and `status`) |
+| `GET /api/admin/users`, `POST /api/admin/users`, `PATCH /api/admin/users/{id}` | Administrators only: list, add, rename, change role, block, set a new password |
 | `GET /healthz` | Liveness, no sign-in |
 
 ### `GET /api/home`
@@ -240,3 +247,27 @@ Rules are evaluated in the same database transaction as the recalculation that t
 A backfill (`"historical": true`) does not fire `transaction_received` rules. A calculation that
 a rule uses cannot be deleted. A new household starts with three rules: a payment that did not
 arrive, running low before payday, and spending more than last month.
+
+Conditions: a rule takes one to five checks, joined with `"match": "all"` or `"any"`:
+
+```json
+{ "match": "all", "checks": [
+  { "calculation": "<id>", "op": "lt", "value": 100 },
+  { "calculation": "<id>", "op": "gt", "compareTo": "<other calculation id>" } ] }
+```
+
+`{{value}}` is the first check's calculation, `{{value2}}` the second, and so on. The single-check
+shape shown above is still accepted.
+
+### Users and sign-in
+
+`POST /api/login` takes `{"password"}` for the first user (the password set as `APP_PASSWORD`) or
+`{"name","password"}` for a user added under Admin. Each user has their own accounts,
+transactions, calculations and nudge rules. Passwords of added users are stored as salted scrypt
+hashes. A blocked user is signed out at the next request.
+
+### Tags and filters
+
+`GET /api/transactions` filters on `q`, `category`, `merchant`, `account`, `tag`, `series`,
+`direction` (`in`/`out`), `from` and `to`. Tags are lower case, at most 30 characters and at most
+10 per transaction. `GET /api/insights` also returns `tags`: the amount per tag in the period.

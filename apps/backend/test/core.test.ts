@@ -5,7 +5,9 @@ import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, ty
 import { addMonths } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries } from '../src/forecast.js';
-import { conditionGraph, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
+import { periodRange } from '../src/calcdata.js';
+import { cleanTags } from '../src/plans.js';
+import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
 import { detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
 
@@ -135,14 +137,35 @@ test('schedules: daily, a weekday, a day of the month', () => {
   assert.equal(scheduleDue({ every: 'month', dayOfMonth: 9 }, '2026-12-09'), true);
 });
 
-test('a rule condition is a calculation compared with a value', async () => {
-  const graph = conditionGraph({ calculation: '11111111-1111-1111-1111-111111111111', op: 'lt', value: 100 }, 'money');
-  const r = await evaluateGraph(graph, async () => ({ type: 'money', value: 8000 }));
-  assert.deepEqual(r.result.value, { type: 'boolean', value: true });
-  assert.equal(conditionGraph(null, null).nodes.length, 0);
+test('rule conditions: value, another calculation, all and any', async () => {
+  const A = '11111111-1111-1111-1111-111111111111', B = '22222222-2222-2222-2222-222222222222';
+  const data = async (n: { params?: Record<string, unknown> }) => ({ type: 'money' as const, value: n.params?.calculation === A ? 8000 : 5000 });
+  const run = async (match: 'all' | 'any', checks: any[]) => (await evaluateGraph(conditionGraph({ match, checks }, checks.map(() => 'money')), data)).result.value?.value;
+  assert.equal(await run('all', [{ calculation: A, op: 'lt', value: 100 }]), true); // €80 < €100
+  assert.equal(await run('all', [{ calculation: A, op: 'gt', compareTo: B }]), true); // €80 > €50
+  assert.equal(await run('all', [{ calculation: A, op: 'lt', value: 100 }, { calculation: B, op: 'gt', value: 60 }]), false);
+  assert.equal(await run('any', [{ calculation: A, op: 'lt', value: 100 }, { calculation: B, op: 'gt', value: 60 }]), true);
+  assert.equal(conditionGraph(null, []).nodes.length, 0);
+  assert.deepEqual(normaliseCondition({ calculation: A, op: 'lt', value: 1 }), { match: 'all', checks: [{ calculation: A, op: 'lt', value: 1 }] });
+  assert.equal(validateRule({ name: 'x', trigger: { type: 'schedule', every: 'day' }, condition: { match: 'all', checks: [{ calculation: A, op: 'lt', value: 1, compareTo: B }] }, message: { title: 't', body: '' }, firingMode: 'edge', cooldownDays: 0 }),
+    'Complete every condition: a comparison with a value or with another calculation');
+});
+
+test('periods look back in weeks, months and a year', () => {
+  assert.deepEqual(periodRange('this_week', '2026-12-09'), { from: '2026-12-07', to: '2026-12-09', divide: 1 }); // a Wednesday
+  assert.deepEqual(periodRange('last_week', '2026-12-09'), { from: '2026-11-30', to: '2026-12-06', divide: 1 });
+  assert.deepEqual(periodRange('same_month_last_year', '2026-12-09'), { from: '2025-12-01', to: '2025-12-31', divide: 1 });
+  assert.deepEqual(periodRange('avg_6_months', '2026-12-09'), { from: '2026-06-01', to: '2026-11-30', divide: 6 });
 });
 
 test('placeholders are filled and unknown ones dropped', () => {
   assert.equal(render('{{name}} of {{ amount }}{{nope}}', { name: 'FitPoint', amount: '€29.95' }), 'FitPoint of €29.95');
   assert.equal(validateRule({ name: 'x', trigger: { type: 'schedule', every: 'week' }, condition: null, message: { title: 't', body: '' }, firingMode: 'edge', cooldownDays: 0 }), 'Choose a day of the week');
+});
+
+test('tags are tidied: lower case, no duplicates, sensible characters', () => {
+  assert.deepEqual(cleanTags([' Holiday ', '#work', 'holiday']), ['holiday', 'work']);
+  assert.equal(cleanTags(['ok', 'no<script>']), null);
+  assert.equal(cleanTags(Array(11).fill('a')), null);
+  assert.deepEqual(cleanTags([]), []);
 });

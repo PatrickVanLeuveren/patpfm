@@ -85,7 +85,7 @@ export function Ranked({ rows, format, onPick }: { rows: { id: string; name: str
   return (
     <div className="ranked">
       {rows.map((r) => (
-        <button key={r.id} className="rank" disabled={!r.pick} onClick={() => r.pick && onPick?.(r.id)} title={r.pick ? 'Show the level below' : undefined}>
+        <button key={r.id} className="rank" disabled={!r.pick} onClick={() => r.pick && onPick?.(r.id)} title={r.pick ? 'Show what is behind this' : undefined}>
           <span className="rank-name">{r.name}{r.pick && <i> ›</i>}</span>
           <span className="rank-track"><span className="rank-bar" style={{ width: `${(r.value / max) * 100}%` }} /></span>
           <span className="rank-value">{format(r.value)}</span>

@@ -3,6 +3,8 @@ import { api, change, day, dayLong, iso, money, money0, month, monthYear } from 
 import { Bars, Line, Ranked } from './charts';
 import { useData } from './main';
 import { NudgeList } from './nudges';
+import { Tiles } from './admin';
+import { TagChips, TxTable } from './tx';
 
 const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
 const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a recurring payment' };
@@ -50,6 +52,7 @@ export function Home() {
   return (
     <>
       {data.nudges.length > 0 ? <section className="card"><div className="row between"><h2>New for you</h2><a href="#nudges">All nudges ›</a></div><NudgeList items={data.nudges} /></section> : <Missed items={data.missed} />}
+      <Tiles slot="home.tiles" />
       <div className="grid2">
         <section className="card hero-card">
           <span className="eyebrow">Free to spend</span>
@@ -104,30 +107,45 @@ export function Insights() {
   const [period, setPeriod] = useState(ps[1]);
   const [parent, setParent] = useState('');
   const [direction, setDirection] = useState('out');
+  // What the list of transactions underneath shows: a category without levels below it, a merchant or a tag.
+  const [pick, setPick] = useState<{ kind: string; id: string; name: string } | null>(null);
+  const drill = (id: string) => { setParent(id); setPick(null); };
   const { data, error } = useData<any>(`/insights?from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&parent=${parent}` : ''}`);
   return (
     <>
       <div className="toolbar">
-        <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} onClick={() => setPeriod(p)}>{p.name}</button>)}</div>
-        <div className="seg">{[['out', 'Spending'], ['in', 'Income']].map(([id, name]) => <button key={id} className={id === direction ? 'on' : ''} onClick={() => { setDirection(id); setParent(''); }}>{name}</button>)}</div>
+        <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} onClick={() => { setPeriod(p); }}>{p.name}</button>)}</div>
+        <div className="seg">{[['out', 'Spending'], ['in', 'Income']].map(([id, name]) => <button key={id} className={id === direction ? 'on' : ''} onClick={() => { setDirection(id); drill(''); }}>{name}</button>)}</div>
       </div>
+      <Tiles slot="insights.tiles" />
       {!data ? <Loading error={error} /> : (
         <>
           <div className="grid2">
             <section className="card">
               <h2>{direction === 'out' ? 'Where the money went' : 'Where the money came from'}</h2>
-              <p className="crumbs"><button className="link" onClick={() => setParent('')}>All categories</button>{data.trail.map((t: any) => <span key={t.id}> › <button className="link" onClick={() => setParent(t.id)}>{t.name}</button></span>)}</p>
+              <p className="crumbs"><button className="link" onClick={() => drill('')}>All categories</button>{data.trail.map((t: any) => <span key={t.id}> › <button className="link" onClick={() => drill(t.id)}>{t.name}</button></span>)}</p>
               <div className="hero small">{money(data.total)}</div>
               <p className="muted">{day(data.from)} – {day(data.to)} · previous period {money0(data.previousTotal)} <Delta now={data.total} before={data.previousTotal} moreIsBad={direction === 'out'} /></p>
-              <Ranked rows={data.categories.map((c: any) => ({ id: c.id, name: `${c.icon} ${c.name}`, value: c.amount, pick: c.drill, note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} /> }))} format={money0} onPick={setParent} />
+              <Ranked rows={data.categories.map((c: any) => ({ id: c.id, name: `${c.icon} ${c.name}`, value: c.amount, pick: true, note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} /> }))} format={money0}
+                onPick={(id) => { const c = data.categories.find((x: any) => x.id === id); c.drill ? drill(id) : setPick({ kind: 'category', id, name: c.name }); }} />
             </section>
             <section className="card">
               <h2>Per month{data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}</h2>
               <Bars data={data.trend.map((m: any) => ({ label: month(m.month), value: m.amount, title: monthYear(m.month) }))} format={money0} partialLast={period.to === today} />
               <h2>Top merchants</h2>
-              <Ranked rows={data.merchants.map((m: any) => ({ id: m.id, name: m.name === 'Unknown' ? 'Other / unknown' : m.name, value: m.amount, note: <span className="muted">{m.count}×</span> }))} format={money0} />
+              <Ranked rows={data.merchants.map((m: any) => ({ id: m.id, name: m.name === 'Unknown' ? 'Other / unknown' : m.name, value: m.amount, pick: true, note: <span className="muted">{m.count}×</span> }))} format={money0}
+                onPick={(id) => setPick({ kind: 'merchant', id, name: data.merchants.find((m: any) => m.id === id).name })} />
+              {data.tags.length > 0 && <>
+                <h2>Your tags</h2>
+                <Ranked rows={data.tags.map((t: any) => ({ id: t.tag, name: `#${t.tag}`, value: t.amount, pick: true, note: <span className="muted">{t.count}×</span> }))} format={money0} onPick={(id) => setPick({ kind: 'tag', id, name: `#${id}` })} />
+              </>}
             </section>
           </div>
+          {(pick || parent) && (
+            <TxTable title={`Transactions: ${pick ? pick.name : data.trail[data.trail.length - 1]?.name ?? ''}`}
+              query={`from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}`} />
+          )}
+          {!pick && !parent && <p className="muted small">Tip: click a category, merchant or tag to see the transactions behind it.</p>}
         </>
       )}
     </>
@@ -143,6 +161,7 @@ export function Outlook() {
     <>
       <div className="toolbar"><div className="seg">{[30, 60, 90].map((d) => <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}</div></div>
       <Missed items={data.missed} />
+      <Tiles slot="outlook.tiles" />
       <div className="stats">
         <div className="card stat"><span>Balance now</span><b>{money(data.balance)}</b></div>
         <div className="card stat"><span>Expected income</span><b>{money(data.totals.income)}</b></div>
@@ -165,10 +184,19 @@ export function Outlook() {
 export function Transactions() {
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
+  // Filters can come in with the link, e.g. #transactions?tag=holiday or from a drill-down in Insights.
+  const start = useMemo(() => new URLSearchParams(location.hash.split('?')[1] ?? ''), []);
+  const [category, setCategory] = useState(start.get('category') ?? '');
+  const [account, setAccount] = useState(start.get('account') ?? '');
+  const [from, setFrom] = useState(start.get('from') ?? '');
+  const [to, setTo] = useState(start.get('to') ?? '');
+  const [tag, setTag] = useState(start.get('tag') ?? '');
+  const merchant = start.get('merchant') ?? '', direction = start.get('direction') ?? '', series = start.get('series') ?? '';
+  const tags = useData<any[]>('/tags');
   const [offset, setOffset] = useState(0);
+  const accounts = useData<any[]>('/accounts');
   const cats = useData<any[]>('/categories');
-  const { data, error, reload } = useData<any>(`/transactions?limit=50&offset=${offset}&q=${encodeURIComponent(search)}${category ? `&category=${category}` : ''}`);
+  const { data, error, reload } = useData<any>(`/transactions?limit=50&offset=${offset}&q=${encodeURIComponent(search)}${category ? `&category=${category}` : ''}${account ? `&account=${account}` : ''}${from ? `&from=${from}` : ''}${to ? `&to=${to}` : ''}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}${merchant ? `&merchant=${merchant}` : ''}${direction ? `&direction=${direction}` : ''}${series ? `&series=${series}` : ''}`);
   useEffect(() => { const t = setTimeout(() => { setSearch(q); setOffset(0); }, 250); return () => clearTimeout(t); }, [q]);
   const setCat = (id: string, categoryId: string) => api(`/transactions/${id}`, { method: 'PATCH', body: { categoryId } }).then(reload);
   const leaf = (cats.data ?? []).filter((c) => !cats.data!.some((x) => x.parentId === c.id));
@@ -180,16 +208,28 @@ export function Transactions() {
           <option value="">All categories</option>
           {(cats.data ?? []).map((c) => <option key={c.id} value={c.id}>{'  '.repeat(c.level - 1)}{c.name}</option>)}
         </select>
+        <select value={account} onChange={(e) => { setAccount(e.target.value); setOffset(0); }}>
+          <option value="">All accounts</option>
+          {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <select value={tag} onChange={(e) => { setTag(e.target.value); setOffset(0); }}>
+          <option value="">All tags</option>
+          {(tags.data ?? []).map((t) => <option key={t.tag} value={t.tag}>#{t.tag} ({t.count})</option>)}
+        </select>
+        <label className="inline muted small">From<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} /></label>
+        <label className="inline muted small">to<input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} /></label>
+        {data && <span className="muted small">{data.total} transactions</span>}
+        {(merchant || direction || series) && <a href="#transactions">Clear filters ×</a>}
       </div>
       {!data ? <Loading error={error} /> : (
         <>
           <table className="tx">
-            <thead><tr><th /><th>What</th><th>Category</th><th className="right">Amount</th></tr></thead>
+            <thead><tr><th /><th>What</th><th>Category</th><th className="right">Amount</th><th /></tr></thead>
             <tbody>
               {data.items.map((t: any) => (
                 <tr key={t.id}>
                   <td className="ava-cell"><span className="ava">{t.icon}</span></td>
-                  <td><span className="muted small nowrap">{day(t.date)} · </span><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b>{t.recurring && <span className="tag">recurring</span>}<div className="muted small">{t.description} · {t.account}</div></td>
+                  <td><span className="muted small nowrap">{day(t.date)} · </span><a className="plain" href={`#transactions/${t.id}`} title="Open the details"><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b></a>{t.recurring && <span className="tag">recurring</span>} <TagChips tags={t.tags} /><div className="muted small">{t.description} · {t.account}</div></td>
                   <td>
                     <select className="quiet" value={t.categoryId} onChange={(e) => setCat(t.id, e.target.value)} aria-label="Category">
                       {leaf.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
@@ -197,6 +237,7 @@ export function Transactions() {
                     {t.categorySource === 'user' && <span className="tag">changed by you</span>}
                   </td>
                   <td className="right"><Amount v={t.amount} /></td>
+                  <td className="right"><a className="plain" href={`#transactions/${t.id}`} title="Details and tags">›</a></td>
                 </tr>
               ))}
             </tbody>
@@ -212,28 +253,66 @@ export function Transactions() {
   );
 }
 
+const STATUS: Record<string, [string, string]> = {
+  active: ['Pattern', 'good'], candidate: ['Not sure', 'warn'], paused: ['Paused', ''], rejected: ['Not a pattern', ''], ended: ['Stopped', ''], lapsed: ['Stopped', ''],
+};
+const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
+
+/** Add a pattern by hand, or plan a single payment or income. */
+function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accounts: any[]; onDone: () => void }) {
+  const [f, setF] = useState<any>({ name: '', direction: 'out', cadence: 'monthly', amount: '', date: iso(new Date()), accountId: accounts[0]?.id ?? '' });
+  const [error, setError] = useState('');
+  const cents = euros(f.amount || '0');
+  const save = () => (kind === 'pattern'
+    ? api('/recurring', { method: 'POST', body: { name: f.name, direction: f.direction, cadence: f.cadence, amount: cents, nextDate: f.date, accountId: f.accountId } })
+    : api('/expected', { method: 'POST', body: { name: f.name, amount: f.direction === 'out' ? -cents : cents, date: f.date, accountId: f.accountId } })
+  ).then(onDone).catch((e) => setError(e.message));
+  const set = (p: any) => setF({ ...f, ...p });
+  return (
+    <div className="row form-row">
+      <input placeholder={kind === 'pattern' ? 'Name, e.g. Rent' : 'Name, e.g. Car repair'} value={f.name} onChange={(e) => set({ name: e.target.value })} />
+      <select value={f.direction} onChange={(e) => set({ direction: e.target.value })}><option value="out">I pay</option><option value="in">I receive</option></select>
+      <input placeholder="Amount in €" inputMode="decimal" value={f.amount} onChange={(e) => set({ amount: e.target.value })} />
+      {kind === 'pattern' && <select value={f.cadence} onChange={(e) => set({ cadence: e.target.value })}>{Object.entries(CADENCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+      <label className="inline muted small">{kind === 'pattern' ? 'next on' : 'on'}<input type="date" min={iso(new Date())} value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
+      <select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+      <button className="primary" disabled={!f.name.trim() || !(cents > 0) || !f.accountId} onClick={save}>Add</button>
+      <button onClick={onDone}>Cancel</button>
+      {error && <span className="error">{error}</span>}
+    </div>
+  );
+}
+
 export function Recurring() {
   const { data, error, reload } = useData<any[]>('/recurring');
+  const planned = useData<any[]>('/expected');
+  const accounts = useData<any[]>('/accounts');
+  const [form, setForm] = useState<'pattern' | 'once' | null>(null);
   if (!data) return <Loading error={error} />;
+  const own = (accounts.data ?? []).filter((a) => a.status === 'active');
+  const done = () => { setForm(null); reload(); planned.reload(); };
   const set = (id: string, status: string) => api(`/recurring/${id}`, { method: 'PATCH', body: { status } }).then(reload);
+  const remove = (s: any) => confirm(`Remove "${s.name}" from your patterns?`) && (s.manual ? api(`/recurring/${s.id}`, { method: 'DELETE' }).then(reload) : set(s.id, 'rejected'));
   const group = (title: string, hint: string, rows: any[]) => rows.length > 0 && (
     <section className="card">
       <h2>{title}</h2><p className="muted">{hint}</p>
       <table>
-        <thead><tr><th>Name</th><th>Rhythm</th><th>Next expected</th><th className="right">Amount</th><th /></tr></thead>
+        <thead><tr><th>Name</th><th>Status</th><th>Rhythm</th><th>Next expected</th><th className="right">Amount</th><th /></tr></thead>
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
-              <td><span className="ava inline">{s.icon}</span><b>{s.name}</b><div className="muted small">{s.category} · seen {s.occurrences}× · last on {day(s.lastSeen)}</div></td>
+              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#transactions?series=${s.id}`} title="Show its transactions"><b>{s.name}</b></a>
+                <div className="muted small">{s.manual ? 'Added by you' : `${s.category} · seen ${s.occurrences}× · last on ${day(s.lastSeen)}`}</div></td>
+              <td><span className={`status ${STATUS[s.status]?.[1]}`}>{STATUS[s.status]?.[0] ?? s.status}</span>
+                <div className="muted small">{s.manual ? 'your own' : s.confirmed ? 'confirmed by you' : `${Math.round(s.confidence * 100)}% sure`}</div></td>
               <td>{CADENCE[s.cadence]}</td>
               <td className="nowrap">{s.status === 'active' ? day(s.nextExpected) : '—'}</td>
               <td className="right"><Amount v={s.direction === 'out' ? -s.amount : s.amount} />{s.min !== s.max && <div className="muted small">{money0(s.min)}–{money0(s.max)}</div>}</td>
               <td className="right nowrap">
-                {s.status === 'candidate' && <button onClick={() => set(s.id, 'active')}>Yes, recurring</button>}
-                {s.status === 'active' && <button onClick={() => set(s.id, 'paused')}>Pause</button>}
-                {s.status === 'paused' && <button onClick={() => set(s.id, 'active')}>Resume</button>}
-                {['candidate', 'active'].includes(s.status) && <button onClick={() => set(s.id, 'rejected')}>Not recurring</button>}
-                {s.status === 'rejected' && <button onClick={() => set(s.id, 'active')}>Restore</button>}
+                {s.status === 'candidate' && <><button className="primary" onClick={() => set(s.id, 'active')}>Accept</button><button onClick={() => set(s.id, 'rejected')}>Reject</button></>}
+                {s.status === 'active' && <><button onClick={() => set(s.id, 'paused')}>Pause</button><button onClick={() => remove(s)}>Remove</button></>}
+                {s.status === 'paused' && <><button onClick={() => set(s.id, 'active')}>Resume</button><button onClick={() => remove(s)}>Remove</button></>}
+                {['rejected', 'ended', 'lapsed'].includes(s.status) && <button onClick={() => set(s.id, 'active')}>Use as pattern</button>}
               </td>
             </tr>
           ))}
@@ -244,10 +323,26 @@ export function Recurring() {
   const by = (...st: string[]) => data.filter((s) => st.includes(s.status));
   return (
     <>
-      {group('Is this recurring?', 'Patterns found with less certainty. Confirm them to include them in your outlook.', by('candidate'))}
+      <div className="page-head">
+        <div><h1>Recurring</h1><p className="muted">Patterns we found in your transactions, and the ones you add yourself. Patterns feed your outlook and free to spend.</p></div>
+        <div className="row"><button onClick={() => setForm('once')}>+ Plan a one-off</button><button className="primary" onClick={() => setForm('pattern')}>+ Add pattern</button></div>
+      </div>
+      {form && (own.length ? <PlanForm key={form} kind={form} accounts={own} onDone={done} /> : <p className="muted">Add an account first, under Admin.</p>)}
+      {group('Not sure: is this a pattern?', 'Found with less certainty. Accept to use it in your outlook, or reject it.', by('candidate'))}
+      {(planned.data?.length ?? 0) > 0 && (
+        <section className="card">
+          <h2>Planned one-offs</h2><p className="muted">Single payments or incomes you expect. They count in your outlook and free to spend until their date has passed.</p>
+          <table><tbody>
+            {planned.data!.map((p) => (
+              <tr key={p.id}><td><b>{p.name}</b><div className="muted small">{p.account}</div></td><td className="nowrap">{dayLong(p.date)}</td><td className="right"><Amount v={p.amount} /></td>
+                <td className="right"><button onClick={() => api(`/expected/${p.id}`, { method: 'DELETE' }).then(done)}>Remove</button></td></tr>
+            ))}
+          </tbody></table>
+        </section>
+      )}
       {group('Income', 'Used to predict when money comes in.', by('active').filter((s) => s.direction === 'in'))}
       {group('Payments', 'Used to predict upcoming payments and your free-to-spend amount.', by('active').filter((s) => s.direction === 'out'))}
-      {group('Stopped, paused or dismissed', 'Not used in predictions.', by('ended', 'paused', 'rejected', 'lapsed'))}
+      {group('Not used', 'Paused, stopped, or marked as not a pattern. Not used in predictions.', by('ended', 'paused', 'rejected', 'lapsed'))}
     </>
   );
 }

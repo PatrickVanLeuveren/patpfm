@@ -18,6 +18,8 @@ CREATE TABLE app_user (
     role           text NOT NULL DEFAULT 'user' CHECK (role IN ('user','administrator')),
     status         text NOT NULL DEFAULT 'active' CHECK (status IN ('provisioned','active','suspended','deleting')),
     display_name   text,
+    login          text,                              -- sign-in name of an added user; unique without regard to case
+    password_hash  text,                              -- salt:scrypt; NULL for the owner, who signs in with APP_PASSWORD
     locale         text NOT NULL DEFAULT 'en',
     time_zone      text NOT NULL DEFAULT 'Europe/Amsterdam',
     base_currency  char(3) NOT NULL DEFAULT 'EUR',
@@ -166,6 +168,7 @@ CREATE TABLE recurring_series (
     confidence       real NOT NULL,
     status           text NOT NULL DEFAULT 'candidate' CHECK (status IN ('candidate','active','paused','lapsed','ended','rejected')),
     confirmed_by_user boolean NOT NULL DEFAULT false,
+    manual           boolean NOT NULL DEFAULT false,   -- added by the user; detection leaves it alone
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now()
 );
@@ -329,6 +332,7 @@ CREATE TABLE forecast_item (
     recurring_series_id  uuid REFERENCES recurring_series ON DELETE CASCADE,
     category_id          uuid REFERENCES category,
     certainty            real NOT NULL,
+    label                text,                         -- name of a one-off item entered by the user
     matched_transaction_id uuid,                       -- set when the real transaction arrives
     status               text NOT NULL DEFAULT 'expected' CHECK (status IN ('expected','matched','missed','cancelled'))
 );

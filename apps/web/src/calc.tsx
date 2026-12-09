@@ -215,8 +215,12 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
   );
 }
 
+const SCREENS = [['home.tiles', 'Home'], ['insights.tiles', 'Insights'], ['outlook.tiles', 'Outlook']];
+
 export function Calculations({ sub, dark }: { sub?: string; dark: boolean }) {
-  const { data, error } = useData<any[]>('/calculations');
+  const { data, error, reload } = useData<any[]>('/calculations');
+  // Pin a result to a screen, or take it off again.
+  const pin = (c: any, slot: string) => api(`/calculations/${c.id}/placements`, { method: 'PUT', body: { slots: c.slots.includes(slot) ? c.slots.filter((s: string) => s !== slot) : [...c.slots, slot] } }).then(reload);
   if (sub) return <ReactFlowProvider key={sub}><Editor id={sub} dark={dark} /></ReactFlowProvider>;
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
   return (
@@ -227,12 +231,17 @@ export function Calculations({ sub, dark }: { sub?: string; dark: boolean }) {
       </div>
       <div className="calc-grid">
         {data.map((c) => (
-          <a key={c.id} href={`#calculations/${c.id}`} className="card calc-card">
-            <span className="chip">{c.system ? 'Built in' : 'Yours'}</span>
-            <h2>{c.name}</h2>
-            <div className={`hero small ${c.result.error ? 'error' : ''}`}>{c.result.error ? 'Needs fixing' : show(c.result.value)}</div>
-            <p className="muted small">{c.description ?? `${c.blocks} blocks`}</p>
-          </a>
+          <div key={c.id} className="card calc-card">
+            <a href={`#calculations/${c.id}`}>
+              <span className="chip">{c.system ? 'Built in' : 'Yours'}</span>
+              <h2>{c.name}</h2>
+              <div className={`hero small ${c.result.error ? 'error' : ''}`}>{c.result.error ? 'Needs fixing' : show(c.result.value)}</div>
+              <p className="muted small">{c.description ?? `${c.blocks} blocks`}</p>
+            </a>
+            <div className="pins"><span className="muted small">Show on</span>
+              {SCREENS.map(([slot, name]) => <button key={slot} className={`chip pin ${c.slots.includes(slot) ? 'on' : ''}`} aria-pressed={c.slots.includes(slot)} onClick={() => pin(c, slot)}>{c.slots.includes(slot) ? '✓ ' : ''}{name}</button>)}
+            </div>
+          </div>
         ))}
       </div>
     </>

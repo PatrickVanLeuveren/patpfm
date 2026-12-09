@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { config } from './config.js';
 
 const secret = config.sessionSecret || randomBytes(32).toString('hex');
@@ -14,6 +14,18 @@ const same = (a: string, b: string) => {
 
 export const checkPassword = (p: unknown) => typeof p === 'string' && same(sign(p), sign(password));
 export const checkToken = (t: string | undefined) => !!config.ingestToken && !!t && same(sign(t), sign(config.ingestToken));
+
+/** Passwords of added users are stored as a salted scrypt hash: "salt:hash". */
+export function hashPassword(p: string) {
+  const salt = randomBytes(16);
+  return `${salt.toString('base64url')}:${scryptSync(p, salt, 32).toString('base64url')}`;
+}
+export function verifyPassword(p: unknown, stored: string | null) {
+  if (typeof p !== 'string' || !stored) return false;
+  const [salt, hash] = stored.split(':');
+  const want = Buffer.from(hash ?? '', 'base64url');
+  return want.length === 32 && timingSafeEqual(scryptSync(p, Buffer.from(salt, 'base64url'), 32), want);
+}
 
 export function issueSession(userId: string) {
   const body = `${userId}.${Math.floor(Date.now() / 1000) + MAX_AGE}`;
