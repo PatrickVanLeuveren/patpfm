@@ -295,3 +295,24 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
   table.transfers td:nth-child(3) { display:flex; }
   table.transfers td:first-child { display:block; text-align:left; font-weight:700; } table.transfers td:first-child .muted { font-weight:400; }
 }
+
+/* Measure widgets: a picture of the numbers next to the rule's own message */
+.measures { display:grid; gap:16px; } .measures.n2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.measure { display:flex; gap:20px; align-items:center; flex-wrap:wrap; border-left:4px solid #f5a524; }
+.measure-viz { flex:1 1 240px; min-width:0; } .measure-text { flex:1 1 220px; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.measure h2, .measure p { margin:0; } .measure-text p { color:var(--muted); font-size:14px; } .measure .row { gap:16px; } .measure button.link { padding:0; }
+.viz { display:block; width:100%; height:auto; overflow:visible; } .viz-wait { aspect-ratio:320/120; }
+.viz text { font-family:inherit; } .viz-label { font-size:10.5px; fill:var(--muted); } .viz-value { font-size:12px; font-weight:700; fill:var(--text); } .viz-big { font-size:24px; font-weight:800; fill:var(--text); }
+.viz-line { fill:none; stroke:var(--accent); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+.viz-ref { stroke:var(--muted); stroke-width:1; stroke-dasharray:4 4; }
+.viz-dot { stroke:var(--card); stroke-width:2; } .viz-dot.bad { fill:var(--bad); }
+.viz-track { fill:var(--card2); } .viz-band { fill:color-mix(in srgb,var(--good) 22%,transparent); stroke:color-mix(in srgb,var(--good) 60%,transparent); stroke-width:1; }
+.viz-fill { fill:var(--accent); } .viz-heading { fill:color-mix(in srgb,var(--accent) 35%,transparent); } .viz-mark { stroke:var(--text); stroke-width:2; stroke-linecap:round; }
+.viz-track.ring { fill:none; stroke:var(--card2); stroke-width:12; } .viz-fill.ring { fill:none; stroke:var(--accent); stroke-width:12; stroke-linecap:round; }
+.viz-row { display:flex; align-items:center; gap:16px; } .viz.ring { width:120px; flex:none; }
+.viz-facts { margin:0; display:flex; flex-direction:column; gap:6px; font-size:13px; } .viz-facts div { display:flex; gap:10px; justify-content:space-between; } .viz-facts dt { color:var(--muted); white-space:nowrap; } .viz-facts dd { margin:0; font-weight:700; }
+.viz-bars { display:flex; flex-direction:column; gap:10px; } .viz-bars > div { display:grid; grid-template-columns:84px 1fr auto; gap:10px; align-items:center; font-size:13px; }
+.viz-bars span { color:var(--muted); } .viz-bars i { display:block; height:14px; border-radius:7px; background:var(--card2); overflow:hidden; } .viz-bars b { display:block; height:100%; border-radius:7px; }
+.viz-bars b.need { background:var(--accent); } .viz-bars b.have { background:var(--good); } .viz-bars em { font-style:normal; font-weight:700; } .viz-bars p { margin:0; }
+@media (max-width: 860px) { .measures.n2 { grid-template-columns:1fr; } }
+.viz-facts { flex:1; min-width:0; font-size:12px; } .m-savings_rate_low .viz.ring { width:96px; } .m-savings_rate_low .viz-row { gap:12px; }

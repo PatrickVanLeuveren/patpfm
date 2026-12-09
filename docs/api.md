@@ -430,3 +430,52 @@ reserve of all bills that are not due before the next income (block `bill_reserv
 "Set aside for yearly bills"); a bill that is due before then is already counted in full as an expected
 payment. So free to spend drops a little every day and does not fall off a cliff in the month the
 bill lands. Switching it on lowers free to spend at once by what should have been put by so far.
+
+### Measures to save more and avoid running short
+
+Four ready-made measures are added once to every household. Each is ordinary configuration: a
+calculation (folder *Measures*), a nudge rule with a condition on it, and a widget. The widget shows
+on a screen for as long as the rule's condition holds, with the rule's own message next to a picture
+of the numbers. Change the threshold or the text under Nudges and the widget follows; pause or
+remove the rule and the widget is gone.
+
+| Measure | Calculation | Rule fires when | Checked | Widget on | Picture |
+|---|---|---|---|---|---|
+| Balance dips below your buffer | *Short of your buffer* = safety buffer − lowest balance in the next 30 days | above €0 | daily | Home, Outlook | Predicted balance with the buffer line and the lowest point |
+| Spending faster than normal | *Over the normal month* = spending by month end − upper limit of normal for this month | above €0 | daily | Home, Insights | Track with spent so far, where it is heading and the normal band |
+| Savings rate is low | *Savings rate, last 3 months* | below 10% | 1st of the month | Insights | Ring with the rate and the level aimed for |
+| Goals ask more than is left over | *Goals: short per month* = needed per month for all goals − left over per month (last 90 days); 0 without goals | above €0 | Mondays | Goals | Two bars: goals need, left over |
+
+`GET /api/widgets?screen=home|insights|outlook|goals` returns the widgets that apply today:
+`key`, `ruleId`, `rule`, `title`, `body` (the rule's message, filled in), `threshold` and `data`
+(the numbers for the picture). "Hide for today" is kept in the browser.
+
+Example, the first measure as it is stored:
+
+```json
+{
+  "calculation": {
+    "name": "Short of your buffer",
+    "graph": {
+      "output": "short",
+      "nodes": [
+        { "id": "buffer", "type": "safety_buffer" },
+        { "id": "low", "type": "lowest_balance", "params": { "window": "next_30_days" } },
+        { "id": "short", "type": "subtract" }
+      ],
+      "edges": [ { "from": "buffer", "to": "short", "port": "a" }, { "from": "low", "to": "short", "port": "b" } ]
+    }
+  },
+  "rule": {
+    "name": "Balance dips below your buffer",
+    "trigger": { "type": "schedule", "every": "day" },
+    "condition": { "match": "all", "checks": [ { "calculation": "<id of the calculation>", "op": "gt", "value": 0 } ] },
+    "firingMode": "edge", "cooldownDays": 7,
+    "message": { "title": "Your balance is heading below your buffer 📉", "body": "In the next 30 days it comes {{value}} short of the buffer you want to keep. Moving a payment or spending a little less now prevents it." }
+  }
+}
+```
+
+![Measure widgets on Home](app/measure-home.png)
+![Measure widgets on Insights](app/measure-insights.png)
+![Measure widget on Goals](app/measure-goals.png)

@@ -404,7 +404,8 @@ CREATE TABLE budget_settings (
     subtract_essentials   boolean NOT NULL DEFAULT false,
     period_anchor         text NOT NULL DEFAULT 'main_income', -- or 'calendar_month'
     missed_grace_days     smallint NOT NULL DEFAULT 3,
-    smooth_bills          boolean NOT NULL DEFAULT false       -- build up a reserve for quarterly to yearly bills
+    smooth_bills          boolean NOT NULL DEFAULT false,      -- build up a reserve for quarterly to yearly bills
+    measures_added        boolean NOT NULL DEFAULT false       -- the example measures were added once
 );
 
 CREATE TABLE payday (                  -- pay yourself first: one row per arrival of the main income
@@ -537,6 +538,7 @@ CREATE TABLE nudge_rule (
     name             text NOT NULL,
     status           text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','testing','active','paused','archived')),
     active_version   integer,
+    widget           text,                             -- measure whose widget shows while the condition holds
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now(),
     CHECK ((scope = 'personal') = (owner_user_id IS NOT NULL))

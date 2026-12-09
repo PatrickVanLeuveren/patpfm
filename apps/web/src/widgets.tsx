@@ -1,0 +1,128 @@
+import { useState, type ReactNode } from 'react';
+import { day, iso, money0 } from './api';
+import { useData } from './main';
+
+/**
+ * Measure widgets: each belongs to a nudge rule and shows on a screen for as long as that rule's
+ * condition holds. The text is the rule's own message; the picture shows the numbers behind it.
+ */
+
+const W = 320; // viewBox width of the drawings; they scale with the card
+
+/** Predicted balance for the next 30 days against the buffer the user wants to keep. */
+function BalanceDip({ d }: { d: any }) {
+  const out = useData<any>('/outlook?days=30');
+  const pts: { date: string; balance: number }[] = out.data?.projection ?? [];
+  if (pts.length < 2) return <div className="viz-wait" />;
+  const H = 120, top = 14, bottom = 22;
+  const lo = Math.min(d.buffer, ...pts.map((p) => p.balance)), hi = Math.max(d.buffer, ...pts.map((p) => p.balance));
+  const span = hi - lo || 1;
+  const x = (i: number) => (i / (pts.length - 1)) * W;
+  const y = (v: number) => top + (1 - (v - lo) / span) * (H - top - bottom);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.balance).toFixed(1)}`).join('');
+  const low = pts.reduce((a, p, i) => (p.balance < a.p.balance ? { p, i } : a), { p: pts[0], i: 0 });
+  const by = y(d.buffer);
+  const right = low.i > pts.length * 0.6;
+  return (
+    <svg className="viz" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Predicted balance for 30 days. Lowest ${money0(low.p.balance)} on ${day(low.p.date)}; your buffer is ${money0(d.buffer)}.`}>
+      <defs>
+        <clipPath id="below-buffer"><rect x="0" y={by} width={W} height={H} /></clipPath>
+        <linearGradient id="dip-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--bad)" stopOpacity=".35" /><stop offset="1" stopColor="var(--bad)" stopOpacity="0" /></linearGradient>
+      </defs>
+      <path d={`${line}L${W},${by}L0,${by}Z`} fill="url(#dip-fill)" clipPath="url(#below-buffer)" />
+      <line x1="0" x2={W} y1={by} y2={by} className="viz-ref" />
+      <text x={right ? 0 : W} y={by - 5} textAnchor={right ? 'start' : 'end'} className="viz-label">Buffer {money0(d.buffer)}</text>
+      <path d={line} className="viz-line" />
+      <circle cx={x(low.i)} cy={y(low.p.balance)} r="5" className="viz-dot bad" />
+      <text x={Math.min(W - 4, Math.max(4, x(low.i)))} y={Math.min(H - 4, y(low.p.balance) + 18)} textAnchor={right ? 'end' : 'start'} className="viz-value">{money0(low.p.balance)} on {day(low.p.date)}</text>
+      <text x="0" y={H - 2} className="viz-label">Today</text><text x={W} y={H - 2} textAnchor="end" className="viz-label">{day(pts[pts.length - 1].date)}</text>
+    </svg>
+  );
+}
+
+/** This month's spending on a track: spent so far, where it is heading, and the band that is normal. */
+function PaceTrack({ d }: { d: any }) {
+  const max = Math.max(d.projected, d.high) * 1.08 || 1;
+  const x = (v: number) => (Math.max(0, v) / max) * W;
+  const y = 34, h = 14;
+  const overRight = x(d.projected) > W * 0.7;
+  return (
+    <svg className="viz" viewBox={`0 0 ${W} 96`} role="img" aria-label={`Spent ${money0(d.spent)} by day ${d.day} of ${d.days}. Heading for ${money0(d.projected)}; normal is ${money0(d.low)} to ${money0(d.high)}.`}>
+      <rect x="0" y={y} width={W} height={h} rx="7" className="viz-track" />
+      <rect x={x(d.low)} y={y - 6} width={Math.max(2, x(d.high) - x(d.low))} height={h + 12} rx="6" className="viz-band" />
+      <rect x={x(d.spent)} y={y} width={Math.max(0, x(d.projected) - x(d.spent))} height={h} rx="7" className="viz-heading" />
+      <rect x="0" y={y} width={Math.max(4, x(d.spent))} height={h} rx="7" className="viz-fill" />
+      <line x1={x(d.projected)} x2={x(d.projected)} y1={y - 10} y2={y + h + 10} className="viz-mark" />
+      <text x={x(d.projected) + (overRight ? -6 : 6)} y={y - 14} textAnchor={overRight ? 'end' : 'start'} className="viz-value">Heading for {money0(d.projected)}</text>
+      <text x="0" y={y + h + 22} className="viz-label">Spent {money0(d.spent)} · day {d.day} of {d.days}</text>
+      <text x={Math.min(W, x(d.high))} y={y + h + 38} textAnchor="end" className="viz-label">Normal {money0(d.low)} – {money0(d.high)}</text>
+    </svg>
+  );
+}
+
+/** Savings rate as a ring, with a tick at the level the rule aims for. */
+function RateRing({ d, target }: { d: any; target: number | null }) {
+  const r = 44, c = 2 * Math.PI * r, rate = d.rate ?? 0, share = Math.min(1, Math.max(0, rate / 100));
+  const aim = target ?? 10, a = (Math.min(100, aim) / 100) * 2 * Math.PI - Math.PI / 2;
+  return (
+    <div className="viz-row">
+      <svg className="viz ring" viewBox="0 0 120 120" role="img" aria-label={`Savings rate ${Math.round(rate)}% over the last three months; you aim for ${aim}%.`}>
+        <circle cx="60" cy="60" r={r} className="viz-track ring" />
+        {share > 0 && <circle cx="60" cy="60" r={r} className="viz-fill ring" strokeDasharray={`${share * c} ${c}`} transform="rotate(-90 60 60)" />}
+        <line x1={60 + (r - 9) * Math.cos(a)} y1={60 + (r - 9) * Math.sin(a)} x2={60 + (r + 9) * Math.cos(a)} y2={60 + (r + 9) * Math.sin(a)} className="viz-mark" />
+        <text x="60" y="60" textAnchor="middle" dominantBaseline="central" className="viz-big">{Math.round(rate)}%</text>
+        <text x="60" y="82" textAnchor="middle" className="viz-label">aim {aim}%</text>
+      </svg>
+      <dl className="viz-facts">
+        <div><dt>In per month</dt><dd>{money0(d.income / 3)}</dd></div>
+        <div><dt>Out per month</dt><dd>{money0(d.spending / 3)}</dd></div>
+        <div><dt>{d.income >= d.spending ? 'Kept' : 'Short'}</dt><dd>{money0(Math.abs(d.income - d.spending) / 3)}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
+/** What the goals need each month next to what was left over each month. */
+function GoalGap({ d }: { d: any }) {
+  const max = Math.max(d.needed, d.leftOver, 1);
+  const bar = (v: number) => `${Math.max(0, (v / max) * 100)}%`;
+  return (
+    <div className="viz-bars" role="img" aria-label={`Your goals need ${money0(d.needed)} a month; you had ${money0(d.leftOver)} left over a month.`}>
+      <div><span>Goals need</span><i><b className="need" style={{ width: bar(d.needed) }} /></i><em>{money0(d.needed)}</em></div>
+      <div><span>Left over</span><i><b className="have" style={{ width: bar(d.leftOver) }} /></i><em>{money0(d.leftOver)}</em></div>
+      <p className="muted small">Per month, from the last 90 days.</p>
+    </div>
+  );
+}
+
+const VISUAL: Record<string, (w: any) => ReactNode> = {
+  low_balance_ahead: (w) => <BalanceDip d={w.data} />, spending_pace: (w) => <PaceTrack d={w.data} />,
+  savings_rate_low: (w) => <RateRing d={w.data} target={w.threshold} />, goals_underfunded: (w) => <GoalGap d={w.data} />,
+};
+const hiddenKey = (key: string) => `pfm.widget.${key}.hidden`;
+
+/** The widgets that apply to this screen today. Shows nothing when none do. */
+export function Measures({ screen }: { screen: string }) {
+  const { data } = useData<any[]>(`/widgets?screen=${screen}`);
+  const [, bump] = useState(0);
+  const today = iso(new Date());
+  const show = (data ?? []).filter((w) => VISUAL[w.key] && localStorage.getItem(hiddenKey(w.key)) !== today);
+  if (!show.length) return null;
+  return (
+    <div className={`measures n${Math.min(show.length, 2)}`}>
+      {show.map((w) => (
+        <section key={w.key} className={`card measure m-${w.key}`} aria-label={w.title}>
+          <div className="measure-viz">{VISUAL[w.key](w)}</div>
+          <div className="measure-text">
+            <h2>{w.title}</h2>
+            <p>{w.body}</p>
+            <div className="row">
+              <a className="link small" href={`#nudges/rule-${w.ruleId}`} title={`Shown by your rule "${w.rule}"`}>Change this rule</a>
+              <button className="link small" onClick={() => { localStorage.setItem(hiddenKey(w.key), today); bump((n) => n + 1); }}>Hide for today</button>
+            </div>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

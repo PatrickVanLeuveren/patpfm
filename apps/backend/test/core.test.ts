@@ -11,6 +11,7 @@ import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, va
 import { detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
+import { MEASURES } from '../src/measures.js';
 
 const monthly = (n: number, amount: (i: number) => number, start = '2026-01-05') =>
   Array.from({ length: n }, (_, i) => ({ id: String(i), date: addMonths(start, i), amount: amount(i) }));
@@ -326,4 +327,24 @@ test('transfer outcomes: forward only, executed always wins, repeats change noth
   assert.equal(nextStatus('accepted', 'expired'), 'expired');
   assert.equal(nextStatus('expired', 'executed'), 'executed');   // it happened after all
   assert.equal(nextStatus('accepted', 'requested'), null);
+});
+
+test('measures: every example calculation evaluates to the type it promises', async () => {
+  const data: Record<string, Value> = {
+    safety_buffer: { type: 'money', value: 50_000 }, lowest_balance: { type: 'money', value: 20_000 },
+    projected_spending: { type: 'money', value: 300_000 }, seasonal_high: { type: 'money', value: 250_000 },
+    savings_rate: { type: 'percentage', value: 6 }, goal_needed_per_month: { type: 'money', value: 40_000 }, net_cashflow: { type: 'money', value: 30_000 },
+  };
+  const results: Record<string, Value | undefined> = {};
+  for (const m of MEASURES) {
+    const run = await evaluateGraph(m.calculation.graph, async (n) => data[n.type]);
+    assert.equal(run.result.value?.type, m.calculation.outputType, m.key);
+    results[m.key] = run.result.value;
+  }
+  assert.equal(results.low_balance_ahead?.value, 30_000);  // 500 buffer, lowest point 200
+  assert.equal(results.spending_pace?.value, 50_000);
+  assert.equal(results.goals_underfunded?.value, 30_000);  // needs 400, 100 a month left over
+  // Without goals nothing is short, however little is left over.
+  const none = await evaluateGraph(MEASURES[3].calculation.graph, async (n) => (n.type === 'goal_needed_per_month' ? { type: 'money', value: 0 } : { type: 'money', value: -90_000 }));
+  assert.equal(none.result.value?.value, 0);
 });
