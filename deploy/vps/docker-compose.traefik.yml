@@ -2,6 +2,10 @@
 # Traefik handles HTTPS (Let's Encrypt, resolver "myresolver") and routes on host name.
 # Settings come from deploy/vps/.env (see .env.example there).
 # Use: docker compose -f docker-compose.traefik.yml up -d --build
+# A fixed project name. Without it Compose uses the directory name ("vps"), which every
+# repository with a deploy/vps directory shares: their services would replace each other.
+name: patpfm
+
 services:
   db:
     image: postgres:16-alpine
