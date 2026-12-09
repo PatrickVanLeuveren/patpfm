@@ -1,0 +1,198 @@
+/**
+ * Nudge rules: when (an event or a schedule) + if (a condition on a calculation) + then (a message).
+ * The condition is a calculation graph with a yes/no result, evaluated by the calculation engine.
+ */
+import { CalcError, OPS, evaluateGraph, type Graph, type Value } from './calc.js';
+import { dataResolver, loadGraph } from './calcdata.js';
+import { toDate, type Day } from './dates.js';
+import type { Client } from './db.js';
+
+export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive" };
+export type NudgeEvent = 'transaction_received' | 'payment_missed' | 'schedule';
+
+export interface RuleInput {
+  name: string;
+  trigger: { type: 'event'; event: string } | { type: 'schedule'; every: 'day' | 'week' | 'month'; weekday?: number; dayOfMonth?: number };
+  /** null = always. For a yes/no calculation op and value are left out. value is in euros, percent or a plain number. */
+  condition: { calculation: string; op?: string; value?: number } | null;
+  message: { title: string; body: string };
+  firingMode: 'edge' | 'level';
+  cooldownDays: number;
+}
+
+const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+const NO_SUBJECT = '00000000-0000-0000-0000-000000000000';
+
+/** Checks a rule as sent by the editor. Returns a message for the user, or null when it is fine. */
+export function validateRule(r: RuleInput): string | null {
+  if (!r || typeof r.name !== 'string' || !r.name.trim() || r.name.length > 80) return 'Give the rule a name (80 characters at most)';
+  const t = r.trigger as any;
+  if (t?.type === 'event') { if (!(t.event in EVENTS)) return 'Choose what the rule reacts to'; }
+  else if (t?.type === 'schedule') {
+    if (!['day', 'week', 'month'].includes(t.every)) return 'Choose how often the rule is checked';
+    if (t.every === 'week' && !(Number.isInteger(t.weekday) && t.weekday >= 1 && t.weekday <= 7)) return 'Choose a day of the week';
+    if (t.every === 'month' && !(Number.isInteger(t.dayOfMonth) && t.dayOfMonth >= 1 && t.dayOfMonth <= 28)) return 'Choose a day of the month (1 to 28)';
+  } else return 'Choose when the rule is checked';
+  if (r.condition !== null) {
+    if (!isUuid(r.condition?.calculation)) return 'Choose a calculation for the condition';
+    if (r.condition.op !== undefined && (!(r.condition.op in OPS) || !Number.isFinite(r.condition.value))) return 'Complete the condition: comparison and value';
+  }
+  if (typeof r.message?.title !== 'string' || !r.message.title.trim() || r.message.title.length > 120) return 'Write a title (120 characters at most)';
+  if (typeof r.message?.body !== 'string' || r.message.body.length > 500) return 'The text is too long (500 characters at most)';
+  if (!['edge', 'level'].includes(r.firingMode)) return 'Choose when the rule may repeat';
+  if (!Number.isInteger(r.cooldownDays) || r.cooldownDays < 0 || r.cooldownDays > 365) return 'Quiet period must be 0 to 365 days';
+  return null;
+}
+
+/** The condition as a calculation graph: [calculation] → [compare with a fixed value]. */
+export function conditionGraph(cond: RuleInput['condition'], valueType: Value['type'] | null): Graph & { spec: RuleInput['condition'] } {
+  if (!cond) return { spec: null, nodes: [], edges: [], output: null };
+  const calc = { id: 'calc', type: 'calculation', params: { calculation: cond.calculation }, x: 0, y: 0 };
+  if (cond.op === undefined) return { spec: cond, nodes: [calc], edges: [], output: 'calc' };
+  return {
+    spec: cond, output: 'check',
+    nodes: [calc, { id: 'limit', type: 'constant', params: { value: cond.value, unit: valueType ?? 'number' }, x: 0, y: 140 }, { id: 'check', type: 'compare', params: { op: cond.op }, x: 280, y: 60 }],
+    edges: [{ from: 'calc', to: 'check', port: 'a' }, { from: 'limit', to: 'check', port: 'b' }],
+  };
+}
+
+const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+export function formatValue(v: Value | undefined): string {
+  if (!v || v.value === null) return '—';
+  if (v.type === 'boolean') return v.value ? 'yes' : 'no';
+  if (v.type === 'money') return eur.format((v.value as number) / 100);
+  const n = Math.round((v.value as number) * 10) / 10;
+  return v.type === 'percentage' ? `${n}%` : String(n);
+}
+
+/** Fills {{placeholders}}; unknown ones are left out rather than shown raw. */
+export const render = (text: string, vars: Record<string, string>) => text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => vars[k] ?? '');
+
+export function scheduleDue(s: { every: string; weekday?: number; dayOfMonth?: number }, today: Day): boolean {
+  const d = toDate(today);
+  if (s.every === 'day') return true;
+  if (s.every === 'week') return (d.getUTCDay() || 7) === s.weekday;
+  return d.getUTCDate() === s.dayOfMonth;
+}
+
+/** Pure decision: may a rule with this outcome fire now? */
+export function shouldFire(o: { outcome: boolean; hasCondition: boolean; firingMode: string; lastOutcome: boolean | null; lastFiredDaysAgo: number | null; cooldownDays: number }): boolean {
+  if (!o.outcome) return false;
+  if (o.lastFiredDaysAgo !== null && o.lastFiredDaysAgo < o.cooldownDays) return false;
+  // "When it becomes true": only on the change from not-true to true. Without a condition there is nothing to change.
+  if (o.hasCondition && o.firingMode === 'edge' && o.lastOutcome === true) return false;
+  return true;
+}
+
+export interface Subject { id: string; name: string; amount: number; date: Day }
+
+/** Evaluates a condition now. Returns the outcome and the value of the calculation it looks at. */
+export async function evaluateCondition(c: Client, userId: string, today: Day, graph: Graph): Promise<{ outcome: boolean; value?: Value; error?: string }> {
+  if (!graph.nodes.length) return { outcome: true };
+  const run = await evaluateGraph(graph, dataResolver(c, userId, today));
+  if (!run.result.value) return { outcome: false, error: run.result.error };
+  if (run.result.value.type !== 'boolean') return { outcome: false, error: 'The condition needs a yes/no result: add a comparison' };
+  return { outcome: run.result.value.value === true, value: run.nodes.calc?.value };
+}
+
+/** Runs the user's active rules for one event. Idempotent per rule, subject and day. Returns the number of new nudges. */
+export async function evaluateRules(c: Client, userId: string, today: Day, event: NudgeEvent, subjects: Subject[] = []): Promise<number> {
+  const rules = (await c.query(
+    `SELECT r.id, r.name, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
+            coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days, v.priority
+     FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
+     WHERE r.owner_user_id = $1 AND r.status = 'active'`, [userId])).rows;
+  const fts = (await c.query(`SELECT r.value FROM calculation_result r JOIN calculation k ON k.id = r.calculation_id WHERE r.user_id = $1 AND k.ref = 'sys.free_to_spend'`, [userId])).rows[0]?.value;
+  let created = 0;
+  for (const r of rules) {
+    const due = event === 'schedule' ? r.trigger_type === 'schedule' && scheduleDue(r.trigger_schedule, today) : r.trigger_type === 'event' && r.trigger_event === event;
+    if (!due) continue;
+    const cond = await evaluateCondition(c, userId, today, r.condition_graph);
+    const spec = r.condition_graph.spec;
+    for (const s of event === 'payment_missed' ? subjects : [null]) {
+      const subject = s?.id ?? NO_SUBJECT;
+      const st = (await c.query(
+        `SELECT last_outcome, muted, extract(epoch FROM now() - last_fired_at) / 86400 AS days FROM nudge_rule_user_state WHERE user_id = $1 AND rule_id = $2 AND subject_ref = $3`,
+        [userId, r.id, subject])).rows[0];
+      const fire = !st?.muted && shouldFire({ outcome: cond.outcome, hasCondition: r.condition_graph.nodes.length > 0, firingMode: r.firing_mode,
+        lastOutcome: st?.last_outcome ?? null, lastFiredDaysAgo: st?.days ?? null, cooldownDays: r.cooldown_days });
+      let inserted = 0;
+      if (fire) {
+        const vars: Record<string, string> = {
+          value: formatValue(cond.value), threshold: spec?.value !== undefined ? String(spec.value) : '',
+          free_to_spend: fts ? eur.format(fts.amount / 100) : '', per_day: fts ? eur.format(fts.perDay / 100) : '',
+          name: s?.name ?? '', amount: s ? eur.format(Math.abs(s.amount) / 100) : '', date: s ? toDate(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '',
+        };
+        const msg = r.message.en;
+        inserted = (await c.query(
+          `INSERT INTO nudge (user_id, rule_id, rule_version, dedupe_key, subject_ref, title, body, reason, priority, channel, state, delivered_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'inbox','delivered',now()) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+          [userId, r.id, r.version, `${r.id}:${s ? `${s.id}:${s.date}` : today}`, s?.id ?? null, render(msg.title, vars).trim(), render(msg.body, vars).trim(),
+           JSON.stringify({ rule: r.name, event, value: cond.value ?? null, condition: spec ?? null }), r.priority])).rowCount ?? 0;
+        created += inserted;
+      }
+      await c.query(
+        `INSERT INTO nudge_rule_user_state (user_id, rule_id, subject_ref, last_outcome, last_fired_at) VALUES ($1,$2,$3,$4, CASE WHEN $5 THEN now() END)
+         ON CONFLICT (user_id, rule_id, subject_ref) DO UPDATE SET last_outcome = EXCLUDED.last_outcome, last_fired_at = coalesce(EXCLUDED.last_fired_at, nudge_rule_user_state.last_fired_at)`,
+        [userId, r.id, subject, cond.outcome, inserted > 0]);
+    }
+  }
+  return created;
+}
+
+/** Stores a rule as a new immutable version and makes it the active one. */
+export async function saveRule(c: Client, userId: string, ruleId: string | null, r: RuleInput): Promise<{ id: string; version: number }> {
+  let type: Value['type'] | null = null;
+  if (r.condition) {
+    const g = await loadGraph(c, userId, r.condition.calculation);
+    if (!g) throw new CalcError('That calculation no longer exists');
+    const run = await evaluateGraph(g, dataResolver(c, userId, new Date().toISOString().slice(0, 10), [r.condition.calculation]));
+    type = run.result.value?.type ?? null;
+    if (!type) throw new CalcError('The chosen calculation has a problem; fix it first');
+    if (type === 'boolean' && r.condition.op !== undefined) throw new CalcError('A yes/no calculation needs no comparison');
+    if (type !== 'boolean' && r.condition.op === undefined) throw new CalcError('Complete the condition: comparison and value');
+  }
+  let version = 1;
+  if (ruleId) {
+    const k = (await c.query(`SELECT active_version FROM nudge_rule WHERE id = $1 AND owner_user_id = $2 AND status <> 'archived' FOR UPDATE`, [ruleId, userId])).rows[0];
+    if (!k) throw new CalcError('Rule not found');
+    version = k.active_version + 1;
+    await c.query(`UPDATE nudge_rule SET name = $2, active_version = $3, updated_at = now() WHERE id = $1`, [ruleId, r.name.trim(), version]);
+  } else {
+    ruleId = (await c.query(`INSERT INTO nudge_rule (scope, owner_user_id, name, status, active_version) VALUES ('personal', $1, $2, 'active', 1) RETURNING id`, [userId, r.name.trim()])).rows[0].id as string;
+  }
+  const t = r.trigger;
+  await c.query(
+    `INSERT INTO nudge_rule_version (rule_id, version, trigger_type, trigger_event, trigger_schedule, condition_graph, condition_sql, message, channels, cooldown, firing_mode, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,'',$7,'{inbox}', make_interval(days => $8), $9, $10)`,
+    [ruleId, version, t.type, t.type === 'event' ? t.event : null, t.type === 'schedule' ? JSON.stringify({ every: t.every, weekday: t.weekday, dayOfMonth: t.dayOfMonth }) : null,
+     JSON.stringify(conditionGraph(r.condition, type)), JSON.stringify({ en: { title: r.message.title.trim(), body: r.message.body.trim() } }), r.cooldownDays, r.firingMode, userId]);
+  if (r.condition) await c.query(`INSERT INTO nudge_rule_calculation (rule_id, version, calculation_id) VALUES ($1,$2,$3)`, [ruleId, version, r.condition.calculation]);
+  // A changed rule starts fresh: "becomes true" is judged against the new condition.
+  await c.query(`UPDATE nudge_rule_user_state SET last_outcome = NULL WHERE rule_id = $1`, [ruleId]);
+  return { id: ruleId, version };
+}
+
+/** A starter set for a new household, so there is something to see and to edit. */
+export async function ensureDefaultRules(c: Client, userId: string) {
+  const has = (await c.query(`SELECT 1 FROM nudge_rule WHERE owner_user_id = $1 LIMIT 1`, [userId])).rowCount;
+  if (has) return;
+  const fts = (await c.query(`SELECT id FROM calculation WHERE ref = 'sys.free_to_spend'`)).rows[0].id as string;
+  const graph: Graph = {
+    output: 'change',
+    nodes: [{ id: 'now', type: 'spending', params: { period: 'this_month' }, x: 40, y: 30 }, { id: 'before', type: 'spending', params: { period: 'same_days_last_month' }, x: 40, y: 250 }, { id: 'change', type: 'percent_change', x: 340, y: 130 }],
+    edges: [{ from: 'now', to: 'change', port: 'a' }, { from: 'before', to: 'change', port: 'b' }],
+  };
+  const calc = (await c.query(
+    `INSERT INTO calculation (owner_user_id, name, description, folder, status, active_version) VALUES ($1, 'Spending vs last month', 'How much more or less you spent than by this day last month', 'Mine', 'active', 1) RETURNING id`, [userId])).rows[0].id as string;
+  await c.query(`INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent) VALUES ($1, 1, $2, 'percentage', '', 'rollup', true)`, [calc, JSON.stringify(graph)]);
+  const rules: RuleInput[] = [
+    { name: "Payment didn't arrive", trigger: { type: 'event', event: 'payment_missed' }, condition: null, firingMode: 'level', cooldownDays: 0,
+      message: { title: "{{name}} didn't come in 👀", body: 'We expected {{amount}} on {{date}}. Cancelled it? Pause it under Recurring so your outlook stays right.' } },
+    { name: 'Running low before payday', trigger: { type: 'schedule', every: 'day' }, condition: { calculation: fts, op: 'lt', value: 100 }, firingMode: 'edge', cooldownDays: 3,
+      message: { title: 'Heads up: {{value}} left until payday', body: "That's {{per_day}} a day. Maybe a quiet week? 🫶" } },
+    { name: 'Spending is up', trigger: { type: 'event', event: 'transaction_received' }, condition: { calculation: calc, op: 'gt', value: 20 }, firingMode: 'edge', cooldownDays: 7,
+      message: { title: "You're spending {{value}} more than last month 📈", body: 'Compared with the same days last month. Check Insights to see where it goes.' } },
+  ];
+  for (const r of rules) await saveRule(c, userId, null, r);
+}

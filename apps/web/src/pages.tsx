@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, change, day, dayLong, iso, money, money0, month, monthYear } from './api';
 import { Bars, Line, Ranked } from './charts';
 import { useData } from './main';
+import { NudgeList } from './nudges';
 
 const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
 const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a recurring payment' };
@@ -48,7 +49,7 @@ export function Home() {
   const lines: [string, number][] = [['In your account', b.balance], ['Still coming in', b.expectedIncome], ['Bills on the way', -b.expectedPayments], [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Set aside for goals', -b.goals], ['Safety buffer', -b.buffer]];
   return (
     <>
-      <Missed items={data.missed} />
+      {data.nudges.length > 0 ? <section className="card"><div className="row between"><h2>New for you</h2><a href="#nudges">All nudges ›</a></div><NudgeList items={data.nudges} /></section> : <Missed items={data.missed} />}
       <div className="grid2">
         <section className="card hero-card">
           <span className="eyebrow">Free to spend</span>

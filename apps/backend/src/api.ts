@@ -3,8 +3,9 @@ import { checkPassword, checkToken, issueSession, readSession, recordFailure, to
 import { projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
-import { CATALOG, CalcError, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph } from './calc.js';
-import { dataResolver, wouldCycle } from './calcdata.js';
+import { CATALOG, CalcError, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
+import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
+import { EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, type RuleInput } from './nudges.js';
 import { pool, tx, type Client } from './db.js';
 import { ingest, recategorise, type IncomingTransaction } from './ledger.js';
 import { allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
@@ -102,7 +103,8 @@ export async function routes(app: FastifyInstance) {
         `SELECT h.at, h.previous_value AS previous, h.value, h.cause_type AS cause, h.cause_detail AS detail
          FROM calculation_history h JOIN calculation c ON c.id = h.calculation_id
          WHERE h.user_id = $1 AND c.ref = 'sys.free_to_spend' ORDER BY h.at DESC LIMIT 10`, [req.userId])).rows;
-      return { today: t, freeToSpend: fts, accounts, upcoming, missed, months, monthToDate: cmp, history };
+      const nudges = (await inbox(req.userId, 50)).filter((n) => n.state === 'delivered').slice(0, 3);
+      return { today: t, freeToSpend: fts, nudges, accounts, upcoming, missed, months, monthToDate: cmp, history };
     });
 
     api.get('/api/insights', async (req, reply) => {
@@ -234,7 +236,7 @@ export async function routes(app: FastifyInstance) {
       if (bad >= 0) return reply.code(400).send({ error: `transactions[${bad}] needs externalId, accountRef, bookingDate (YYYY-MM-DD), amount (integer cents) and description` });
       return tx(async (c) => {
         const result = await ingest(c, req.userId, items, { source: body?.source ?? 'api', historical: !!body?.historical, createAccounts: true });
-        const fts = await recompute(c, req.userId, today(), { type: 'transaction', detail: { batch: result.inserted } });
+        const fts = await recompute(c, req.userId, today(), { type: 'transaction', detail: { batch: result.inserted, historical: !!body?.historical } });
         return { ...result, freeToSpend: fts.amount };
       });
     });
@@ -368,9 +370,104 @@ export async function routes(app: FastifyInstance) {
       const used = (await pool.query(
         `SELECT k.name FROM calculation k JOIN calculation_dependency d ON d.calculation_id = k.id AND d.version = k.active_version
          WHERE ${visible} AND d.kind = 'calculation' AND d.ref_id = $2`, [req.userId, id])).rows;
+      const rules = (await pool.query(
+        `SELECT r.name FROM nudge_rule r JOIN nudge_rule_calculation x ON x.rule_id = r.id AND x.version = r.active_version
+         WHERE r.owner_user_id = $1 AND r.status <> 'archived' AND x.calculation_id = $2`, [req.userId, id])).rows;
+      used.push(...rules.map((r) => ({ name: `nudge rule "${r.name}"` })));
       if (used.length) return reply.code(409).send({ error: `Still used by: ${used.map((u) => u.name).join(', ')}` });
       const r = await pool.query(`UPDATE calculation SET status = 'archived', updated_at = now() WHERE id = $1 AND owner_user_id = $2 AND status = 'active'`, [id, req.userId]);
       return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found, or a system calculation' });
+    });
+
+    // ---- Nudges ---------------------------------------------------------------------------------
+    const inbox = async (userId: string, limit: number) =>
+      (await pool.query(
+        `SELECT n.id, n.title, n.body, n.state, n.created_at AS "createdAt", n.reason, n.rule_id AS "ruleId"
+         FROM nudge n WHERE n.user_id = $1 AND n.state <> 'dismissed' ORDER BY n.created_at DESC LIMIT $2`, [userId, limit])).rows;
+
+    api.get('/api/nudges', async (req) => {
+      const items = await inbox(req.userId, 50);
+      return { unread: items.filter((n) => n.state === 'delivered').length, items };
+    });
+    api.post('/api/nudges/seen', async (req) => {
+      await pool.query(`UPDATE nudge SET state = 'seen', responded_at = now() WHERE user_id = $1 AND state = 'delivered'`, [req.userId]);
+      return { ok: true };
+    });
+    api.delete('/api/nudges/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const r = isUuid(id) ? await pool.query(`UPDATE nudge SET state = 'dismissed', responded_at = now() WHERE user_id = $1 AND id = $2`, [req.userId, id]) : { rowCount: 0 };
+      return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
+    });
+
+    const ruleOut = (r: any) => ({
+      id: r.id, name: r.name, enabled: r.status === 'active', version: r.version,
+      trigger: r.trigger_type === 'event' ? { type: 'event', event: r.trigger_event } : { type: 'schedule', ...r.trigger_schedule },
+      condition: r.condition_graph.spec, message: r.message.en, firingMode: r.firing_mode, cooldownDays: r.cooldown_days,
+      calculation: r.calc_name ?? null, fired: r.fired, lastFiredAt: r.last_fired,
+    });
+    const ruleSql = `SELECT r.id, r.name, r.status, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
+                            coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days,
+                            (SELECT k.name FROM nudge_rule_calculation x JOIN calculation k ON k.id = x.calculation_id WHERE x.rule_id = r.id AND x.version = v.version) AS calc_name,
+                            (SELECT count(*)::int FROM nudge n WHERE n.rule_id = r.id) AS fired, (SELECT max(created_at) FROM nudge n WHERE n.rule_id = r.id) AS last_fired
+                     FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
+                     WHERE r.owner_user_id = $1 AND r.status <> 'archived'`;
+
+    api.get('/api/nudge-rules', async (req) => (await pool.query(`${ruleSql} ORDER BY r.created_at`, [req.userId])).rows.map(ruleOut));
+    /** Option lists for the rule form. */
+    api.get('/api/nudge-rules/options', async () => ({
+      events: EVENTS, operators: OPS,
+      placeholders: { value: 'the value of the calculation', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)' },
+    }));
+    api.get('/api/nudge-rules/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const r = isUuid(id) ? (await pool.query(`${ruleSql} AND r.id = $2`, [req.userId, id])).rows[0] : null;
+      return r ? ruleOut(r) : reply.code(404).send({ error: 'Not found' });
+    });
+
+    /** Evaluates an unsaved rule against today's numbers and shows the message it would send. Nothing is stored. */
+    api.post('/api/nudge-rules/test', async (req, reply) => {
+      const rule = req.body as RuleInput;
+      const problem = validateRule(rule);
+      if (problem) return reply.code(400).send({ error: problem });
+      return tx(async (c) => {
+        let type: Value['type'] | null = null;
+        if (rule.condition) {
+          const g = await loadGraph(c, req.userId, rule.condition.calculation);
+          const run = g && (await evaluateGraph(g, dataResolver(c, req.userId, today(), [rule.condition.calculation])));
+          type = run?.result.value?.type ?? null;
+        }
+        const cond = await evaluateCondition(c, req.userId, today(), conditionGraph(rule.condition, type));
+        const fts = await freeToSpend(req.userId);
+        const vars = { value: formatValue(cond.value), threshold: String(rule.condition?.value ?? ''), free_to_spend: fts ? formatValue({ type: 'money', value: fts.amount }) : '',
+          per_day: fts ? formatValue({ type: 'money', value: fts.perDay }) : '', name: 'FitPoint', amount: '€29.95', date: '5 Dec' };
+        return { outcome: cond.outcome, error: cond.error ?? null, value: cond.value ?? null, valueText: formatValue(cond.value), title: render(rule.message.title, vars).trim(), body: render(rule.message.body, vars).trim() };
+      });
+    });
+
+    const writeRule = async (req: FastifyRequest, reply: FastifyReply, id: string | null) => {
+      const rule = req.body as RuleInput;
+      const problem = validateRule(rule);
+      if (problem) return reply.code(400).send({ error: problem });
+      const out = await tx((c) => saveRule(c, req.userId, id, rule)).catch((e) => (e instanceof CalcError ? { error: e.message } : Promise.reject(e)));
+      return 'error' in out ? reply.code(400).send(out) : reply.code(id ? 200 : 201).send(out);
+    };
+    api.post('/api/nudge-rules', (req, reply) => writeRule(req, reply, null));
+    api.put('/api/nudge-rules/:id', (req, reply) => {
+      const { id } = req.params as { id: string };
+      return isUuid(id) ? writeRule(req, reply, id) : reply.code(404).send({ error: 'Not found' });
+    });
+    /** Switch a rule on or off without changing it. */
+    api.patch('/api/nudge-rules/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const enabled = (req.body as { enabled?: unknown } | null)?.enabled;
+      if (!isUuid(id) || typeof enabled !== 'boolean') return reply.code(400).send({ error: 'enabled must be true or false' });
+      const r = await pool.query(`UPDATE nudge_rule SET status = $3, updated_at = now() WHERE id = $1 AND owner_user_id = $2 AND status <> 'archived'`, [id, req.userId, enabled ? 'active' : 'paused']);
+      return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
+    });
+    api.delete('/api/nudge-rules/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const r = isUuid(id) ? await pool.query(`UPDATE nudge_rule SET status = 'archived', updated_at = now() WHERE id = $1 AND owner_user_id = $2`, [id, req.userId]) : { rowCount: 0 };
+      return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
     });
 
     api.get('/api/accounts', async (req) =>

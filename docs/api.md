@@ -39,6 +39,12 @@ target surface (calculations, nudges, screen placements) is in
 | `POST /api/calculations/preview` | Evaluates an unsaved graph |
 | `POST /api/calculations`, `PUT /api/calculations/{id}` | Create; save a new version |
 | `DELETE /api/calculations/{id}` | Archive (refused with 409 while another calculation uses it) |
+| `GET /api/nudges`, `POST /api/nudges/seen`, `DELETE /api/nudges/{id}` | The inbox with the unread count; mark all as seen; dismiss one |
+| `GET /api/nudge-rules`, `GET /api/nudge-rules/{id}` | Your rules, with how often each has fired |
+| `GET /api/nudge-rules/options` | What the rule form offers: events, comparison operators, message placeholders |
+| `POST /api/nudge-rules/test` | Evaluates an unsaved rule on today's numbers: would it fire, and with what text |
+| `POST /api/nudge-rules`, `PUT /api/nudge-rules/{id}` | Create; save a new version |
+| `PATCH /api/nudge-rules/{id}`, `DELETE /api/nudge-rules/{id}` | Switch on or off (`{"enabled":false}`); delete |
 | `GET /healthz` | Liveness, no sign-in |
 
 ### `GET /api/home`
@@ -203,3 +209,34 @@ one of your own accounts the transaction is treated as an internal transfer), `s
 `"historical": true` on the request for a backfill. At most 50,000 transactions per call. Each
 call categorises, updates the rollups, re-runs recurring detection and the predictions, and
 recomputes free to spend, in one database transaction.
+
+### Nudge rules
+
+A rule says when to look, what must be true, and what to tell you.
+
+```json
+{
+  "name": "Running low before payday",
+  "trigger": { "type": "schedule", "every": "day" },
+  "condition": { "calculation": "<calculation id>", "op": "lt", "value": 100 },
+  "message": { "title": "Heads up: {{value}} left until payday", "body": "That's {{per_day}} a day." },
+  "firingMode": "edge",
+  "cooldownDays": 3
+}
+```
+
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed"}` or
+  `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
+  `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
+- `condition` (optional): any calculation, built in or your own, compared with a value. Money in
+  euros, percentages in percent. For a calculation that is true or false, leave out `op` and
+  `value`. Without a condition the rule fires every time its trigger does.
+- `message`: placeholders are `{{value}}`, `{{free_to_spend}}`, `{{per_day}}` and, for missed
+  payments, `{{name}}`, `{{amount}}`, `{{date}}`.
+- `firingMode`: `edge` fires when the condition becomes true, `level` every time it is checked
+  and true. After firing, the rule stays quiet for `cooldownDays`.
+
+Rules are evaluated in the same database transaction as the recalculation that triggered them.
+A backfill (`"historical": true`) does not fire `transaction_received` rules. A calculation that
+a rule uses cannot be deleted. A new household starts with three rules: a payment that did not
+arrive, running low before payday, and spending more than last month.
