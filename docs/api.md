@@ -239,6 +239,19 @@ tags, accounts and goals, for the blocks that take one.
 Two-input blocks use ports `a` and `b`. The engine checks kinds: amounts and plain numbers cannot
 be added together, an amount times a percentage is an amount, comparisons give true/false.
 
+#### Categories, income pattern and the financial month in blocks
+
+- **Several categories.** Every block with a *Categories* parameter takes one category id or a list
+  of ids (`"category": ["…", "…"]`); nothing chosen means all. A category counts with everything
+  below it, and a transaction is counted once even when a category and its parent are both chosen.
+  Calculations saved with a single id keep working. The catalog marks such a parameter with
+  `multiple: true`; the editor shows a list to tick.
+- **Your income pattern** (group *Your habits*) reads one fact about the regular income:
+  `follows_month` (yes/no: one clear monthly income), `regular_incomes`, `main_income`,
+  `main_income_day`, `days_since_income`, `second_income_share`.
+- **Today in the calendar** also knows `day_of_financial_month`, `days_in_financial_month` and
+  `days_left_in_financial_month`.
+
 ### `POST /api/transactions/batch`
 
 Stand-in for the Kafka consumers. Safe to repeat: a transaction with a known

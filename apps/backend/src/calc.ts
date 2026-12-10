@@ -10,14 +10,14 @@ export interface GraphEdge { from: string; to: string; port: string }
 export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string | null }
 export interface NodeResult { value?: Value; error?: string }
 
-type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference';
+type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference' | 'income_fact';
 export interface NodeDef {
   type: string;
   group: 'Your money' | 'Your habits' | 'What is coming' | 'Your goals' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
   label: string;
   hint: string;
   inputs: { port: string; label: string }[];
-  params: { name: string; label: string; kind: ParamKind; default?: unknown; optional?: boolean }[];
+  params: { name: string; label: string; kind: ParamKind; default?: unknown; optional?: boolean; multiple?: boolean }[];
   source?: boolean;
 }
 
@@ -38,18 +38,24 @@ export const OPS: Record<string, string> = { gt: 'is more than', gte: 'is at lea
 export const NECESSITY: Record<string, string> = { essential: 'Essentials (housing, groceries, insurance …)', non_essential: 'Everything else' };
 export const CALENDAR: Record<string, string> = {
   day_of_month: 'Day of the month', days_in_month: 'Days in this month', days_left_in_month: 'Days left in this month',
+  day_of_financial_month: 'Day of your financial month', days_in_financial_month: 'Days in your financial month', days_left_in_financial_month: 'Days left in your financial month',
   weekday: 'Day of the week (1 = Monday)', month: 'Month (1 to 12)', day_of_year: 'Day of the year', days_left_in_year: 'Days left in this year',
+};
+export const INCOME_FACTS: Record<string, string> = {
+  follows_month: 'One clear monthly income (yes / no)', regular_incomes: 'Number of regular incomes', main_income: 'Main income: expected amount',
+  main_income_day: 'Main income: day of the month', days_since_income: 'Days since the main income arrived', second_income_share: 'Second income as % of the main one',
 };
 export const UNITS: Record<string, string> = { money: 'Amount (€)', number: 'Number', percentage: 'Percentage (%)' };
 
 const ab = [{ port: 'a', label: 'A' }, { port: 'b', label: 'B' }];
 const period = { name: 'period', label: 'Period', kind: 'period' as const, default: 'this_month' };
-const category = { name: 'category', label: 'Category', kind: 'category' as const, optional: true };
+/** One category, or several: the value is an id or a list of ids. A category counts with everything below it. */
+const category = { name: 'category', label: 'Categories', kind: 'category' as const, optional: true, multiple: true };
 const goal = { name: 'goal', label: 'Goal', kind: 'goal' as const, optional: true };
 const window = { name: 'window', label: 'When', kind: 'window' as const, default: 'until_income' };
 
 export const CATALOG: NodeDef[] = [
-  { type: 'spending', group: 'Your money', label: 'Spending', hint: 'What you spent in a period, for all or one category', inputs: [], params: [period, category], source: true },
+  { type: 'spending', group: 'Your money', label: 'Spending', hint: 'What you spent in a period, for all categories or the ones you choose', inputs: [], params: [period, category], source: true },
   { type: 'income', group: 'Your money', label: 'Income', hint: 'What came in during a period', inputs: [], params: [period, category], source: true },
   { type: 'transaction_count', group: 'Your money', label: 'Number of payments', hint: 'How many payments in a period', inputs: [], params: [period, category], source: true },
   { type: 'net_cashflow', group: 'Your money', label: 'Left over', hint: 'Income minus spending in a period; negative when you spent more than came in', inputs: [], params: [period], source: true },
@@ -68,6 +74,7 @@ export const CATALOG: NodeDef[] = [
   { type: 'no_spend_days', group: 'Your habits', label: 'Days without spending', hint: 'Days in a period on which you spent nothing', inputs: [], params: [period, category], source: true },
   { type: 'fixed_costs', group: 'Your habits', label: 'Fixed costs per month', hint: 'All your recurring payments together, per month', inputs: [], params: [], source: true },
   { type: 'regular_income', group: 'Your habits', label: 'Regular income per month', hint: 'All your recurring income together, per month', inputs: [], params: [], source: true },
+  { type: 'income_pattern', group: 'Your habits', label: 'Your income pattern', hint: 'What your regular income looks like: whether there is one clear monthly income, how much, on which day. Handy for rules about your financial month', inputs: [], params: [{ name: 'what', label: 'What', kind: 'income_fact', default: 'follows_month' }], source: true },
   { type: 'projected_spending', group: 'What is coming', label: 'Spending by month end', hint: 'Where this month ends if you keep spending at this pace', inputs: [], params: [category], source: true },
   { type: 'seasonal_expected', group: 'What is coming', label: 'Normal for this month', hint: 'What you usually spend in this month of the year, from your own history', inputs: [], params: [category], source: true },
   { type: 'seasonal_high', group: 'What is coming', label: 'Normal for this month: upper limit', hint: 'Spending above this is unusual for the time of year. Wider when your history is irregular', inputs: [], params: [category], source: true },

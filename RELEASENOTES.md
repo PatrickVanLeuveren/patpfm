@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Calculation blocks: several categories and your income pattern
+- Blocks that look at a category can now take several at once: tick them in the block.
+- New block *Your income pattern*: whether there is one clear monthly income, how many regular
+  incomes, the main income and its day, days since it arrived, and the size of a second income.
+- *Today in the calendar* can count in days of your financial month.
+
 ### Predictions that follow banking days
 - A salary on a fixed day is expected on the banking day before when that day is a weekend or bank
   holiday; a direct debit such as rent, mortgage or a loan on the next banking day. The app learns

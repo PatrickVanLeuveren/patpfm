@@ -1,6 +1,6 @@
-import { CALENDAR, CalcError, NECESSITY, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
+import { CALENDAR, CalcError, INCOME_FACTS, NECESSITY, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
 import { preferenceValue } from './preferences.js';
-import { loadFinancialMonths, type FinancialMonths } from './finmonth.js';
+import { incomePattern, loadFinancialMonths, loadIncomeSeries, type FinancialMonths } from './finmonth.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
@@ -10,6 +10,14 @@ import { goalStatus, loadGoals } from './goals.js';
 import { billReserve, latestPayday, loadBills, paydayPlan } from './setaside.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+
+/** The categories a block is limited to: none (all), one id, or a list of ids. */
+export function chosenCategories(n: GraphNode) {
+  const raw = n.params?.category;
+  const ids = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  if (ids.length > 50) throw new CalcError('Too many categories');
+  return ids.map((id) => { const cat = isUuid(id) ? categoryById(id) : undefined; if (!cat) throw new CalcError('Unknown category'); return cat; });
+}
 
 /** 0 = Monday … 6 = Sunday. */
 const weekday = (d: Day) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7;
@@ -84,18 +92,22 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
   let fin: Promise<FinancialMonths> | undefined;
   /** Calendar periods are worked out from the date; financial ones from the user's financial months. */
   const rangeOf = async (p: string) => (p.includes('financial_month') ? financialRange(p, await (fin ??= loadFinancialMonths(c, userId, today, 2)), today)! : periodRange(p, today));
+  /** Limits a query to the chosen categories and everything below them. A row is counted once, also when a category and its parent are both chosen. */
+  const categoryScope = (n: GraphNode, args: unknown[], alias: string) => {
+    const cats = chosenCategories(n);
+    if (!cats.length) return '';
+    args.push(cats.map((x) => x.id));
+    const p = `$${args.length}::uuid[]`;
+    // Rollups carry the ancestors per level; transactions (alias t) are matched through the category tree (k).
+    return alias === 't' ? `AND k.path <@ ANY(ARRAY(SELECT path FROM category WHERE id = ANY(${p})))`
+      : `AND (${[1, 2, 3, 4].map((l) => `${alias}.cat_l${l} = ANY(${p})`).join(' OR ')})`;
+  };
   const rollup = async (n: GraphNode, direction: 'in' | 'out', column: 'amount_sum' | 'txn_count') => {
     const p = String(n.params?.period ?? '');
     if (!(p in PERIODS)) throw new CalcError('Choose a period');
     const { from, to, divide } = await rangeOf(p);
     const args: unknown[] = [userId, from, to, direction];
-    let scope = '';
-    if (n.params?.category) {
-      const cat = isUuid(n.params.category) ? categoryById(n.params.category) : undefined;
-      if (!cat) throw new CalcError('Unknown category');
-      args.push(cat.id);
-      scope = `AND s.cat_l${cat.level} = $5`;
-    }
+    const scope = categoryScope(n, args, 's');
     const r = await c.query(
       `SELECT coalesce(sum(s.${column}), 0)::bigint AS v FROM spend_daily s JOIN category k ON k.id = s.category_id
        WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = $4 AND k.kind <> 'transfer' ${scope}`, args);
@@ -106,14 +118,6 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
     if (!(w in WINDOWS)) throw new CalcError('Choose when');
     // "Until next income" stops the day before it arrives; the others include their last day.
     return w === 'until_income' ? untilIncome() : w === 'month_end' ? addMonths(monthStart(today), 1) : addDays(today, WINDOW_DAYS[w] + 1);
-  };
-  const categoryScope = (n: GraphNode, args: unknown[], alias: string) => {
-    if (!n.params?.category) return '';
-    const cat = isUuid(n.params.category) ? categoryById(n.params.category) : undefined;
-    if (!cat) throw new CalcError('Unknown category');
-    args.push(cat.id);
-    // Rollups carry the ancestors per level; transactions (alias t) are matched through the category tree (k).
-    return alias === 't' ? `AND k.path <@ (SELECT path FROM category WHERE id = $${args.length})` : `AND ${alias}.cat_l${cat.level} = $${args.length}`;
   };
   const range = async (n: GraphNode) => {
     const p = String(n.params?.period ?? '');
@@ -196,6 +200,11 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       case 'calendar': {
         const what = String(n.params?.what ?? '');
         if (!(what in CALENDAR)) throw new CalcError('Choose what to read from the calendar');
+        if (what.includes('financial_month')) {
+          const cur = (await (fin ??= loadFinancialMonths(c, userId, today, 2))).current;
+          const days = diffDays(cur.end, cur.start) + 1, dayNo = diffDays(today, cur.start) + 1;
+          return { type: 'number', value: what === 'day_of_financial_month' ? dayNo : what === 'days_in_financial_month' ? days : days - dayNo };
+        }
         const m = monthStart(today), inMonth = diffDays(addMonths(m, 1), m), dom = Number(today.slice(8)), jan1 = today.slice(0, 4) + '-01-01';
         const value = what === 'day_of_month' ? dom : what === 'days_in_month' ? inMonth : what === 'days_left_in_month' ? inMonth - dom : what === 'weekday' ? weekday(today) + 1
           : what === 'month' ? Number(today.slice(5, 7)) : what === 'day_of_year' ? diffDays(today, jan1) + 1 : diffDays(addMonths(jan1, 12), today) - 1;
@@ -230,6 +239,25 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
           WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = 'out' AND k.kind <> 'transfer' AND s.amount_sum > 0 ${scope}`, args)).rows[0].v);
         return { type: 'number', value: diffDays(to, from) + 1 - spent };
       }
+      case 'income_pattern': {
+        const what = String(n.params?.what ?? '');
+        if (!(what in INCOME_FACTS)) throw new CalcError('Choose what to read from your income');
+        const series = await loadIncomeSeries(c, userId);
+        const p = incomePattern(series);
+        const regular = series.filter((x) => x.cadence !== 'yearly' && x.cadence !== 'half_yearly');
+        const main = p.main ?? regular[0] ?? null;
+        switch (what) {
+          case 'follows_month': return { type: 'boolean', value: p.determinable };
+          case 'regular_incomes': return { type: 'number', value: regular.length };
+          case 'main_income': return money(main ? Math.round(main.amount) : 0);
+          case 'main_income_day': return { type: 'number', value: main?.dayOfMonth ?? null };
+          case 'second_income_share': return { type: 'percentage', value: main && regular[1] && main.amount ? Math.round((regular[1].amount / main.amount) * 1000) / 10 : main ? 0 : null };
+          default: {
+            const last = main && (await c.query(`SELECT max(booking_date) AS d FROM transaction WHERE user_id = $1 AND recurring_series_id = $2`, [userId, main.id])).rows[0].d;
+            return { type: 'number', value: last ? diffDays(today, last) : null };
+          }
+        }
+      }
       case 'fixed_costs': case 'regular_income': {
         const rows = (await c.query(`SELECT s.amount_expected::bigint AS a, s.cadence FROM recurring_series s JOIN account ac ON ac.id = s.account_id AND ac.in_free_to_spend
           WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = $2`, [userId, n.type === 'fixed_costs' ? 'out' : 'in'])).rows;
@@ -245,9 +273,8 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         return money(Math.round((spent / (diffDays(today, m) + 1)) * diffDays(addMonths(m, 1), m)));
       }
       case 'seasonal_expected': case 'seasonal_high': case 'seasonal_low': {
-        const cat = n.params?.category ? (isUuid(n.params.category) ? categoryById(n.params.category) : undefined) : null;
-        if (cat === undefined) throw new CalcError('Unknown category');
-        const { first, history } = await monthlyHistory(c, userId, today, 'out', cat ?? undefined);
+        const cats = chosenCategories(n);
+        const { first, history } = await monthlyHistory(c, userId, today, 'out', cats.length ? cats : undefined);
         const f = seasonalForecast(history, first, 1).forecast[0];
         return money(n.type === 'seasonal_expected' ? f.expected : n.type === 'seasonal_high' ? f.high : f.low);
       }

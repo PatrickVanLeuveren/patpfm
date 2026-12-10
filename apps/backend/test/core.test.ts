@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { projectBalance } from '../src/budget.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
+import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries } from '../src/forecast.js';
@@ -13,7 +14,7 @@ import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
 import { bankHolidays, buildMonths, easter, incomePattern, isBankingDay, nextBankingDay, periodStarts, previousBankingDay } from '../src/finmonth.js';
-import { financialRange } from '../src/calcdata.js';
+import { chosenCategories, financialRange } from '../src/calcdata.js';
 import { PREFERENCES, checkPreference, preferenceByKey, showPreference } from '../src/preferences.js';
 
 const monthly = (n: number, amount: (i: number) => number, start = '2026-01-05') =>
@@ -429,4 +430,14 @@ test('predictions follow banking days: salary earlier, collections later', () =>
   assert.equal(detectSeries(card.map((date, i) => ({ id: String(i), date, amount: -1399 })), '2026-11-20')!.nextExpected, '2026-12-12'); // a Saturday
   // Dates that wander have no fixed day.
   assert.equal(dayPattern(['2026-07-03', '2026-08-09', '2026-09-14', '2026-10-21'], 'out'), null);
+});
+
+test('category parameters take one id or a list; the palette offers income pattern blocks', () => {
+  assert.deepEqual(chosenCategories({ id: 'a', type: 'spending', params: {} }), []);
+  assert.deepEqual(chosenCategories({ id: 'a', type: 'spending', params: { category: [] } }), []);
+  assert.throws(() => chosenCategories({ id: 'a', type: 'spending', params: { category: ['nope'] } }), /Unknown category/);
+  assert.throws(() => chosenCategories({ id: 'a', type: 'spending', params: { category: 'nope' } }), /Unknown category/);
+  const spending = CATALOG.find((b) => b.type === 'spending')!;
+  assert.equal(spending.params.find((p) => p.kind === 'category')!.multiple, true);
+  assert.ok(CATALOG.some((b) => b.type === 'income_pattern'));
 });
