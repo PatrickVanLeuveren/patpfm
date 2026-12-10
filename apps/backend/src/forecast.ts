@@ -61,7 +61,8 @@ export function dayToDayFromMonths(months: { total: number; days: number }[]): n
   return Math.round(median(months.map((m) => m.total / m.days)));
 }
 
-export async function dayToDayPerDay(c: Client, userId: string, today: Day): Promise<number> {
+/** Day-to-day spending per month for the last six full months: everything that is not a recurring payment or a transfer. */
+export async function dayToDayMonths(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<{ month: Day; days: number; total: number; perDay: number; used: boolean }[]> {
   const from = addMonths(monthStart(today), -6);
   const { rows } = await c.query(
     `SELECT m::date AS month, extract(day FROM m + interval '1 month' - interval '1 day')::int AS days,
@@ -69,11 +70,16 @@ export async function dayToDayPerDay(c: Client, userId: string, today: Day): Pro
                       JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
                       LEFT JOIN recurring_series s ON s.id = t.recurring_series_id AND s.status IN ('active','ended','paused')
                       WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND s.id IS NULL
-                        AND t.booking_date >= m AND t.booking_date < m + interval '1 month'), 0)::bigint AS total
+                        AND t.booking_date >= m AND t.booking_date < m + interval '1 month'), 0)::float8 AS total
      FROM generate_series($2::date, $3::date - interval '1 month', interval '1 month') m`,
     [userId, from, monthStart(today)],
   );
-  return dayToDayFromMonths(rows.filter((r) => r.total > 0));
+  // Months without any spending are left out: they are before the first data, not a month of spending nothing.
+  return rows.map((r) => ({ month: r.month, days: r.days, total: r.total, perDay: Math.round(r.total / r.days), used: r.total > 0 }));
+}
+
+export async function dayToDayPerDay(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<number> {
+  return dayToDayFromMonths((await dayToDayMonths(c, userId, today)).filter((m) => m.used));
 }
 
 /** Rebuilds the open forecast items from the active recurring series. Returns newly missed items. */

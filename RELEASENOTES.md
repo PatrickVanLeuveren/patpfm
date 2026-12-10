@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Free to spend, opened up
+- Click the amount on Home (or *Open it up*) to see how it is calculated: a waterfall from your
+  balance down to the amount, and for every step the data behind it. That means the accounts that
+  count, each expected income and payment (click through to its prediction), the six months behind
+  your everyday spending per day, your goals, the reserve per yearly bill, and your buffer.
+
 ### Named outputs and your own widgets
 - A calculation can offer more values than its result: name any block's value (*+ Name this
   output*). Other calculations can pick a named output.

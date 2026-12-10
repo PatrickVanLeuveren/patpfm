@@ -8,6 +8,7 @@ import { Admin } from './admin';
 import { Goals } from './goals';
 import { Preferences } from './preferences';
 import { Prediction } from './prediction';
+import { FreeToSpendExplain } from './explain';
 import { TransactionDetail } from './tx';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
@@ -94,7 +95,7 @@ function App() {
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : <Home />}
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>
     </>

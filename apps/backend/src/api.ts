@@ -7,6 +7,7 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
+import { explainRoutes } from './explain.js';
 import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
 import { financialMonthRoutes, loadFinancialMonths } from './finmonth.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
@@ -88,6 +89,7 @@ export async function routes(app: FastifyInstance) {
     await transferRoutes(api);
     await measureRoutes(api);
     await customWidgetRoutes(api);
+    await explainRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);
 

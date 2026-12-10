@@ -354,3 +354,14 @@ tr.click { cursor:pointer; } tr.click:hover td { background:color-mix(in srgb, v
 .viz-number { display:flex; flex-direction:column; gap:2px; } .viz-number b { font-size:40px; font-weight:800; letter-spacing:-.03em; line-height:1.1; font-variant-numeric:tabular-nums; } .viz-number span { color:var(--muted); font-size:13px; }
 .viz-progress { display:grid; gap:8px; } .viz-progress > .row > b { font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; }
 .viz-progress > i { display:block; height:14px; border-radius:7px; background:var(--card2); overflow:hidden; } .viz-progress > i > b { display:block; height:100%; border-radius:7px; background:var(--accent); }
+
+/* Free to spend, opened up */
+.fall { display:grid; gap:6px; margin-top:16px; } .fall-row { display:grid; grid-template-columns:minmax(110px,190px) 1fr 92px; gap:12px; align-items:center; text-decoration:none; color:inherit; font-size:14px; border-radius:8px; padding:2px 4px; }
+a.fall-row:hover { background:color-mix(in srgb, var(--accent) 7%, transparent); } .fall-row > i { position:relative; height:16px; border-radius:8px; background:var(--card2); } .fall-row > i > b { position:absolute; top:0; bottom:0; border-radius:4px; }
+.fall-row b.plus { background:#0e9f6e; } .fall-row b.minus { background:#f5a524; } .fall-row b.total { background:var(--accent); } .fall-row em { font-style:normal; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.fall-row.total { font-weight:700; border-top:1px solid var(--line); padding-top:8px; margin-top:2px; border-radius:0; }
+.explain { padding:0; } .explain > summary { display:flex; justify-content:space-between; gap:16px; align-items:center; padding:16px 22px; cursor:pointer; list-style:none; } .explain > summary::-webkit-details-marker { display:none; }
+.explain > summary > span:first-child { display:flex; flex-direction:column; gap:2px; min-width:0; } .explain > summary > span:first-child::before { content:none; } .explain > summary .num { font-weight:700; }
+.explain > summary b::before { content:'▸ '; color:var(--muted); } .explain[open] > summary b::before { content:'▾ '; } .explain-body { padding:0 22px 18px; border-top:1px solid var(--line); padding-top:12px; }
+tr.picked td { background:color-mix(in srgb, var(--accent) 8%, transparent); }
+@media (max-width: 860px) { .fall-row { grid-template-columns:1fr 84px; } .fall-row > span { grid-column:1 / -1; font-size:13px; color:var(--muted); margin-bottom:-4px; } .fall-row.total > span { color:inherit; } .explain > summary { padding:14px 16px; } .explain-body { padding:12px 16px 16px; } }

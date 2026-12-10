@@ -81,6 +81,27 @@ target surface (calculations, nudges, screen placements) is in
 change log with the cause of each change (`transaction`, `recurring_detected`, `forecast_missed`,
 `day_passed`, `settings`). `monthToDate` compares this month so far with the same days last month.
 
+### `GET /api/free-to-spend/explain`
+
+Free to spend opened up. `breakdown`, `amount`, `perDay` and `daysLeft` are the stored result; the
+rest is the data behind each line, read with the same selection as the calculation blocks so that
+it adds up to those totals:
+
+| Field | Behind which line |
+|---|---|
+| `accounts` | *In your account*: every active account with `counted` (in free to spend or not) and its balance |
+| `income`, `payments` | *Still coming in* and *Bills on the way*: the expected items before `period.end`, with `seriesId` (opens the prediction), `nominal` when moved to a banking day, and `source` |
+| `dayToDay` | *Everyday spending*: `perDay`, `days`, and the last six months with `total`, `perDay` and `used`; the amount per day is the median of the used months |
+| `goals` | *Set aside for goals*: the goals with a monthly amount, and the latest payday with its status |
+| `bills` | *Set aside for yearly bills*: per bill the `reserve` and `dueThisPeriod`; empty while bill smoothing is off |
+| `buffer` | *Safety buffer* |
+| `period` | `end` (first day after the period), `lastDay`, the financial month mode and `why` in words |
+
+The web app shows it at `#free-to-spend`, opened from the amount on Home: a waterfall from the
+balance down to the amount, and one section per line that opens to the underlying rows.
+
+![Free to spend opened up](app/free-to-spend-explained.png)
+
 ### `GET /api/insights?from=&to=&direction=out|in&parent=<categoryId>&accounts=<id,id>`
 
 Optional: `prevFrom` and `prevTo` name the period to compare with (otherwise the period before of the
