@@ -8,7 +8,7 @@ import { dayToDayFromMonths, projectSeries } from '../src/forecast.js';
 import { periodRange } from '../src/calcdata.js';
 import { cleanTags } from '../src/plans.js';
 import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
-import { detectSeries } from '../src/recurring.js';
+import { dayPattern, detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
@@ -407,4 +407,26 @@ test('financial months: fixed day, banking-day shift, and by income', () => {
   const f = { current: { start: '2026-11-25', end: '2026-12-23', label: 'December', current: true }, previous: { start: '2026-10-23', end: '2026-11-24', label: 'November', current: false } };
   assert.deepEqual(financialRange('this_financial_month', f, '2026-12-01'), { from: '2026-11-25', to: '2026-12-01', divide: 1 });
   assert.deepEqual(financialRange('same_days_last_financial_month', f, '2026-12-01'), { from: '2026-10-23', to: '2026-10-29', divide: 1 });
+});
+
+test('predictions follow banking days: salary earlier, collections later', () => {
+  // Salary meant for the 25th, paid on the banking day before.
+  const salary = ['2026-06-25', '2026-07-24', '2026-08-25', '2026-09-25', '2026-10-23', '2026-11-25'];
+  assert.deepEqual(dayPattern(salary, 'in'), { day: 25, rule: 'before', fit: 1 });
+  const s = detectSeries(salary.map((date, i) => ({ id: String(i), date, amount: 280_000 })), '2026-12-01')!;
+  assert.deepEqual([s.dayOfMonth, s.dayRule, s.nextNominal, s.nextExpected], [25, 'before', '2026-12-25', '2026-12-24']); // Christmas: a day early
+  // Mortgage collected on the 1st, or the next banking day.
+  const mortgage = ['2026-07-01', '2026-08-03', '2026-09-01', '2026-10-01', '2026-11-02', '2026-12-01'];
+  const m = detectSeries(mortgage.map((date, i) => ({ id: String(i), date, amount: -95_000 })), '2026-12-10')!;
+  assert.deepEqual([m.dayOfMonth, m.dayRule, m.nextNominal, m.nextExpected], [1, 'after', '2027-01-01', '2027-01-04']); // New Year, then a weekend
+  // The forecast steps through the days it is meant for, not from the moved date.
+  const items = projectSeries({ id: 's', accountId: 'a', cadence: 'monthly', direction: 'out', amountExpected: 95_000, amountMin: 95_000, amountMax: 95_000,
+    nextExpected: m.nextExpected, confidence: 1, dayRule: m.dayRule, nextNominal: m.nextNominal }, '2026-12-10', 3);
+  assert.deepEqual(items.map((i) => [i.date, i.nominal]), [['2027-01-04', '2027-01-01'], ['2027-02-01', null], ['2027-03-01', null]]);
+  // A card subscription that is also booked in the weekend does not move.
+  const card = ['2026-07-12', '2026-08-12', '2026-09-12', '2026-10-12', '2026-11-12'];
+  assert.equal(dayPattern(card, 'out')!.rule, 'none');
+  assert.equal(detectSeries(card.map((date, i) => ({ id: String(i), date, amount: -1399 })), '2026-11-20')!.nextExpected, '2026-12-12'); // a Saturday
+  // Dates that wander have no fixed day.
+  assert.equal(dayPattern(['2026-07-03', '2026-08-09', '2026-09-14', '2026-10-21'], 'out'), null);
 });

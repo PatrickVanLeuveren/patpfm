@@ -1,5 +1,5 @@
 import type { Client } from './db.js';
-import { addDays, addMonths, diffDays, median, toDate, type Day } from './dates.js';
+import { addDays, addMonths, diffDays, median, nextBankingDay, previousBankingDay, toDate, type Day } from './dates.js';
 import { UNKNOWN_MERCHANT } from './reference.js';
 
 export type Cadence = 'weekly' | 'four_weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
@@ -12,6 +12,41 @@ const CADENCES: { cadence: Cadence; days: number; tolerance: number; min: number
   { cadence: 'half_yearly', days: 182.6, tolerance: 10, min: 2 },
   { cadence: 'yearly', days: 365.25, tolerance: 14, min: 2 },
 ];
+
+/** What happens when the day a payment is meant for is not a banking day. */
+export type DayRule = 'none' | 'before' | 'after';
+export const applyDayRule = (d: Day, rule: DayRule): Day => (rule === 'before' ? previousBankingDay(d) : rule === 'after' ? nextBankingDay(d) : d);
+const MONTHS: Partial<Record<Cadence, number>> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
+
+/** The day of the month the date belongs to under a rule: the Friday the 23rd can stand for the 25th. */
+export function nominalFor(date: Day, day: number, rule: DayRule): Day | null {
+  for (const m of [0, 1, -1]) {
+    const n = addMonths(date.slice(0, 8) + '01', m, day);
+    if (applyDayRule(n, rule) === date) return n;
+  }
+  return null;
+}
+
+/**
+ * Finds the fixed day of the month behind a series of dates, and whether it moves to the banking day
+ * before (a salary) or after (a collection) when it falls in a weekend or on a bank holiday.
+ * Without evidence either way (the day never fell on a non-banking day), income is assumed to come
+ * earlier and a payment to go later. Dates that stayed on a weekend show that it does not move.
+ */
+export function dayPattern(dates: Day[], direction: 'in' | 'out'): { day: number; rule: DayRule; fit: number } | null {
+  const recent = dates.slice(-12);
+  if (recent.length < 3) return null;
+  const order: DayRule[] = direction === 'in' ? ['before', 'after', 'none'] : ['after', 'before', 'none'];
+  let best: { day: number; rule: DayRule; hits: number } | null = null;
+  for (const rule of order) {
+    for (let day = 1; day <= 31; day++) {
+      const hits = recent.filter((d) => nominalFor(d, day, rule)).length;
+      if (!best || hits > best.hits) best = { day, rule, hits };
+    }
+  }
+  const fit = best!.hits / recent.length;
+  return fit >= 0.6 ? { day: best!.day, rule: best!.rule, fit } : null;
+}
 
 export interface Occurrence {
   id: string;
@@ -27,6 +62,11 @@ export interface DetectedSeries {
   amountMax: number;
   lastSeen: Day;
   nextExpected: Day;
+  /** The fixed day of the month and how it moves around non-banking days, when the dates show one. */
+  dayOfMonth: number | null;
+  dayRule: DayRule;
+  /** The date the next payment is meant for, before it is moved to a banking day. */
+  nextNominal: Day | null;
   occurrences: number;
   confidence: number;
   status: 'active' | 'candidate' | 'ended';
@@ -63,7 +103,11 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
   const spread = expected ? (Math.max(...recent) - Math.min(...recent)) / expected : 1;
   const last = occ[occ.length - 1];
   const dom = c.days > 28 ? median(occ.slice(-6).map((o) => toDate(o.date).getUTCDate())) : undefined;
-  const next = nextDate(last.date, c.cadence, dom);
+  // A fixed day that moves around weekends and holidays: predict from the day it is meant for.
+  const pattern = MONTHS[c.cadence] ? dayPattern(occ.map((o) => o.date), last.amount < 0 ? 'out' : 'in') : null;
+  const nominalLast = pattern && (nominalFor(last.date, pattern.day, pattern.rule) ?? null);
+  const nextNominal = pattern && nominalLast ? addMonths(nominalLast, MONTHS[c.cadence]!, pattern.day) : null;
+  const next = nextNominal ? applyDayRule(nextNominal, pattern!.rule) : nextDate(last.date, c.cadence, dom);
   const countScore = Math.min(1, occ.length / (c.min + 3));
   const confidence = Math.round((0.5 * regular + 0.3 * countScore + 0.2 * Math.max(0, 1 - spread)) * 100) / 100;
   // More than one and a half cycle without a payment: it has stopped.
@@ -76,6 +120,9 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
     amountMax: Math.max(...recent),
     lastSeen: last.date,
     nextExpected: next,
+    dayOfMonth: nextNominal ? pattern!.day : null,
+    dayRule: nextNominal ? pattern!.rule : 'none',
+    nextNominal,
     occurrences: occ.length,
     confidence,
     // Two sightings of a yearly payment are only convincing when the amounts are close (a tax bill, not a holiday).
@@ -127,18 +174,18 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
       if (prev.status !== 'ended' && status === 'ended') changes.ended++;
       await c.query(
         `UPDATE recurring_series SET cadence=$2, amount_expected=$3, amount_min=$4, amount_max=$5, next_expected=$6, last_seen=$7,
-                occurrences=$8, confidence=$9, status=$10, category_id=$11, updated_at=now() WHERE id=$1`,
-        [id, s.cadence, s.amountExpected, s.amountMin, s.amountMax, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, lastRow.category_id],
+                occurrences=$8, confidence=$9, status=$10, category_id=$11, day_of_month=$12, day_rule=$13, next_nominal=$14, updated_at=now() WHERE id=$1`,
+        [id, s.cadence, s.amountExpected, s.amountMin, s.amountMax, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, lastRow.category_id, s.dayOfMonth, s.dayRule, s.nextNominal],
       );
     } else {
       if (status !== 'ended') changes.detected++;
       const ins = await c.query(
         `INSERT INTO recurring_series (user_id, account_id, merchant_id, category_id, type, direction, cadence, amount_expected,
-                amount_min, amount_max, currency, next_expected, last_seen, occurrences, confidence, status, label)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+                amount_min, amount_max, currency, next_expected, last_seen, occurrences, confidence, status, label, day_of_month, day_rule, next_nominal)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id`,
         [userId, lastRow.account_id, lastRow.merchant_id, lastRow.category_id,
          lastRow.is_internal_transfer ? 'transfer' : TYPE_BY_ROOT[lastRow.root] ?? 'other', s.direction, s.cadence,
-         s.amountExpected, s.amountMin, s.amountMax, lastRow.currency, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, label],
+         s.amountExpected, s.amountMin, s.amountMax, lastRow.currency, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, label, s.dayOfMonth, s.dayRule, s.nextNominal],
       );
       id = ins.rows[0].id;
     }

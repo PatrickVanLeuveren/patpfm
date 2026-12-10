@@ -177,6 +177,9 @@ CREATE TABLE recurring_series (
     status           text NOT NULL DEFAULT 'candidate' CHECK (status IN ('candidate','active','paused','lapsed','ended','rejected')),
     confirmed_by_user boolean NOT NULL DEFAULT false,
     manual           boolean NOT NULL DEFAULT false,   -- added by the user; detection leaves it alone
+    day_of_month     smallint,                         -- the fixed day it is meant for, when the dates show one
+    day_rule         text NOT NULL DEFAULT 'none',     -- none | before | after: where it goes when that day is not a banking day
+    next_nominal     date,                             -- the date the next one is meant for, before moving to a banking day
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now()
 );
@@ -343,6 +346,7 @@ CREATE TABLE forecast_item (
     label                text,                         -- name of a one-off item entered by the user
     matched_transaction_id uuid,                       -- set when the real transaction arrives
     commitment_id        uuid,                         -- the announced direct debit or payment order behind it
+    nominal_date         date,                         -- the date it is meant for, when moved because that is not a banking day
     status               text NOT NULL DEFAULT 'expected' CHECK (status IN ('expected','matched','missed','cancelled'))
 );
 CREATE INDEX ON forecast_item (user_id, expected_date);

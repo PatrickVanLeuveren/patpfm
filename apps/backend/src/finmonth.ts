@@ -13,36 +13,12 @@
  * stops being possible, rules on "your income pattern changes" run and a widget explains what changed.
  */
 import type { FastifyInstance } from 'fastify';
-import { addDays, addMonths, diffDays, monthStart, toDate, today as todayIs, type Day } from './dates.js';
+import { addDays, addMonths, diffDays, monthStart, nextBankingDay, previousBankingDay, toDate, today as todayIs, type Day } from './dates.js';
 import { pool, tx, type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { changePreferences, loadPreferences } from './preferences.js';
 
-// ───────────── Banking days (TARGET2: the days euro payments are not processed) ─────────────
-
-/** Easter Sunday (Gregorian), by the anonymous algorithm. */
-export function easter(year: number): Day {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-const holidayCache = new Map<number, Set<Day>>();
-export function bankHolidays(year: number): Set<Day> {
-  let s = holidayCache.get(year);
-  if (!s) {
-    const e = easter(year);
-    s = new Set([`${year}-01-01`, addDays(e, -2), addDays(e, 1), `${year}-05-01`, `${year}-12-25`, `${year}-12-26`]);
-    holidayCache.set(year, s);
-  }
-  return s;
-}
-export const isBankingDay = (d: Day) => { const w = toDate(d).getUTCDay(); return w !== 0 && w !== 6 && !bankHolidays(Number(d.slice(0, 4))).has(d); };
-/** The banking day on or before a date: when a salary is paid if its day is not a banking day. */
-export const previousBankingDay = (d: Day): Day => { let x = d; while (!isBankingDay(x)) x = addDays(x, -1); return x; };
-/** The banking day on or after a date: when a collection happens if its day is not a banking day. */
-export const nextBankingDay = (d: Day): Day => { let x = d; while (!isBankingDay(x)) x = addDays(x, 1); return x; };
+export { bankHolidays, easter, isBankingDay, nextBankingDay, previousBankingDay } from './dates.js';
 
 // ───────────── Income pattern ─────────────
 

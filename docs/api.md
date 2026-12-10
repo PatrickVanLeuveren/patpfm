@@ -149,6 +149,33 @@ between own accounts are left out.
 `status` is `candidate` (found, not certain enough: ask the user), `active` (used in predictions),
 `paused`, `rejected` or `ended` (no payment for more than one and a half cycle).
 
+### Predictions and banking days
+
+A pattern with a monthly or longer rhythm is checked for a fixed day of the month
+(`dayPattern` in `apps/backend/src/recurring.ts`). The dates of its last twelve transactions are
+compared with every day 1 to 31 under three rules:
+
+| Rule | When the day is a weekend or TARGET holiday | Typical for |
+|---|---|---|
+| `before` | the banking day before it | salary |
+| `after` | the next banking day | direct debits, mortgage, rent |
+| `none` | it stays on that day | card subscriptions |
+
+The day and rule that explain most dates win, and must explain at least 60% of them. When the day
+never fell on a non-banking day there is no evidence yet: income is then assumed to come earlier and
+a payment to go later. The next payment is predicted from the day it is *meant for*
+(`recurring_series.next_nominal`) and then moved by the rule, so one early salary does not shift all
+later predictions. Forecast items carry `nominal` and `why` when they were moved. Patterns without a
+fixed day, weekly ones and the ones a user added keep the earlier behaviour.
+
+`GET /api/recurring/:id/prediction` explains one pattern: its rhythm, `dayOfMonth` and `dayRule`,
+`amountFrom` (how many of the latest amounts set the expected amount), `upcoming` (the next four dates
+with `nominal` and `why`) and `transactions` (the latest 24 behind it, each with `nominal`, `moved`,
+`why`, `offDay` and `usedForAmount`). The web app opens it from every prediction on Home and Outlook
+and from Recurring.
+
+![How a prediction is explained](app/prediction.png)
+
 ### Calculations
 
 A calculation is a graph: blocks (`nodes`), connections (`edges`, each into a named input `port`

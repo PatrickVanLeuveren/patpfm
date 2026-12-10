@@ -333,3 +333,8 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
 .viz-change span { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); } .viz-change p { margin:2px 0 0; font-size:14px; } .viz-change i { text-align:center; color:var(--muted); font-style:normal; line-height:1; }
 .fin-note { margin:0 0 12px; } .row.wrap { flex-wrap:wrap; }
 .measure .row.wrap { gap:8px; } .measure .row.wrap button, .measure .row.wrap .button { margin:0; padding:7px 14px; font-size:13px; }
+
+/* Prediction details */
+tr.click { cursor:pointer; } tr.click:hover td { background:color-mix(in srgb, var(--accent) 6%, transparent); }
+.how { margin:0; display:grid; gap:12px; } .how > div { display:grid; grid-template-columns:84px 1fr; gap:10px; } .how dt { color:var(--muted); font-size:13px; padding-top:2px; } .how dd { margin:0; font-size:14px; }
+.page-head h1 .ava { color:var(--text); font-size:22px; vertical-align:middle; margin-right:10px; }

@@ -111,6 +111,10 @@ const UPGRADES = `
       changed_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS day_of_month smallint;
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS day_rule text NOT NULL DEFAULT 'none';
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS next_nominal date;
+  ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS nominal_date date;
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS fin_month_mode text NOT NULL DEFAULT 'income';
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS fin_month_day smallint NOT NULL DEFAULT 1;
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS fin_month_shift boolean NOT NULL DEFAULT true;

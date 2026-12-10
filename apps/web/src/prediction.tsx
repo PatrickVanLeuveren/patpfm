@@ -1,0 +1,70 @@
+import { Amount, CADENCE, Loading } from './pages';
+import { day, dayLong, money, money0 } from './api';
+import { useData } from './main';
+
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+const EVERY: Record<string, string> = { weekly: 'every week', four_weekly: 'every four weeks', monthly: 'every month', quarterly: 'every quarter', half_yearly: 'every half year', yearly: 'every year' };
+
+/** How one pattern is predicted: the rule that was found, the next dates, and the transactions behind it. */
+export function Prediction({ id }: { id: string }) {
+  const { data: s, error } = useData<any>(`/recurring/${id}/prediction`);
+  if (!s) return <Loading error={error} />;
+  const out = s.direction === 'out';
+  const next = s.upcoming[0];
+  const used = s.transactions.filter((t: any) => t.usedForAmount);
+  const moves = s.dayRule === 'before' ? 'the banking day before' : 'the next banking day';
+  return (
+    <>
+      <p className="crumbs"><a className="link" href="#recurring">‹ Recurring</a></p>
+      <div className="page-head">
+        <div><h1><span className="ava inline">{s.icon}</span>{s.name}</h1>
+          <p className="muted">{s.category} · {s.account} · {s.manual ? 'a pattern you added yourself' : `found in ${s.occurrences} transactions`}</p></div>
+        <a className="button" href={`#transactions?series=${s.id}`}>All its transactions</a>
+      </div>
+      <div className="grid2">
+        <section className="card">
+          <h2>{out ? 'Next payment' : 'Next income'}</h2>
+          {next ? <>
+            <div className="hero small">{money(Math.abs(next.amount))}</div>
+            <p><b>{dayLong(next.date)}</b>{next.overdue && <span className="status warn"> overdue</span>}</p>
+            {next.nominal && <p className="muted">It is meant for {dayLong(next.nominal)}, but that is {next.why}, so it is expected on {moves}.</p>}
+            <h3>After that</h3>
+            <table><tbody>{s.upcoming.slice(1).map((u: any) => (
+              <tr key={u.date}><td>{dayLong(u.date)}{u.nominal && <div className="muted small">moved from {day(u.nominal)}: {u.why}</div>}</td><td className="right"><Amount v={u.amount} /></td></tr>
+            ))}</tbody></table>
+          </> : <p className="muted">Nothing is expected: this pattern is {s.status}.</p>}
+        </section>
+        <section className="card">
+          <h2>How this is predicted</h2>
+          {s.manual ? <p className="muted">You entered the rhythm and the amount yourself, so there is nothing to derive.</p> : (
+            <dl className="how">
+              <div><dt>Rhythm</dt><dd>{CADENCE[s.cadence]}: the time between its transactions is {EVERY[s.cadence]} in a steady way.</dd></div>
+              <div><dt>Day</dt><dd>{s.dayOfMonth
+                ? <>Meant for the <b>{ordinal(s.dayOfMonth)}</b>. {s.dayRule === 'none' ? 'It also arrives in weekends and on holidays, so the date does not move.' : `When that is a weekend or a bank holiday it ${out ? 'is collected on' : 'arrives on'} ${moves}.`}</>
+                : s.cadence === 'weekly' || s.cadence === 'four_weekly' ? 'Counted in weeks from the last transaction.' : 'No fixed day: the usual day of the month of the last transactions is used.'}</dd></div>
+              <div><dt>Amount</dt><dd>{s.amountFrom > 1 ? `The middle of the last ${used.length} amounts` : 'The last amount'}: <b>{money(s.amount)}</b>.{s.min !== s.max && ` Recently between ${money0(s.min)} and ${money0(s.max)}.`}</dd></div>
+              <div><dt>How sure</dt><dd>{s.confirmed ? 'Confirmed by you.' : `${Math.round(s.confidence * 100)}%, from how regular the dates are, how often it was seen and how steady the amount is.`}</dd></div>
+            </dl>
+          )}
+        </section>
+      </div>
+      <section className="card">
+        <h2>The transactions behind it</h2>
+        {!s.transactions.length ? <p className="muted">No transactions yet.</p> : (
+          <table>
+            <tbody>{s.transactions.map((t: any) => (
+              <tr key={t.id} className="click" onClick={() => { location.hash = `#transactions/${t.id}`; }}>
+                <td><a className="plain" href={`#transactions/${t.id}`}><b>{dayLong(t.date)}</b></a>
+                  {t.moved && <span className="muted small"> · meant for {day(t.nominal)}: {t.why}</span>}
+                  {t.offDay && <span className="muted small"> · not on its usual day</span>}
+                  <div className="muted small">{t.description}</div></td>
+                <td className="right nowrap"><Amount v={t.amount} />{t.usedForAmount && <div><span className="tag">sets the amount</span></div>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+        {s.occurrences > s.transactions.length && <p className="muted small">The latest {s.transactions.length} of {s.occurrences}.</p>}
+      </section>
+    </>
+  );
+}
