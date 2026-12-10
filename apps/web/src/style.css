@@ -407,3 +407,5 @@ table.plain { width:100%; } table.plain td { padding:5px 0; border:0; border-bot
 .unit-input.bare { display:inline-flex; align-items:center; gap:2px; border:0; padding:0; background:none; } .unit-input.bare span { color:inherit; } .unit-input.bare input.bare { width:5ch; min-width:0; padding:0 2px; font-weight:700; text-align:left; font-size:inherit; border-bottom:1px dashed var(--muted); border-radius:0; }
 .status.bad { background:color-mix(in srgb,var(--bad) 18%,transparent); color:var(--bad); }
 .viz-budgets { display:flex; flex-direction:column; gap:14px; min-width:0; } .viz-budgets > div { display:flex; flex-direction:column; gap:6px; } .m-budget_fast .measure-viz { flex:1 1 300px; }
+/* Subscriptions */
+.subs-total { font-size:22px; font-weight:800; letter-spacing:-.02em; } .subs-table td { vertical-align:top; padding:10px 0; } .subs-table td.num { text-align:right; white-space:nowrap; } .subs-table .status { margin-right:4px; }

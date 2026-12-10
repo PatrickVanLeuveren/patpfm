@@ -323,6 +323,28 @@ function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accoun
   );
 }
 
+/** What the repeating services cost together, and which of them raised their price. */
+function Subscriptions() {
+  const { data } = useData<any>('/subscriptions');
+  if (!data?.subscriptions.length) return null;
+  return (
+    <section className="card subs" data-subscriptions>
+      <div className="row between"><h2>Subscriptions</h2><div className="right"><b className="subs-total">{money0(data.perYear)}</b> <span className="muted">a year</span>
+        <div className="muted small">{money0(data.perMonth)} a month{data.shareOfIncome !== null && ` · ${data.shareOfIncome}% of your income`}</div></div></div>
+      <p className="muted small">The repeating payments for services, most expensive per year first. A price rise is flagged when the price had been steady before.</p>
+      <table className="plain subs-table">
+        <tbody>{data.subscriptions.map((s: any) => (
+          <tr key={s.id}>
+            <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`}><b>{s.name}</b></a>
+              <div className="muted small">{CADENCE[s.cadence]} since {day(s.since)} · paid {s.payments}×</div>
+              {s.price && <div className="small"><span className="status warn">price went up</span> {money(s.price.from)} → <b>{money(s.price.to)}</b> on {day(s.price.date)} (+{s.price.pct}%)</div>}</td>
+            <td className="num"><b>{money(s.amount)}</b><div className="muted small">{money0(s.perYear)} a year</div></td>
+          </tr>))}</tbody>
+      </table>
+    </section>
+  );
+}
+
 export function Recurring() {
   const { data, error, reload } = useData<any[]>('/recurring');
   const planned = useData<any[]>('/expected');
@@ -369,6 +391,7 @@ export function Recurring() {
         <div className="row"><button onClick={() => setForm('once')}>+ Plan a one-off</button><button className="primary" onClick={() => setForm('pattern')}>+ Add pattern</button></div>
       </div>
       {form && (own.length ? <PlanForm key={form} kind={form} accounts={own} onDone={done} /> : <p className="muted">Add an account first, under Admin.</p>)}
+      <Subscriptions />
       {group('Not sure: is this a pattern?', 'Found with less certainty. Accept to use it in your outlook, or reject it.', by('candidate'))}
       {(known.data?.length ?? 0) > 0 && (
         <section className="card">

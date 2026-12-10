@@ -356,7 +356,7 @@ A rule says when to look, what must be true, and what to tell you.
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "transfer_failed" | "goal_milestone" | "goal_checked"}` or
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "transfer_failed" | "goal_milestone" | "goal_checked"}` or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in
@@ -686,6 +686,32 @@ on Insights and Home with what per week keeps each within its amount.
 
 ![Budgets on Insights](app/budgets.png)
 
+### Subscriptions, price rises and extra money
+
+`GET /api/subscriptions` lists the recurring payments that are a subscription: series of type
+subscription, plus those in the categories phone, internet and TV, and subscriptions. Per item:
+`name`, `cadence`, `amount`, `perMonth`, `perYear`, `since`, `lastPaid`, `nextExpected`,
+`payments` and `price`. The reply also has the totals `perMonth` and `perYear` and `shareOfIncome` (percent of your monthly income). Recurring shows
+this list above the other patterns.
+
+`price` is set when the latest payment is more than 2% and at least €0.50 above the two payments
+before it, and those two were equal within 2%: `{ from, to, pct, date }`. A rise is reported once:
+the nudge event `price_increased` fires for it (placeholders `{{name}}`, `{{amount}}`, `{{old}}`,
+`{{increase}}`, `{{per_year}}`), and the rule *A subscription raises its price* is added the
+first time it is needed.
+
+Extra money is an incoming payment that belongs to no recurring pattern, is no transfer between
+your own accounts, and is at least €200 and at least 20% of your main income. It fires the nudge
+event `windfall_received` (placeholders `{{name}}`, `{{amount}}`, `{{share}}`, `{{part}}`) with
+the rule *Extra money comes in*. While the nudge is unanswered, `GET /api/widgets` for Home and
+Goals includes a widget with key `windfall` that offers to move the share set in the preference
+`windfallShare` (default 50%) to savings. `POST /api/measures/windfall/answer` with
+`{ "action": "transfer" | "skip" }` works as for the other measures that move money.
+
+Both are only checked for new transactions, not while history is loaded.
+
+![Subscriptions on Recurring](app/subscriptions.png)
+
 ### Preferences
 
 The parameters a user sets about their own money. One registry (`apps/backend/src/preferences.ts`)
@@ -701,6 +727,7 @@ describes every field; the screen, the validation, the calculation block and the
 | `safetyBuffer` | money | Kept out of free to spend; the buffer measure warns when the balance heads below it |
 | `smoothBills` | on/off | Bill smoothing |
 | `savingsRateTarget` | percentage | The savings rate the user aims for (default 10) |
+| `windfallShare` | percentage | The part of extra money the app offers to move to savings (default 50) |
 | `missedGraceDays` | number, 0 to 14 | Days an expected payment may be late before it is reported as missed |
 | `financialMonth` | `income`, `fixed_day` or `calendar` | When the financial month starts (default `income`) |
 | `financialMonthDay` | number, 1 to 28 | The day it starts with `fixed_day`, and when it cannot follow the income |

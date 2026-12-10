@@ -414,6 +414,8 @@ CREATE TABLE budget_settings (
     smooth_bills          boolean NOT NULL DEFAULT false,      -- build up a reserve for quarterly to yearly bills
     measures_added        boolean NOT NULL DEFAULT false,      -- the example measures were added once
     measures_keys         text[] NOT NULL DEFAULT '{}',        -- which measures were added; each is added once
+    rules_added           text[] NOT NULL DEFAULT '{}',        -- event rules that were added on their first event; each once
+    windfall_share        smallint NOT NULL DEFAULT 50,        -- percent of extra money the app offers to set aside
     savings_rate_target   smallint NOT NULL DEFAULT 10,        -- percent of income the user aims to keep
     fin_month_mode        text NOT NULL DEFAULT 'income' CHECK (fin_month_mode IN ('income','fixed_day','calendar')),  -- when the financial month starts
     fin_month_day         smallint NOT NULL DEFAULT 1 CHECK (fin_month_day BETWEEN 1 AND 28),

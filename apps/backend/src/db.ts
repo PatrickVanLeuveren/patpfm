@@ -111,6 +111,8 @@ const UPGRADES = `
       changed_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS rules_added text[] NOT NULL DEFAULT '{}';
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS windfall_share smallint NOT NULL DEFAULT 50;
   CREATE TABLE IF NOT EXISTS category_budget (          -- an amount per financial month for a category and everything below it
       id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
