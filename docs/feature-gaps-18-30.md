@@ -6,30 +6,33 @@ What it lacks is most of what makes a young adult open a money app daily, trust 
 
 Ordered by how much each gap holds the app back for this group.
 
+The list was written before the features of November and December 2026; the *Now* column and the
+notes marked **Since** say where each gap stands on 10 December 2026.
+
 ## 1. Without these it is not in the race
 
 | Gap | Why it matters for 18 to 30 | Now |
 |---|---|---|
 | **A phone app with push notifications, widgets and biometric unlock** | This group lives on the phone; a nudge that sits in an inbox is not a nudge. "Free to spend today" belongs on the lock screen | Responsive web only; nudges in an inbox |
-| **Connecting your bank in two minutes** (open banking, several banks, credit cards) | Nobody in this group uploads files. Onboarding must end with real numbers | Upload, API and manual feeds |
-| **Savings goals and pots** with a target, a date, automatic set-asides and round-ups | First trip, deposit, laptop, emergency buffer: saving for something concrete is the main job | A `goal` table and a calculation block, no screens |
-| **Budgets per category, set in seconds** from the app's own suggestion (the seasonal range gives it) | Free to spend answers "can I", a budget answers "where does it go" | Not there |
+| **Connecting your bank in two minutes** (open banking, several banks, credit cards) | Nobody in this group uploads files. Onboarding must end with real numbers | Upload, API and manual feeds. **Since:** several accounts, also at other banks, with last refresh and the end of the permission; the connection itself is emulated |
+| **Savings goals and pots** with a target, a date, automatic set-asides and round-ups | First trip, deposit, laptop, emergency buffer: saving for something concrete is the main job | **Since: built.** Goals with pace and milestones, pay yourself first, round-ups as a measure; no separate pots |
+| **Budgets per category, set in seconds** from the app's own suggestion (the seasonal range gives it) | Free to spend answers "can I", a budget answers "where does it go" | **Since: built**, per category for the financial month, with a suggestion and what is left per week |
 | **Shared money**: split a payment, track who owes whom, a shared view for housemates or a partner | Shared flats, group trips and first joint households are the norm at this age | Single user per household; tags only |
 | **Dutch language** (and others) | The data is Dutch; the app is English | English only |
-| **Passkeys or two-factor sign-in, data export and account deletion** | Trust is the entry ticket for a money app | One password per user |
+| **Passkeys or two-factor sign-in, data export and account deletion** | Trust is the entry ticket for a money app | One password per user; several users each with their own data |
 
 ## 2. What makes it better than a bank's own app
 
 | Gap | Why |
 |---|---|
-| **Subscriptions hub**: every subscription, the yearly cost, price increases flagged, free trial ending, "have you used this?", how to cancel | The single most appreciated PFM feature in this age group; the detection is already there |
+| **Subscriptions hub**: every subscription, the yearly cost, price increases flagged, free trial ending, "have you used this?", how to cancel | The single most appreciated PFM feature in this age group; the detection is already there. **Since:** the list with cost per month and year and a nudge on a price rise are built; trial ending, usage and cancelling are not |
 | **"Can I afford this?"** as a question: an amount and a date in, a yes or no with the effect on the outlook out | The engine can answer it; there is no place to ask |
 | **Irregular income**: side jobs, zero-hours contracts, student finance, freelancers; smoothing income over months and setting tax aside | Many in this group have no fixed salary day; the period logic assumes one main income |
 | **Debts and pay-later**: student debt, pay-later purchases, overdraft, credit card; what is due when, and the cost | Pay-later is where this group gets into trouble first |
 | **Allowances and benefits check**: rent and care allowance, student travel, tax return reminders | Money left on the table; high value, easy to explain |
 | **Split a transaction, add a receipt photo, cash spending** | Everyday completeness; the `is_split` column exists without a screen |
 | **Travel mode**: other currencies, a trip tag that starts and ends itself, a trip summary | Trips are the peak spending events at this age (the seasonal model already sees them) |
-| **Net worth**: savings, investments and crypto next to debts | The first time people in this group see their own balance sheet |
+| **Net worth**: savings, investments and crypto next to debts | The first time people in this group see their own balance sheet. **Since:** the Picture screen shows all accounts over time; investments, crypto and debts outside the accounts are not in it |
 
 ## 3. What makes it loved and shared
 
@@ -47,12 +50,14 @@ Ordered by how much each gap holds the app back for this group.
 
 - The calculation editor and the rule builder are the app's most original parts, but a 22 year old will not build a graph.
   Offer ready-made recipes ("warn me when groceries run above normal for the month", "tell me when my salary is in") that
-  create the calculation and the rule in one tap.
+  create the calculation and the rule in one tap. **Since:** seven ready-made measures do this for saving more and
+  not running short.
 - The certainty and range in the forecast are valuable; show them on the home screen in one sentence rather than only in a chart.
 - Merchants: logo and map are there, but filling them is manual. A merchant data source, and letting any user suggest a
   correction, would make every transaction recognisable.
 - Onboarding: the first minutes must explain free to spend with the user's own numbers and ask two or three questions
-  (income day, buffer, a first goal).
+  (income day, buffer, a first goal). **Since:** a new user can start from one of six example households; a guided
+  start with own numbers is still missing.
 
 ## Suggested order
 

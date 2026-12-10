@@ -3,8 +3,25 @@
 How the requirements in [functional-spec.md](functional-spec.md) are realised. The overview and
 the reasoning behind the main choices are in [architecture.md](architecture.md).
 
-Everything here is a design; nothing is implemented yet. Figures marked *target* are proposed
-and need to be confirmed and then proven by load tests.
+This is the design. A first version is built; it follows this specification where the table
+below says so and is described in [architecture.md, section 11](architecture.md#11-the-first-version-as-built)
+and [api.md](api.md). Figures marked *target* are proposed and need to be confirmed and then
+proven by load tests.
+
+| Section | In the first version |
+|---|---|
+| 1 Runtime components | One process instead of three; no Kafka, Redis or push service |
+| 2 Kafka | Not connected. The same records are accepted over HTTP and applied with the same rules (idempotent, any order); events go to the `outbox` table |
+| 3 Data model | Built as specified, with only the default partition of `transaction` in use; the tables added since are in [database.md](database.md#tables-added-by-the-first-version) |
+| 4 Fast spending insights | Rollups built and updated in the same transaction; no reconciliation job |
+| 5 Custom calculations | Model, block catalogue, validation, references between calculations, named outputs and history for free to spend are built. Graphs are interpreted, not compiled to SQL; no result cache with dependency tracking; no parameters, table or series results |
+| 6 Nudge rules | Event and scheduled rules with a condition on a calculation, a message with placeholders and a live test; delivery to the in-app inbox. No versions, back-test over history, guardrails beyond once-per-subject, push or digest |
+| 7 Batch loading | An upload endpoint that runs the live path with events switched off; no staging tables |
+| 8 API surface | The endpoints in [api.md](api.md); no OpenAPI contract or generated clients |
+| 9 Performance targets | Not load-tested; measurements at small scale are in [scaling-analysis.md](scaling-analysis.md) |
+| 10 Security and privacy | Password sign-in with a session cookie, filtering on `user_id`; the rest is open |
+| 11 Observability | The run log and the Reporting page; no metrics or tracing |
+| 12 Testing | Unit tests of the core logic in CI |
 
 ## 1. Runtime components
 

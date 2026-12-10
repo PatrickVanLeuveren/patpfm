@@ -1,8 +1,8 @@
 # patpfm – Personal Finance Management
 
-A monorepo for a Personal Finance Management (PFM) solution: an iPhone app, a web app and a backend.
+A monorepo for a Personal Finance Management (PFM) solution: a web app and a backend, with an iPhone app planned.
 
-The system receives financial transactions over Kafka (and in batch for onboarding), categorises them, resolves the merchant behind
+The system receives financial transactions (designed for Kafka; in this version over HTTP, by upload or by hand), categorises them, resolves the merchant behind
 each one and detects recurring payment patterns. On top of that it offers:
 
 - **Spending insight** – where did my money go?
@@ -10,6 +10,8 @@ each one and detects recurring payment patterns. On top of that it offers:
 - **Free to spend** – what can I safely spend until my next income?
 - **Nudges** – timely, relevant messages from configurable rules, fired by events or on a schedule.
 - **Custom calculations** – your own financial calculations, built visually and usable in nudge rules.
+- **Goals, budgets and measures** – save for something, keep a category in hand, and get an offer to act when money is left or short.
+- **Picture** – the whole financial situation over time, numbers and trends without a verdict.
 
 ## Documentation
 
@@ -24,24 +26,27 @@ each one and detects recurring payment patterns. On top of that it offers:
 | [docs/calculations-in-screens.md](docs/calculations-in-screens.md) | How shared and personal calculations are shown in screens of the web and iPhone app |
 | [docs/examples.md](docs/examples.md) | Worked examples: significant spending changes per category; free to spend tracked over time |
 | [docs/database.md](docs/database.md) | Database structure with diagrams; draft DDL in `apps/backend/db/schema.sql` |
-| [docs/architecture.md](docs/architecture.md) | System architecture and the reasoning behind the main choices |
+| [docs/architecture.md](docs/architecture.md) | System architecture and the reasoning behind the main choices; [section 11](docs/architecture.md#11-the-first-version-as-built) describes what is built and running today |
 | [docs/mockups/](docs/mockups/README.md) | Mock-ups of the configuration screens and the iPhone app |
 | [docs/deployment.md](docs/deployment.md) | Deploying the first version to a VPS with Docker Compose |
-| [docs/api.md](docs/api.md) | The API the web app uses today, with sample responses |
+| [docs/api.md](docs/api.md) | The API the web app uses today, with sample responses and screenshots per feature |
+| [docs/transfer-requests.md](docs/transfer-requests.md) | How the app asks the bank for a transfer and follows the outcome, without moving money itself |
+| [RELEASENOTES.md](RELEASENOTES.md) | What changed for the people using the app, per release |
 
 ## Repository layout
 
 ```
 apps/
-  backend/         TypeScript modular monolith (api · stream · worker)
-  web/             Web app (React, Vite)
-  ios/             SwiftUI iPhone app
-packages/
+  backend/         TypeScript backend (Fastify, PostgreSQL); one process in this version
+  web/             Web app (React, Vite), served by the backend
+  ios/             SwiftUI iPhone app (not started: a description only)
+packages/          Planned shared contracts and types (descriptions only for now)
   api-contract/    OpenAPI spec → generated TypeScript and Swift clients
   stream-contract/ Avro schemas for the Kafka topics
   domain/          Shared TypeScript domain types (money, categories, periods)
   design-tokens/   Shared colours/typography for web and iOS
-docs/              Architecture and capability descriptions
+deploy/vps/        Compose file for a VPS behind Traefik
+docs/              Specifications, architecture, API and screenshots
 ```
 
 ## Status
@@ -62,14 +67,14 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 | In this version | Not yet (specified, see the roadmap in [docs/capabilities.md](docs/capabilities.md)) |
 |---|---|
 | Ingestion with duplicate detection, through an upload endpoint and through manual entry of the feed records (transactions as reservations and bookings, announced direct debits, scheduled payment orders, categories, merchants) | Kafka consumers that read the same records from the topics |
-| Merchant recognition and categorisation from a built-in register and keyword rules | Category stream, user rules, model-based categorisation |
-| Category rollups on four levels; insights per category level and merchant, over all your accounts or the ones you choose | Budgets per category |
-| Recurring payment and income detection | Detection of amount changes as events |
-| Predicted payments and incomes, projected balance, overdue and missed payments | One-off expected items entered by the user |
+| Merchant recognition and categorisation from a built-in register and keyword rules; a category from the category feed and your own correction go first | The category feed over Kafka (its records can be entered by hand), user rules, model-based categorisation |
+| Category rollups on four levels; insights per category level and merchant, over all your accounts or the ones you choose | Comparing periods side by side in Insights (the Picture screen does it per half of the period) |
+| Recurring payment and income detection; a changed income pattern and a price rise are events | — |
+| Predicted payments and incomes, projected balance, overdue and missed payments | A range of outcomes in the projected balance |
 | Visual calculation editor: build your own calculations from blocks, reuse saved ones as blocks, live values on every block | Calculations with table or series results, parameters, history for your own calculations, screen placements |
 | Free to spend as built-in calculation, evaluated by the same engine, with a change history | Compiling calculations to SQL (they are interpreted now; fine at this scale) |
-| Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Activity, Recurring, Calculations, Nudges | iPhone app; administration screens |
-| Nudge rules: when (an event or a schedule), if (a calculation compared with a value), then (your own message), with a live test; delivered to the in-app inbox | Push notifications and email; nudge feedback; rules on amount changes |
+| Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Picture, Transactions, Recurring, Goals, Nudges, Preferences, and on the admin side Calculations, Reporting and Admin | iPhone app |
+| Nudge rules: when (an event or a schedule), if (a calculation compared with a value), then (your own message), with a live test; delivered to the in-app inbox | Push notifications and email; nudge feedback; versions and a back-test over history |
 | Example data to start with: six made-up households between 18 and 30, from a student living with parents to a family with a baby in their own house, to choose when adding a user or under Preferences → Start again; emptying your transactions ([details](docs/api.md#example-data-to-start-with)) | Example data for other ages; mixing an example with your own transactions |
 | Users with their own sign-in and data; an Admin page for accounts and users | Sign in with Apple, passkeys, self-service password change |
 | Patterns with a status (pattern, not sure, not a pattern) that you accept, reject, remove or add by hand; one-off payments planned for a future date | Matching a planned one-off with the real transaction |

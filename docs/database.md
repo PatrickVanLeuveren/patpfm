@@ -2,7 +2,10 @@
 
 The PostgreSQL structure behind the [technical specification](technical-spec.md). The full draft
 DDL is in [`apps/backend/db/schema.sql`](../apps/backend/db/schema.sql); it loads cleanly on
-PostgreSQL 16. It is a design draft and will be split into migrations when implementation starts.
+PostgreSQL 16 and newer (the deployment runs 19). The first version creates the database from this file and
+brings an older database up to date at start with the idempotent statements in `UPGRADES`
+(`apps/backend/src/db.ts`); every change is made in both places. Not every table is in use yet:
+the ones the first version added are [at the end](#tables-added-by-the-first-version).
 
 ## Conventions
 
@@ -18,7 +21,7 @@ PostgreSQL 16. It is a design draft and will be split into migrations when imple
 
 ## Overview
 
-43 tables in nine groups.
+43 tables in nine groups in the design, and 12 more added by the first version (55 in all).
 
 | Group | Tables | Purpose |
 |---|---|---|
@@ -472,7 +475,36 @@ erDiagram
 | `batch_staging` | Unlogged landing table filled in bulk; emptied when the load is finalised |
 | `outbox` | Domain events written in the same database transaction as the change, then relayed to Kafka keyed by `user_id` |
 
+## Tables added by the first version
+
+These came with features built after the draft. All user-owned ones carry `user_id`.
+
+| Table | Purpose | Main columns |
+|---|---|---|
+| `app_setting` | Settings of the installation, such as who sees the admin side | `key`, `value` |
+| `preference_change` | Every change of a preference, for the history in Preferences and for nudge rules | `key`, `old_value`, `new_value`, `changed_by`, `changed_at` |
+| `category_budget` | A budget per category for the financial month | `category_id`, `amount` |
+| `custom_widget` | A widget on a screen, built on a calculation and its named outputs | `calculation_id`, `screen`, `title`, `body`, `visual`, `fields`, `show_when` |
+| `measure_action` | What the user did with a measure in a period (moved money, dismissed) | `key`, `period`, `action`, `amount`, `transfer_id` |
+| `payday` | An income that starts *pay yourself first*, with the plan and the decision | `transaction_id`, `pay_date`, `income`, `plan`, `total`, `status`, `decided_by` |
+| `payment_commitment` | Announced direct debits and scheduled payment orders from the feeds | `kind`, `external_id`, `amount`, `due_date`, `cadence`, `status`, `replaces_series_id` |
+| `commitment_settlement` | Which transaction settled which due date of a commitment | `commitment_id`, `transaction_id`, `due_date` |
+| `transfer_request` | A transfer the app asked the bank for, with its state | `purpose`, `from_account_id`, `to_account_id`, `amount`, `status`, `confirmed_by`, `expires_on` |
+| `transfer_event` | The outcomes received for a request, applied once | `request_id`, `event_id`, `status`, `reason_code`, `occurred_at` |
+| `recompute_run` | The run log: one row each time a user is brought up to date | `cause_type`, `cause_detail`, `duration_ms`, `steps`, `stats`, `rules`, `value_before`, `value_after`, `batch_id` |
+| `refresh_batch` | A round over all users (start, day changed) | `cause`, `users`, `concurrency`, `duration_ms`, `failed` |
+
+Columns added to tables of the draft include `account.refreshed_at` and
+`account.consent_expires_at` (accounts at other banks), the brand, alias and IBAN of an account,
+the status of a recurring series, tags on transactions, and the preferences in `budget_settings`
+(buffer, financial month, bill smoothing, savings rate, grace days, share of extra money).
+`schema.sql` is the reference.
+
 ## Row-level security
+
+The policies below are created, but the first version connects as the owner of the tables, which
+is not bound by them; it filters on `user_id` in every query. Enforcing the policies needs a
+separate role for requests.
 
 Every table with a `user_id` gets the same policy: a row is visible only when its `user_id`
 equals the user the request runs for. Categories, calculations and nudge rules use a variant that
@@ -500,6 +532,9 @@ change. `spend_daily` can be limited to the most recent months, since older rang
 `spend_monthly`. For a personal or small-scale deployment none of this is needed.
 
 ## What was verified
+
+Each release starts the backend on a database created from the previous `schema.sql` and checks
+that the upgrade runs without errors. For the original draft:
 
 The draft was loaded into a temporary PostgreSQL 16 and smoke-tested: all tables and policies are
 created, transactions land in the right monthly partition, the rollup delta upsert accumulates
