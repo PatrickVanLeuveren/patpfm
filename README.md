@@ -77,6 +77,7 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 | Savings goals (name, optional category, target amount, start and target date, balance) with progress and pace; calculation blocks for goals; nudges at 25/50/75/100% and when the pace is too low, with an example configuration | Goals fed by a savings account or pot at the bank; automatic transfers |
 | Several payment accounts, savings accounts and credit cards per user, held here or at another bank (PSD2), each with a logo, a brand name or your own alias, and its IBAN; grouped with totals on Home | Fetching accounts and logos from a PSD2 provider (they are entered under Admin or through the API) |
 | Preferences: safety buffer, bill smoothing, savings rate you aim for and the grace days for expected payments in one screen; readable from calculations; every change kept and available to nudge rules | — |
+| Financial month: from income to income, from a fixed day (1 to 28, optionally moved to the banking day before it) or the calendar month; used by Insights, free to spend and calculations; a nudge and an explaining widget when the income pattern changes so that the setting no longer fits ([details](docs/api.md#financial-month)) | Bank holidays of other countries than the TARGET calendar; spending-pace measure per financial month |
 | Measures to save more and avoid running short: four ready-made calculations with nudge rules (balance below buffer, spending faster than normal, low savings rate, goals ask more than is left over), each also shown as an inline widget with a picture while it applies ([details](docs/api.md#measures-to-save-more-and-avoid-running-short)) | Choosing the screen for a widget yourself; widgets for your own rules |
 | Pay yourself first: on payday a nudge and a card to move the monthly goal amounts before spending, ticked off by hand, by a transfer seen in the transactions, or with **Move it for me**: the app publishes a transfer request and follows its outcome ([how that works](docs/transfer-requests.md)). Bill smoothing: quarterly to yearly bills build up a reserve inside free to spend | The Kafka adapters for the transfer topics (HTTP endpoints stand in for them); separate pots at the bank |
 | Two years of demo transactions | |
@@ -84,3 +85,5 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 Two choices differ from the design documents and are deliberate for this stage: the web app is a
 React single-page app built with Vite and served by the backend (one container instead of a
 separate Next.js server), and everything runs in one process instead of three.
+
+What changed in each release: [RELEASENOTES.md](RELEASENOTES.md).

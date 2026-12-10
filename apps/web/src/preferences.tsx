@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from './api';
 import { useData } from './main';
+import { Measures } from './widgets';
 
 const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -31,6 +32,7 @@ export function Preferences() {
     <>
       <div className="page-head"><div><h1>Preferences</h1><p className="muted">How the app should look at your money. Calculations can use these values, and every change is kept below.</p></div></div>
       {error && <p className="error" role="alert">{error}</p>}
+      <Measures screen="preferences" onChange={reload} />
       {groups.map((g) => (
         <section className="card" key={g}>
           <h2>{g}</h2>

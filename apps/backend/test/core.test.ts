@@ -12,6 +12,8 @@ import { detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
+import { bankHolidays, buildMonths, easter, incomePattern, isBankingDay, nextBankingDay, periodStarts, previousBankingDay } from '../src/finmonth.js';
+import { financialRange } from '../src/calcdata.js';
 import { PREFERENCES, checkPreference, preferenceByKey, showPreference } from '../src/preferences.js';
 
 const monthly = (n: number, amount: (i: number) => number, start = '2026-01-05') =>
@@ -361,4 +363,48 @@ test('preferences: values are checked against their kind and limits', () => {
   assert.equal(showPreference(buffer, 25_000), '€250.00');
   assert.equal(showPreference(smooth, true), 'on');
   assert.equal(new Set(PREFERENCES.map((p) => p.key)).size, PREFERENCES.length);
+});
+
+test('banking days: weekends and TARGET holidays, with the day before and after', () => {
+  assert.equal(easter(2026), '2026-04-05');
+  assert.equal(easter(2027), '2027-03-28');
+  assert.ok(bankHolidays(2026).has('2026-04-03') && bankHolidays(2026).has('2026-04-06')); // Good Friday, Easter Monday
+  assert.equal(isBankingDay('2026-12-25'), false);
+  assert.equal(isBankingDay('2026-12-24'), true);
+  assert.equal(previousBankingDay('2026-12-26'), '2026-12-24'); // Saturday and second Christmas day: paid on Thursday
+  assert.equal(previousBankingDay('2026-10-25'), '2026-10-23'); // a Sunday
+  assert.equal(nextBankingDay('2026-12-25'), '2026-12-28');     // a collection waits until Monday
+  assert.equal(nextBankingDay('2026-12-23'), '2026-12-23');
+});
+
+test('income pattern: the month follows the income only with one clear monthly income', () => {
+  const salary = { id: 'a', name: 'Employer', cadence: 'monthly', amount: 280_000, dayOfMonth: 24 };
+  assert.equal(incomePattern([salary]).determinable, true);
+  assert.equal(incomePattern([salary, { id: 'b', name: 'Allowance', cadence: 'monthly', amount: 30_000, dayOfMonth: 20 }]).determinable, true); // a small second income changes nothing
+  assert.equal(incomePattern([salary, { id: 'b', name: 'Partner', cadence: 'monthly', amount: 250_000, dayOfMonth: 10 }]).reason, 'several');
+  assert.equal(incomePattern([{ ...salary, cadence: 'four_weekly' }]).reason, 'not_monthly');
+  assert.equal(incomePattern([]).reason, 'none');
+  assert.equal(incomePattern([{ id: 'c', name: 'Tax refund', cadence: 'yearly', amount: 90_000, dayOfMonth: 3 }]).reason, 'none');
+});
+
+test('financial months: fixed day, banking-day shift, and by income', () => {
+  // The 25th, following banking days: October 25 2026 is a Sunday, December 25 a holiday.
+  const fixed = buildMonths(periodStarts({ mode: 'fixed_day', day: 25, shift: true }, '2026-09-28', '2026-12-28'), '2026-12-28');
+  assert.deepEqual(fixed.map((m) => m.start), ['2026-09-25', '2026-10-23', '2026-11-25', '2026-12-24']);
+  assert.equal(fixed[1].end, '2026-11-24');
+  assert.equal(fixed[3].current, true);
+  assert.equal(fixed[1].label, 'November'); // named after the month most of it falls in
+  // Without the shift the start stays on the 25th, whatever day that is.
+  assert.equal(periodStarts({ mode: 'fixed_day', day: 25, shift: false }, '2026-10-26', '2026-10-27')[0], '2026-10-25');
+  // A salary due on the 25th that is paid on Friday the 23rd starts the month it is meant for: no double income in one month.
+  const paid = ['2026-09-25', '2026-10-23', '2026-11-25'];
+  const byIncome = buildMonths(periodStarts({ mode: 'income', day: 1, shift: true, incomeDates: paid, nextIncome: '2026-12-24' }, '2026-09-25', '2026-12-01'), '2026-12-01');
+  assert.deepEqual(byIncome.map((m) => [m.start, m.end]), [['2026-09-25', '2026-10-22'], ['2026-10-23', '2026-11-24'], ['2026-11-25', '2026-12-23']]);
+  for (const m of fixed.slice(0, 3)) assert.equal(paid.filter((d) => d >= m.start && d <= m.end).length, 1);
+  // Calendar months.
+  assert.deepEqual(periodStarts({ mode: 'calendar', day: 9, shift: true }, '2026-11-15', '2026-12-10'), ['2026-11-01', '2026-12-01', '2027-01-01']);
+  // Periods for calculations.
+  const f = { current: { start: '2026-11-25', end: '2026-12-23', label: 'December', current: true }, previous: { start: '2026-10-23', end: '2026-11-24', label: 'November', current: false } };
+  assert.deepEqual(financialRange('this_financial_month', f, '2026-12-01'), { from: '2026-11-25', to: '2026-12-01', divide: 1 });
+  assert.deepEqual(financialRange('same_days_last_financial_month', f, '2026-12-01'), { from: '2026-10-23', to: '2026-10-29', divide: 1 });
 });

@@ -7,6 +7,7 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { measureRoutes } from './measures.js';
 import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
+import { financialMonthRoutes, loadFinancialMonths } from './finmonth.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
@@ -82,6 +83,7 @@ export async function routes(app: FastifyInstance) {
     await transferRoutes(api);
     await measureRoutes(api);
     await preferenceRoutes(api);
+    await financialMonthRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
@@ -143,8 +145,9 @@ export async function routes(app: FastifyInstance) {
       if (q.parent && !parent) return reply.code(400).send({ error: 'Unknown category' });
       const level = Math.min(4, (parent?.level ?? 0) + 1);
       const span = diffDays(to, from) + 1;
-      const prevFrom = from === monthStart(from) ? addMonths(from, -1) : addDays(from, -span);
-      const prevTo = from === monthStart(from) ? addMonths(to, -1) : addDays(from, -1);
+      const given = isDay(q.prevFrom) && isDay(q.prevTo) && q.prevFrom <= q.prevTo;
+      const prevFrom = given ? q.prevFrom! : from === monthStart(from) ? addMonths(from, -1) : addDays(from, -span);
+      const prevTo = given ? q.prevTo! : from === monthStart(from) ? addMonths(to, -1) : addDays(from, -1);
       // Optional: only some of your accounts. Without it, all accounts together; money moved between them never counts.
       const accounts = String(q.accounts ?? '').split(',').filter(isUuid);
       let scope = '';
@@ -171,7 +174,16 @@ export async function routes(app: FastifyInstance) {
          FROM spend_daily s JOIN merchant m ON m.id = s.merchant_id JOIN category k ON k.id = s.category_id
          WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = $4 AND k.kind <> 'transfer' ${scope}
          GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10`, args(from, to))).rows;
-      const trend = (await pool.query(
+      // By financial month when asked: the days are summed and put in the month they fall in.
+      const fin = q.financial === '1' ? await loadFinancialMonths(pool, req.userId, t, 12) : null;
+      const finTrend = fin && await (async () => {
+        const days = (await pool.query(
+          `SELECT s.day, sum(s.amount_sum)::bigint AS amount FROM spend_daily s JOIN category k ON k.id = s.category_id
+           WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = $4 AND k.kind <> 'transfer' ${scope} GROUP BY 1`, args(fin.months[0].start, t))).rows;
+        return fin.months.slice(-12).map((m) => ({ month: m.start, label: m.label, from: m.start, to: m.end,
+          amount: days.filter((d) => d.day >= m.start && d.day <= m.end).reduce((x, d) => x + Number(d.amount), 0) }));
+      })();
+      const trend = finTrend || (await pool.query(
         `SELECT g::date AS month, coalesce(sum(s.amount_sum), 0)::bigint AS amount
          FROM generate_series($2::date, $3::date, interval '1 month') g
          LEFT JOIN (spend_monthly s JOIN category k ON k.id = s.category_id AND k.kind <> 'transfer')
@@ -494,6 +506,7 @@ export async function routes(app: FastifyInstance) {
         income: 'the income that arrived (payday)', set_aside: 'what to move to your goals (payday)', goals: 'the goals it is for (payday)', left_after: 'income minus what you set aside (payday)', bills_per_month: 'your yearly bills per month (payday)',
         reason: 'why it did not go through (failed transfer)',
         setting: 'the preference that changed (preference change)', from: 'its value before (preference change)', to: 'its new value (preference change)',
+        what_changed: 'your income pattern before and now (income pattern)', advice: 'what it means for your financial month (income pattern)',
         goal: 'the name of the goal (goal events)', milestone: 'the milestone that was reached (goal events)', balance: 'what is saved (goal events)', target: 'the target amount (goal events)',
         remaining: 'what is still to save (goal events)', progress: 'saved as % of the target (goal events)', pace: 'saved as % of where you should be by now (goal events)',
         needed_per_month: 'what to set aside each month to make it (goal events)', target_date: 'the target date (goal events)', days_left: 'days to the target date (goal events)' },

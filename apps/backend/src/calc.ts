@@ -22,6 +22,7 @@ export interface NodeDef {
 }
 
 export const PERIODS: Record<string, string> = {
+  this_financial_month: 'This financial month', last_financial_month: 'Last financial month', same_days_last_financial_month: 'Last financial month, same number of days',
   this_month: 'This month so far', last_month: 'Last month', same_days_last_month: 'Same days last month',
   today: 'Today', yesterday: 'Yesterday',
   this_week: 'This week so far', last_week: 'Last week', last_7_days: 'Last 7 days', previous_7_days: '7 days before that',

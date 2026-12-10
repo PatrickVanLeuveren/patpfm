@@ -1,5 +1,6 @@
 import { CALENDAR, CalcError, NECESSITY, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
 import { preferenceValue } from './preferences.js';
+import { loadFinancialMonths, type FinancialMonths } from './finmonth.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
@@ -45,8 +46,24 @@ export function periodRange(period: string, today: Day): { from: Day; to: Day; d
   throw new CalcError('Choose a period');
 }
 
-/** The day the next main income is expected; the end of the free-to-spend period. */
+/** Pure: the periods that follow the user's financial month. */
+export function financialRange(period: string, f: Pick<FinancialMonths, 'current' | 'previous'>, today: Day): { from: Day; to: Day; divide: number } | null {
+  const prev = f.previous ?? { start: addMonths(f.current.start, -1), end: addDays(f.current.start, -1) };
+  switch (period) {
+    case 'this_financial_month': return { from: f.current.start, to: today, divide: 1 };
+    case 'last_financial_month': return { from: prev.start, to: prev.end, divide: 1 };
+    case 'same_days_last_financial_month': { const to = addDays(prev.start, diffDays(today, f.current.start)); return { from: prev.start, to: to > prev.end ? prev.end : to, divide: 1 }; }
+  }
+  return null;
+}
+
+/**
+ * The first day of the next period: where free to spend looks until. By income (the default) that is the
+ * day the next main income is expected; with a fixed day or the calendar month, the start of the next financial month.
+ */
 export async function periodEnd(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<Day> {
+  const mode = (await c.query(`SELECT fin_month_mode AS m FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.m;
+  if (mode === 'fixed_day' || mode === 'calendar') return addDays((await loadFinancialMonths(c, userId, today, 1)).current.end, 1);
   const r = await c.query(
     `SELECT f.expected_date FROM forecast_item f JOIN recurring_series s ON s.id = f.recurring_series_id
      JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
@@ -64,10 +81,13 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
   const money = (v: unknown): Value => ({ type: 'money', value: Number(v) });
   let end: Promise<Day> | undefined;
   const untilIncome = () => (end ??= periodEnd(c, userId, today));
+  let fin: Promise<FinancialMonths> | undefined;
+  /** Calendar periods are worked out from the date; financial ones from the user's financial months. */
+  const rangeOf = async (p: string) => (p.includes('financial_month') ? financialRange(p, await (fin ??= loadFinancialMonths(c, userId, today, 2)), today)! : periodRange(p, today));
   const rollup = async (n: GraphNode, direction: 'in' | 'out', column: 'amount_sum' | 'txn_count') => {
     const p = String(n.params?.period ?? '');
     if (!(p in PERIODS)) throw new CalcError('Choose a period');
-    const { from, to, divide } = periodRange(p, today);
+    const { from, to, divide } = await rangeOf(p);
     const args: unknown[] = [userId, from, to, direction];
     let scope = '';
     if (n.params?.category) {
@@ -95,10 +115,10 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
     // Rollups carry the ancestors per level; transactions (alias t) are matched through the category tree (k).
     return alias === 't' ? `AND k.path <@ (SELECT path FROM category WHERE id = $${args.length})` : `AND ${alias}.cat_l${cat.level} = $${args.length}`;
   };
-  const range = (n: GraphNode) => {
+  const range = async (n: GraphNode) => {
     const p = String(n.params?.period ?? '');
     if (!(p in PERIODS)) throw new CalcError('Choose a period');
-    return periodRange(p, today);
+    return rangeOf(p);
   };
   /** Predicted balance per day until the end of a window: known payments and incomes, plus the usual daily spending. */
   const projection = async (n: GraphNode) => {
@@ -137,7 +157,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         return { type: 'percentage', value: inc > 0 ? ((inc - (await rollup(n, 'out', 'amount_sum'))) / inc) * 100 : null };
       }
       case 'necessity_spending': case 'merchant_spending': {
-        const { from, to, divide } = range(n);
+        const { from, to, divide } = await range(n);
         const byMerchant = n.type === 'merchant_spending';
         if (byMerchant ? !isUuid(n.params?.merchant) : !(String(n.params?.necessity) in NECESSITY)) throw new CalcError(byMerchant ? 'Choose a merchant' : 'Choose essentials or the rest');
         const r = await c.query(
@@ -147,7 +167,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         return money(Math.round(r.rows[0].v / divide));
       }
       case 'tag_spending': {
-        const { from, to, divide } = range(n);
+        const { from, to, divide } = await range(n);
         const tag = n.params?.tag;
         if (typeof tag !== 'string' || !tag) throw new CalcError('Choose a tag');
         const r = await c.query(
@@ -161,7 +181,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         return money(r.v);
       }
       case 'average_per_day': {
-        const { from, to, divide } = range(n);
+        const { from, to, divide } = await range(n);
         return money(Math.round(((await rollup(n, 'out', 'amount_sum')) * divide) / (diffDays(to, from) + 1)));
       }
       case 'average_payment': {
@@ -188,7 +208,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       }
       case 'day_to_day': return money(await dayToDayPerDay(c, userId, today));
       case 'largest_payment': {
-        const { from, to } = range(n);
+        const { from, to } = await range(n);
         const args: unknown[] = [userId, from, to];
         const scope = categoryScope(n, args, 't');
         return money((await c.query(`SELECT coalesce(max(-t.amount), 0)::bigint AS v FROM transaction t JOIN category k ON k.id = t.category_id
@@ -203,7 +223,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         return { type: 'number', value: r ? diffDays(today, r.day) : null };
       }
       case 'no_spend_days': {
-        const { from, to } = range(n);
+        const { from, to } = await range(n);
         const args: unknown[] = [userId, from, to];
         const scope = categoryScope(n, args, 's');
         const spent = Number((await c.query(`SELECT count(DISTINCT s.day)::int AS v FROM spend_daily s JOIN category k ON k.id = s.category_id

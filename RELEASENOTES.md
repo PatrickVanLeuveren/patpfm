@@ -1,0 +1,80 @@
+# Release notes
+
+What changed for the people using the app, per release. A release is a merge to `main`, which is
+deployed automatically. Newest first. Technical details are in [docs/](docs/).
+
+## 10 December 2026
+
+### Financial month
+- Choose when your month starts under Preferences: the day your income arrives, a fixed day (1 to 28)
+  or the 1st.
+- A fixed day can follow banking days: when it falls in a weekend or on a bank holiday the month
+  starts on the last banking day before it, so a salary that is paid early does not give one month
+  two salaries and the next none.
+- Insights shows *This financial month* and *Last financial month* and draws its bars per financial
+  month. Free to spend runs until the end of your financial month when you chose a fixed day or the 1st.
+- Calculations can use the financial month as a period.
+- When your income pattern changes so that your month can follow your income, or no longer can, you
+  get a nudge and a card on Home and Preferences that explains what changed and offers the fitting
+  setting. With income every four weeks or two main incomes, the fixed day is used.
+
+### Preferences
+- New screen (the person icon at the top) with your safety buffer, bill smoothing, the savings rate
+  you aim for and how many days to wait for an expected payment.
+- Every change is listed with the old and new value.
+- Calculations can read your preferences, and a nudge rule can react when you change one.
+
+### Accounts with brand, logo and IBAN
+- Several payment accounts, savings accounts and credit cards per user, held here or at another bank.
+- Each account shows a logo, the bank's name or your own name for it, and its IBAN; Home groups them
+  with a total per group.
+
+## 9 December 2026
+
+### Measures to save more and avoid running short
+- Four ready-made measures, each a calculation with a nudge rule you can change: balance heading
+  below your buffer, spending faster than normal, a low savings rate, and goals that ask more than
+  is left over.
+- While a measure applies it also shows as a card with a picture on the screen it belongs to.
+
+### Transfer requests
+- On payday, **Move it for me** asks the bank to move the amount for your goals. You see each step,
+  and a nudge when it fails, with the option to try again.
+
+### Pay yourself first and bill smoothing
+- On payday a nudge and a card to set the monthly amounts for your goals aside before spending.
+- Quarterly to yearly bills can build up a reserve inside free to spend, so they do not arrive as a
+  surprise.
+
+### Savings goals
+- Goals with a target amount and date, progress and pace; nudges at 25, 50, 75 and 100% and when the
+  pace is too low.
+- More calculation blocks, among them for goals. Insights can be limited to the accounts you choose.
+
+### Announced payments
+- Announced direct debits, scheduled payment orders and card reservations count in free to spend and
+  the outlook before they are booked.
+
+### Merchants, feeds and forecast
+- Merchant details with address, map and your history with that merchant.
+- The data feeds can be filled in by hand for testing.
+- The outlook takes seasonal patterns and the rhythm of your spending into account.
+
+### Design
+- A more vivid design, light and dark, with layouts made for the phone.
+
+### Admin, patterns and tags
+- Admin screen for users and accounts.
+- Results of your own calculations can be pinned to Home, Insights and Outlook.
+- Recurring patterns can be confirmed, paused or added by hand; transactions have details and tags.
+
+### Nudge rules
+- Rules that send a nudge when something happens or a condition holds, with an inbox and a live test.
+
+### First version
+- Free to spend, Insights by category, the outlook of your balance, recurring payments and income,
+  and an editor to build your own calculations. Two years of demo transactions.
+
+### Under the hood
+- Dependencies, Node and pnpm updated; PostgreSQL 19; analyses of scaling and missing features;
+  fixes to the deployment on the VPS and to the rule form.

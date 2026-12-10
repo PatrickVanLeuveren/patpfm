@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { day, iso, money0 } from './api';
+import { api, day, iso, money0 } from './api';
 import { useData } from './main';
 
 /**
@@ -95,15 +95,31 @@ function GoalGap({ d }: { d: any }) {
   );
 }
 
+/** What changed in the income pattern: how it was, how it is now. */
+function PatternChange({ d }: { d: any }) {
+  return (
+    <div className="viz-change" role="img" aria-label={`Before: ${d.before} Now: ${d.now}`}>
+      <div><span>Before</span><p>{d.before}</p></div>
+      <i aria-hidden="true">↓</i>
+      <div className="now"><span>Now</span><p>{d.now}</p></div>
+    </div>
+  );
+}
+const SUGGEST: Record<string, (s: any) => string> = {
+  income: () => 'Follow my income', fixed_day: (s) => `Start on day ${s.financialMonthDay}`, calendar: () => 'Use calendar months',
+};
+
 const VISUAL: Record<string, (w: any) => ReactNode> = {
+  financial_month_review: (w) => <PatternChange d={w.data} />,
   low_balance_ahead: (w) => <BalanceDip d={w.data} />, spending_pace: (w) => <PaceTrack d={w.data} />,
   savings_rate_low: (w) => <RateRing d={w.data} target={w.threshold} />, goals_underfunded: (w) => <GoalGap d={w.data} />,
 };
 const hiddenKey = (key: string) => `pfm.widget.${key}.hidden`;
 
 /** The widgets that apply to this screen today. Shows nothing when none do. */
-export function Measures({ screen }: { screen: string }) {
-  const { data } = useData<any[]>(`/widgets?screen=${screen}`);
+export function Measures({ screen, onChange }: { screen: string; onChange?: () => void }) {
+  const { data, reload } = useData<any[]>(`/widgets?screen=${screen}`);
+  const answer = (action: string) => api('/financial-months/review', { method: 'POST', body: { action } }).then(() => { reload(); onChange?.(); });
   const [, bump] = useState(0);
   const today = iso(new Date());
   const show = (data ?? []).filter((w) => VISUAL[w.key] && localStorage.getItem(hiddenKey(w.key)) !== today);
@@ -116,6 +132,13 @@ export function Measures({ screen }: { screen: string }) {
           <div className="measure-text">
             <h2>{w.title}</h2>
             <p>{w.body}</p>
+            {w.key === 'financial_month_review' && (
+              <div className="row wrap">
+                {w.data.suggest && <button className="primary small" onClick={() => answer('apply')}>{SUGGEST[w.data.suggest.financialMonth](w.data.suggest)}</button>}
+                {screen !== 'preferences' && <a className="button small" href="#preferences">Open preferences</a>}
+                <button className="small" onClick={() => answer('dismiss')}>Got it</button>
+              </div>
+            )}
             <div className="row">
               <a className="link small" href={`#nudges/rule-${w.ruleId}`} title={`Shown by your rule "${w.rule}"`}>Change this rule</a>
               <button className="link small" onClick={() => { localStorage.setItem(hiddenKey(w.key), today); bump((n) => n + 1); }}>Hide for today</button>
