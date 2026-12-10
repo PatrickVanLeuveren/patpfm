@@ -24,6 +24,27 @@ const Ctx = createContext<{
   setParam: (id: string, name: string, value: unknown) => void; setOutput: (id: string) => void; remove: (id: string) => void;
 }>(null as any);
 
+/** Several choices in one parameter: a summary that opens a list to tick. Nothing ticked means all. */
+function Multi({ options, value, onChange, disabled, all }: { options: [string, string][]; value: unknown; onChange: (v: string[] | undefined) => void; disabled: boolean; all: string }) {
+  const chosen: string[] = Array.isArray(value) ? value : value ? [String(value)] : [];
+  const name = (id: string) => (options.find(([v]) => v === id)?.[1] ?? '?').trim();
+  const summary = !chosen.length ? all : chosen.length === 1 ? name(chosen[0]) : `${name(chosen[0])} + ${chosen.length - 1} more`;
+  const toggle = (id: string) => { const next = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]; onChange(next.length ? next : undefined); };
+  return (
+    <details className="multi">
+      <summary title={chosen.map(name).join(', ') || all}>{summary}</summary>
+      <div className="multi-list nowheel">
+        {chosen.length > 0 && !disabled && <button type="button" className="link small" onClick={() => onChange(undefined)}>Clear: {all.toLowerCase()}</button>}
+        {options.map(([v, l]) => (
+          <label key={v} style={{ paddingLeft: 4 + (l.length - l.trimStart().length) * 5 }}>
+            <input type="checkbox" disabled={disabled} checked={chosen.includes(v)} onChange={() => toggle(v)} />{l.trim()}
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function Block({ id, data }: { id: string; data: BlockData }) {
   const x = useContext(Ctx);
   const def = x.catalog.blocks.find((b: any) => b.type === data.type);
@@ -31,7 +52,7 @@ function Block({ id, data }: { id: string; data: BlockData }) {
   if (!def) return <div className="block">Unknown block</div>;
   const calc = data.type === 'calculation' ? x.catalog.calculations.find((c: any) => c.id === data.params.calculation) : null;
   const options = (p: any): [string, string][] => {
-    const o = { period: x.catalog.periods, window: x.catalog.windows, op: x.catalog.operators, unit: x.catalog.units, scope: x.catalog.scopes, necessity: x.catalog.necessities, calendar: x.catalog.calendar, preference: x.catalog.preferences }[p.kind as string];
+    const o = { period: x.catalog.periods, window: x.catalog.windows, op: x.catalog.operators, unit: x.catalog.units, scope: x.catalog.scopes, necessity: x.catalog.necessities, calendar: x.catalog.calendar, preference: x.catalog.preferences, income_fact: x.catalog.incomeFacts }[p.kind as string];
     if (o) return Object.entries(o) as [string, string][];
     if (p.kind === 'category') return x.categories.filter((c) => c.kind !== 'transfer').map((c) => [c.id, `${'  '.repeat(c.level - 1)}${c.icon} ${c.name}`]);
     if (p.kind === 'merchant') return (x.catalog.merchants ?? []).map((m: any) => [m.id, m.name]);
@@ -54,7 +75,9 @@ function Block({ id, data }: { id: string; data: BlockData }) {
       ))}
       {def.params.filter((p: any) => !(p.kind === 'calculation' && calc)).map((p: any) => (
         <label className="block-param nodrag" key={p.name}>
-          {p.kind === 'number'
+          {p.multiple
+            ? <Multi options={options(p)} value={data.params[p.name]} disabled={x.readOnly} all="All categories" onChange={(v) => x.setParam(id, p.name, v)} />
+            : p.kind === 'number'
             ? <input type="number" step="any" disabled={x.readOnly} value={data.params[p.name] ?? ''} onChange={(e) => x.setParam(id, p.name, e.target.value === '' ? '' : Number(e.target.value))} />
             : <select disabled={x.readOnly} value={data.params[p.name] ?? ''} onChange={(e) => x.setParam(id, p.name, e.target.value || undefined)}>
                 {(p.optional || data.params[p.name] === undefined) && <option value="">{p.kind === 'category' ? 'All categories' : p.kind === 'goal' ? 'All goals / the nudged goal' : `Choose ${p.label.toLowerCase()}…`}</option>}

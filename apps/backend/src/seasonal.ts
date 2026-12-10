@@ -120,13 +120,16 @@ export function seasonalForecast(history: number[], first: Day, horizon: number)
  * Monthly totals from the rollups, from the user's first month with any data up to last month,
  * with empty months as zero. At most three years: older behaviour says little about now.
  */
-export async function monthlyHistory(c: Pick<Client, 'query'>, userId: string, today: Day, direction: 'in' | 'out', category?: { id: string; level: number }) {
+export async function monthlyHistory(c: Pick<Client, 'query'>, userId: string, today: Day, direction: 'in' | 'out', category?: { id: string; level: number } | { id: string; level: number }[]) {
+  // One category or several; each counts with everything below it.
+  const ids = category ? (Array.isArray(category) ? category : [category]).map((x) => x.id) : null;
+  const any = (p: string) => `AND (${[1, 2, 3, 4].map((l) => `s.cat_l${l} = ANY(${p}::uuid[])`).join(' OR ')})`;
   const thisMonth = monthStart(today);
   const firstRow = (await c.query(`SELECT min(month) AS m FROM spend_monthly WHERE user_id = $1`, [userId])).rows[0].m as Day | null;
   if (!firstRow || firstRow >= thisMonth) return { first: thisMonth, history: [] as number[], current: await currentMonth() };
   const first = firstRow < addMonths(thisMonth, -36) ? addMonths(thisMonth, -36) : firstRow;
   const args: unknown[] = [userId, first, addMonths(thisMonth, -1), direction];
-  const scope = category ? (args.push(category.id), `AND s.cat_l${category.level} = $5`) : '';
+  const scope = ids ? (args.push(ids), any('$5')) : '';
   const rows = (await c.query(
     `SELECT coalesce(sum(s.amount_sum), 0)::bigint AS amount
      FROM generate_series($2::date, $3::date, interval '1 month') g
@@ -137,7 +140,7 @@ export async function monthlyHistory(c: Pick<Client, 'query'>, userId: string, t
 
   async function currentMonth() {
     const a: unknown[] = [userId, thisMonth, direction];
-    const sc = category ? (a.push(category.id), `AND s.cat_l${category.level} = $4`) : '';
+    const sc = ids ? (a.push(ids), any('$4')) : '';
     return Number((await c.query(
       `SELECT coalesce(sum(s.amount_sum), 0)::bigint AS v FROM spend_monthly s JOIN category k ON k.id = s.category_id AND k.kind <> 'transfer'
        WHERE s.user_id = $1 AND s.month = $2 AND s.direction = $3 ${sc}`, a)).rows[0].v);
