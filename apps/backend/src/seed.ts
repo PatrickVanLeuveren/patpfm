@@ -105,6 +105,10 @@ export async function seedDemo(c: Client, today: Day): Promise<string | null> {
        ($1, 'NL00DEMO0000000005', 'credit_card', 'EUR', 'Credit card', false, false, -18450, now(), 'psd2', 'Vista Card', '/logos/bank-vista.svg', now() + interval '4 seconds')`,
     [user, CURRENT, SAVINGS, target - flow(CURRENT)],
   );
+  await c.query(
+    `UPDATE account SET refreshed_at = now() - CASE external_ref WHEN 'NL00DEMO0000000003' THEN interval '3 hours' WHEN 'NL00DEMO0000000004' THEN interval '1 day' ELSE interval '4 days' END,
+            consent_expires_at = now() + CASE external_ref WHEN 'NL00DEMO0000000003' THEN interval '96 days' WHEN 'NL00DEMO0000000004' THEN interval '9 days' ELSE interval '-2 days' END
+     WHERE user_id = $1 AND source = 'psd2'`, [user]);
   await c.query(`INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, 10000)`, [user]);
   await ingest(c, user, items, { source: 'demo', historical: true });
   return user;

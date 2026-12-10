@@ -10,13 +10,13 @@ import { logged, noteRule, publish } from './runlog.js';
 
 export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive",
   income_received: 'Your main income comes in (payday)', transfer_failed: "A transfer you asked for doesn't go through", preference_changed: 'You change a preference', income_pattern_changed: 'Your income pattern changes (your financial month can or can no longer follow it)',
-  price_increased: 'A subscription raises its price', windfall_received: 'Extra money comes in (clearly more than usual, not a regular income)',
+  consent_expiring: 'The permission to read an account at another bank runs out', price_increased: 'A subscription raises its price', windfall_received: 'Extra money comes in (clearly more than usual, not a regular income)',
   goal_milestone: 'A savings goal reaches a milestone (25, 50, 75 or 100%)', goal_checked: 'Every day, for each savings goal' };
 /** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
-const SUBJECT_EVENTS = new Set(['price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked']);
+const SUBJECT_EVENTS = new Set(['consent_expiring', 'price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked']);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
-export type NudgeEvent = 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule';
+export type NudgeEvent = 'consent_expiring' | 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule';
 
 export interface RuleInput {
   name: string;

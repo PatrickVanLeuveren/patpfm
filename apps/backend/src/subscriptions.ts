@@ -45,7 +45,7 @@ export const WINDFALL_RULE: RuleInput = {
 };
 
 /** Adds a rule the first time its event happens; a rule the user removed stays away. */
-async function ensureRule(c: Client, userId: string, key: string, rule: RuleInput) {
+export async function ensureRule(c: Client, userId: string, key: string, rule: RuleInput) {
   const added = ((await c.query(`SELECT rules_added FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.rules_added ?? []) as string[];
   if (added.includes(key)) return;
   await ensureDefaultRules(c, userId);

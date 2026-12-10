@@ -12,6 +12,37 @@ export const accountName = (a: any): string => (a.source === 'psd2' && a.brandNa
 /** IBANs in groups of four; other references as they are. */
 export const iban = (ref: string) => (/^[A-Z]{2}\d{2}[A-Z0-9]{8,30}$/.test(ref) ? ref.replace(/(.{4})(?=.)/g, '$1 ') : ref);
 
+/** "3 h ago", "yesterday", "4 days ago". */
+export function ago(iso: string | null): string {
+  if (!iso) return 'never';
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (min < 2) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  if (min < 60 * 24) return `${Math.round(min / 60)} h ago`;
+  const days = Math.round(min / 1440);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
+}
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** Until when the permission to read an account at another bank runs, in words. */
+export function consentText(c: any): string {
+  if (!c?.consentExpiresAt) return 'Permission: end date unknown';
+  if (c.state === 'expired') return `Permission ended ${day(c.consentExpiresAt)}`;
+  return `Permission until ${day(c.consentExpiresAt)}${c.state === 'expiring' ? ` (${c.daysLeft === 1 ? '1 day' : `${c.daysLeft} days`} left)` : ''}`;
+}
+
+/** Last refresh and permission of an account at another bank, with the actions when `act` is given. */
+export function ConnectionInfo({ a, act }: { a: any; act?: (path: 'refresh' | 'consent') => void }) {
+  const c = a.connection;
+  if (!c) return null;
+  return (
+    <div className={`conn conn-${c.state}`} data-connection={c.state}>
+      <div className="small"><span className="muted">Refreshed {ago(c.refreshedAt)}</span>{act && c.state !== 'expired' && <> · <button className="link" onClick={() => act('refresh')}>Refresh</button></>}</div>
+      <div className="small"><span className={c.state === 'ok' ? 'muted' : 'conn-flag'}>{c.state !== 'ok' && c.state !== 'unknown' ? '⚠ ' : ''}{consentText(c)}</span>
+        {act ? <> · <button className="link" onClick={() => act('consent')}>Renew</button></> : c.state !== 'ok' && c.state !== 'unknown' && <> · <a href="#preferences">Renew</a></>}</div>
+    </div>
+  );
+}
+
 /** Logo, name and IBAN of one account. */
 export function AccountLine({ a }: { a: any }) {
   const name = accountName(a);
@@ -19,7 +50,7 @@ export function AccountLine({ a }: { a: any }) {
     <div className="row account-line">
       <Logo src={a.logoUrl} icon={iconOf(a.type)} />
       <div><b>{name}</b>{name !== a.name && <span className="muted"> · {a.name}</span>}
-        <div className="muted small">{iban(a.ref)}{a.source === 'psd2' ? ' · other bank' : ''}</div></div>
+        <div className="muted small">{iban(a.ref)}{a.source === 'psd2' ? ' · other bank' : ''}</div><ConnectionInfo a={a} /></div>
     </div>
   );
 }

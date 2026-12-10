@@ -592,3 +592,23 @@ test('prototypes: six example households, repeatable, and the current account ne
     assert.equal(items.filter((i) => i.counterpartyAccount).reduce((s, i) => s + i.amount, 0), 0, p.key);
   }
 });
+
+test('connections: consent state by days left, and made-up bank transactions that repeat exactly', async () => {
+  const { consentState, madeUpTransactions, isMadeUp, withConnection } = await import('../src/connections.js');
+  const now = new Date('2026-12-10T12:00:00Z');
+  assert.deepEqual(consentState('2027-03-16T12:00:00Z', now), { daysLeft: 96, state: 'ok' });
+  assert.deepEqual(consentState('2026-12-24T12:00:00Z', now), { daysLeft: 14, state: 'expiring' });
+  assert.deepEqual(consentState('2026-12-10T18:00:00Z', now), { daysLeft: 1, state: 'expiring' });
+  assert.equal(consentState('2026-12-10T11:59:00Z', now).state, 'expired');
+  assert.equal(consentState(null, now).state, 'unknown');
+  assert.ok(isMadeUp('NL00DEMO0000000005') && isMadeUp('NL97SYNT4393371578') && !isMadeUp('NL91ABNA0417164300'));
+  const a = madeUpTransactions('NL00DEMO0000000005', 'credit_card', '2026-11-20', '2026-12-10');
+  assert.deepEqual(a, madeUpTransactions('NL00DEMO0000000005', 'credit_card', '2026-11-20', '2026-12-10'));
+  assert.ok(a.length > 3 && a.length < 20 && a.every((t) => t.amount < 0 && t.bookingDate > '2026-11-20' && t.bookingDate <= '2026-12-10'));
+  // A later refresh only adds the days since, with the same ids for the same days.
+  const later = madeUpTransactions('NL00DEMO0000000005', 'credit_card', '2026-12-01', '2026-12-10');
+  assert.ok(later.every((t) => a.some((x) => x.externalId === t.externalId && x.amount === t.amount)));
+  assert.ok(madeUpTransactions('NL00DEMO0000000005', 'credit_card', '2026-01-01', '2026-12-10').every((t) => t.bookingDate >= '2026-11-11'));
+  assert.deepEqual(madeUpTransactions('NL00DEMO0000000004', 'savings', '2026-11-20', '2026-12-10'), []);
+  assert.equal(withConnection({ source: 'internal', ref: 'X', refreshedAt: null, consentExpiresAt: null }).connection, null);
+});

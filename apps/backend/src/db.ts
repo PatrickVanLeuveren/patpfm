@@ -113,6 +113,14 @@ const UPGRADES = `
   CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS rules_added text[] NOT NULL DEFAULT '{}';
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS windfall_share smallint NOT NULL DEFAULT 50;
+  ALTER TABLE account ADD COLUMN IF NOT EXISTS refreshed_at timestamptz;
+  ALTER TABLE account ADD COLUMN IF NOT EXISTS consent_expires_at timestamptz;
+  -- Accounts at other banks from before these columns: a consent of 180 days from when the account was added.
+  -- Two demo accounts show the other states: one about to end, one ended.
+  UPDATE account SET refreshed_at = coalesce(refreshed_at, last_transaction_at, balance_at, created_at),
+    consent_expires_at = CASE external_ref WHEN 'NL00DEMO0000000004' THEN now() + interval '9 days' WHEN 'NL00DEMO0000000005' THEN now() - interval '2 days'
+                         ELSE greatest(created_at + interval '180 days', now() + interval '30 days') END
+    WHERE source = 'psd2' AND consent_expires_at IS NULL;
   CREATE TABLE IF NOT EXISTS category_budget (          -- an amount per financial month for a category and everything below it
       id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,

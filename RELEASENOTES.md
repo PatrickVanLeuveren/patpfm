@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Accounts at other banks: last refresh, permission and renewing
+- Accounts held at another bank now show when they were last refreshed and until when the
+  permission to read them runs, on Home and under Preferences → Accounts.
+- Preferences has *Refresh* to ask for the latest balance and transactions, and *Renew* to give
+  the permission again for 180 days. Refreshing is not possible once the permission has ended.
+- A nudge tells you when a permission ends within two weeks, and again when it has ended.
+- The bank connection is emulated: the demo accounts receive made-up payments when refreshed.
+
 ### Example households to start with
 - When adding a user you can choose example data: six made-up people between 18 and 30, from a
   student living with their parents to a family with a baby in their own house. Each comes with
