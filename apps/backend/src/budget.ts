@@ -9,6 +9,7 @@ import { checkGoals } from './goals.js';
 import { ensureSetAsideExample, trackPayday } from './setaside.js';
 import { expireTransfers } from './transfers.js';
 import { ensureMeasures } from './measures.js';
+import { trackIncomePattern } from './finmonth.js';
 import { refreshRecurring } from './recurring.js';
 
 export interface FreeToSpend {
@@ -82,6 +83,7 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
   }
   if (payday) { await ensureSetAsideExample(c, userId); await evaluateRules(c, userId, today, 'income_received', [payday]); }
   if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
+  if (!cause.detail?.historical) await trackIncomePattern(c, userId, today);
   if (cause.type === 'day_passed' || cause.type === 'initial') { await ensureMeasures(c, userId); await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); }
   return fts;
 }

@@ -111,6 +111,12 @@ const UPGRADES = `
       changed_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS fin_month_mode text NOT NULL DEFAULT 'income';
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS fin_month_day smallint NOT NULL DEFAULT 1;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS fin_month_shift boolean NOT NULL DEFAULT true;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS income_pattern jsonb;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS fin_month_review jsonb;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS pattern_rule_added boolean NOT NULL DEFAULT false;
   ALTER TABLE outbox ADD COLUMN IF NOT EXISTS topic text;
   ALTER TABLE account ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'internal';
   ALTER TABLE account ADD COLUMN IF NOT EXISTS brand_name text;

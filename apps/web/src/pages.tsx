@@ -95,9 +95,23 @@ export function Home() {
   );
 }
 
-function periods(today: string) {
+interface Period { id: string; name: string; from: string; to: string; prev?: { from: string; to: string }; title?: string }
+/** The periods to choose from. With a financial month that is not the calendar month, the first two follow it. */
+function periods(today: string, fin?: any): Period[] {
   const t = new Date(today + 'T00:00:00Z'), y = t.getUTCFullYear(), m = t.getUTCMonth();
   const first = (yy: number, mm: number) => iso(new Date(Date.UTC(yy, mm, 1)));
+  const fm: any[] = fin && fin.effectiveMode !== 'calendar' ? fin.months : [];
+  if (fm.length >= 3) {
+    const [before, last, cur] = fm.slice(-3);
+    const span = (a: any) => `${day(a.start)} – ${day(a.end)}`;
+    const sameDays = iso(new Date(new Date(last.start + 'T00:00:00Z').getTime() + (new Date(today + 'T00:00:00Z').getTime() - new Date(cur.start + 'T00:00:00Z').getTime())));
+    return [
+      { id: 'this', name: 'This financial month', from: cur.start, to: today, prev: { from: last.start, to: sameDays < last.end ? sameDays : last.end }, title: span(cur) },
+      { id: 'last', name: 'Last financial month', from: last.start, to: last.end, prev: { from: before.start, to: before.end }, title: span(last) },
+      { id: '3m', name: 'Last 3 months', from: fm[Math.max(0, fm.length - 4)].start, to: last.end },
+      { id: 'year', name: 'This year', from: first(y, 0), to: today },
+    ];
+  }
   return [
     { id: 'this', name: 'This month', from: first(y, m), to: today },
     { id: 'last', name: 'Last month', from: first(y, m - 1), to: iso(new Date(Date.UTC(y, m, 0))) },
@@ -108,8 +122,11 @@ function periods(today: string) {
 
 export function Insights() {
   const today = iso(new Date());
-  const ps = useMemo(() => periods(today), [today]);
-  const [period, setPeriod] = useState(ps[1]);
+  const fin = useData<any>('/financial-months?months=6').data;
+  const financial = !!fin && fin.effectiveMode !== 'calendar';
+  const ps = useMemo(() => periods(today, fin), [today, fin]);
+  const [periodId, setPeriod] = useState('last');
+  const period = ps.find((p) => p.id === periodId) ?? ps[1];
   const [parent, setParent] = useState('');
   const [direction, setDirection] = useState('out');
   // What the list of transactions underneath shows: a category without levels below it, a merchant or a tag.
@@ -119,11 +136,11 @@ export function Insights() {
   const accounts = (useData<any[]>('/accounts').data ?? []).filter((a) => a.status === 'active');
   const [only, setOnly] = useState<string[]>([]);
   const acc = only.length ? `&accounts=${only.join(',')}` : '';
-  const { data, error } = useData<any>(`/insights?from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&parent=${parent}` : ''}${acc}`);
+  const { data, error } = useData<any>(`/insights?from=${period.from}&to=${period.to}${period.prev ? `&prevFrom=${period.prev.from}&prevTo=${period.prev.to}` : ''}${financial ? '&financial=1' : ''}&direction=${direction}${parent ? `&parent=${parent}` : ''}${acc}`);
   return (
     <>
       <div className="toolbar">
-        <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} onClick={() => { setPeriod(p); }}>{p.name}</button>)}</div>
+        <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} title={p.title} onClick={() => { setPeriod(p.id); }}>{p.name}</button>)}</div>
         <div className="seg">{[['out', 'Spending'], ['in', 'Income']].map(([id, name]) => <button key={id} className={id === direction ? 'on' : ''} onClick={() => { setDirection(id); drill(''); }}>{name}</button>)}</div>
       </div>
       <div className="toolbar">
@@ -134,6 +151,7 @@ export function Insights() {
           </div>
         )}
       </div>
+      {financial && <p className="muted small fin-note">{fin.fallback ?? (fin.effectiveMode === 'income' ? 'Your financial month runs from income to income.' : `Your financial month starts on day ${fin.day}${fin.shift ? ', or the banking day before it' : ''}.`)} <a className="link" href="#preferences">Change</a></p>}
       <Measures screen="insights" />
       <Tiles slot="insights.tiles" />
       {!data ? <Loading error={error} /> : (
@@ -148,8 +166,8 @@ export function Insights() {
                 onPick={(id) => { const c = data.categories.find((x: any) => x.id === id); c.drill ? drill(id) : setPick({ kind: 'category', id, name: c.name }); }} />
             </section>
             <section className="card">
-              <h2>Per month{data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}</h2>
-              <Bars data={data.trend.map((m: any) => ({ label: month(m.month), value: m.amount, title: monthYear(m.month) }))} format={money0} partialLast={period.to === today} />
+              <h2>Per {financial ? 'financial month' : 'month'}{data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}</h2>
+              <Bars data={data.trend.map((m: any) => ({ label: m.label ? m.label.slice(0, 3) : month(m.month), value: m.amount, title: m.label ? `${m.label}: ${day(m.from)} – ${day(m.to)}` : monthYear(m.month) }))} format={money0} partialLast={period.to === today} />
               <h2>Top merchants</h2>
               <Ranked rows={data.merchants.map((m: any) => ({ id: m.id, name: m.name === 'Unknown' ? 'Other / unknown' : m.name, value: m.amount, pick: true, note: <span className="muted">{m.count}×</span> }))} format={money0}
                 onPick={(id) => setPick({ kind: 'merchant', id, name: data.merchants.find((m: any) => m.id === id).name })} />

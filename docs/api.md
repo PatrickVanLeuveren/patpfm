@@ -83,6 +83,10 @@ change log with the cause of each change (`transaction`, `recurring_detected`, `
 
 ### `GET /api/insights?from=&to=&direction=out|in&parent=<categoryId>&accounts=<id,id>`
 
+Optional: `prevFrom` and `prevTo` name the period to compare with (otherwise the period before of the
+same length), and `financial=1` returns `trend` per financial month (`label`, `from`, `to`, `amount`)
+instead of per calendar month.
+
 Covers all your accounts together; `accounts` narrows it to the ones listed (also accepted by
 `GET /api/transactions`). Money moved between your own accounts is a transfer and never counts as
 spending or income.
@@ -496,9 +500,51 @@ describes every field; the screen, the validation, the calculation block and the
 | `smoothBills` | on/off | Bill smoothing |
 | `savingsRateTarget` | percentage | The savings rate the user aims for (default 10) |
 | `missedGraceDays` | number, 0 to 14 | Days an expected payment may be late before it is reported as missed |
+| `financialMonth` | `income`, `fixed_day` or `calendar` | When the financial month starts (default `income`) |
+| `financialMonthDay` | number, 1 to 28 | The day it starts with `fixed_day`, and when it cannot follow the income |
+| `financialMonthShift` | on/off | Start on the last banking day before that day when it falls in a weekend or on a bank holiday (default on) |
 
 - **Calculations:** the block *Your preference* (group Numbers) returns one of these values, so a
   calculation can compare, for example, the savings rate with the target.
 - **History:** every change is stored in `preference_change`, whoever made it.
 - **Nudges:** rules on the event `preference_changed` run once per changed preference, with the
   placeholders `{{setting}}`, `{{from}}` and `{{to}}`.
+
+### Financial month
+
+The financial month runs roughly from money in until the next money in. The user chooses how it is
+set under Preferences (`apps/backend/src/finmonth.ts`):
+
+| Mode | The month starts |
+|---|---|
+| `income` | The day the main income was booked. Only possible with one clear monthly income |
+| `fixed_day` | On `financialMonthDay` (1 to 28); with `financialMonthShift` on the last banking day on or before it |
+| `calendar` | On the 1st |
+
+- **Can it follow the income?** Yes with one monthly income that no other regular income comes close
+  to (a second one counts from half the size of the main one). Not with no regular income, an income
+  every four weeks or week, or several main incomes. While it cannot, `income` behaves as `fixed_day`
+  and the endpoint says so in `fallback`.
+- **Banking days** are Monday to Friday without the TARGET holidays (New Year, Good Friday, Easter
+  Monday, 1 May, 25 and 26 December). A salary due on the 25th that is paid on Friday the 23rd then
+  starts the month it is meant for, so no month gets two salaries and the next none.
+- **Free to spend** runs until the next main income in mode `income` (as before), and until the end
+  of the financial month in the other two modes.
+- **Insights** offers *This financial month* and *Last financial month* and draws its bars per
+  financial month, unless the mode is `calendar`.
+- **Calculations:** periods *This financial month*, *Last financial month* and *Same days last
+  financial month* on every block that takes a period.
+- **When the income pattern changes** (it can follow the income now, or no longer can), every
+  recalculation notices. It fires the nudge event `income_pattern_changed` (placeholders
+  `{{what_changed}}`, `{{advice}}`, `{{before}}`, `{{now}}`), adds the example rule *Income pattern
+  changed* once, and shows a widget on Home and Preferences that explains before and now and offers
+  the fitting setting. The widget goes when the user applies the suggestion or answers *Got it*, or
+  when the rule is switched off.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/financial-months?months=12` | `mode`, `effectiveMode`, `day`, `shift`, `pattern` (`determinable`, `description`), `fallback`, and `months` (`start`, `end`, `label`, `days`, `spent`, `income`, `current`) |
+| `POST /api/financial-months/review` | `{ "action": "apply" }` takes over the suggested setting, `{ "action": "dismiss" }` only removes the note |
+
+![The widget that explains a changed income pattern](app/financial-month.png)
+

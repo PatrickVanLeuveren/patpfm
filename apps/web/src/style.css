@@ -327,3 +327,9 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
 .pref { padding:14px 0; gap:24px; flex-wrap:nowrap; align-items:center; } .pref + .pref { border-top:1px solid var(--line); } .pref > div { min-width:0; } .pref > :last-child { flex:none; }
 .unit-input { display:inline-flex; align-items:center; gap:6px; color:var(--muted); } .unit-input input { width:110px; text-align:right; }
 @media (max-width: 560px) { .pref { flex-wrap:wrap; gap:10px; } }
+
+/* Financial month */
+.viz-change { display:grid; gap:6px; } .viz-change > div { border:1px solid var(--line); border-radius:10px; padding:8px 12px; } .viz-change .now { border-color:var(--accent); }
+.viz-change span { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); } .viz-change p { margin:2px 0 0; font-size:14px; } .viz-change i { text-align:center; color:var(--muted); font-style:normal; line-height:1; }
+.fin-note { margin:0 0 12px; } .row.wrap { flex-wrap:wrap; }
+.measure .row.wrap { gap:8px; } .measure .row.wrap button, .measure .row.wrap .button { margin:0; padding:7px 14px; font-size:13px; }

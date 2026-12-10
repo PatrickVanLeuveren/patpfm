@@ -9,6 +9,7 @@ import { evaluateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver } from './calcdata.js';
 import { today as todayIs, toDate, type Day } from './dates.js';
 import { tx, type Client } from './db.js';
+import { patternWidget } from './finmonth.js';
 import { ensureDefaultRules, evaluateCondition, normaliseCondition, render, saveRule, valueVars, type RuleInput } from './nudges.js';
 
 interface Measure {
@@ -124,13 +125,14 @@ export async function measureRoutes(api: FastifyInstance) {
   api.get('/api/widgets', async (req) => {
     const screen = String((req.query as { screen?: string }).screen ?? '');
     const keys = MEASURES.filter((m) => m.screens.includes(screen)).map((m) => m.key);
-    if (!keys.length) return [];
+    const pattern = ['home', 'preferences'].includes(screen) ? await tx((c) => patternWidget(c, req.userId)) : null;
+    if (!keys.length) return pattern ? [pattern] : [];
     return tx(async (c) => {
       const today = todayIs();
       const rules = (await c.query(
         `SELECT r.id, r.name, r.widget, v.condition_graph, v.message FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
          WHERE r.owner_user_id = $1 AND r.status = 'active' AND r.widget = ANY($2::text[])`, [req.userId, keys])).rows;
-      const out = [];
+      const out: unknown[] = pattern ? [pattern] : [];
       for (const key of keys) {
         const r = rules.find((x) => x.widget === key);
         if (!r) continue;

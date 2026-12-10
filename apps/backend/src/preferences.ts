@@ -33,6 +33,13 @@ export const PREFERENCES: PreferenceDef[] = [
     hint: 'Set a part of your quarterly to yearly bills aside each month, inside free to spend.' },
   { key: 'savingsRateTarget', column: 'savings_rate_target', group: 'Saving', label: 'Savings rate you aim for', kind: 'percentage', min: 0, max: 90,
     hint: 'The share of your income you want to keep. Calculations and nudges can compare your real savings rate with it.' },
+  { key: 'financialMonth', column: 'fin_month_mode', group: 'Your financial month', label: 'When your month starts', kind: 'choice',
+    options: { income: 'The day my income arrives', fixed_day: 'A fixed day of the month', calendar: 'The 1st (calendar month)' },
+    hint: 'Your financial month runs from money in to the next money in. Insights and free to spend follow it. By income needs one clear monthly income; otherwise the fixed day below is used.' },
+  { key: 'financialMonthDay', column: 'fin_month_day', group: 'Your financial month', label: 'Day of the month', kind: 'number', min: 1, max: 28, when: { key: 'financialMonth', in: ['fixed_day', 'income'] },
+    hint: 'The day your financial month starts when you choose a fixed day, or when it cannot follow your income.' },
+  { key: 'financialMonthShift', column: 'fin_month_shift', group: 'Your financial month', label: 'Follow banking days', kind: 'boolean', when: { key: 'financialMonth', in: ['fixed_day', 'income'] },
+    hint: 'When the day falls in a weekend or on a bank holiday, start on the last banking day before it. A salary that is paid early then still counts for the month it is meant for.' },
   { key: 'missedGraceDays', column: 'missed_grace_days', group: 'Predictions', label: 'Days to wait for an expected payment', kind: 'number', min: 0, max: 14,
     hint: 'How many days after the expected date a payment still counts as coming, before it is reported as missed.' },
 ];

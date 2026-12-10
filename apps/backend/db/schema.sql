@@ -409,7 +409,13 @@ CREATE TABLE budget_settings (
     missed_grace_days     smallint NOT NULL DEFAULT 3,
     smooth_bills          boolean NOT NULL DEFAULT false,      -- build up a reserve for quarterly to yearly bills
     measures_added        boolean NOT NULL DEFAULT false,      -- the example measures were added once
-    savings_rate_target   smallint NOT NULL DEFAULT 10         -- percent of income the user aims to keep
+    savings_rate_target   smallint NOT NULL DEFAULT 10,        -- percent of income the user aims to keep
+    fin_month_mode        text NOT NULL DEFAULT 'income' CHECK (fin_month_mode IN ('income','fixed_day','calendar')),  -- when the financial month starts
+    fin_month_day         smallint NOT NULL DEFAULT 1 CHECK (fin_month_day BETWEEN 1 AND 28),
+    fin_month_shift       boolean NOT NULL DEFAULT true,       -- a start in a weekend or on a bank holiday moves to the banking day before
+    income_pattern        jsonb,                               -- what was last seen: can the month follow the income?
+    fin_month_review      jsonb,                               -- an unanswered note that the income pattern changed
+    pattern_rule_added    boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE preference_change (         -- every change to a preference, for the history and for rules
