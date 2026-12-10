@@ -4678,6 +4678,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/calculations/preview:
     post:
       tags:
@@ -6244,6 +6246,12 @@ components:
             $ref: '#/components/schemas/Error'
     Forbidden:
       description: Not allowed for this user
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Not possible while something else still uses it; the sentence says what
       content:
         application/json:
           schema:
