@@ -7,6 +7,7 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
+import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
 import { explainRoutes } from './explain.js';
 import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
 import { financialMonthRoutes, loadFinancialMonths } from './finmonth.js';
@@ -29,7 +30,7 @@ const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 declare module 'fastify' {
-  interface FastifyRequest { userId: string; role: string }
+  interface FastifyRequest { userId: string; role: string; adminParts: boolean }
 }
 
 async function demoUserId() {
@@ -77,6 +78,9 @@ export async function routes(app: FastifyInstance) {
     if (!u) return reply.code(401).send({ error: 'Not signed in' });
     req.userId = userId!;
     req.role = u.role;
+    // The admin parts are open to everyone unless the installation says administrators only.
+    req.adminParts = u.role === 'administrator' || (await adminAccess()) === 'everyone';
+    if (!req.adminParts && isAdminPath(req.url)) return reply.code(403).send({ error: 'This part of the app is for administrators' });
   };
 
   app.register(async (api) => {
@@ -90,12 +94,13 @@ export async function routes(app: FastifyInstance) {
     await measureRoutes(api);
     await customWidgetRoutes(api);
     await explainRoutes(api);
+    await reportingRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
-      return { name: u.display_name, login: u.login, role: u.role, currency: u.base_currency, today: today() };
+      return { name: u.display_name, login: u.login, role: u.role, currency: u.base_currency, today: today(), adminParts: req.adminParts, adminAccess: await adminAccess() };
     });
 
     api.get('/api/categories', async () =>

@@ -385,6 +385,47 @@ Conditions: a rule takes one to five checks, joined with `"match": "all"` or `"a
 `{{value}}` is the first check's calculation, `{{value2}}` the second, and so on. The single-check
 shape shown above is still accepted.
 
+### Reporting and the admin side
+
+`GET /api/reporting` is what the *Reporting* screen shows. An administrator gets all users,
+anyone else only their own.
+
+| Part | What it holds |
+|---|---|
+| `runs` | The last 60 recalculations: user, what triggered it (`cause`, `detail`), start, duration, the time per step (find recurring patterns, predict payments and income, work out free to spend, check nudge rules), counters (`transactionsRead`, `groupsExamined`, `patternsFound`, `activePatterns`, `predictionsWritten`), free to spend before and after, and every nudge rule that was checked with its outcome and why it did or did not send |
+| `rounds` | The last 10 rounds over all users (at start and when the day changes): users, how many at the same time, how long the round took, the added-up work and how many failed |
+| `changes`, `results` | Stored calculation results that changed (old value, new value, cause) and the latest stored results |
+| `nudges` | The last 40 nudges with the rule and event behind them |
+| `messages` | The last 100 events in the outbox: topic, key (the user), type, payload, and whether the relay handed them over |
+| `method` | How predictions are made today: `refreshConcurrency`, the data read (`all booked transactions`) and `preparedData: false` |
+
+A run is recorded in the same transaction as the work, so a run that failed leaves no row. Runs
+and rounds are kept for 30 days.
+
+**Predictions: when, how long, how many at once.** Predictions are made again for one user
+whenever that user's data changes, inside the request that changed it, and for every active user
+at start and when the day changes. In such a round up to `REFRESH_CONCURRENCY` users (default 4,
+at most 8) are handled at the same time, each in its own transaction. No sliding window or
+prepared data is used: each run reads the user's whole booked history. The screen shows what that
+costs, so it is visible when that stops being good enough.
+
+**Events.** Besides transfer requests, the app now writes these to the outbox on `pfm.events.v1`,
+keyed by user: `free_to_spend.updated`, `recurring.series_detected`, `recurring.series_ended`,
+`recurring.series_missed` and `nudge.created`. Every payload carries `historical`. There is still
+no Kafka: `POST /api/outbox/relay` (administrators) stands in for the relay and now hands over
+these events as well as the transfer requests.
+
+**Who sees the admin side.** Calculations, nudge rules, Reporting and Admin are marked as admin
+in the app (amber, with a strip on top of each page). `GET /api/admin-access` returns
+`{ access, canChange }`; an administrator sets it with `PUT /api/admin-access` and
+`{ "access": "everyone" | "administrators" }`. The default is `everyone`. With `administrators`,
+other users no longer see those pages and `/api/reporting`, `/api/calculations`,
+`/api/custom-widgets` and `/api/nudge-rules` answer 403 for them; their own widgets, tiles and
+nudges keep working. `GET /api/me` returns `adminParts` and `adminAccess`. Your own accounts moved
+from Admin to Preferences, because they are yours and not part of managing the app.
+
+![The reporting screen](app/reporting.png)
+
 ### Users and sign-in
 
 `POST /api/login` takes `{"password"}` for the first user (the password set as `APP_PASSWORD`) or

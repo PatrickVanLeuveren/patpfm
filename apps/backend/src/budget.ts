@@ -10,6 +10,7 @@ import { ensureSetAsideExample, trackPayday } from './setaside.js';
 import { expireTransfers } from './transfers.js';
 import { ensureMeasures } from './measures.js';
 import { trackIncomePattern } from './finmonth.js';
+import { logged, noteValue, publish, step } from './runlog.js';
 import { refreshRecurring } from './recurring.js';
 
 export interface FreeToSpend {
@@ -29,21 +30,29 @@ export interface Cause {
  * Brings everything derived up to date after the ledger or the calendar moved:
  * recurring series → forecast → free to spend (with history when the value changed).
  */
-export async function recompute(c: Client, userId: string, today: Day, cause: Cause): Promise<FreeToSpend> {
+export function recompute(c: Client, userId: string, today: Day, cause: Cause): Promise<FreeToSpend> {
+  return logged(c, userId, cause, () => recomputeNow(c, userId, today, cause));
+}
+
+async function recomputeNow(c: Client, userId: string, today: Day, cause: Cause): Promise<FreeToSpend> {
+  const historical = !!cause.detail?.historical;
   await c.query(`INSERT INTO budget_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [userId]);
   const settings = (await c.query(`SELECT safety_buffer, missed_grace_days FROM budget_settings WHERE user_id = $1`, [userId])).rows[0];
-  const changes = await refreshRecurring(c, userId, today);
-  await settleCommitments(c, userId, today);
-  const missed = await refreshForecast(c, userId, today, settings.missed_grace_days);
-  await applyCommitments(c, userId, today, settings.missed_grace_days);
-  const payday = cause.detail?.historical ? null : await trackPayday(c, userId, today);
+  const changes = await step('Find recurring patterns', () => refreshRecurring(c, userId, today));
+  const missed = await step('Predict payments and income', async () => {
+    await settleCommitments(c, userId, today);
+    const m = await refreshForecast(c, userId, today, settings.missed_grace_days);
+    await applyCommitments(c, userId, today, settings.missed_grace_days);
+    return m;
+  });
+  const payday = historical ? null : await trackPayday(c, userId, today);
   if (cause.type === 'day_passed' || cause.type === 'initial') await expireTransfers(c, userId, today);
 
   // Free to spend is the system calculation sys.free_to_spend: the same kind of graph the editor builds,
   // evaluated by the same engine. Its intermediate blocks are the build-up the app shows.
   const calcRow = (await c.query(
     `SELECT k.id, v.graph FROM calculation k JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE k.ref = 'sys.free_to_spend'`)).rows[0];
-  const run = await evaluateGraph(calcRow.graph, dataResolver(c, userId, today));
+  const run = await step('Work out free to spend', () => evaluateGraph(calcRow.graph, dataResolver(c, userId, today)));
   const n = (id: string) => (run.nodes[id]?.value?.value as number | null) ?? 0;
   if (!run.result.value) throw new Error(`sys.free_to_spend cannot be evaluated: ${run.result.error}`);
   const daysLeft = n('daysLeft');
@@ -64,6 +73,10 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
        SET value = EXCLUDED.value, data_version = EXCLUDED.data_version, valid_until = EXCLUDED.valid_until, is_stale = false, computed_at = now()`,
     [userId, calc, JSON.stringify({ type: 'money', currency: 'EUR', ...fts }), today],
   );
+  noteValue(prev?.amount ?? null, fts.amount);
+  if (changes.detected) await publish(c, userId, 'recurring.series_detected', { count: changes.detected }, historical);
+  if (changes.ended) await publish(c, userId, 'recurring.series_ended', { count: changes.ended }, historical);
+  for (const m of missed) await publish(c, userId, 'recurring.series_missed', { seriesId: m.seriesId, expectedDate: m.date, amount: m.amount }, historical);
   if (!prev || prev.amount !== fts.amount) {
     // The most specific cause wins: a missed payment or a new pattern explains more than "a day passed".
     const why: Cause = missed.length ? { type: 'forecast_missed', detail: { missed } }
@@ -73,18 +86,21 @@ export async function recompute(c: Client, userId: string, today: Day, cause: Ca
        SELECT $1, id, $2, $3, $4, $5 FROM calculation WHERE ref = 'sys.free_to_spend'`,
       [userId, prev ? JSON.stringify(prev.amount) : null, JSON.stringify(fts.amount), why.type, JSON.stringify(why.detail ?? {})],
     );
+    await publish(c, userId, 'free_to_spend.updated', { previous: prev?.amount ?? null, amount: fts.amount, perDay: fts.perDay, periodEnd: fts.periodEnd, currency: 'EUR', cause: why.type }, historical);
   }
-  // Nudge rules run last, on the fresh numbers. A historical load never triggers event nudges.
-  await ensureDefaultRules(c, userId);
-  if (missed.length) {
-    const names = new Map((await c.query(
-      `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'A payment') AS name FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id WHERE s.user_id = $1`, [userId])).rows.map((r) => [r.id, r.name]));
-    await evaluateRules(c, userId, today, 'payment_missed', missed.map((m) => ({ id: m.seriesId, name: names.get(m.seriesId) ?? 'A payment', amount: m.amount, date: m.date })));
-  }
-  if (payday) { await ensureSetAsideExample(c, userId); await evaluateRules(c, userId, today, 'income_received', [payday]); }
-  if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
-  if (!cause.detail?.historical) await trackIncomePattern(c, userId, today);
-  if (cause.type === 'day_passed' || cause.type === 'initial') { await ensureMeasures(c, userId); await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); }
+  await step('Check nudge rules', async () => {
+    // Nudge rules run last, on the fresh numbers. A historical load never triggers event nudges.
+    await ensureDefaultRules(c, userId);
+    if (missed.length) {
+      const names = new Map((await c.query(
+        `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'A payment') AS name FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id WHERE s.user_id = $1`, [userId])).rows.map((r) => [r.id, r.name]));
+      await evaluateRules(c, userId, today, 'payment_missed', missed.map((m) => ({ id: m.seriesId, name: names.get(m.seriesId) ?? 'A payment', amount: m.amount, date: m.date })));
+    }
+    if (payday) { await ensureSetAsideExample(c, userId); await evaluateRules(c, userId, today, 'income_received', [payday]); }
+    if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
+    if (!cause.detail?.historical) await trackIncomePattern(c, userId, today);
+    if (cause.type === 'day_passed' || cause.type === 'initial') { await ensureMeasures(c, userId); await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); }
+  });
   return fts;
 }
 

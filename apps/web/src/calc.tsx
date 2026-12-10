@@ -2,6 +2,7 @@ import { addEdge, Background, Controls, Handle, Position, ReactFlow, ReactFlowPr
 import '@xyflow/react/style.css';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, money } from './api';
+import { AdminNote } from './adminmark';
 import { useData } from './main';
 
 type Val = { type: string; value: number | boolean | null };
@@ -368,6 +369,7 @@ export function Calculations({ sub, dark }: { sub?: string; dark: boolean }) {
         <div><h1>Calculations</h1><p className="muted">Your own numbers, built from blocks. No formulas needed.</p></div>
         <a className="button primary" href="#calculations/new">+ New calculation</a>
       </div>
+      <AdminNote />
       <div className="calc-grid">
         {data.map((c) => (
           <div key={c.id} className="card calc-card">

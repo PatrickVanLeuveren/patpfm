@@ -4,20 +4,16 @@ import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { routes } from './api.js';
 import { password, passwordWasGenerated } from './auth.js';
-import { recompute } from './budget.js';
 import { config } from './config.js';
 import { today } from './dates.js';
 import { migrate, upgrade, pool, tx, waitForDb } from './db.js';
 import { seedReference } from './reference.js';
 import { seedDemo } from './seed.js';
 import { seedDemoGoals } from './goals.js';
+import { refreshAll } from './reporting.js';
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
 
-async function refreshAll(cause: 'day_passed' | 'initial') {
-  const users = await pool.query(`SELECT id FROM app_user WHERE status = 'active'`);
-  for (const u of users.rows) await tx((c) => recompute(c, u.id, today(), { type: cause }));
-}
 
 async function main() {
   await waitForDb();
@@ -30,13 +26,13 @@ async function main() {
   }
   // Without demo data there is still one (empty) household to sign in to.
   await pool.query(`INSERT INTO app_user (external_ref, display_name, role) SELECT 'owner', 'My household', 'administrator' WHERE NOT EXISTS (SELECT 1 FROM app_user)`);
-  await refreshAll('initial');
+  await refreshAll('initial', (e) => app.log.error(e));
   // The outlook moves with the calendar even when no transaction arrives.
   let last = today();
   setInterval(() => {
     if (today() === last) return;
     last = today();
-    refreshAll('day_passed').catch((e) => app.log.error(e));
+    refreshAll('day_passed', (e) => app.log.error(e)).catch((e) => app.log.error(e));
   }, 10 * 60_000).unref();
 
   await app.register(cookie);

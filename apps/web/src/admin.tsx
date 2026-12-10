@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, day, money } from './api';
 import { useData } from './main';
+import { AdminNote } from './adminmark';
 import { Feeds, Logo } from './merchant';
 import { iban } from './accounts';
 
@@ -14,7 +15,7 @@ function useAction(reload: () => void) {
   return { error, run };
 }
 
-function Accounts() {
+export function Accounts() {
   const { data, error, reload } = useData<any[]>('/accounts');
   const act = useAction(reload);
   const [form, setForm] = useState<any>(null);
@@ -162,8 +163,8 @@ function Transfers({ role }: { role: string }) {
 export function Admin({ role }: { role: string }) {
   return (
     <>
-      <div className="page-head"><div><h1>Admin</h1><p className="muted">Accounts{role === 'administrator' ? ', the people who can sign in' : ''} and manual entry for the data feeds.</p></div></div>
-      <Accounts />
+      <div className="page-head"><div><h1>Admin</h1><p className="muted">{role === 'administrator' ? 'The people who can sign in, the' : 'The'} transfer test bench and manual entry for the data feeds. Your own accounts are under Preferences.</p></div></div>
+      <AdminNote />
       {role === 'administrator' && <Users />}
       <Transfers role={role} />
       <Feeds />

@@ -787,3 +787,34 @@ CREATE TABLE custom_widget (
     created_at     timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX custom_widget_user_idx ON custom_widget (user_id, screen);
+
+-- The run log behind the reporting screen, and installation-wide settings.
+CREATE TABLE refresh_batch (            -- one round over all users: at start and when the day changes
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    cause       text NOT NULL,
+    started_at  timestamptz NOT NULL DEFAULT now(),
+    duration_ms numeric,
+    users       int NOT NULL,
+    concurrency int NOT NULL,
+    failed      int NOT NULL DEFAULT 0
+);
+CREATE TABLE recompute_run (            -- one recalculation for one user: steps, counters, rules checked
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id      uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    batch_id     bigint,
+    cause_type   text NOT NULL,
+    cause_detail jsonb NOT NULL DEFAULT '{}',
+    started_at   timestamptz NOT NULL,
+    duration_ms  numeric NOT NULL,
+    steps        jsonb NOT NULL,
+    stats        jsonb NOT NULL,
+    rules        jsonb NOT NULL,
+    value_before bigint,
+    value_after  bigint
+);
+CREATE INDEX recompute_run_user_idx ON recompute_run (user_id, id DESC);
+CREATE TABLE app_setting (              -- settings of the installation as a whole
+    key        text PRIMARY KEY,
+    value      jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);

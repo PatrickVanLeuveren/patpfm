@@ -1,6 +1,7 @@
 import type { Client } from './db.js';
 import { addDays, addMonths, diffDays, median, nextBankingDay, previousBankingDay, toDate, type Day } from './dates.js';
 import { UNKNOWN_MERCHANT } from './reference.js';
+import { stat } from './runlog.js';
 
 export type Cadence = 'weekly' | 'four_weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
 
@@ -142,6 +143,7 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
      WHERE t.user_id = $1 AND t.status = 'booked' ORDER BY t.booking_date`,
     [userId],
   );
+  stat('transactionsRead', rows.length);
   const groups = new Map<string, typeof rows>();
   for (const r of rows) {
     const who = r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${(r.counterparty_name ?? r.description).toUpperCase().replace(/\d+/g, '').trim()}`;
@@ -158,11 +160,13 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
   }
   const byKey = new Map(existing.rows.map((r) => [`${r.account_id}|${r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${r.label}`}|${r.direction}`, r]));
   const changes = { detected: 0, ended: 0 };
+  stat('groupsExamined', groups.size);
 
   for (const [key, g] of groups) {
     const s = detectSeries(g.map((r) => ({ id: r.id, date: r.booking_date, amount: r.amount })), today);
     const prev = byKey.get(key);
     if (!s) continue;
+    stat('patternsFound', 1);
     const lastRow = g[g.length - 1];
     const label = key.split('|')[1].startsWith('d:') ? key.split('|')[1].slice(2) : null;
     let status: string = s.status;
