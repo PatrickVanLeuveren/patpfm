@@ -831,3 +831,13 @@ CREATE TABLE measure_action (           -- what the user did with a measure's of
     created_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, key, period)
 );
+
+CREATE TABLE category_budget (          -- an amount per financial month for a category and everything below it
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    category_id uuid NOT NULL REFERENCES category,
+    amount      bigint NOT NULL CHECK (amount > 0),
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, category_id)
+);

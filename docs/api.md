@@ -585,7 +585,7 @@ bill lands. Switching it on lowers free to spend at once by what should have bee
 
 ### Measures to save more and avoid running short
 
-Seven ready-made measures are added once to every household. Each is ordinary configuration: a
+Eight ready-made measures are added once to every household. Each is ordinary configuration: a
 calculation (folder *Measures*), a nudge rule with a condition on it, and a widget. The widget shows
 on a screen for as long as the rule's condition holds, with the rule's own message next to a picture
 of the numbers. Change the threshold or the text under Nudges and the widget follows; pause or
@@ -601,8 +601,9 @@ remove the rule and the widget is gone.
 | Money left over before payday | *Spare before payday* = lowest balance until the next income − safety buffer, in the last five days before that income; 0 earlier | above €25 | daily | Home, Goals | The amount, with the buffer it is measured against |
 | Round-ups to set aside | *Round-ups last month* = every everyday payment of last month rounded up to the next euro | at least €5 | 1st of the month | Goals | The amount and the month |
 | Balance heads below zero | *Short of zero* = 0 − lowest balance in the next 30 days | above €0 | daily | Home, Outlook | The lowest point and the ways to prevent it, cheapest first |
+| A budget is going fast | *Budgets going fast* = number of [budgets](#budgets-per-category) ahead of an even pace or used up | above 0 | daily | Insights, Home | The budgets concerned, each on a track with the pace mark |
 
-The first four are added to every household; the last three were added later and reach existing
+The first four are added to every household; the last four were added later and reach existing
 households the next time the day changes. Each measure is added once: remove its rule and it stays
 away.
 
@@ -660,6 +661,30 @@ Example, the first measure as it is stored:
 ![Measure widgets on Home](app/measure-home.png)
 ![Measure widgets on Insights](app/measure-insights.png)
 ![Measure widget on Goals](app/measure-goals.png)
+
+### Budgets per category
+
+A budget is an amount per [financial month](#financial-month) for a category, counted with
+everything below it. Budgets are on Insights.
+
+| Call | What it does |
+|---|---|
+| `GET /api/budgets` | `period` (start, end, days, day number, days left), `budgets`, their `total`, and `options`: categories of the first two levels you spent on in the last 90 days and have no budget for yet, with what you usually spend per month |
+| `PUT /api/budgets/:categoryId` with `{ "amount": cents }` | Sets or changes the budget of that category |
+| `DELETE /api/budgets/:categoryId` | Removes it |
+
+Per budget: `amount`, `spent` (this financial month so far), `left`, `weekly` (what is left spread
+over the days left, per week, never more than what is left), `expected` (where an even pace would
+be today), `projected` (where this pace ends) and `status`: `over` when more is spent than the
+budget, `fast` when spending is more than 10% and more than €5 ahead of an even pace, otherwise
+`on_track`. A budget on a category and one on its parent both count the same payments.
+
+Calculation blocks (group *Your goals*): *Budget*, *Left in budget* and *Budget per week*, for
+the categories you choose or all budgets together, and *Budgets going fast* (a number). The
+measure *A budget is going fast* uses the last one: checked daily, it shows the budgets concerned
+on Insights and Home with what per week keeps each within its amount.
+
+![Budgets on Insights](app/budgets.png)
 
 ### Preferences
 

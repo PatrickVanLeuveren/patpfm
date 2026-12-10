@@ -8,6 +8,7 @@ import { dayToDayPerDay } from './forecast.js';
 import { categoryById } from './reference.js';
 import { goalStatus, loadGoals } from './goals.js';
 import { billReserve, latestPayday, loadBills, paydayPlan } from './setaside.js';
+import { loadBudgets } from './budgets.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
@@ -304,6 +305,15 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       case 'bill_reserve': return money(await billReserve(c, userId, today));
       case 'irregular_bills_monthly': return money((await loadBills(c, userId, today)).reduce((t, b) => t + b.monthly, 0));
       case 'payday_set_aside': return money((await paydayPlan(c, userId, today)).reduce((t, l) => t + l.amount, 0));
+      case 'budget_amount': case 'budget_left': case 'budget_weekly': case 'budgets_fast': {
+        const { budgets } = await loadBudgets(c, userId, today);
+        if (n.type === 'budgets_fast') return { type: 'number', value: budgets.filter((b) => b.status !== 'on_track').length };
+        const cats = chosenCategories(n);
+        // A chosen category counts with the budgets set on anything below it.
+        const under = (id: string) => { const path = categoryById(id)?.path ?? ''; return cats.some((k) => path === k.path || path.startsWith(`${k.path}.`)); };
+        const mine = cats.length ? budgets.filter((b) => under(b.categoryId)) : budgets;
+        return money(mine.reduce((t, b) => t + (n.type === 'budget_amount' ? b.amount : n.type === 'budget_left' ? b.left : b.weekly), 0));
+      }
       case 'goal_balance': case 'goal_target': case 'goal_remaining': case 'goal_progress': case 'goal_pace': case 'goal_expected': case 'goal_needed_per_month': case 'goal_days_left': {
         const chosen = n.params?.goal;
         if (chosen && !isUuid(chosen)) throw new CalcError('Choose a goal');

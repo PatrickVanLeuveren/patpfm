@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Budgets per category, with an amount per week
+- On Insights you can set a budget per category for your financial month. The app suggests what you
+  usually spend there.
+- Each budget shows what is spent, where an even pace would be today, what is left and what that
+  comes to per week for the rest of the month.
+- When a budget runs clearly ahead of the month or is used up, a nudge and a widget on Insights and
+  Home say so. Budgets are also available as calculation blocks.
+
 ### Three more measures: left over, round-ups and a way out of a dip
 - *Money left over before payday*: in the last five days before your income, when your balance
   stays more than €25 above your buffer, Home and Goals offer to move that amount to savings.

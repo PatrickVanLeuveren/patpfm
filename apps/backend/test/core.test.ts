@@ -14,6 +14,7 @@ import { logged, noteRule, noteValue, stat, step } from '../src/runlog.js';
 import { isAdminPath } from '../src/reporting.js';
 import { roundUp } from '../src/calc.js';
 import { shortfallFixes } from '../src/measures.js';
+import { budgetState } from '../src/budgets.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
@@ -344,7 +345,7 @@ test('measures: every example calculation evaluates to the type it promises', as
     safety_buffer: { type: 'money', value: 50_000 }, lowest_balance: { type: 'money', value: 20_000 },
     projected_spending: { type: 'money', value: 300_000 }, seasonal_high: { type: 'money', value: 250_000 },
     savings_rate: { type: 'percentage', value: 6 }, goal_needed_per_month: { type: 'money', value: 40_000 }, net_cashflow: { type: 'money', value: 30_000 },
-    days_left: { type: 'number', value: 3 }, round_ups: { type: 'money', value: 2_037 },
+    days_left: { type: 'number', value: 3 }, round_ups: { type: 'money', value: 2_037 }, budgets_fast: { type: 'number', value: 1 },
   };
   const results: Record<string, Value | undefined> = {};
   for (const m of MEASURES) {
@@ -537,4 +538,18 @@ test('measures: every graph only uses known blocks and every key is unique', () 
   const types = new Set(CATALOG.map((b) => b.type));
   for (const m of MEASURES) for (const n of m.calculation.graph.nodes) assert.ok(types.has(n.type), `${m.key}: ${n.type}`);
   assert.equal(new Set(MEASURES.map((m) => m.key)).size, MEASURES.length);
+});
+
+test('budgets: what is left per week, and when a budget goes fast or is used up', () => {
+  // day 10 of 30, 100 of 300 spent: exactly an even pace
+  assert.deepEqual(budgetState(30_000, 10_000, 30, 10), { left: 20_000, expected: 10_000, projected: 30_000, weekly: 6_667, status: 'on_track' });
+  // clearly ahead: more than 10% and more than 5 euro over the even pace
+  assert.equal(budgetState(30_000, 16_000, 30, 10).status, 'fast');
+  // a little ahead on a small budget is not worth a warning
+  assert.equal(budgetState(3_000, 1_400, 30, 10).status, 'on_track');
+  const over = budgetState(30_000, 31_000, 30, 10);
+  assert.deepEqual([over.status, over.left, over.weekly], ['over', -1_000, 0]);
+  // on the last days the weekly amount is never more than what is left
+  assert.equal(budgetState(30_000, 20_000, 30, 29).weekly, 10_000);
+  assert.equal(budgetState(30_000, 0, 30, 45).expected, 30_000);
 });

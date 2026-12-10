@@ -111,6 +111,15 @@ const UPGRADES = `
       changed_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
+  CREATE TABLE IF NOT EXISTS category_budget (          -- an amount per financial month for a category and everything below it
+      id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      category_id uuid NOT NULL REFERENCES category,
+      amount      bigint NOT NULL CHECK (amount > 0),
+      created_at  timestamptz NOT NULL DEFAULT now(),
+      updated_at  timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, category_id)
+  );
   CREATE TABLE IF NOT EXISTS measure_action (           -- what the user did with a measure's offer, once per period
       id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
