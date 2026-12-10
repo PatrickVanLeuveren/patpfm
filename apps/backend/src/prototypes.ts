@@ -1,0 +1,354 @@
+/**
+ * Example data to start with: six made-up people between 18 and 30, each with their own income
+ * and spending behaviour, from living with their parents to a family in their own house.
+ * A prototype brings two accounts, two years of transactions ending today, a buffer and goals.
+ */
+import { randomInt } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { recompute } from './budget.js';
+import { addDays, addMonths, monthStart, nextBankingDay, previousBankingDay, toDate, today, type Day } from './dates.js';
+import { tx, type Client } from './db.js';
+import { ensureGoalExamples, goalStatus } from './goals.js';
+import { ingest, type IncomingTransaction } from './ledger.js';
+import { rng } from './seed.js';
+
+const MONTHS = 24;
+type Range = [number, number];
+type Odds = [number, number, number]; // chance per day, from, to (euros)
+
+interface Kit {
+  between(a: number, b: number): number;
+  pick<T>(xs: T[]): T;
+  chance(p: number): boolean;
+  /** Money coming in on the current account. */
+  inn(date: Day, euros: number, description: string, counterparty: string): void;
+  /** A transfer you make yourself. */
+  out(date: Day, euros: number, description: string, counterparty: string): void;
+  card(date: Day, euros: number, name: string): void;
+  /** A direct debit: booked on the next banking day. */
+  debit(date: Day, euros: number, name: string, ref: string): void;
+  ideal(date: Day, euros: number, name: string): void;
+  /** To the savings account; a negative amount takes it back. */
+  save(date: Day, euros: number): void;
+}
+/** `ago` counts months back from the current one: 0 is this month. */
+interface MonthCtx { m: Day; ago: number; month: number; ym: string; day(d: number, jitter?: number): Day; payday(d: number): Day }
+interface DayCtx { d: Day; dow: number; ago: number; month: number }
+
+/** Day-to-day spending as chances per day. */
+interface Habits {
+  shop?: Range; midweek?: Odds; small?: Odds; coffee?: number; eatOut?: Odds; takeaway?: Odds; nights?: Odds; fuel?: number; parking?: number;
+  ov?: Odds; clothes?: Odds; online?: Odds; electronics?: number; games?: number; drugstore?: number; cash?: number; requests?: number; home?: number; baby?: Odds;
+}
+
+export interface Prototype {
+  key: string; name: string; age: number; home: string; summary: string;
+  /** In cents: the lowest point the current account reached in these two years, the savings balance today, and the buffer. */
+  low: number; savings: number; buffer: number;
+  goals: [name: string, category: string | null, target: number, balance: number, startedDaysAgo: number, dueInDays: number][];
+  monthly(k: Kit, m: MonthCtx): void;
+  habits(d: DayCtx): Habits;
+}
+
+const FRIENDS = ['J JANSEN', 'M DE VRIES', 'S BAKKER', 'L MEIJER', 'D SMIT'];
+const SUMMER = [6, 7];
+const WINTER = [10, 11, 0, 1, 2];
+const TERMS = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5]; // tuition in ten terms, September to June
+const QUARTERS = [0, 3, 6, 9];
+
+function everyday(k: Kit, { d, dow, month }: DayCtx, h: Habits) {
+  const weekend = dow === 5 || dow === 6, december = month === 11;
+  const odds = (o: Odds | undefined, boost = 1) => (o && k.chance(o[0] * boost) ? k.between(o[1], o[2]) : 0);
+  let v: number;
+  if (h.shop && dow === 6) k.card(d, k.between(...h.shop), k.pick(['SUPERMARKT PLEIN', 'SUPERMARKT PLEIN', 'BUDGET FOODS', 'VERSE MARKT']));
+  if (dow === 3 && (v = odds(h.midweek))) k.card(d, v, k.pick(['SUPERMARKT PLEIN', 'BUDGET FOODS']));
+  if ((v = odds(h.small))) k.card(d, v, k.pick(['SM PLEIN', 'VERSE MARKT', 'BUDGET FOODS']));
+  if (h.coffee && dow >= 1 && dow <= 5 && k.chance(h.coffee)) k.card(d, k.between(3.2, 7.8), 'KOFFIEHUIS NOORD');
+  if (weekend && (v = odds(h.eatOut))) k.card(d, v, k.pick(['REST DE KADE', 'PIZZERIA NAPOLI']));
+  if ((v = odds(h.takeaway))) k.ideal(d, v, 'BEZORGD ETEN');
+  if (weekend && (v = odds(h.nights))) k.card(d, v, k.pick(['CAFE HET HOEKJE', 'CAFE HET HOEKJE', 'CLUB NACHTWACHT']));
+  if (h.fuel && k.chance(h.fuel)) k.card(d, k.between(48, 78), 'TANKPUNT');
+  if (h.parking && k.chance(h.parking)) k.card(d, k.between(2.5, 9), 'PARKEERSERVICE');
+  if ((v = odds(h.ov))) k.card(d, v, 'OV REIZEN');
+  if ((v = odds(h.clothes, december ? 2 : 1))) k.card(d, v, 'MODEHUIS LENTE');
+  if ((v = odds(h.online, december ? 2.5 : 1))) k.ideal(d, v, 'WEBWINKEL KADO');
+  if (h.electronics && k.chance(h.electronics)) k.card(d, k.between(45, 380), 'ELEKTROWERELD');
+  if (h.games && k.chance(h.games)) k.ideal(d, k.pick([9.99, 19.99, 24.99, 39.99, 59.99]), 'GAMESTORE');
+  if (h.drugstore && k.chance(h.drugstore)) k.card(d, k.between(6, 28), 'DROGIST DE LINDE');
+  if (h.cash && k.chance(h.cash)) k.out(d, k.pick([20, 20, 50]), 'GELDAUTOMAAT CENTRUM', 'GELDAUTOMAAT');
+  if (h.requests && k.chance(h.requests)) k.out(d, k.between(6, 35), `BETAALVERZOEK ${k.pick(FRIENDS)}`, '');
+  if (h.requests && k.chance(h.requests / 3)) k.inn(d, k.between(6, 40), `BETAALVERZOEK ONTVANGEN ${k.pick(FRIENDS)}`, '');
+  if (h.home && k.chance(h.home)) k.card(d, k.between(18, 160), k.pick(['BOUWMARKT HAMER', 'WOONWINKEL NORD']));
+  if ((v = odds(h.baby))) k.card(d, v, 'BABYWERELD');
+}
+
+const zorg = (k: Kit, m: MonthCtx, people = 1) => k.debit(m.day(28), (m.ago < 12 ? 152.8 : 144.95) * people, 'ZORGZEKER', 'PREMIE');
+const allowance = (k: Kit, m: MonthCtx, what: string, euros: number) => k.inn(m.day(20), euros, `BELASTINGDIENST TOESLAGEN ${what}`, 'BELASTINGDIENST');
+const streammax = (k: Kit, m: MonthCtx) => k.debit(m.day(12), m.ago < 4 ? 13.99 : 11.99, 'STREAMMAX', 'ABO');
+
+export const PROTOTYPES: Prototype[] = [
+  {
+    key: 'student_home', name: 'Studying, living with parents', age: 19, home: 'With parents',
+    summary: 'A basic student grant, a delivery job with changing hours, tuition in terms. Money goes to going out, clothes and games; a little is saved for a driving licence.',
+    low: 1_500, savings: 165_000, buffer: 2_500,
+    goals: [['Driving licence', null, 240_000, 62_000, 200, 300]],
+    monthly(k, m) {
+      k.inn(m.payday(24), 125.99, `DUO STUDIEFINANCIERING BASISBEURS ${m.ym}`, 'DUO');
+      k.inn(m.payday(25), SUMMER.includes(m.month) ? k.between(640, 880) : k.between(330, 520), `LOON ${m.ym} FLITS BEZORGING`, 'FLITS BEZORGING');
+      allowance(k, m, 'ZORGTOESLAG', m.ago < 12 ? 131 : 123);
+      zorg(k, m);
+      k.debit(m.day(18), 17.5, 'MOBITEL', 'SIM ONLY');
+      k.debit(m.day(7), 5.99, 'MUSICBOX', 'STUDENT');
+      if (TERMS.includes(m.month)) k.debit(m.day(26), m.ago < 4 ? 253 : 231.4, 'UNIVERSITEIT COLLEGEGELD', 'TERMIJN');
+      if (m.month === 8 || m.month === 1) k.ideal(m.day(4, 2), k.between(85, 150), 'STUDIEBOEKEN CENTRAAL');
+      if (m.month === 7) k.ideal(m.day(9), k.between(95, 140), 'FESTIVALTICKETS');
+      k.save(m.day(27), SUMMER.includes(m.month) ? 150 : 30);
+    },
+    habits: () => ({ small: [0.12, 3, 9], coffee: 0.2, eatOut: [0.08, 14, 28], takeaway: [0.06, 12, 22], nights: [0.36, 10, 32], ov: [0.03, 3, 12], clothes: [0.028, 18, 60], online: [0.035, 8, 38], games: 0.025, drugstore: 0.02, cash: 0.01, requests: 0.04 }),
+  },
+  {
+    key: 'working_home', name: 'Working, living with parents', age: 21, home: 'With parents',
+    summary: 'A full-time job as a technician, board paid to the parents, a first car with what comes with it. Spends freely on going out and saves a fixed amount for a place of their own.',
+    low: 12_000, savings: 1_140_000, buffer: 10_000,
+    goals: [['A place of my own', 'shopping.home', 1_200_000, 960_000, 600, 180], ['Summer holiday', 'leisure.holidays', 120_000, 30_000, 60, 200]],
+    monthly(k, m) {
+      k.inn(m.payday(25), m.ago < 10 ? 2040 : 1940, `SALARIS ${m.ym} TECHNIEK NOORD BV`, 'TECHNIEK NOORD BV');
+      if (m.month === 4) k.inn(m.payday(25), 1750, 'VAKANTIEGELD TECHNIEK NOORD BV', 'TECHNIEK NOORD BV');
+      k.out(m.day(1), 300, 'KOSTGELD', 'M DE BOER');
+      k.debit(m.day(2), 94.6, 'AUTOPOLIS DIRECT', 'POLIS 88213');
+      if (QUARTERS.includes(m.month)) k.debit(m.day(14), 87, 'MOTORRIJTUIGENBELASTING', 'KENTEKEN ZZ-456-X');
+      if (m.month === 3) k.card(m.day(11), k.between(280, 520), 'GARAGE VAN DIJK');
+      k.debit(m.day(18), 34, 'MOBITEL', 'ABONNEMENT MET TOESTEL');
+      zorg(k, m);
+      k.debit(m.day(5), 29.95, 'FITPOINT', 'LIDMAATSCHAP');
+      streammax(k, m);
+      k.debit(m.day(7), 10.99, 'MUSICBOX', 'PREMIUM');
+      if (m.month === 6) k.card(m.day(8), k.between(650, 900), 'REISBUREAU ZON');
+      k.save(m.day(26), 400);
+    },
+    habits: () => ({ small: [0.15, 4, 12], coffee: 0.15, eatOut: [0.2, 18, 45], takeaway: [0.1, 14, 28], nights: [0.5, 20, 60], fuel: 0.1, parking: 0.05, clothes: [0.05, 30, 120], online: [0.07, 15, 90], electronics: 0.012, games: 0.03, drugstore: 0.03, cash: 0.02, requests: 0.03 }),
+  },
+  {
+    key: 'student_room', name: 'Studying, renting a room', age: 22, home: 'A room in a student house',
+    summary: 'A grant with a loan on top and a job in a café pay for a room, tuition and groceries. The month is tight: little is left at the end and savings are sometimes needed.',
+    low: 800, savings: 43_000, buffer: 2_500,
+    goals: [['Laptop for my thesis', 'shopping.electronics', 90_000, 21_000, 90, 180]],
+    monthly(k, m) {
+      k.inn(m.payday(24), m.ago < 12 ? 771.3 : 742.1, `DUO STUDIEFINANCIERING BEURS EN LENING ${m.ym}`, 'DUO');
+      k.inn(m.payday(5), SUMMER.includes(m.month) ? k.between(760, 980) : k.between(470, 700), `LOON GRAND CAFE DE BRUG`, 'GRAND CAFE DE BRUG');
+      allowance(k, m, 'ZORGTOESLAG', m.ago < 12 ? 131 : 123);
+      k.debit(m.day(1), m.ago < 12 ? 565 : 545, 'STUDENTSTAD KAMERS', 'HUUR KAMER 14B');
+      zorg(k, m);
+      k.debit(m.day(18), 20, 'MOBITEL', 'SIM ONLY');
+      k.out(m.day(3), 12.5, 'BETAALVERZOEK INTERNET HUIS', 'T VISSER');
+      if (TERMS.includes(m.month)) k.debit(m.day(26), m.ago < 4 ? 253 : 231.4, 'UNIVERSITEIT COLLEGEGELD', 'TERMIJN');
+      if (m.month === 8 || m.month === 1) k.ideal(m.day(4, 2), k.between(95, 170), 'STUDIEBOEKEN CENTRAAL');
+      if (m.ago <= 14) k.debit(m.day(5), 24.95, 'FITPOINT', 'STUDENT');
+      k.debit(m.day(7), 5.99, 'MUSICBOX', 'STUDENT');
+      k.debit(m.day(10), 16.9, 'FIETSPLAN RONDJE', 'ABONNEMENT');
+      if (m.month === 7) k.ideal(m.day(9), k.between(110, 160), 'FESTIVALTICKETS');
+      if (SUMMER.includes(m.month)) k.save(m.day(8), 120);
+      if (m.month === 0 || m.month === 9) k.save(m.day(19), -100);
+    },
+    habits: () => ({ shop: [26, 50], midweek: [0.6, 9, 22], small: [0.14, 3, 10], coffee: 0.1, eatOut: [0.06, 14, 30], takeaway: [0.09, 12, 24], nights: [0.5, 10, 32], ov: [0.05, 4, 16], clothes: [0.025, 18, 60], online: [0.035, 8, 40], games: 0.008, drugstore: 0.03, cash: 0.01, requests: 0.05 }),
+  },
+  {
+    key: 'starter_shared', name: 'First job, sharing a flat', age: 25, home: 'A shared rented flat',
+    summary: 'A first salary with a raise after the first year, half of a flat with a friend and a student loan being paid off. Eats out often, travels twice a year and saves every month.',
+    low: 14_000, savings: 615_000, buffer: 15_000,
+    goals: [['Emergency fund', null, 500_000, 310_000, 300, 240], ['Trip to Japan', 'leisure.holidays', 320_000, 85_000, 120, 300]],
+    monthly(k, m) {
+      k.inn(m.payday(25), m.ago < 9 ? 2520 : 2380, `SALARIS ${m.ym} MEDIAHUIS AMSTEL`, 'MEDIAHUIS AMSTEL');
+      if (m.month === 4) k.inn(m.payday(25), 2050, 'VAKANTIEGELD MEDIAHUIS AMSTEL', 'MEDIAHUIS AMSTEL');
+      k.debit(m.day(1), m.ago < 12 ? 815 : 790, 'VESTA WONEN', 'HUUR 2E VERDIEPING');
+      k.debit(m.day(27, 1), WINTER.includes(m.month) ? k.between(92, 120) : k.between(52, 74), 'NOORDENERGIE', 'TERMIJN');
+      k.debit(m.day(3), 23.75, 'GLASNET', 'INTERNET');
+      zorg(k, m);
+      k.debit(m.day(18), 27, 'MOBITEL', 'ABONNEMENT');
+      k.debit(m.day(26), 96.4, 'DUO TERUGBETALING', 'STUDIESCHULD');
+      k.debit(m.day(9), 13.85, 'VERZEKERAAR UNIE', 'AANSPRAKELIJKHEID EN INBOEDEL');
+      k.debit(m.day(5), 29.95, 'FITPOINT', 'LIDMAATSCHAP');
+      streammax(k, m);
+      k.debit(m.day(7), 10.99, 'MUSICBOX', 'PREMIUM');
+      k.debit(m.day(20), 2.99, 'CLOUDDRIVE', '200GB');
+      if (m.month === 6) k.card(m.day(8), k.between(800, 1100), 'REISBUREAU ZON');
+      if (m.month === 9) k.card(m.day(15), k.between(300, 450), 'REISBUREAU ZON');
+      if (m.ago === 16) k.card(m.day(13), k.between(420, 640), 'WOONWINKEL NORD');
+      k.save(m.day(26), 200);
+    },
+    habits: () => ({ shop: [38, 70], midweek: [0.7, 14, 32], small: [0.14, 4, 14], coffee: 0.22, eatOut: [0.22, 25, 55], takeaway: [0.08, 16, 30], nights: [0.22, 15, 42], ov: [0.3, 4, 13], clothes: [0.035, 25, 110], online: [0.045, 12, 70], electronics: 0.01, drugstore: 0.04, cash: 0.012, requests: 0.05, home: 0.01 }),
+  },
+  {
+    key: 'couple_renting', name: 'Living together, renting', age: 28, home: 'A rented house, with a partner',
+    summary: 'One salary on this account and a monthly contribution from the partner for the fixed costs. A car, a complete household, and a large amount set aside every month for a house.',
+    low: 31_000, savings: 1_680_000, buffer: 25_000,
+    goals: [['Deposit for a house', 'living.housing', 3_000_000, 1_420_000, 500, 700], ['Wedding', 'leisure', 800_000, 150_000, 90, 500]],
+    monthly(k, m) {
+      k.inn(m.payday(24), m.ago < 12 ? 3080 : 2950, `SALARIS ${m.ym} EMPLOYER BV`, 'EMPLOYER BV');
+      if (m.month === 4) k.inn(m.payday(24), 2400, 'VAKANTIEGELD EMPLOYER BV', 'EMPLOYER BV');
+      k.inn(nextBankingDay(m.day(1)), 975, 'BIJDRAGE VASTE LASTEN', 'S BAKKER');
+      k.debit(m.day(1), m.ago < 12 ? 1385 : 1335, 'WOONSTAD HUUR', 'KLANT 51907');
+      k.debit(m.day(27, 1), WINTER.includes(m.month) ? k.between(170, 215) : k.between(100, 135), 'NOORDENERGIE', 'TERMIJN');
+      k.debit(m.day(15), 21.4, 'WATERNET REGIO', 'TERMIJNBEDRAG');
+      k.debit(m.day(3), 52.5, 'GLASNET', 'INTERNET EN TV');
+      k.debit(m.day(18, 1), k.between(27, 32), 'MOBITEL', 'ABONNEMENT');
+      zorg(k, m);
+      k.debit(m.day(2), 61.3, 'AUTOPOLIS DIRECT', 'POLIS 60417');
+      if (QUARTERS.includes(m.month)) k.debit(m.day(14), 109, 'MOTORRIJTUIGENBELASTING', 'KENTEKEN KK-789-L');
+      k.debit(m.day(9), 21.9, 'VERZEKERAAR UNIE', 'WOONPAKKET');
+      if (m.month === 1) k.debit(m.day(26), m.ago < 12 ? 365 : 349, 'GEMEENTE BELASTINGEN', 'AANSLAG');
+      streammax(k, m);
+      k.debit(m.day(7), 17.99, 'MUSICBOX', 'DUO');
+      if (m.month === 6) { k.save(m.day(5), -900); k.card(m.day(8), k.between(1400, 1900), 'REISBUREAU ZON'); }
+      if (m.month === 8) k.card(m.day(17), k.between(300, 480), 'GARAGE VAN DIJK');
+      if (m.ago >= 20 && m.ago <= 22) { k.save(m.day(8), -600); k.card(m.day(13, 3), k.between(400, 800), 'WOONWINKEL NORD'); }
+      k.save(m.day(26), 650);
+    },
+    habits: () => ({ shop: [72, 125], midweek: [0.75, 22, 48], small: [0.16, 6, 22], coffee: 0.18, eatOut: [0.32, 40, 95], takeaway: [0.1, 22, 40], nights: [0.1, 15, 40], fuel: 0.075, parking: 0.05, ov: [0.04, 4, 18], clothes: [0.04, 30, 140], online: [0.06, 12, 85], electronics: 0.01, drugstore: 0.04, cash: 0.015, requests: 0.01, home: 0.02 }),
+  },
+  {
+    key: 'family_baby', name: 'Married, a baby, own house', age: 30, home: 'An owner-occupied house, with partner and child',
+    summary: 'Two salaries, a mortgage, and a baby born a year ago: the partner works fewer hours since, childcare and its allowance started, eating out became rare and less can be saved.',
+    low: 42_000, savings: 1_950_000, buffer: 40_000,
+    goals: [['House maintenance fund', 'shopping.home', 600_000, 240_000, 300, 400], ['Family car', 'transport.car', 900_000, 180_000, 150, 600]],
+    monthly(k, m) {
+      const born = m.ago <= 13, care = m.ago <= 9;
+      k.inn(m.payday(24), m.ago < 12 ? 2980 : 2860, `SALARIS ${m.ym} EMPLOYER BV`, 'EMPLOYER BV');
+      k.inn(m.payday(25), m.ago > 9 ? 1980 : 1490, `SALARIS ${m.ym} ZORGGROEP WEST`, 'ZORGGROEP WEST');
+      if (m.month === 4) { k.inn(m.payday(24), 2350, 'VAKANTIEGELD EMPLOYER BV', 'EMPLOYER BV'); k.inn(m.payday(25), 1350, 'VAKANTIEGELD ZORGGROEP WEST', 'ZORGGROEP WEST'); }
+      k.debit(m.day(1), 1568, 'HYPOTHEEKBANK NEDERLAND', 'HYPOTHEEK 4471200');
+      k.debit(m.day(27, 1), WINTER.includes(m.month) ? k.between(185, 240) : k.between(110, 150), 'NOORDENERGIE', 'TERMIJN');
+      k.debit(m.day(15), 26.8, 'WATERNET REGIO', 'TERMIJNBEDRAG');
+      k.debit(m.day(3), 55, 'GLASNET', 'INTERNET EN TV');
+      k.debit(m.day(18, 1), k.between(46, 52), 'MOBITEL', 'TWEE ABONNEMENTEN');
+      zorg(k, m, 2);
+      k.debit(m.day(2), 68.3, 'AUTOPOLIS DIRECT', 'POLIS 77120');
+      if (QUARTERS.includes(m.month)) k.debit(m.day(14), 118, 'MOTORRIJTUIGENBELASTING', 'KENTEKEN XX-123-Y');
+      k.debit(m.day(9), 58.4, 'VERZEKERAAR UNIE', 'WOONPAKKET EN OVERLIJDENSRISICO');
+      if (m.month === 1) k.debit(m.day(26), m.ago < 12 ? 792 : 758, 'GEMEENTE BELASTINGEN', 'AANSLAG');
+      streammax(k, m);
+      if (care) { k.debit(m.day(27), 1045, 'KINDEROPVANG DE REGENBOOG', 'FACTUUR'); allowance(k, m, 'KINDEROPVANGTOESLAG', 648); }
+      if (m.ago <= 12 && QUARTERS.includes(m.month)) k.inn(m.day(2), 279.5, 'KINDERBIJSLAG KWARTAAL', 'KINDERBIJSLAG');
+      if (m.ago >= 13 && m.ago <= 16) { k.save(m.day(6), -400); k.card(m.day(14, 5), k.between(250, 700), 'BABYWERELD'); }
+      if (m.month === 6) k.card(m.day(8), born ? k.between(700, 1000) : k.between(1500, 2000), 'REISBUREAU ZON');
+      if (m.month === 8) k.card(m.day(17), k.between(320, 520), 'GARAGE VAN DIJK');
+      k.save(m.day(26), born ? 550 : 1100);
+    },
+    habits: (d) => d.ago <= 13
+      ? { shop: [95, 150], midweek: [0.8, 26, 55], small: [0.18, 6, 22], coffee: 0.1, eatOut: [0.08, 40, 80], takeaway: [0.09, 24, 42], fuel: 0.09, parking: 0.04, clothes: [0.04, 25, 110], online: [0.07, 12, 80], electronics: 0.008, drugstore: 0.08, cash: 0.01, requests: 0.008, home: 0.035, baby: [0.12, 8, 45] }
+      : { shop: [80, 130], midweek: [0.75, 22, 48], small: [0.15, 6, 22], coffee: 0.2, eatOut: [0.3, 45, 100], takeaway: [0.1, 24, 42], nights: [0.08, 15, 40], fuel: 0.085, parking: 0.05, clothes: [0.045, 30, 140], online: [0.06, 12, 85], electronics: 0.01, drugstore: 0.04, cash: 0.012, requests: 0.01, home: 0.04 },
+  },
+];
+
+export const prototype = (key: unknown) => PROTOTYPES.find((p) => p.key === key);
+export const prototypeList = () => PROTOTYPES.map(({ key, name, age, home, summary }) => ({ key, name, age, home, summary }));
+
+/** Two years of transactions ending today. The same prototype on the same day gives the same data. */
+export function generate(p: Prototype, day: Day, current: string, savings: string, idPrefix: string): IncomingTransaction[] {
+  const r = rng(PROTOTYPES.indexOf(p) * 7919 + 20261210);
+  const start = addMonths(monthStart(day), -MONTHS);
+  const out: IncomingTransaction[] = [];
+  let n = 0;
+  const add = (date: Day, euros: number, description: string, counterparty: string | null, accountRef = current, counterpartyAccount: string | null = null) => {
+    if (date < start || date > day) return;
+    out.push({ externalId: `${idPrefix}-${++n}`, accountRef, bookingDate: date, amount: Math.round(euros * 100), description, counterpartyName: counterparty || null, counterpartyAccount });
+  };
+  const between = (a: number, b: number) => a + r() * (b - a);
+  const k: Kit = {
+    between, pick: (xs) => xs[Math.floor(r() * xs.length)], chance: (q) => r() < q,
+    inn: (date, euros, description, counterparty) => add(date, euros, description, counterparty),
+    out: (date, euros, description, counterparty) => add(date, -euros, description, counterparty),
+    card: (date, euros, name) => add(date, -euros, `BEA NR:${Math.floor(between(10000, 99999))} ${date.slice(8)}.${date.slice(5, 7)} ${name} PAS012`, name),
+    debit: (date, euros, name, ref) => add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name),
+    ideal: (date, euros, name) => add(date, -euros, `IDEAL ${name} ${Math.floor(between(100000, 999999))}`, name),
+    save: (date, euros) => {
+      const [from, to] = euros > 0 ? [current, savings] : [savings, current];
+      add(date, -Math.abs(euros), euros > 0 ? 'OVERBOEKING NAAR SPAARREKENING' : 'OVERBOEKING NAAR BETAALREKENING', 'EIGEN REKENING', from, to);
+      add(date, Math.abs(euros), euros > 0 ? 'OVERBOEKING VAN BETAALREKENING' : 'OVERBOEKING VAN SPAARREKENING', 'EIGEN REKENING', to, from);
+    },
+  };
+  for (let m = start, i = 0; m <= day; m = addMonths(m, 1), i++)
+    p.monthly(k, {
+      m, ago: MONTHS - i, month: toDate(m).getUTCMonth(), ym: m.slice(0, 7),
+      day: (d, jitter = 0) => addDays(m, d - 1 + Math.round(between(-jitter, jitter))),
+      payday: (d) => previousBankingDay(addDays(m, d - 1)),
+    });
+  const first = toDate(monthStart(day));
+  for (let d = start; d <= day; d = addDays(d, 1)) {
+    const t = toDate(d);
+    const ctx = { d, dow: t.getUTCDay(), month: t.getUTCMonth(), ago: (first.getUTCFullYear() - t.getUTCFullYear()) * 12 + first.getUTCMonth() - t.getUTCMonth() };
+    everyday(k, ctx, p.habits(ctx));
+  }
+  return out.sort((a, b) => a.bookingDate.localeCompare(b.bookingDate));
+}
+
+/** The balance two years ago that makes the lowest point of the current account come out at `low`. */
+export function openingBalance(p: Prototype, items: IncomingTransaction[], current: string) {
+  let run = 0, min = 0;
+  for (const i of items) if (i.accountRef === current) min = Math.min(min, (run += i.amount));
+  return p.low - min;
+}
+
+/**
+ * Removes the transactions of a user and everything worked out from them. With `everything` also
+ * the accounts, goals and budgets, so that a prototype can start clean. Rules, calculations,
+ * preferences and the sign-in stay.
+ */
+export async function clearData(c: Client, userId: string, everything: boolean) {
+  for (const t of ['transfer_request', 'measure_action', 'payday', 'nudge', 'nudge_rule_user_state', 'forecast_item', 'payment_commitment', 'recurring_series',
+    'transaction_split', 'transaction_raw', 'transaction', 'transaction_key', 'spend_daily', 'spend_monthly', 'calculation_result', 'calculation_history', 'batch_load'])
+    await c.query(`DELETE FROM ${t} WHERE user_id = $1`, [userId]);
+  await c.query(`UPDATE budget_settings SET income_pattern = NULL, fin_month_review = NULL WHERE user_id = $1`, [userId]);
+  if (everything) for (const t of ['goal', 'category_budget', 'account']) await c.query(`DELETE FROM ${t} WHERE user_id = $1`, [userId]);
+  else await c.query(`UPDATE account SET last_transaction_at = NULL, updated_at = now() WHERE user_id = $1`, [userId]);
+  await c.query(`UPDATE app_user SET data_version = data_version + 1, updated_at = now() WHERE id = $1`, [userId]);
+}
+
+async function freeRef(c: Client) {
+  for (;;) {
+    const ref = `NL${randomInt(10, 99)}SYNT${String(randomInt(0, 1e10)).padStart(10, '0')}`;
+    if (!(await c.query(`SELECT 1 FROM account WHERE external_ref = $1`, [ref])).rowCount) return ref;
+  }
+}
+
+/** Gives a user without accounts the accounts, transactions, buffer and goals of a prototype. */
+export async function loadPrototype(c: Client, userId: string, p: Prototype, day: Day) {
+  const current = await freeRef(c), savings = await freeRef(c);
+  const items = generate(p, day, current, savings, `syn-${userId}`);
+  const flow = (ref: string) => items.filter((i) => i.accountRef === ref).reduce((s, i) => s + i.amount, 0);
+  const opening = openingBalance(p, items, current);
+  await c.query(
+    `INSERT INTO account (user_id, external_ref, type, currency, name, is_main_income, in_free_to_spend, balance, balance_at, source, logo_url, created_at) VALUES
+       ($1, $2, 'current', 'EUR', 'Current account', true, true, $4, now(), 'internal', '/logos/bank-home.svg', now()),
+       ($1, $3, 'savings', 'EUR', 'Savings account', false, false, $5, now(), 'internal', '/logos/bank-home.svg', now() + interval '1 second')`,
+    [userId, current, savings, opening, p.savings - flow(savings)]);
+  await c.query(`INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET safety_buffer = EXCLUDED.safety_buffer`, [userId, p.buffer]);
+  const res = await ingest(c, userId, items, { source: 'synthetic', historical: true });
+  const cat = async (path: string | null) => (path ? (await c.query(`SELECT id FROM category WHERE owner_user_id IS NULL AND path = $1::ltree`, [path])).rows[0]?.id ?? null : null);
+  for (const [name, category, target, balance, started, due] of p.goals) {
+    const start = addDays(day, -started), end = addDays(day, due);
+    await c.query(
+      `INSERT INTO goal (user_id, name, category_id, target_amount, currency, target_date, start_date, balance, last_milestone) VALUES ($1,$2,$3,$4,'EUR',$5,$6,$7,$8)`,
+      [userId, name, await cat(category), target, end, start, balance, goalStatus({ target, balance, startDate: start, targetDate: end }, day).milestone]);
+  }
+  await ensureGoalExamples(c, userId);
+  return { accounts: 2, transactions: res.inserted, goals: p.goals.length };
+}
+
+export async function prototypeRoutes(api: FastifyInstance) {
+  api.get('/api/prototypes', async () => prototypeList());
+
+  /** Starts the signed-in user again: with the example data of a prototype, or empty. */
+  api.post('/api/data/reset', async (req, reply) => {
+    const b = (req.body ?? {}) as { prototype?: unknown };
+    const p = b.prototype == null || b.prototype === '' ? null : prototype(b.prototype);
+    if (p === undefined) return reply.code(400).send({ error: `Choose one of: ${PROTOTYPES.map((x) => x.key).join(', ')}, or leave it out to empty your data` });
+    return tx(async (c) => {
+      await c.query(`SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE`, [req.userId]);
+      await clearData(c, req.userId, !!p);
+      const loaded = p ? await loadPrototype(c, req.userId, p, today()) : { accounts: 0, transactions: 0, goals: 0 };
+      await recompute(c, req.userId, today(), { type: 'initial' });
+      return { prototype: p?.key ?? null, ...loaded };
+    });
+  });
+}

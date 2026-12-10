@@ -90,6 +90,44 @@ const MERCHANTS: [string, string, string[], boolean?][] = [
   ['Cash machine', 'other.cash', ['GELDAUTOMAAT']],
 ];
 
+// Added after the first installations: inserted when missing, so existing databases get them too.
+const EXTRA_TAXONOMY: [string, string, Kind, boolean][] = [
+  ['living.housing.mortgage', 'Mortgage', 'expense', true],
+  ['living.children', 'Children', 'expense', true],
+  ['living.children.childcare', 'Childcare', 'expense', true],
+  ['living.education', 'Study', 'expense', true],
+  ['transport.bike', 'Bike', 'expense', true],
+  ['leisure.going_out', 'Going out', 'expense', false],
+  ['shopping.home', 'Home and furniture', 'expense', false],
+  ['finance.insurance', 'Insurance', 'expense', true],
+];
+const EXTRA_MERCHANTS: [string, string, string[], boolean?][] = [
+  ['DUO Student Finance', 'income.benefits', ['DUO STUDIEFINANCIERING']],
+  ['DUO Student Loan', 'finance.loan', ['DUO TERUGBETALING']],
+  ['Tax Office Allowances', 'income.benefits', ['BELASTINGDIENST TOESLAGEN']],
+  ['Flits Bezorging', 'income.salary', ['FLITS BEZORGING']],
+  ['Grand Cafe De Brug', 'income.salary', ['GRAND CAFE DE BRUG']],
+  ['Techniek Noord BV', 'income.salary', ['TECHNIEK NOORD']],
+  ['Mediahuis Amstel', 'income.salary', ['MEDIAHUIS AMSTEL']],
+  ['Zorggroep West', 'income.salary', ['ZORGGROEP WEST']],
+  ['Board at home', 'living.housing', ['KOSTGELD']],
+  ['Studentstad Kamers', 'living.housing.rent', ['STUDENTSTAD KAMERS']],
+  ['Vesta Wonen', 'living.housing.rent', ['VESTA WONEN']],
+  ['Hypotheekbank Nederland', 'living.housing.mortgage', ['HYPOTHEEKBANK']],
+  ['Kinderopvang De Regenboog', 'living.children.childcare', ['KINDEROPVANG DE REGENBOOG']],
+  ['BabyWereld', 'living.children', ['BABYWERELD']],
+  ['Universiteit', 'living.education', ['UNIVERSITEIT COLLEGEGELD']],
+  ['Studieboeken Centraal', 'living.education', ['STUDIEBOEKEN CENTRAAL']],
+  ['Fietsplan Rondje', 'transport.bike', ['FIETSPLAN RONDJE'], true],
+  ['Cafe Het Hoekje', 'leisure.going_out', ['HET HOEKJE']],
+  ['Club Nachtwacht', 'leisure.going_out', ['CLUB NACHTWACHT']],
+  ['FestivalTickets', 'leisure.going_out', ['FESTIVALTICKETS']],
+  ['GameStore', 'leisure.hobbies', ['GAMESTORE']],
+  ['Woonwinkel Nord', 'shopping.home', ['WOONWINKEL NORD']],
+  ['Bouwmarkt Hamer', 'shopping.home', ['BOUWMARKT HAMER']],
+  ['Verzekeraar Unie', 'finance.insurance', ['VERZEKERAAR UNIE']],
+];
+
 export interface Category {
   id: string;
   path: string;
@@ -154,7 +192,7 @@ export const categoryLabel = (id: string) => {
 
 const ICONS: [string, string][] = [
   ['income.salary', '💼'], ['income', '💸'], ['living.housing.energy', '⚡'], ['living.housing.water', '💧'], ['living.housing.internet_tv', '📶'],
-  ['living.housing', '🏠'], ['living.groceries', '🛒'], ['living.phone', '📱'], ['living.health', '💊'], ['living', '🏠'],
+  ['living.housing', '🏠'], ['living.children', '🧸'], ['living.education', '🎓'], ['transport.bike', '🚲'], ['leisure.going_out', '🍻'], ['shopping.home', '🛋️'], ['finance.insurance', '🛡️'], ['living.groceries', '🛒'], ['living.phone', '📱'], ['living.health', '💊'], ['living', '🏠'],
   ['transport.car.fuel', '⛽'], ['transport.car.parking', '🅿️'], ['transport.public', '🚆'], ['transport', '🚗'],
   ['leisure.eating_out.coffee', '☕'], ['leisure.eating_out.takeaway', '🥡'], ['leisure.eating_out', '🍝'], ['leisure.subscriptions', '📺'],
   ['leisure.hobbies', '🏋️'], ['leisure.holidays', '✈️'], ['leisure', '🎉'], ['shopping.clothing', '👕'], ['shopping.electronics', '🎧'],
@@ -190,6 +228,19 @@ export async function seedReference(c: Client) {
       for (const a of aliases)
         await c.query(`INSERT INTO merchant_alias (kind, value, merchant_id) VALUES ('descriptor', $1, $2)`, [a, r.rows[0].id]);
     }
+  }
+  for (const [path, name, kind, essential] of EXTRA_TAXONOMY)
+    await c.query(
+      `INSERT INTO category (parent_id, path, level, name, kind, is_essential)
+       SELECT (SELECT id FROM category WHERE owner_user_id IS NULL AND path = $1::ltree), $2::ltree, nlevel($2::ltree), $3, $4, $5
+       WHERE NOT EXISTS (SELECT 1 FROM category WHERE owner_user_id IS NULL AND path = $2::ltree)`,
+      [path.slice(0, path.lastIndexOf('.')), path, JSON.stringify({ en: name }), kind, essential]);
+  for (const [name, cat, aliases, sub] of EXTRA_MERCHANTS) {
+    const r = await c.query(
+      `INSERT INTO merchant (display_name, default_category_id, is_subscription, source)
+       SELECT $1, (SELECT id FROM category WHERE owner_user_id IS NULL AND path = $2::ltree), $3, 'curated'
+       WHERE NOT EXISTS (SELECT 1 FROM merchant WHERE display_name = $1 AND source = 'curated') RETURNING id`, [name, cat, !!sub]);
+    if (r.rowCount) for (const a of aliases) await c.query(`INSERT INTO merchant_alias (kind, value, merchant_id) VALUES ('descriptor', $1, $2)`, [a, r.rows[0].id]);
   }
   for (const [name, logo, lat, lon, address, city, was] of DIRECTORY)
     await c.query(

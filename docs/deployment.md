@@ -95,8 +95,8 @@ docker compose -f docker-compose.traefik.yml down -v && docker compose -f docker
   your own transactions, set `SEED_DEMO=false` before the first start: you then sign in to an
   empty household and load transactions with the upload endpoint ([api.md](api.md)). An account
   is created the first time its reference appears; its balance starts at zero and follows the
-  uploaded transactions, so set the real balance once with `PATCH /api/accounts/{id}`. Do not mix:
-  the demo data cannot be removed separately, only by starting over.
+  uploaded transactions, so set the real balance once with `PATCH /api/accounts/{id}`. Do not mix them;
+  the demo data of the first household can be replaced or emptied under Preferences → Start again.
 - **Schema changes.** The schema is created once on an empty database. Until numbered migrations
   exist, an update that changes the schema needs a fresh database (`down -v`). Updates that do
   so will say it in their description.

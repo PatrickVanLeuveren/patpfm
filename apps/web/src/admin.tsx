@@ -66,6 +66,7 @@ export function Accounts() {
 
 function Users() {
   const { data, error, reload } = useData<any[]>('/admin/users');
+  const protos = useData<any[]>('/prototypes').data ?? [];
   const act = useAction(reload);
   const [form, setForm] = useState<any>(null);
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
@@ -74,7 +75,7 @@ function Users() {
   const reset = (u: any) => { const p = prompt(`New password for ${u.name} (at least 10 characters)`); if (p) patch(u.id, { password: p }); };
   return (
     <section className="card">
-      <div className="row between"><h2>Users</h2>{!form && <button onClick={() => setForm({ name: '', login: '', password: '', role: 'user' })}>+ Add user</button>}</div>
+      <div className="row between"><h2>Users</h2>{!form && <button onClick={() => setForm({ name: '', login: '', password: '', role: 'user', prototype: '' })}>+ Add user</button>}</div>
       <p className="muted small">Every user has their own accounts, transactions, calculations and nudges. Administrators can manage users; nobody sees another user's money.</p>
       {form && (
         <div className="row form-row">
@@ -82,6 +83,11 @@ function Users() {
           <input placeholder="Sign-in name" autoCapitalize="none" value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
           <input placeholder="Password (10+ characters)" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="user">User</option><option value="administrator">Administrator</option></select>
+          <select aria-label="Data to start with" value={form.prototype} onChange={(e) => setForm({ ...form, prototype: e.target.value })}>
+            <option value="">Starts empty</option>
+            {protos.map((p) => <option key={p.key} value={p.key}>Example: {p.name} ({p.age})</option>)}
+          </select>
+          {form.prototype && <p className="muted small proto-note">{protos.find((p) => p.key === form.prototype)?.summary} Two accounts, two years of transactions and goals are made up for this user.</p>}
           <button className="primary" disabled={!form.name.trim() || !form.login.trim() || form.password.length < 10} onClick={add}>Add</button>
           <button onClick={() => setForm(null)}>Cancel</button>
         </div>

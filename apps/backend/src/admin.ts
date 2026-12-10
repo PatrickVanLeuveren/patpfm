@@ -11,6 +11,7 @@ import { today } from './dates.js';
 import { pool, tx } from './db.js';
 import { formatValue } from './nudges.js';
 import { link } from './merchants.js';
+import { loadPrototype, prototype } from './prototypes.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const ACCOUNT_TYPES = ['current', 'savings', 'credit_card', 'cash', 'other'];
@@ -83,12 +84,15 @@ export async function adminRoutes(api: FastifyInstance) {
     if (!login) return reply.code(400).send({ error: 'The sign-in name needs 3 to 40 letters, digits, dots or dashes' });
     if (!pw) return reply.code(400).send({ error: 'The password needs at least 10 characters' });
     if (b.role !== 'user' && b.role !== 'administrator') return reply.code(400).send({ error: 'Choose a role' });
+    const proto = b.prototype == null || b.prototype === '' ? null : prototype(b.prototype);
+    if (proto === undefined) return reply.code(400).send({ error: 'That example data does not exist' });
     return tx(async (c) => {
       if ((await c.query(`SELECT 1 FROM app_user WHERE lower(login) = $1`, [login])).rowCount) return reply.code(409).send({ error: 'That sign-in name is taken' });
       const id = (await c.query(`INSERT INTO app_user (display_name, login, password_hash, role) VALUES ($1,$2,$3,$4) RETURNING id`, [name, login, hashPassword(pw), b.role])).rows[0].id;
       await c.query(`INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, 0) ON CONFLICT DO NOTHING`, [id]);
+      const loaded = proto ? await loadPrototype(c, id, proto, today()) : null;
       await recompute(c, id, today(), { type: 'initial' });
-      return reply.code(201).send({ id });
+      return reply.code(201).send({ id, ...(loaded ? { prototype: proto!.key, ...loaded } : {}) });
     });
   });
 

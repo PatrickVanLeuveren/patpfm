@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Example households to start with
+- When adding a user you can choose example data: six made-up people between 18 and 30, from a
+  student living with their parents to a family with a baby in their own house. Each comes with
+  two accounts, two years of transactions, a buffer and goals.
+- Preferences has a new part *Start again*: load another example in place of what you have, or
+  remove all your transactions.
+- New categories: Mortgage, Children, Childcare, Study, Bike, Going out, Home and furniture,
+  Insurance.
+- *This month is running expensive* no longer goes off early in the month just because the rent
+  was paid: the month-end estimate now follows how far into a month's spending you usually are on
+  that day.
+
 ### Subscriptions in one list, price rises and extra money
 - *Recurring* starts with your subscriptions: what each costs per month and per year, since when,
   and the total.
