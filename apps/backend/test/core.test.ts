@@ -573,3 +573,22 @@ test('windfall: at least 200 euro and at least a fifth of the main income', () =
   assert.equal(isWindfall(19_900, 0), false);
   assert.equal(isWindfall(20_000, 50_000), true);
 });
+
+test('prototypes: six example households, repeatable, and the current account never goes below its lowest point', async () => {
+  const { PROTOTYPES, generate, openingBalance } = await import('../src/prototypes.js');
+  assert.equal(PROTOTYPES.length, 6);
+  assert.deepEqual(PROTOTYPES.map((p) => p.age), [...PROTOTYPES.map((p) => p.age)].sort((a, b) => a - b));
+  for (const p of PROTOTYPES) {
+    const items = generate(p, '2026-12-10', 'CUR', 'SAV', 'x');
+    assert.deepEqual(items, generate(p, '2026-12-10', 'CUR', 'SAV', 'x'), p.key);
+    assert.ok(items.length > 500 && items.every((i) => i.bookingDate >= '2024-12-01' && i.bookingDate <= '2026-12-10'), p.key);
+    assert.equal(new Set(items.map((i) => i.externalId)).size, items.length);
+    let balance = openingBalance(p, items, 'CUR'), lowest = balance, saved = 0;
+    for (const i of items) { if (i.accountRef === 'CUR') lowest = Math.min(lowest, (balance += i.amount)); else saved += i.amount; }
+    assert.equal(lowest, p.low, p.key);
+    assert.ok(p.savings - saved >= 0, `${p.key}: savings start below zero`);
+    assert.ok(p.goals.reduce((s, g) => s + g[3], 0) <= p.savings, `${p.key}: goals hold more than the savings account`);
+    // Both legs of every move between the two accounts are there.
+    assert.equal(items.filter((i) => i.counterpartyAccount).reduce((s, i) => s + i.amount, 0), 0, p.key);
+  }
+});

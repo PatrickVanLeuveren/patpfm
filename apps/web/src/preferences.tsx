@@ -20,6 +20,36 @@ function Field({ f, save, rev }: { f: any; save: (v: unknown) => void; rev: numb
   );
 }
 
+/** Start again with the made-up data of an example household, or with nothing. */
+function StartAgain() {
+  const protos = useData<any[]>('/prototypes').data ?? [];
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const chosen = protos.find((p) => p.key === key);
+  const run = (prototype: string | null, question: string) => {
+    if (!confirm(question)) return;
+    setBusy(true); setError('');
+    api('/data/reset', { method: 'POST', body: { prototype } }).then(() => location.reload()).catch((e) => { setError(e.message); setBusy(false); });
+  };
+  return (
+    <section className="card" data-start-again>
+      <h2>Start again</h2>
+      <p className="muted small">Replace what is in the app by the made-up data of an example household, or remove your transactions. Your preferences, rules, calculations and sign-in stay.</p>
+      <div className="row form-row">
+        <select aria-label="Example household" value={key} onChange={(e) => setKey(e.target.value)}>
+          <option value="">Choose an example…</option>
+          {protos.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.age})</option>)}
+        </select>
+        <button className="primary" disabled={!chosen || busy} onClick={() => run(key, `Replace your accounts, transactions, goals and budgets by the example "${chosen.name}"? This cannot be undone.`)}>{busy ? 'Working…' : 'Load this example'}</button>
+        <button disabled={busy} onClick={() => run(null, 'Remove all your transactions and what was worked out from them? Your accounts, goals and budgets stay. This cannot be undone.')}>Empty my transactions</button>
+      </div>
+      {chosen && <p className="small"><b>{chosen.home}.</b> {chosen.summary}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export function Preferences() {
   const { data, reload } = useData<any>('/preferences');
   const [error, setError] = useState('');
@@ -46,6 +76,7 @@ export function Preferences() {
         </section>
       ))}
       <Accounts />
+      <StartAgain />
       <section className="card">
         <h2>Changes</h2>
         {!data.history.length ? <p className="muted">Nothing changed yet. Changes you make here show up in this list, and a nudge rule on "You change a preference" can react to them.</p> : (

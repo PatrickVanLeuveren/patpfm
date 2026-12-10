@@ -70,6 +70,7 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 | Free to spend as built-in calculation, evaluated by the same engine, with a change history | Compiling calculations to SQL (they are interpreted now; fine at this scale) |
 | Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Activity, Recurring, Calculations, Nudges | iPhone app; administration screens |
 | Nudge rules: when (an event or a schedule), if (a calculation compared with a value), then (your own message), with a live test; delivered to the in-app inbox | Push notifications and email; nudge feedback; rules on amount changes |
+| Example data to start with: six made-up households between 18 and 30, from a student living with parents to a family with a baby in their own house, to choose when adding a user or under Preferences → Start again; emptying your transactions ([details](docs/api.md#example-data-to-start-with)) | Example data for other ages; mixing an example with your own transactions |
 | Users with their own sign-in and data; an Admin page for accounts and users | Sign in with Apple, passkeys, self-service password change |
 | Patterns with a status (pattern, not sure, not a pattern) that you accept, reject, remove or add by hand; one-off payments planned for a future date | Matching a planned one-off with the real transaction |
 | Tags on transactions, to search and group by; a details page per transaction; the transactions behind every category, merchant and tag | Splitting a transaction |

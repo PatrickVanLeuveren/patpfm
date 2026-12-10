@@ -282,6 +282,15 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         const scope = categoryScope(n, args, 's');
         const spent = Number((await c.query(`SELECT coalesce(sum(s.amount_sum), 0)::bigint AS v FROM spend_daily s JOIN category k ON k.id = s.category_id
           WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = 'out' AND k.kind <> 'transfer' ${scope}`, args)).rows[0].v);
+        // How far into a month's spending you usually are on this day: rent on the 1st makes the first days heavy.
+        const before: unknown[] = [userId, addMonths(m, -12), m, Number(today.slice(8))];
+        const scope2 = categoryScope(n, before, 's');
+        const shares = (await c.query(`SELECT sum(s.amount_sum) FILTER (WHERE extract(day FROM s.day) <= $4)::float8 / sum(s.amount_sum)::float8 AS share
+          FROM spend_daily s JOIN category k ON k.id = s.category_id
+          WHERE s.user_id = $1 AND s.day >= $2 AND s.day < $3 AND s.direction = 'out' AND k.kind <> 'transfer' ${scope2}
+          GROUP BY date_trunc('month', s.day) HAVING sum(s.amount_sum) > 0`, before)).rows.map((r) => Number(r.share ?? 0)).sort((x, y) => x - y);
+        const usual = shares.length >= 3 ? shares[Math.floor(shares.length / 2)] : 0;
+        if (usual >= 0.02) return money(Math.round(spent / Math.min(1, usual)));
         return money(Math.round((spent / (diffDays(today, m) + 1)) * diffDays(addMonths(m, 1), m)));
       }
       case 'seasonal_expected': case 'seasonal_high': case 'seasonal_low': {

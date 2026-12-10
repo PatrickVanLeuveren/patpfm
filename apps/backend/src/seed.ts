@@ -5,7 +5,7 @@ import { ingest, type IncomingTransaction } from './ledger.js';
 export const CURRENT = 'NL00DEMO0000000001';
 export const SAVINGS = 'NL00DEMO0000000002';
 
-function rng(seed: number) {
+export function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

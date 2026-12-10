@@ -433,6 +433,41 @@ from Admin to Preferences, because they are yours and not part of managing the a
 transactions, calculations and nudge rules. Passwords of added users are stored as salted scrypt
 hashes. A blocked user is signed out at the next request.
 
+### Example data to start with
+
+Six made-up people between 18 and 30, each with their own income and spending behaviour
+(`apps/backend/src/prototypes.ts`). A prototype brings a current and a savings account, two years
+of transactions ending today, a buffer and one or two goals.
+
+| Key | Who | What stands out |
+|---|---|---|
+| `student_home` | 19, studying, living with parents | A basic grant, a delivery job with changing hours (more in summer), tuition in ten terms |
+| `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car, a fixed amount saved each month |
+| `student_room` | 22, studying, renting a room | A grant with a loan and a café job; the month is tight and savings are sometimes used |
+| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year |
+| `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house |
+| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit |
+
+| Call | What it does |
+|---|---|
+| `GET /api/prototypes` | The list: `key`, `name`, `age`, `home`, `summary` |
+| `POST /api/admin/users` with `"prototype": key` | Adds the user with that example data (administrators). Without it the user starts empty |
+| `POST /api/data/reset` with `{ "prototype": key }` | Replaces your accounts, transactions, goals and budgets by the example |
+| `POST /api/data/reset` with `{}` | Removes your transactions and everything worked out from them (patterns, predictions, nudges, results); accounts, goals and budgets stay |
+
+Preferences, rules, calculations and the sign-in are kept in both cases; the buffer is set by the
+example. The data is loaded as history, so it sends no nudges of its own; the first recalculation
+follows right after. The same prototype on the same day gives the same transactions; the opening
+balance is chosen so that the current account never went below a small amount. Account numbers
+are made up (`NL.. SYNT ...`). Preferences has *Start again* for the last two calls.
+
+The examples use eight categories and some twenty merchants that are added to existing
+installations at start-up: Mortgage, Children, Childcare, Study, Bike, Going out, Home and
+furniture, and Insurance.
+
+![Adding a user with example data](app/user-example-data.png)
+![Start again, in Preferences](app/start-again.png)
+
 ### Tags and filters
 
 `GET /api/transactions` filters on `q`, `category`, `merchant`, `account`, `tag`, `series`,
