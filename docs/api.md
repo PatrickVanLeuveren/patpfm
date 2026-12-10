@@ -130,9 +130,29 @@ how the screen drills down through the levels. Defaults: this month, `out`.
 It reads only the rollup tables (`spend_daily`, `spend_monthly`), never the ledger. Transfers
 between own accounts are left out.
 
+`trend` in the outlook is the balance without its monthly heartbeat (`apps/backend/src/trend.ts`):
+
+```json
+"trend": { "window": 30, "averageNow": 216612, "averageBefore": 297208, "monthsBack": 3,
+           "perMonth": -26865, "aheadPerMonth": -20100,
+           "days": [{ "date": "2026-06-13", "balance": 323868, "average": 341296, "ahead": false }] }
+```
+
+`days` runs from six months back to 90 days ahead, whatever `days` the request asks for.
+`balance` is the end-of-day balance of the accounts that count for free to spend: in the past
+today's balance with the transactions taken off again, ahead the projection. `average` is the
+mean of the 30 days up to that day, so every day of a pay cycle is in it once and the jump on
+payday disappears; it is `null` until there are 30 days. `perMonth` is the change of that average
+per month over the last three months (or two or one when history is shorter), `aheadPerMonth`
+the same over the days ahead.
+
+![Where your balance is heading](app/balance-trend.png)
+
 `trendTo=<day>` keeps the twelve months of `trend` ending at that day when `from` and `to` are
 one month picked from it; the web app sends it when a bar is chosen, so the bars stay where they
 are while the categories, merchants and tags are those of the chosen month.
+
+![One month chosen in Insights](app/insights-month.png)
 
 ### `GET /api/outlook?days=60`
 
@@ -248,6 +268,7 @@ Block types (`GET /api/calculations/catalog` is the authoritative list):
 |---|---|
 | Your money | `spending`, `income`, `transaction_count` (params `period`, optional `category`), `net_cashflow`, `savings_rate` (`period`), `necessity_spending` (`period`, `necessity`: `essential` or `non_essential`), `merchant_spending` (`period`, `merchant`), `tag_spending` (`period`, `tag`), `balance` (`scope`), `account_balance` (`account`), `day_to_day` |
 | Your habits | `average_per_day`, `average_payment`, `largest_payment`, `no_spend_days` (`period`, optional `category`), `latest_payment`, `days_since_payment` (optional `category`), `fixed_costs`, `regular_income`, `irregular_bills_monthly` |
+| Your money (added) | `average_balance` (the balance averaged over the last 30 days), `balance_trend` (change of that average per month over the last three months; negative when it goes down). Both give no value with less than a month of history |
 | What is coming | `bill_reserve`, `projected_spending`, `seasonal_expected`, `seasonal_high`, `seasonal_low` (optional `category`), `projected_balance`, `lowest_balance`, `expected_payments`, `expected_income` (`window`), `days_left`, `safety_buffer`, `goal_reservations` |
 | Your goals | `goal_balance`, `goal_target`, `goal_remaining`, `goal_progress`, `goal_pace`, `goal_expected`, `goal_needed_per_month`, `goal_days_left`, `payday_set_aside` (optional `goal`, not for the last one: without it all goals together, or in a goal nudge the goal it is about) |
 | Numbers | `constant` (`value`, `unit`), `calendar` (`what`: `day_of_month`, `days_in_month`, `days_left_in_month`, `weekday`, `month`, `day_of_year`, `days_left_in_year`) |

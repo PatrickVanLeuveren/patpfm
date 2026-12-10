@@ -1,7 +1,7 @@
 import { Budgets } from './budgets';
 import { useEffect, useMemo, useState } from 'react';
 import { api, change, day, dayLong, iso, money, money0, month, monthYear } from './api';
-import { Bars, Line, Ranked } from './charts';
+import { Bars, Line, Ranked, TrendLine } from './charts';
 import { useData } from './main';
 import { NudgeList } from './nudges';
 import { Tiles } from './admin';
@@ -212,6 +212,36 @@ export function Insights() {
   );
 }
 
+/** The balance without its monthly heartbeat: the average over a month, past and ahead, and where it is heading. */
+function BalanceTrend({ trend }: { trend: any }) {
+  const [table, setTable] = useState(false);
+  if (!trend || trend.averageNow == null) return (
+    <section className="card" data-balance-trend>
+      <h2>Where your balance is heading</h2>
+      <p className="muted">The trend appears once there is a month of history on your accounts.</p>
+    </section>
+  );
+  const per = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${money0(Math.abs(v))} a month`;
+  const months = trend.days.filter((d: any) => d.date.endsWith('-01') || d === trend.days[trend.days.length - 1]);
+  return (
+    <section className="card" data-balance-trend>
+      <h2>Where your balance is heading</h2>
+      <p className="muted">Your balance jumps on payday and slides until the next one. The thick line is the average over the {trend.window} days up to each day, so the jump is gone and the direction is left.</p>
+      <div className="stats trend-stats">
+        <div className="card stat"><span>Average balance now</span><b>{money0(trend.averageNow)}</b><small className="muted">over the last {trend.window} days</small></div>
+        {trend.perMonth != null && <div className="card stat"><span>Last {trend.monthsBack === 1 ? 'month' : `${trend.monthsBack} months`}</span><b>{per(trend.perMonth)}</b><small className="muted">from {money0(trend.averageBefore)}</small></div>}
+        {trend.aheadPerMonth != null && <div className="card stat"><span>Expected ahead</span><b>{per(trend.aheadPerMonth)}</b><small className="muted">from what is predicted</small></div>}
+      </div>
+      <TrendLine data={trend.days.map((d: any) => ({ x: d.date, y: d.balance, avg: d.average, ahead: d.ahead }))} format={money0} label={day} tick={month} />
+      <div className="row between"><span className="muted small">The accounts you spend from; savings are in the Picture.</span><button className="link" onClick={() => setTable(!table)}>{table ? 'Hide the table' : 'Show as a table'}</button></div>
+      {table && (
+        <div className="pic-table"><table className="table"><thead><tr><th>Day</th><th className="num">Balance</th><th className="num">Average over a month</th></tr></thead>
+          <tbody>{months.map((d: any) => <tr key={d.date}><td>{day(d.date)}{d.ahead ? ' (expected)' : ''}</td><td className="num">{money0(d.balance)}</td><td className="num">{d.average == null ? '—' : money0(d.average)}</td></tr>)}</tbody></table></div>
+      )}
+    </section>
+  );
+}
+
 export function Outlook() {
   const [days, setDays] = useState(60);
   const { data, error } = useData<any>(`/outlook?days=${days}`);
@@ -234,6 +264,7 @@ export function Outlook() {
         <p className="muted">Expected payments and incomes on their dates, plus your usual day-to-day spending of {money0(data.dayToDayPerDay)} per day.</p>
         <Line data={data.projection.map((p: any) => ({ x: p.date, y: p.balance }))} format={money0} label={day} markers={incomes} />
       </section>
+      <BalanceTrend trend={data.trend} />
       <section className="card">
         <h2>Expected payments and incomes</h2>
         <Items items={data.items} empty="Nothing expected." />

@@ -11,6 +11,7 @@ import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
 import { budgetRoutes } from './budgets.js';
 import { subscriptionRoutes } from './subscriptions.js';
 import { prototypeRoutes } from './prototypes.js';
+import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 import { pictureRoutes } from './picture.js';
 import { CONNECTION_COLUMNS, connectionRoutes, withConnection } from './connections.js';
 import { explainRoutes } from './explain.js';
@@ -239,10 +240,14 @@ export async function routes(app: FastifyInstance) {
       const perDay = fts?.breakdown.dayToDayPerDay ?? 0;
       const projection = projectBalance(t, balance, items, perDay, days);
       const low = projection.reduce((a, b) => (b.balance < a.balance ? b : a));
+      // Six months back and the days ahead, with the average over a month that takes the salary spike out.
+      // Always three months ahead, whatever is asked for the list: a trend read over a shorter stretch moves with where payday falls in it.
+      const ahead = days >= 90 ? projection : projectBalance(t, balance, await forecastItems(req.userId, addDays(t, 90)), perDay, 90);
+      const trend = buildTrend(await balanceHistory(pool, req.userId, t, 180 + 4 * TREND_WINDOW), ahead);
       const open = items.filter((i) => i.status === 'expected');
       return {
         today: t, days, balance, dayToDayPerDay: perDay, periodEnd: fts?.periodEnd, items: open, missed: items.filter((i) => i.status === 'missed'),
-        projection, lowPoint: low,
+        projection, lowPoint: low, trend,
         totals: { income: open.filter((i) => i.amount > 0).reduce((s, i) => s + i.amount, 0), payments: -open.filter((i) => i.amount < 0).reduce((s, i) => s + i.amount, 0) },
       };
     });

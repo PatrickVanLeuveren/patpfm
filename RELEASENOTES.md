@@ -5,6 +5,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Where your balance is heading
+- The Outlook has a new card under the projected balance. Next to the balance per day, with its
+  jump on every payday, it draws the average over a month, which leaves the direction: six months
+  back and three months ahead. It says in euros per month how the level moved over the last three
+  months and how it is expected to move.
+- Two new blocks in the calculation palette, under *Your money*: **Average balance** (over the
+  last 30 days) and **Balance trend per month**. Use them in your own calculations, widgets and
+  nudge rules, for example a nudge when the trend is below −€100 a month.
+- Tooltips on the charts now sit above the bar or point you are on.
+
 ### Insights for one month, and scales you can read
 - On Insights, click a month in the bar chart to see the categories, merchants, tags and
   transactions of that month only. A line above the cards says which month is shown; click the

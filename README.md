@@ -70,7 +70,7 @@ DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --
 | Merchant recognition and categorisation from a built-in register and keyword rules; a category from the category feed and your own correction go first | The category feed over Kafka (its records can be entered by hand), user rules, model-based categorisation |
 | Category rollups on four levels; insights per category level and merchant, over all your accounts or the ones you choose | Comparing periods side by side in Insights (the Picture screen does it per half of the period) |
 | Recurring payment and income detection; a changed income pattern and a price rise are events | — |
-| Predicted payments and incomes, projected balance, overdue and missed payments | A range of outcomes in the projected balance |
+| Predicted payments and incomes, projected balance and the trend of the balance without the payday spike, overdue and missed payments | A range of outcomes in the projected balance |
 | Visual calculation editor: build your own calculations from blocks, reuse saved ones as blocks, live values on every block | Calculations with table or series results, parameters, history for your own calculations, screen placements |
 | Free to spend as built-in calculation, evaluated by the same engine, with a change history | Compiling calculations to SQL (they are interpreted now; fine at this scale) |
 | Web app in a style aimed at 18–30 year olds (dark and light, phone layout): Home, Insights, Outlook, Picture, Transactions, Recurring, Goals, Nudges, Preferences, and on the admin side Calculations, Reporting and Admin | iPhone app |

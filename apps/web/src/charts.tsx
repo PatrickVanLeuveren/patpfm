@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 const BLUE = 'currentColor'; // marks take the theme's single chart hue from CSS
 
 function Tip({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
-  return <div className="tip" style={{ left: x, top: y }}>{children}</div>;
+  return <div className="tip" style={{ left: `${x}%`, top: y }}>{children}</div>;
 }
 
 /** Axis labels: full under €10,000, compact from there. */
@@ -126,7 +126,71 @@ export function Line({ data, format, label, markers = [], height = 220 }: { data
         {days.map(({ d, i }) => <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? 'start' : 'middle'} className="tick">{label(d.x)}</text>)}
         {hover !== null && <g><line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={Y(0)} className="cross" /><circle cx={X(hover)} cy={Y(data[hover].y)} r={4.5} fill={BLUE} stroke="#fff" strokeWidth={2} /></g>}
       </svg>
-      {hover !== null && <Tip x={(X(hover) / W) * 100} y={0}><b>{format(data[hover].y)}</b><span>{label(data[hover].x)}</span></Tip>}
+      {hover !== null && <Tip x={Math.min(100 - 7000 / W, Math.max(7000 / W, (X(hover) / W) * 100))} y={0}><b>{format(data[hover].y)}</b><span>{label(data[hover].x)}</span></Tip>}
+    </div>
+  );
+}
+
+/**
+ * The balance per day as a thin line and its average over a month as the line to read: the past
+ * solid, the days ahead dashed. One scale, a legend for the two lines, and both values in the tooltip.
+ */
+export function TrendLine({ data, format, label, tick, height = 240 }: {
+  data: { x: string; y: number; avg: number | null; ahead: boolean }[]; format: (v: number) => string; label: (x: string) => string; tick: (x: string) => string; height?: number;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const ref = useRef<SVGSVGElement>(null);
+  const { ref: box, width: W } = useWidth();
+  const n = data.length;
+  const ys = data.flatMap((d) => (d.avg == null ? [d.y] : [d.y, d.avg]));
+  const marks = ticks(Math.min(0, ...ys), Math.max(1, ...ys));
+  const lo = Math.min(0, ...ys, marks[0]), hi = Math.max(1, ...ys, marks[marks.length - 1]);
+  const compact = Math.max(Math.abs(lo), Math.abs(hi)) >= 1_000_000;
+  const pad = { l: compact ? 44 : 54, r: 10, t: 18, b: 24 };
+  const X = (i: number) => pad.l + (i / Math.max(1, n - 1)) * (W - pad.l - pad.r);
+  const Y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (height - pad.t - pad.b);
+  const path = (pts: [number, number][]) => pts.map(([i, v], k) => `${k ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const now = Math.max(0, data.findIndex((d) => d.ahead) - 1);
+  const split = data.some((d) => d.ahead) ? now : n - 1;
+  const pts = (pick: (d: typeof data[number]) => number | null, from: number, to: number) =>
+    data.map((d, i) => [i, pick(d)] as [number, number | null]).filter(([i, v]) => i >= from && i <= to && v != null) as [number, number][];
+  const at = (clientX: number) => { const r = ref.current!.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.round((((clientX - r.left) / r.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, n - 1))))); };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const by = (e.shiftKey ? 7 : 1) * (e.key === 'ArrowRight' ? 1 : -1); setHover((h) => Math.max(0, Math.min(n - 1, (h ?? split) + by))); }
+    if (e.key === 'Escape') setHover(null);
+  };
+  // A label at the first day of a month, as many as fit.
+  const starts = data.map((d, i) => ({ d, i })).filter(({ d }) => d.x.endsWith('-01'));
+  const every = Math.max(1, Math.ceil(starts.length / Math.max(2, Math.floor((W - pad.l) / 64))));
+  const h = hover !== null ? data[hover] : null;
+  return (
+    <div className="chart" ref={box}>
+      <div className="legend">
+        <span><i className="k-strong" />Average over a month</span><span><i className="k-thin" />Balance per day</span>
+        {split < n - 1 && <span><i className="k-dash" />Expected</span>}
+      </div>
+      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} tabIndex={0} onKeyDown={key} onBlur={() => setHover(null)} onMouseMove={(e) => setHover(at(e.clientX))} onMouseLeave={() => setHover(null)}
+        role="img" aria-label="Balance per day and its average over a month, past and expected. Use the arrow keys to read a day.">
+        <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
+        <path d={path(pts((d) => d.y, 0, split))} fill="none" className="thin" strokeWidth={1} strokeLinejoin="round" />
+        {split < n - 1 && <path d={path(pts((d) => d.y, split, n - 1))} fill="none" className="thin" strokeWidth={1} strokeDasharray="3 3" strokeLinejoin="round" />}
+        <path d={path(pts((d) => d.avg, 0, split))} fill="none" stroke={BLUE} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        {split < n - 1 && <path d={path(pts((d) => d.avg, split, n - 1))} fill="none" stroke={BLUE} strokeWidth={2.5} strokeDasharray="6 5" strokeLinejoin="round" />}
+        {split < n - 1 && <g><line x1={X(split)} x2={X(split)} y1={pad.t - 6} y2={height - pad.b} className="marker" /><text x={X(split) - 5} y={pad.t - 6} textAnchor="end" className="tick">Today</text></g>}
+        {starts.filter((_, k) => (starts.length - 1 - k) % every === 0).map(({ d, i }) => <text key={i} x={X(i)} y={height - 7} textAnchor="middle" className="tick">{tick(d.x)}</text>)}
+        {h && hover !== null && <g>
+          <line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={height - pad.b} className="cross" />
+          <circle cx={X(hover)} cy={Y(h.y)} r={3.5} className="thin-dot" strokeWidth={2} />
+          {h.avg != null && <circle cx={X(hover)} cy={Y(h.avg)} r={4.5} fill={BLUE} strokeWidth={2} />}
+        </g>}
+      </svg>
+      {h && hover !== null && (
+        <Tip x={Math.min(100 - 10000 / W, Math.max(10000 / W, (X(hover) / W) * 100))} y={22}>
+          <span>{label(h.x)}{h.ahead ? ' · expected' : ''}</span>
+          <b>{h.avg != null ? format(h.avg) : '—'} <small>average over a month</small></b>
+          <span>{format(h.y)} on the day</span>
+        </Tip>
+      )}
     </div>
   );
 }

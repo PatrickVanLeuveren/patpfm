@@ -5,6 +5,7 @@ import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { dayToDayPerDay } from './forecast.js';
+import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 import { categoryById } from './reference.js';
 import { goalStatus, loadGoals } from './goals.js';
 import { billReserve, latestPayday, loadBills, paydayPlan } from './setaside.js';
@@ -298,6 +299,11 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         const { first, history } = await monthlyHistory(c, userId, today, 'out', cats.length ? cats : undefined);
         const f = seasonalForecast(history, first, 1).forecast[0];
         return money(n.type === 'seasonal_expected' ? f.expected : n.type === 'seasonal_high' ? f.high : f.low);
+      }
+      case 'average_balance': case 'balance_trend': {
+        const tr = buildTrend(await balanceHistory(c, userId, today, 4 * TREND_WINDOW), []);
+        const v = n.type === 'average_balance' ? tr.averageNow : tr.perMonth;
+        return { type: 'money', value: v };
       }
       case 'projected_balance': { const p = await projection(n); return money(Math.round(p[p.length - 1])); }
       case 'lowest_balance': return money(Math.round(Math.min(...(await projection(n)))));
