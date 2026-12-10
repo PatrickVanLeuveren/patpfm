@@ -61,7 +61,7 @@ export function Home() {
       <div className="grid2">
         <section className="card hero-card">
           <span className="eyebrow">Free to spend</span>
-          <div className="hero">{money(f.amount)}</div>
+          <a className="plain" href="#free-to-spend" title="Show how this is calculated"><div className="hero">{money(f.amount)}</div></a>
           <p className="hero-sub">{f.amount > 0 ? <>That's <b>{money(f.perDay)} a day</b> for {f.daysLeft} days — payday is {day(f.periodEnd)} 🎉</> : <>You're {money(-f.amount)} short until payday on {day(f.periodEnd)}. Check what's coming up 👉</>}</p>
           <details open>
             <summary>How we got there</summary>
@@ -69,7 +69,7 @@ export function Home() {
               {lines.filter(([, v]) => v !== 0).map(([k, v]) => <tr key={k}><td>{k}</td><td className="right num">{v < 0 ? '− ' : ''}{money(Math.abs(v))}</td></tr>)}
               <tr className="sum"><td>Free to spend</td><td className="right num">{money(f.amount)}</td></tr>
             </tbody></table>
-            <a href="#calculations">See it as a calculation ›</a>
+            <a href="#free-to-spend">Open it up: the data behind every line ›</a>
           </details>
         </section>
         <section className="card">
