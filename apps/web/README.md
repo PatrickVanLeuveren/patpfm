@@ -1,12 +1,18 @@
 # apps/web
 
-Web app (React + TypeScript, built with Vite and served by the backend). Uses the generated TypeScript client from
-`packages/api-contract` and tokens from `packages/design-tokens`.
+Web app (React + TypeScript, built with Vite and served by the backend). It calls the endpoints
+in [docs/api.md](../../docs/api.md) directly; a generated client from `packages/api-contract` and
+shared tokens from `packages/design-tokens` are planned.
 
-The web app is the "lean back" surface: deep-dive analytics, bulk recategorisation,
-file import, rules and settings.
+| Files in `src/` | Screens |
+|---|---|
+| `main.tsx`, `api.ts`, `style.css` | Shell, navigation, sign-in, theme; the fetch helper; all styling |
+| `pages.tsx`, `widgets.tsx`, `charts.tsx`, `explain.tsx` | Home, Insights, Outlook, Transactions, Recurring; widgets; charts; free to spend explained |
+| `picture.tsx` | Picture: the financial situation over time |
+| `tx.tsx`, `merchant.tsx`, `prediction.tsx` | Details of a transaction, a merchant and a prediction |
+| `goals.tsx`, `budgets.tsx`, `nudges.tsx` | Goals, budgets per category, nudges and nudge rules |
+| `preferences.tsx`, `accounts.tsx` | Preferences, accounts and their bank connections, starting again with example data |
+| `calc.tsx`, `reporting.tsx`, `admin.tsx`, `adminmark.tsx` | The admin side: the visual calculation editor (React Flow), Reporting, users, accounts and data feeds |
 
-Status: first version with Home, Insights, Outlook, Transactions and Recurring. It calls the
-endpoints in [docs/api.md](../../docs/api.md) directly; the generated client and the visual editors come later.
-
-`pnpm dev` starts Vite with `/api` proxied to `http://localhost:3000` (override with `API_URL`).
+`pnpm dev` starts Vite with `/api` proxied to `http://localhost:3000` (override with `API_URL`);
+`pnpm build` writes `dist/`, which the backend serves.

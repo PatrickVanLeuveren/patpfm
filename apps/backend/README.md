@@ -1,45 +1,31 @@
 # apps/backend
 
-The PFM backend: a TypeScript modular monolith that runs as three processes from one codebase.
+The PFM backend: TypeScript on Node with Fastify and PostgreSQL.
 
-- **api** – REST API (described by `packages/api-contract`) for the iOS and web apps, plus bulk-load and file upload.
-- **stream** – Kafka consumers: live transactions, categories, backfill and internal domain events.
-- **worker** – scheduled rule evaluation, batch-load finalisation, reconciliation, notification delivery.
+In this version one process (`src/index.ts`) serves the API and the built web app, receives the
+feed records over HTTP and keeps every user up to date. The design splits this into `api`,
+`stream` and `worker` once Kafka is connected; see
+[docs/architecture.md](../../docs/architecture.md), where section 11 describes what is built.
 
-Planned module layout (see [docs/architecture.md](../../docs/architecture.md)):
-
-```
-src/
-  modules/
-    identity/        users, roles, sessions, consent
-    accounts/        accounts, settings, balances
-    ingestion/       Kafka consumers, batch load, file import, dedup
-    enrichment/      merchant resolution, categorisation, streamed categories
-    ledger/          transactions and spending rollups
-    recurring/       recurring-series detection
-    forecast/        upcoming payments/incomes, balance projection
-    budget/          free-to-spend, goals, buffers
-    insights/        aggregated spending queries
-    calculations/    graph validation, SQL compiler, result cache
-    nudges/          rule management, evaluation, delivery, feedback
-    admin/           taxonomy, mappings, system rules, DLQ, audit
-  platform/          db, kafka, outbox, jobs, config, observability
-  api.ts  stream.ts  worker.ts
-```
-
-Status: first version. One process (`src/index.ts`) serves the API and the web app; the split into
-`api`, `stream` and `worker` follows when Kafka is connected.
-
-| File | Role |
+| Files in `src/` | Role |
 |---|---|
-| `src/ledger.ts` | Ingestion: duplicate check, enrichment, ledger insert, rollup update, re-categorisation |
-| `src/enrich.ts` | Descriptor cleaning, merchant recognition, categorisation |
-| `src/recurring.ts` | Recurring pattern detection |
-| `src/forecast.ts` | Predicted payments and incomes, day-to-day spending level |
-| `src/budget.ts` | Free to spend (`sys.free_to_spend`), its history, balance projection |
-| `src/calc.ts`, `src/calcdata.ts` | Calculation engine: block catalog, type rules, graph evaluation; data blocks read from the database |
-| `src/nudges.ts` | Nudge rules: validation, condition graph, firing (edge or level, quiet period), message rendering, default rules |
-| `src/seed.ts`, `src/reference.ts` | Demo transactions; categories and merchants |
-| `src/api.ts`, `src/auth.ts` | REST endpoints ([docs/api.md](../../docs/api.md)) and sign-in |
+| `index.ts`, `config.ts`, `db.ts` | Start-up, settings from the environment, the database pool, the schema and its upgrades |
+| `auth.ts`, `admin.ts` | Sign-in and sessions; users, accounts and the feeds by hand for an administrator |
+| `api.ts` | The endpoints for Home, Insights, Outlook, Transactions and accounts; registers the routes of the other files |
+| `ledger.ts`, `commitments.ts` | Ingestion: duplicate check, enrichment, ledger insert, rollup update, re-categorisation; announced direct debits and scheduled orders |
+| `enrich.ts`, `merchants.ts`, `reference.ts` | Descriptor cleaning, merchant recognition, categorisation; the merchant register; categories and merchants that are seeded |
+| `recurring.ts`, `subscriptions.ts` | Recurring pattern detection; subscriptions, price rises, extra money |
+| `forecast.ts`, `dates.ts`, `seasonal.ts`, `plans.ts` | Predicted payments and incomes on banking days, seasonal and weekly rhythm, planned one-off items |
+| `budget.ts`, `explain.ts`, `finmonth.ts` | `recompute`: free to spend (`sys.free_to_spend`), its history and explanation; the financial month |
+| `goals.ts`, `budgets.ts`, `setaside.ts`, `transfers.ts`, `preferences.ts` | Savings goals, budgets per category, pay yourself first and bill smoothing, transfer requests, tracked preferences |
+| `calc.ts`, `calcdata.ts`, `customwidgets.ts` | Calculation engine: block catalogue, type rules, graph evaluation; the data behind the blocks; widgets on named outputs |
+| `nudges.ts`, `measures.ts` | Nudge rules: validation, condition, firing, message; the ready-made measures |
+| `picture.ts` | The financial picture over time |
+| `connections.ts` | Accounts at other banks: last refresh, permission, refresh and renew |
+| `runlog.ts`, `reporting.ts` | The run log, the outbox and the Reporting endpoints |
+| `prototypes.ts`, `seed.ts` | Example households and demo data |
 
-`pnpm test` runs the unit tests of the detection, prediction and free-to-spend logic.
+The endpoints are in [docs/api.md](../../docs/api.md). The schema is `db/schema.sql`; a change goes
+there and in `UPGRADES` in `src/db.ts`.
+
+`pnpm test` runs the unit tests of the core logic (`test/`); `pnpm dev` starts the server.

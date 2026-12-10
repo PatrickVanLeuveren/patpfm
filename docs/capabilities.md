@@ -138,7 +138,6 @@ The nudges of section 4 are not hard-coded; each is a rule that can be managed.
 - **Two kinds**: system rules managed by administrators, and personal rules you make yourself.
 
 ## Where each capability lives
-## Where each capability lives
 
 | | iPhone app | Web app |
 |---|---|---|
@@ -154,13 +153,13 @@ The nudges of section 4 are not hard-coded; each is a rule that can be managed.
 
 ## Roadmap
 
-| Phase | Theme | Scope |
-|---|---|---|
-| **0** | Foundations | Monorepo tooling, CI, API and stream contracts, database schema, authentication, user and account management |
-| **1** | Receive and understand | Kafka transaction and category consumers, batch load, categorisation, merchant registry, rollups, spending insights in the web app |
-| **2** | Recognise | Recurring detection, subscriptions overview, confirmation and correction flows |
-| **3** | Look ahead | Forecast, balance projection, free-to-spend; iPhone app with home, outlook and widget |
-| **4** | Calculate | Calculation engine, visual editor, pinned tiles, system templates |
-| **5** | Guide | Nudge rule engine (event and scheduled), rule editor, back-testing, push notifications |
-| **6** | Decide | Goals and reservations, advice-level suggestions, what-if, natural-language questions |
-| **7** | Act | Automated actions through payment initiation (subject to licensing) |
+| Phase | Theme | Scope | State (December 2026) |
+|---|---|---|---|
+| **0** | Foundations | Monorepo tooling, CI, API and stream contracts, database schema, authentication, user and account management | Monorepo, CI, automatic deployment, schema, password sign-in, users and accounts are there; contracts as packages are not |
+| **1** | Receive and understand | Kafka transaction and category consumers, batch load, categorisation, merchant registry, rollups, spending insights in the web app | Built, with the feeds over HTTP instead of Kafka consumers |
+| **2** | Recognise | Recurring detection, subscriptions overview, confirmation and correction flows | Built, including price rises |
+| **3** | Look ahead | Forecast, balance projection, free-to-spend; iPhone app with home, outlook and widget | Built in the web app, with banking days, the financial month and the financial picture; no iPhone app |
+| **4** | Calculate | Calculation engine, visual editor, pinned tiles, system templates | Built, with named outputs and widgets; interpreted rather than compiled |
+| **5** | Guide | Nudge rule engine (event and scheduled), rule editor, back-testing, push notifications | Rules, editor, live test and inbox built; no back-test over history, no push |
+| **6** | Decide | Goals and reservations, advice-level suggestions, what-if, natural-language questions | Goals, budgets, pay yourself first, bill smoothing and seven measures built; no what-if or questions in words |
+| **7** | Act | Automated actions through payment initiation (subject to licensing) | Transfer requests are published and followed; no payment service is connected |

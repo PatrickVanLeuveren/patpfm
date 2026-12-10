@@ -4,6 +4,9 @@ The overall design and the reasoning behind it. Requirements are in
 [functional-spec.md](functional-spec.md); schemas, data model, algorithms and performance targets
 are in [technical-spec.md](technical-spec.md).
 
+Sections 1 to 10 describe the design. What is built and running today, and where it differs, is
+in [section 11](#11-the-first-version-as-built).
+
 ## 1. Goals and principles
 
 The product turns a stream of bank transactions into **insight** (what happened), **outlook**
@@ -35,7 +38,7 @@ flowchart LR
     admin([Administrator])
     subgraph clients [Clients]
         ios[iPhone app<br/>SwiftUI]
-        web[Web app + admin<br/>Next.js]
+        web[Web app + admin<br/>React]
     end
     subgraph kafka [Kafka]
         ttx[[transactions]]
@@ -83,7 +86,7 @@ flowchart LR
 ```
 apps/
   backend/         TypeScript modular monolith (api · stream · worker)
-  web/             Next.js web app, including the admin section and the visual editors
+  web/             React web app, including the admin section and the visual editors
   ios/             SwiftUI iPhone app (Xcode project, outside the JS workspace)
 packages/
   api-contract/    OpenAPI 3.1 spec → generated TypeScript and Swift clients
@@ -98,6 +101,9 @@ The contracts are the seams between codebases: the API contract between backend 
 stream contract between producers and backend. Keeping them next to their consumers makes a
 contract change one reviewable pull request. The calculation graph validator lives in
 `packages/domain` so the visual editor and the backend apply identical rules.
+
+Today `apps/backend` and `apps/web` hold code; `apps/ios` and the packages are placeholders, and
+the validator lives in the backend (`calc.ts`), which the editor asks over the API.
 
 ## 4. Backend
 
@@ -317,7 +323,7 @@ enforced with PostgreSQL row-level security. Table-level detail is in the techni
 
 | | iPhone app | Web app |
 |---|---|---|
-| Stack | Swift, SwiftUI | Next.js, React, TypeScript |
+| Stack | Swift, SwiftUI | React, TypeScript, Vite |
 | Strength | Glanceable and timely | Overview, configuration, bulk work |
 | Calculations | View results, change parameters, pin tiles | Full visual editor with live preview |
 | Nudge rules | Receive, give feedback, mute, simple personal rules | Full rule editor, back-testing; admin: system rules and statistics |
@@ -378,3 +384,130 @@ control).
 | 4 | Who may manage nudge rules | Administrators (system) and users (personal) |
 | 5 | Expected volumes (users, transactions per second) | Sized for 1 million users, 500 records/s |
 | 6 | Kafka and hosting platform | Depends on where the producers run |
+
+## 11. The first version as built
+
+Sections 2 to 9 describe the design the system grows towards. This section describes what is in
+the repository and running today, and where it deliberately differs. The screens and endpoints
+are in [api.md](api.md); what changed per release is in [RELEASENOTES.md](../RELEASENOTES.md).
+
+### 11.1 What runs
+
+```mermaid
+flowchart LR
+    user([User]) & admin([Administrator]) --> web[Web app<br/>React · Vite<br/>static files]
+    web -->|REST, session cookie| be
+    feeds[Feed records by hand<br/>or upload] -->|HTTP| be
+    subgraph one [One container]
+        be[Backend<br/>Fastify · one process]
+    end
+    be <--> db[(PostgreSQL<br/>ledger · rollups · config<br/>run log · outbox)]
+    be -.->|events, not sent on| outbox[[outbox table<br/>topic pfm.events.v1]]
+    proxy[Traefik or Caddy<br/>TLS] --> be
+```
+
+One Node process serves the API and the built web app, receives the feeds over HTTP and does the
+work that the design gives to `stream` and `worker`. There is no Kafka broker, no language model,
+no push service and no iPhone app yet. `apps/ios` and the four `packages/` folders hold a
+description only.
+
+| Design | Built now | Why, and what it takes to change |
+|---|---|---|
+| Three process types | One process | Small scale; the steps are separate functions, see 11.3 |
+| Kafka topics in and out | The same records over HTTP (`/api/feeds/...`, upload, manual entry under Admin → Data feeds); events written to the `outbox` table and visible under Reporting | The handlers take the records the adapters will hand them; see [transfer-requests.md](transfer-requests.md) for the pattern |
+| Next.js web app | React single-page app built with Vite, served by the backend | One container to deploy |
+| Calculations compiled to SQL, cached with dependency tracking | Graphs interpreted in the backend (`calc.ts`), data read through `calcdata.ts`; the results of pinned calculations and widgets are worked out when a screen asks | Fine at this scale; [scaling-analysis.md](scaling-analysis.md) lists the order of changes |
+| Categorisation: user correction, user rules, category stream, own rules, language model | User correction, a streamed category when one is fed, then the built-in merchant register and keyword rules | No model call; unknown merchants stay *Uncategorised* until corrected |
+| Sign in with Apple, passkeys | A password per user (salted scrypt), signed session cookie | See 11.5 |
+| Row-level security per request | Every query filters on `user_id`; the policies of the draft are in the schema, but the backend connects as the owner of the tables, which is not bound by them | Needs a separate database role for requests |
+| Ledger partitioned by month, migrations | `transaction` is declared partitioned, with only the default partition in use; schema changes are idempotent statements run at start (`UPGRADES` in `db.ts`), mirrored in `db/schema.sql` | A start on an older database upgrades it in place; a job that creates monthly partitions comes with volume |
+| Payment initiation | The app never moves money: it publishes a transfer request and follows the outcome | [transfer-requests.md](transfer-requests.md) |
+| Bank connection (PSD2) | Accounts carry a last refresh and a permission end; refresh and renew are events, made-up accounts get made-up transactions | A provider adapter that consumes those events |
+
+### 11.2 Modules as files
+
+The backend is `apps/backend/src`, one file per module; each registers its own routes.
+
+| Design module | Files | Holds |
+|---|---|---|
+| `identity` | `auth.ts`, `admin.ts` | Sign-in, sessions, users and roles, the admin endpoints for users and accounts |
+| `accounts` | `api.ts`, `connections.ts` | Accounts with brand, alias and IBAN; connection state of accounts at other banks |
+| `ingestion` | `ledger.ts`, `commitments.ts` | Feed records: transactions (reservation, booking, reversal), categories, merchants, announced direct debits and scheduled orders; duplicate detection |
+| `enrichment` | `enrich.ts`, `merchants.ts`, `reference.ts` | Merchant recognition, categorisation, the category tree and merchant register that are seeded and extended at start |
+| `ledger` | `ledger.ts`, `db.ts` | Transaction store and the `spend_daily` / `spend_monthly` rollups, updated in the same database transaction |
+| `recurring` | `recurring.ts`, `subscriptions.ts` | Pattern detection with a status the user can change, price rises, the subscriptions list, extra money |
+| `forecast` | `forecast.ts`, `seasonal.ts`, `dates.ts`, `plans.ts` | Predicted payments and incomes on banking days, the projected balance, seasonal and weekly rhythm, one-off planned items |
+| `budget` | `budget.ts`, `explain.ts`, `finmonth.ts`, `goals.ts`, `budgets.ts`, `setaside.ts`, `transfers.ts`, `preferences.ts` | Free to spend and its explanation, the financial month, goals, budgets per category, pay yourself first and bill smoothing, transfer requests, tracked preferences |
+| `insights` | `api.ts`, `picture.ts` | Spending per category level and merchant; the financial picture over time |
+| `calculations` | `calc.ts`, `calcdata.ts`, `customwidgets.ts` | Block catalogue, validation and evaluation; the data behind the blocks; named outputs and widgets built on them |
+| `nudges` | `nudges.ts`, `measures.ts` | Rules (event or schedule, condition, message), the inbox, the ready-made measures with their actions |
+| `admin` / operations | `admin.ts`, `reporting.ts`, `runlog.ts`, `prototypes.ts`, `seed.ts` | Data feeds by hand, the run log and outbox, reporting, example households and demo data |
+
+The web app is `apps/web/src`: `main.tsx` (shell, routing, sign-in), `pages.tsx` (Home, Insights,
+Outlook, Transactions, Recurring), `picture.tsx`, `goals.tsx`, `budgets.tsx`, `nudges.tsx`,
+`preferences.tsx`, `accounts.tsx`, and on the admin side `calc.tsx` (the visual editor on React
+Flow), `reporting.tsx` and `admin.tsx`. The admin pages are marked as such in the navigation; a
+setting decides whether everyone or only administrators see them (everyone, for now).
+
+### 11.3 Bringing a user up to date
+
+Everything derived is recomputed by one function, `recompute(user, today, cause)` in `budget.ts`.
+It runs inside the database transaction of whatever caused it, so a screen never sees a ledger
+that is ahead of its outlook.
+
+```mermaid
+flowchart LR
+    C1[Feed record<br/>or correction] & C2[Setting, goal,<br/>budget or rule changed] & C3[Start of the process<br/>the day changed] --> R
+    subgraph R [recompute · one database transaction]
+        direction LR
+        S1[Find recurring<br/>patterns] --> S2[Predict payments<br/>and income] --> S3[Work out<br/>free to spend] --> S4[Check<br/>nudge rules]
+    end
+    S4 --> N[(nudge)]
+    R --> L[(recompute_run<br/>steps · counters · rules)]
+    R --> O[(outbox)]
+```
+
+- **Free to spend** is a stored calculation graph, evaluated by the same engine as the user's
+  own calculations; its value is kept with a history.
+- **Check nudge rules** raises the events of this run (payment missed, income received,
+  transaction received, income pattern changed, price increased, extra money, goal milestones,
+  permission of a bank connection ending, a preference changed) and evaluates the rules that
+  listen to them, plus the scheduled rules when the cause is the day changing. A key per rule and
+  subject makes a nudge appear once. Historical loads raise no events.
+- **Rounds.** At start and when the date changes (checked every ten minutes) all users are
+  brought up to date, `REFRESH_CONCURRENCY` (default 4, at most 8) at the same time; a round is a
+  row in `refresh_batch`.
+- **Run log.** Every run is a row in `recompute_run` with its cause, the time per step, counters
+  and the rules that were checked with their outcome. The Reporting page reads it, together with
+  the stored results that changed, the nudges and the outbox.
+
+There is no sliding window or prepared data in the prediction: each run reads the user's history
+again. Reporting shows what that costs per step.
+
+### 11.4 Events
+
+Events that other systems would act on are written to `outbox` in the same transaction as the
+change (`publish` in `runlog.ts`), for the topic `pfm.events.v1`: free to spend updated, recurring
+series detected, ended or missed, nudge created, account refresh requested, permission renewed,
+and the transfer requests. Nothing reads the table onwards yet; `POST /api/outbox/relay` stands in
+for the relay and the Reporting page shows the records as they would be published.
+
+### 11.5 Security as built
+
+- One password per user, stored as a salted scrypt hash; the first user signs in with
+  `APP_PASSWORD`. The session is a signed, http-only cookie. A blocked user is signed out at the
+  next request.
+- Roles: `administrator` and `user`. The admin endpoints check the role.
+- Secrets (`APP_PASSWORD`, `SESSION_SECRET`, `INGEST_TOKEN`, the database password) live in an
+  `.env` file on the server and are not in the repository.
+- TLS ends at the proxy (Traefik on the VPS, or Caddy in the plain compose file).
+- Not built: two-factor or passkeys, consent records, export and deletion by the user, the audit
+  log, support grants.
+
+### 11.6 Delivery
+
+A push to `main` runs the `CI` workflow (type checks, backend tests, build) and then `deploy-vps`,
+which builds the image on the server and restarts the container next to its PostgreSQL 19
+container; see [deployment.md](deployment.md). The backend tests are unit tests of the core logic
+(`apps/backend/test`); the golden datasets, property tests, contract tests and load tests of
+section 9 are not there yet.

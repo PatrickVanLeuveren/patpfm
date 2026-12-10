@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Documentation brought in line with the app
+- No change in the app. The architecture description now has a section on what is built and
+  running today and where it differs from the design; the technical specification, the database
+  description, the roadmap, the list of gaps for 18 to 30 year olds and the README say per part
+  what is there.
+
 ### Your financial picture
 - A new screen, *Picture*, shows the whole of your money over time: what you have on your accounts
   at the end of each month, what came in and went out, and the difference month by month. Choose
