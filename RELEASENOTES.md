@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Choose your colours
+- **Preferences → Look** has six colour themes: Violet (the look the app came with), Ocean,
+  Forest, Sunset, Rose and Slate. Click one and the whole app follows at once.
+- Choose light, dark, or the same as your device. The ☀️ / 🌙 button at the top still switches.
+- The choice is kept with your account, so the app looks the same on your phone and laptop.
+
 ### A manual in the app
 - The **?** button at the top right opens the manual: how the app works, page by page, from
   free to spend to covering bills, with a chapter of questions and answers.

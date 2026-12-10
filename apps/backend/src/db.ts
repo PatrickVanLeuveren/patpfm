@@ -242,6 +242,8 @@ const UPGRADES = `
       PRIMARY KEY (request_id, event_id)
   );
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS color_theme text NOT NULL DEFAULT 'violet';
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS color_mode text NOT NULL DEFAULT 'system';
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS cover_bills boolean NOT NULL DEFAULT false;
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS cover_from_account uuid REFERENCES account ON DELETE SET NULL;
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS cover_lead_days smallint NOT NULL DEFAULT 2 CHECK (cover_lead_days BETWEEN 0 AND 7);
