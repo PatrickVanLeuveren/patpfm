@@ -111,6 +111,19 @@ const UPGRADES = `
       changed_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
+  CREATE TABLE IF NOT EXISTS custom_widget (
+      id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      calculation_id uuid NOT NULL REFERENCES calculation ON DELETE CASCADE,
+      screen         text NOT NULL,
+      title          text NOT NULL,
+      body           text NOT NULL DEFAULT '',
+      visual         text NOT NULL,
+      fields         jsonb NOT NULL DEFAULT '{}',
+      show_when      text,
+      created_at     timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS custom_widget_user_idx ON custom_widget (user_id, screen);
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS day_of_month smallint;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS day_rule text NOT NULL DEFAULT 'none';
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS next_nominal date;

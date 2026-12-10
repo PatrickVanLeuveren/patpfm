@@ -10,6 +10,7 @@ import { dataResolver } from './calcdata.js';
 import { today as todayIs, toDate, type Day } from './dates.js';
 import { tx, type Client } from './db.js';
 import { patternWidget } from './finmonth.js';
+import { customWidgets } from './customwidgets.js';
 import { ensureDefaultRules, evaluateCondition, normaliseCondition, render, saveRule, valueVars, type RuleInput } from './nudges.js';
 
 interface Measure {
@@ -126,9 +127,11 @@ export async function measureRoutes(api: FastifyInstance) {
     const screen = String((req.query as { screen?: string }).screen ?? '');
     const keys = MEASURES.filter((m) => m.screens.includes(screen)).map((m) => m.key);
     const pattern = ['home', 'preferences'].includes(screen) ? await tx((c) => patternWidget(c, req.userId)) : null;
-    if (!keys.length) return pattern ? [pattern] : [];
     return tx(async (c) => {
       const today = todayIs();
+      // The widgets the user made from their own calculations come after the measures.
+      const own = await customWidgets(c, req.userId, screen, today);
+      if (!keys.length) return [...(pattern ? [pattern] : []), ...own];
       const rules = (await c.query(
         `SELECT r.id, r.name, r.widget, v.condition_graph, v.message FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
          WHERE r.owner_user_id = $1 AND r.status = 'active' AND r.widget = ANY($2::text[])`, [req.userId, keys])).rows;
@@ -142,7 +145,7 @@ export async function measureRoutes(api: FastifyInstance) {
         const vars = { ...valueVars(cond.values), threshold: threshold !== undefined ? String(threshold) : '' };
         out.push({ key, ruleId: r.id, rule: r.name, title: render(r.message.en.title, vars).trim(), body: render(r.message.en.body, vars).trim(), threshold: threshold ?? null, data: await visual(c, req.userId, today, key) });
       }
-      return out;
+      return [...out, ...own];
     });
   });
 }

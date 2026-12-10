@@ -771,3 +771,19 @@ CREATE POLICY system_or_own ON screen_placement
 ALTER TABLE nudge_rule ENABLE ROW LEVEL SECURITY;
 CREATE POLICY system_or_own ON nudge_rule
     USING (scope = 'system' OR owner_user_id = current_setting('app.user_id', true)::uuid);
+
+-- Widgets a user makes from their own calculations: a picture whose slots are filled by the
+-- calculation's result or its named outputs.
+CREATE TABLE custom_widget (
+    id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    calculation_id uuid NOT NULL REFERENCES calculation ON DELETE CASCADE,
+    screen         text NOT NULL,                      -- home | insights | outlook | goals
+    title          text NOT NULL,
+    body           text NOT NULL DEFAULT '',           -- may quote outputs with {{name}}
+    visual         text NOT NULL,                      -- number | progress | compare | band
+    fields         jsonb NOT NULL DEFAULT '{}',        -- slot of the picture -> output name ("result" = the result)
+    show_when      text,                               -- a yes/no output; shown only while it is true
+    created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX custom_widget_user_idx ON custom_widget (user_id, screen);
