@@ -96,9 +96,12 @@ export async function seedDemo(c: Client, today: Day): Promise<string | null> {
   const flow = (ref: string) => items.filter((i) => i.accountRef === ref).reduce((s, i) => s + i.amount, 0);
   const target = 184_250;
   await c.query(
-    `INSERT INTO account (user_id, external_ref, type, currency, name, is_main_income, in_free_to_spend, balance, balance_at) VALUES
-       ($1, $2, 'current', 'EUR', 'Current account', true, true, $4, now()),
-       ($1, $3, 'savings', 'EUR', 'Savings account', false, false, 420000, now())`,
+    `INSERT INTO account (user_id, external_ref, type, currency, name, is_main_income, in_free_to_spend, balance, balance_at, source, brand_name, logo_url, created_at) VALUES
+       ($1, $2, 'current', 'EUR', 'Current account', true, true, $4, now(), 'internal', NULL, '/logos/bank-home.svg', now()),
+       ($1, $3, 'savings', 'EUR', 'Savings account', false, false, 420000, now(), 'internal', NULL, '/logos/bank-home.svg', now() + interval '1 second'),
+       ($1, 'NL00DEMO0000000003', 'current', 'EUR', 'Joint account', false, false, 64210, now(), 'psd2', 'Noordbank', '/logos/bank-noord.svg', now() + interval '2 seconds'),
+       ($1, 'NL00DEMO0000000004', 'savings', 'EUR', 'Rainy day', false, false, 250000, now(), 'psd2', 'Spaarhaven', '/logos/bank-spaarhaven.svg', now() + interval '3 seconds'),
+       ($1, 'NL00DEMO0000000005', 'credit_card', 'EUR', 'Credit card', false, false, -18450, now(), 'psd2', 'Vista Card', '/logos/bank-vista.svg', now() + interval '4 seconds')`,
     [user, CURRENT, SAVINGS, target - flow(CURRENT)],
   );
   await c.query(`INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, 10000)`, [user]);

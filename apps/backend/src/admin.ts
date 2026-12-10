@@ -10,28 +10,50 @@ import { dataResolver } from './calcdata.js';
 import { today } from './dates.js';
 import { pool, tx } from './db.js';
 import { formatValue } from './nudges.js';
+import { link } from './merchants.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const ACCOUNT_TYPES = ['current', 'savings', 'credit_card', 'cash', 'other'];
 /** Screens a calculation result can be pinned to. */
 export const SLOTS: Record<string, string> = { 'home.tiles': 'Home', 'insights.tiles': 'Insights', 'outlook.tiles': 'Outlook' };
 
+/**
+ * Where an account is held, its brand and its logo. Each field only when sent; an empty text clears it.
+ * An account at another bank (PSD2) is shown under its brand name, an internal one under the user's alias.
+ */
+export function accountExtras(b: { source?: unknown; brandName?: unknown; logoUrl?: unknown }): { source?: string; brandName?: string | null; logoUrl?: string | null } | { error: string } {
+  const out: { source?: string; brandName?: string | null; logoUrl?: string | null } = {};
+  if (b.source !== undefined) { if (b.source !== 'internal' && b.source !== 'psd2') return { error: 'Choose where the account is held: here (internal) or at another bank (psd2)' }; out.source = b.source; }
+  if (b.brandName !== undefined) {
+    if (typeof b.brandName !== 'string' || b.brandName.trim().length > 60) return { error: 'The brand name is 60 characters at most' };
+    out.brandName = b.brandName.trim() || null;
+  }
+  if (b.logoUrl !== undefined) {
+    if (b.logoUrl !== '' && b.logoUrl !== null && !link(b.logoUrl)) return { error: 'The logo must be an https address' };
+    out.logoUrl = (b.logoUrl as string | null) || null;
+  }
+  return out;
+}
+
 export async function adminRoutes(api: FastifyInstance) {
   // ---- Accounts (your own) ----
   api.post('/api/accounts', async (req, reply) => {
-    const b = (req.body ?? {}) as { name?: string; ref?: string; type?: string; balance?: number; inFreeToSpend?: boolean };
+    const b = (req.body ?? {}) as { name?: string; ref?: string; type?: string; balance?: number; inFreeToSpend?: boolean; source?: string; brandName?: string; logoUrl?: string };
     const name = typeof b.name === 'string' ? b.name.trim() : '';
     const ref = typeof b.ref === 'string' ? b.ref.replace(/\s+/g, '').toUpperCase() : '';
     if (!name || name.length > 80) return reply.code(400).send({ error: 'Give the account a name (80 characters at most)' });
     if (!/^[A-Z0-9._-]{3,40}$/.test(ref)) return reply.code(400).send({ error: 'Give the account number or reference (3 to 40 letters and digits); uploads use it to find the account' });
     if (!ACCOUNT_TYPES.includes(b.type ?? '')) return reply.code(400).send({ error: 'Choose the kind of account' });
     if (b.balance !== undefined && !Number.isInteger(b.balance)) return reply.code(400).send({ error: 'The balance must be an amount' });
+    const extra = accountExtras(b);
+    if ('error' in extra) return reply.code(400).send(extra);
     return tx(async (c) => {
       if ((await c.query(`SELECT 1 FROM account WHERE external_ref = $1`, [ref])).rowCount) return reply.code(409).send({ error: 'An account with this number already exists' });
       const inFts = b.inFreeToSpend ?? b.type === 'current';
       const id = (await c.query(
-        `INSERT INTO account (user_id, external_ref, type, currency, name, in_free_to_spend, balance, balance_at)
-         VALUES ($1,$2,$3,(SELECT base_currency FROM app_user WHERE id = $1),$4,$5,$6,now()) RETURNING id`, [req.userId, ref, b.type, name, inFts, b.balance ?? 0])).rows[0].id;
+        `INSERT INTO account (user_id, external_ref, type, currency, name, in_free_to_spend, balance, balance_at, source, brand_name, logo_url)
+         VALUES ($1,$2,$3,(SELECT base_currency FROM app_user WHERE id = $1),$4,$5,$6,now(),$7,$8,$9) RETURNING id`,
+        [req.userId, ref, b.type, name, inFts, b.balance ?? 0, extra.source ?? 'internal', extra.brandName ?? null, extra.logoUrl ?? null])).rows[0].id;
       await recompute(c, req.userId, today(), { type: 'settings', detail: { account: id } });
       return reply.code(201).send({ id });
     });

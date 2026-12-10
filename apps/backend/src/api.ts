@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { adminRoutes, SLOTS } from './admin.js';
+import { accountExtras, adminRoutes, SLOTS } from './admin.js';
 import { planRoutes } from './plans.js';
 import { merchantRoutes } from './merchants.js';
 import { goalRoutes, goalSubject, loadGoals } from './goals.js';
@@ -109,7 +109,7 @@ export async function routes(app: FastifyInstance) {
     api.get('/api/home', async (req) => {
       const t = today();
       const fts = await freeToSpend(req.userId);
-      const accounts = (await pool.query(`SELECT id, name, type, balance, in_free_to_spend AS "inFreeToSpend" FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type`, [req.userId])).rows;
+      const accounts = (await pool.query(`SELECT id, external_ref AS ref, name, type, balance, in_free_to_spend AS "inFreeToSpend", source, brand_name AS "brandName", logo_url AS "logoUrl" FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, created_at`, [req.userId])).rows;
       const upcoming = (await forecastItems(req.userId, addDays(t, 30))).filter((i) => i.status === 'expected').slice(0, 6);
       const missed = (await forecastItems(req.userId, t)).filter((i) => i.status === 'missed');
       const months = (await pool.query(
@@ -302,7 +302,9 @@ export async function routes(app: FastifyInstance) {
 
     api.patch('/api/accounts/:id', async (req, reply) => {
       const { id } = req.params as { id: string };
-      const b = (req.body ?? {}) as { name?: string; balance?: number; inFreeToSpend?: boolean; type?: string; status?: string };
+      const b = (req.body ?? {}) as { name?: string; balance?: number; inFreeToSpend?: boolean; type?: string; status?: string; source?: string; brandName?: string; logoUrl?: string };
+      const extra = accountExtras(b);
+      if ('error' in extra) return reply.code(400).send(extra);
       if (!isUuid(id) || (b.name !== undefined && (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 80)) ||
           (b.balance !== undefined && !Number.isInteger(b.balance)) || (b.inFreeToSpend !== undefined && typeof b.inFreeToSpend !== 'boolean') ||
           (b.type !== undefined && !['current', 'savings', 'credit_card', 'cash', 'other'].includes(b.type)) || (b.status !== undefined && !['active', 'archived'].includes(b.status)))
@@ -310,8 +312,10 @@ export async function routes(app: FastifyInstance) {
       const n = await tx(async (c) => {
         const r = await c.query(
           `UPDATE account SET name = coalesce($3, name), balance = coalesce($4, balance), in_free_to_spend = coalesce($5, in_free_to_spend), type = coalesce($6, type), status = coalesce($7, status),
-                  balance_at = now(), updated_at = now() WHERE user_id = $1 AND id = $2`,
-          [req.userId, id, b.name?.trim() ?? null, b.balance ?? null, b.inFreeToSpend ?? null, b.type ?? null, b.status ?? null]);
+                  source = coalesce($8, source), brand_name = CASE WHEN $9 THEN $10 ELSE brand_name END, logo_url = CASE WHEN $11 THEN $12 ELSE logo_url END,
+                  balance_at = CASE WHEN $4::bigint IS NULL THEN balance_at ELSE now() END, updated_at = now() WHERE user_id = $1 AND id = $2`,
+          [req.userId, id, b.name?.trim() ?? null, b.balance ?? null, b.inFreeToSpend ?? null, b.type ?? null, b.status ?? null,
+           extra.source ?? null, extra.brandName !== undefined, extra.brandName ?? null, extra.logoUrl !== undefined, extra.logoUrl ?? null]);
         if (r.rowCount) await recompute(c, req.userId, today(), { type: 'settings', detail: { account: id } });
         return r.rowCount;
       });
@@ -559,7 +563,7 @@ export async function routes(app: FastifyInstance) {
     });
 
     api.get('/api/accounts', async (req) =>
-      (await pool.query(`SELECT id, external_ref AS ref, name, type, currency, balance, in_free_to_spend AS "inFreeToSpend", status,
-                                (SELECT count(*)::int FROM transaction t WHERE t.account_id = account.id) AS transactions FROM account WHERE user_id = $1 ORDER BY status, type, name`, [req.userId])).rows);
+      (await pool.query(`SELECT id, external_ref AS ref, name, type, currency, balance, in_free_to_spend AS "inFreeToSpend", status, source, brand_name AS "brandName", logo_url AS "logoUrl",
+                                (SELECT count(*)::int FROM transaction t WHERE t.account_id = account.id) AS transactions FROM account WHERE user_id = $1 ORDER BY status, array_position(ARRAY['current','savings','credit_card','cash','other'], type), created_at`, [req.userId])).rows);
   });
 }

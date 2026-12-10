@@ -5,6 +5,7 @@ import { useData } from './main';
 import { NudgeList } from './nudges';
 import { Tiles } from './admin';
 import { Measures } from './widgets';
+import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
 import { Logo, Seasonal } from './merchant';
 
@@ -85,7 +86,7 @@ export function Home() {
         </section>
         <section className="card">
           <h2>Accounts</h2>
-          <table><tbody>{data.accounts.map((a: any) => <tr key={a.id}><td><b>{a.name}</b><div className="muted small">{a.inFreeToSpend ? 'Counts in free to spend' : 'Not in free to spend'}</div></td><td className="right num">{money(a.balance)}</td></tr>)}</tbody></table>
+          <AccountList accounts={data.accounts} />
           <h3>Why your free-to-spend moved</h3>
           <table><tbody>{data.history.map((h: any, i: number) => <tr key={i}><td className="muted nowrap">{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</td><td>{CAUSE[h.cause] ?? h.cause}</td><td className="right num">{h.previous !== null && <span className="muted">{money0(h.previous)} → </span>}{money0(h.value)}</td></tr>)}</tbody></table>
         </section>
@@ -129,7 +130,7 @@ export function Insights() {
         {accounts.length > 1 && (
           <div className="seg" title="Choose which accounts count; without a choice all of them do">
             <button className={only.length ? '' : 'on'} onClick={() => setOnly([])}>All accounts</button>
-            {accounts.map((a) => <button key={a.id} className={only.includes(a.id) ? 'on' : ''} onClick={() => setOnly(only.includes(a.id) ? only.filter((x) => x !== a.id) : [...only, a.id])}>{a.name}</button>)}
+            {accounts.map((a) => <button key={a.id} className={only.includes(a.id) ? 'on' : ''} onClick={() => setOnly(only.includes(a.id) ? only.filter((x) => x !== a.id) : [...only, a.id])} title={a.ref}>{accountName(a)}{accountName(a) !== a.name ? ` · ${a.name}` : ''}</button>)}
           </div>
         )}
       </div>
@@ -229,7 +230,7 @@ export function Transactions() {
         </select>
         <select value={account} onChange={(e) => { setAccount(e.target.value); setOffset(0); }}>
           <option value="">All accounts</option>
-          {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {(accounts.data ?? []).map((a) => <option key={a.id} value={a.id}>{accountName(a)}{accountName(a) !== a.name ? ` · ${a.name}` : ''}</option>)}
         </select>
         <select value={tag} onChange={(e) => { setTag(e.target.value); setOffset(0); }}>
           <option value="">All tags</option>
