@@ -1,0 +1,183 @@
+## Getting started
+
+This app reads the transactions of your accounts and answers the questions that matter day to day: what can I spend, what is coming, where does my money go, and am I getting ahead. It never moves money by itself. Where a transfer helps, the app asks your bank and tells you what happened.
+
+- **Sign in** with your name and password. The owner of the app can leave the name empty.
+- **Find your way** with the bar at the top (on a phone: the bar at the bottom). The pages are Home, Insights, Outlook, Picture, Transactions, Recurring, Goals and Nudges.
+- **Preferences** are behind 👤 at the top right. This manual is behind **?** next to it.
+- **Light or dark**: the ☀️ / 🌙 button switches. Your choice is remembered on this device.
+- **Amounts** are in euros. A minus sign means money going out or a shortage.
+
+> New and want to look around first? Under Preferences → Start again you can load the made-up data of an example household.
+
+## Home
+
+Home is the page to open when you want to know where you stand today.
+
+- **New for you** shows nudges you have not seen yet. When there are none and an expected payment did not arrive, a heads-up about that payment is shown instead.
+- **Suggestions** (cards with a title such as "This month is running expensive") appear when the app sees something you can act on. Each one says what it saw and offers one or two things to do. You can dismiss a suggestion.
+- **Bills that will not fit** appears when a payment ahead is larger than what will be in the account it is taken from. See [Bills that don't fit](#help/bills-that-dont-fit).
+- **Free to spend** is the large number. See the next chapter.
+- **Coming up** lists the payments and incomes expected in the next 30 days.
+- **Your spending** compares this month so far with the same day last month, and shows the last months as bars.
+- **Accounts** lists your accounts with their balance. Below it, *Why your free-to-spend moved* shows what changed the number lately.
+
+## Free to spend
+
+Free to spend is what you can spend until your next income without running short.
+
+It is worked out like this:
+
+1. What is in the accounts you spend from
+2. plus income that is still expected before the period ends
+3. minus the bills that are still expected
+4. minus your usual everyday spending for the days that are left
+5. minus your safety buffer, if you set one.
+
+The result is also shown per day. Under **How we got there** on Home you see each line with its amount. Click the number, or *Open it up*, for the page **How free to spend is calculated**: it shows the period, every payment and income that was counted, and how the everyday spending was estimated.
+
+- A negative number means you are heading for a shortage before your next income. Home then tells you what you can do.
+- The period normally runs from income to income. You can change that under Preferences → *When your month starts*.
+- Which accounts count is set per account under Preferences → Accounts.
+
+## Insights
+
+Insights shows where your money went.
+
+- **Choose a period** at the top, whether you look at spending or income, and which accounts count.
+- **Categories** are listed with their share. Click a category to see what is in it.
+- **Pick a month**: click a bar in the chart of months to see the categories and merchants of that month only. A chip shows which month is chosen; click *Back to …* to return to the whole period. With the keyboard: tab to a bar and press Enter.
+- **Budgets** (when looking at spending): give a category an amount per month and see how fast it goes. See [Budgets](#help/budgets).
+- **Your tags** shows the spending per tag you gave to transactions, such as #holiday.
+- **Your rhythm and what to expect** shows which months are usually heavier or lighter, and what to expect in the coming months.
+
+Every chart has a value axis with round steps. Hover over a bar or a line (or tap it) for the exact amount.
+
+## Budgets
+
+A budget is an amount per financial month for a category and everything below it.
+
+- Add a budget on Insights, under Budgets: choose the category and the amount.
+- The bar shows what is spent against the budget, and a marker shows how far the month is. Spent further than the month: the budget is going faster than the month.
+- A suggestion on Home warns you when a budget is going too fast.
+
+## Outlook
+
+Outlook looks ahead.
+
+- **Projected balance** draws the balance of your spending accounts day by day for the period you choose: known payments and incomes, plus your usual everyday spending. The lowest point is marked.
+- **Where your balance is heading** leaves out the jump on every payday. Next to the balance per day it draws the average over a month, six months back and three months ahead, and says in euros per month whether the level goes up or down.
+- **Expected payments and incomes** lists what the projection counts on. Click one to see **how it is predicted**: the pattern that was found and the transactions behind it.
+
+Dates follow banking days: a payment that would fall in a weekend or on a bank holiday is expected on the banking day it will really happen.
+
+## Picture
+
+Your financial picture is the long view: what you have, what comes in and what goes out, month by month.
+
+- **What you have**: the total of your accounts over time.
+- **In and out**: income and spending per month, and **the difference** per month.
+- **Where it goes**: spending per group of categories.
+- **Your goals in this picture**: how your savings goals are doing.
+- **What stands out**: a few plain sentences about the trends, such as months that were clearly heavier than usual.
+
+Choose the period at the top.
+
+## Transactions
+
+All your transactions, newest first.
+
+- **Search** by merchant or description, and filter by category, account or tag.
+- **Open a transaction** to see its details. There you can:
+    - change the **category**; your insights follow straight away, and the page says how the category was chosen (by you, by the bank, or recognised automatically);
+    - add **tags** (words of your own, such as holiday or work) to follow spending across categories;
+    - see whether it belongs to a **recurring** pattern;
+    - see the **merchant** with its logo and where it is, and your earlier payments there.
+
+You can also change the category straight from the list.
+
+## Recurring
+
+Recurring shows the patterns the app found in your transactions: rent, salary, subscriptions, insurance. Patterns feed your outlook and your free to spend.
+
+- **Each pattern** shows who, how much, how often and when it is next expected. Open it to see the prediction and the transactions behind it.
+- **Not right?** Pause a pattern or remove it. A pattern marked *Not sure* was seen too few times to rely on. Paused and stopped patterns are listed under *Not used* and do not count in predictions.
+- **Subscriptions** lists what you pay for regularly, with the cost per month and per year, and marks **price rises**.
+- **Announced and scheduled** holds payments you know are coming, such as an invoice with a due date.
+- **Planned one-offs** are single payments or incomes you add yourself, such as a holiday booking or a tax refund. They count in the outlook and in free to spend.
+
+When an expected payment does not arrive within a few days (you choose how many under Preferences), you get a heads-up.
+
+## Goals
+
+Goals helps you save towards something.
+
+- **A goal** has a name, a target amount and a date. The app shows what is saved, what you need to set aside per month, and whether you are on pace.
+- **Pay yourself first**: on payday the app proposes what to move to your goals. You can ask the bank to make the transfer, or mark that you moved it yourself.
+- **Smooth your yearly bills**: bills that come quarterly or yearly are spread over the months, so you put a fixed amount aside and the large bill does not surprise you. Switch it on here or under Preferences.
+- **Extra money**: when more comes in than usual, the app offers to set a share aside. You choose the share under Preferences.
+
+A transfer you asked for shows its status: asked, accepted by the bank, moved, or not carried out. When it is not carried out you get a nudge, and nothing was moved.
+
+## Bills that don't fit
+
+When an expected payment is larger than what will be in the account it is taken from, the payment would bounce or put you below zero. The app can prevent that.
+
+**Switching it on**: Preferences → *Cover bills that don't fit*.
+
+1. Choose the account to cover from, for example your savings account.
+2. Switch on *Cover bills automatically*.
+3. Choose how far ahead the money is asked for. Two days is the default, because a transfer between banks can take a day or two.
+
+**What happens then**
+
+- A bill that will not fit is seen in time. The app asks your bank to move only the missing amount, and never more than the other account holds.
+- You get a nudge: which bill, how much was moved and from where. There is nothing you need to do.
+- Home shows each bill as a bar: the part your account holds and the part that came from the other account, with the status at the bank.
+
+**When it is not possible** (covering is off, no account is chosen, the other account does not hold enough, or the bank did not carry out the transfer) you get a **push message** that says what is missing and why, in time to move the money yourself. Push messages appear at the top of the screen and are marked in your Nudges inbox.
+
+The section *The next 30 days* under the setting shows which bills ahead would not fit, and *What happened* shows what was covered before.
+
+## Nudges
+
+Nudges are short messages from the app. The number on the bell shows how many are new.
+
+- **The inbox** lists them, newest first. Opening the inbox marks them as seen. Dismiss one with ×.
+- Each nudge says which rule sent it.
+- **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox.
+
+Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered.
+
+## Preferences
+
+Preferences tell the app how to look at your money. Open them with 👤.
+
+- **Safety buffer**: an amount you always want to keep. It is taken off your free to spend, and you are warned when the balance is heading below it.
+- **When your month starts**: from income to income, on a fixed day, or the calendar month. With *Follow banking days* a start in a weekend or on a bank holiday moves to the banking day before. When your income pattern changes, the app tells you and suggests what fits.
+- **Days to wait for an expected payment** before it counts as missed.
+- **Savings rate you aim for**, in percent of your income.
+- **Share of extra money to set aside** when more comes in than usual.
+- **Smooth yearly bills**: see [Goals](#help/goals).
+- **Cover bills that don't fit**: see [Bills that don't fit](#help/bills-that-dont-fit).
+- **Accounts**: give an account a name of your own, choose whether it counts in free to spend, and which one your main income arrives on. For accounts at other banks you see when they were last refreshed and until when the permission to read them runs; refresh or renew it here.
+- **Start again**: replace everything by the made-up data of an example household, or empty your transactions. This cannot be undone.
+- **Changes**: every change to a preference is kept in a list at the bottom.
+
+## Questions and answers
+
+**Why did my free to spend go down while I spent nothing?** A new pattern was found, a payment was announced, a day passed, or a preference changed. *Why your free-to-spend moved* on Home lists the cause of every change.
+
+**A payment is in the wrong category.** Open the transaction and choose the right category, or change it straight from the list of transactions.
+
+**An expected payment is listed that I cancelled.** Pause or remove the pattern under Recurring.
+
+**The app expects my salary on the wrong day.** Predictions follow the pattern in your transactions and banking days. After a change it takes one or two payments for the pattern to follow. Check Preferences → *When your month starts* as well.
+
+**Does the app move my money?** No. Where a transfer is useful it sends a request to your bank and follows the outcome. You see the status with the goal or the bill it was for.
+
+**An account at another bank is no longer up to date.** The permission to read it may have ended. Renew it under Preferences → Accounts.
+
+**I get too many messages.** Dismiss suggestions you do not want. An administrator can switch nudge rules off or change when they fire.
+
+**Is my data shared?** Your data is yours. Other users of this installation do not see it. Administrators see reports about how the app works; see the administrator part of this manual if you are one.

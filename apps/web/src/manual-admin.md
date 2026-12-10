@@ -1,0 +1,49 @@
+## For administrators
+
+The pages with an amber outline in the menu are the admin side: the building blocks and the reports. They are kept apart from what a customer uses. Who sees them is set under Admin.
+
+## Calculations
+
+Calculations are your own numbers, built from blocks. No formulas needed.
+
+- **The list** shows the calculations that come with the app and the ones you made. Open one to see or change it.
+- **The canvas**: drag blocks from the palette, connect an output to an input, and fill in the settings of each block (a period, a category, an account). The result is shown live at the bottom of each block and for the whole calculation.
+- **The palette** is grouped: *Your money* (spending, income, balance, average balance, balance trend, savings rate, bills that did not fit), *Your goals*, *Your habits*, *What is coming* (projected and lowest balance, expected payments), *Numbers*, *Math* and *Logic*.
+- **Named outputs**: a calculation can give several values a name, to show together.
+- **Versions**: saving makes a new version; the earlier ones are kept.
+- **Widgets**: show the result of a calculation as a tile on Home, Insights or Outlook. Choose the calculation, the place and how it is shown, optionally with a colour that depends on a check (for example red below zero).
+
+## Nudge rules
+
+Under Nudges → Rules you decide when a nudge is sent and what it says.
+
+1. **When**: on a schedule (each day, week or month) or when something happens (income comes in, a payment is missed, a transfer fails, a preference changes, a bill is covered or cannot be covered, a goal milestone, and more).
+2. **Only if**: one or more checks on a calculation, such as *free to spend is below 100* or *bills that did not fit in the last 30 days is 3 or more*.
+3. **Message**: a title and a text. Insert values with the placeholders listed under the text, such as `{{value}}`, `{{name}}` or `{{amount}}`.
+4. **How often**: every time the condition holds, or only when it becomes true; with a number of days to wait before it may fire again.
+
+*Try it on today's numbers* shows whether the rule would fire now and what the message would be. A rule can be switched off without removing it.
+
+## Reporting
+
+Reporting shows what the app worked out, what set it off, and what it told the outside world.
+
+- **What was worked out, and why**: each time a user was brought up to date, with the cause, the steps, the numbers and the nudge rules that were checked.
+- **How the predictions are made**, **Rounds over all users**, **Results that changed** and **Latest stored results**.
+- **Nudges sent**.
+- **Messages the app publishes**: the events for other systems, such as transfer requests and push requests, with whether they were published yet.
+
+## Care
+
+Care explains what users want to know about their money, how the app answers it, and how well that works out.
+
+- **Questions and answers**: the eight questions, the screen that answers each, and a score over all users.
+- **Financial stress**: how the app is built to take money stress away, and how that is measured.
+- **Who we do well for**: groups of users by characteristics, their share of all users, and their score against the average.
+- **Score per user**: 0 to 100 per question and in total, with the indicators behind it.
+
+## Admin
+
+- **Users**: who can sign in, their role, and whether the admin pages are shown to everyone or to administrators only.
+- **Transfer requests**: publish waiting requests and answer as the bank (accept, execute, reject) to try the whole flow.
+- **Data feeds**: enter the records by hand that will later arrive from other systems (transactions, balances, announced payments).

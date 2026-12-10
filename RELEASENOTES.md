@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### A manual in the app
+- The **?** button at the top right opens the manual: how the app works, page by page, from
+  free to spend to covering bills, with a chapter of questions and answers.
+- Search for a word or pick a chapter from the list; links in the text jump to the right chapter.
+  It can be printed.
+- Administrators also see the chapters about calculations, nudge rules, reporting, care and admin.
+
 ### Bills that don't fit are covered from another account
 - When an expected payment is larger than what is in the account it is taken from, the app can
   ask your bank to move the missing amount from an account you choose. Switch it on under
