@@ -51,7 +51,7 @@ export async function transferAccounts(c: Pick<Client, 'query'>, userId: string)
 }
 
 /** Records the request and its event in one transaction. One open request per payday. */
-export async function requestTransfer(c: Client, userId: string, o: { purpose: string; paydayId: string; amount: number; description: string }, today: Day) {
+export async function requestTransfer(c: Client, userId: string, o: { purpose: string; paydayId: string | null; amount: number; description: string }, today: Day) {
   const { from, to } = await transferAccounts(c, userId);
   if (!from || !to) return { error: 'Add a savings account under Admin first: that is where the money goes' };
   if (!(o.amount > 0)) return { error: 'There is nothing to move' };
@@ -83,6 +83,8 @@ async function moveTo(c: Client, userId: string, requestId: string, incoming: Tr
     [requestId, next, o.reason ?? null, o.by, o.bankReference ?? null]);
   if (next === 'executed' && r.payday_id) await closePaydayByTransfer(c, userId, r.payday_id, today);
   if (next === 'rejected' || next === 'failed' || next === 'expired') {
+    // A measure's "move it" that did not happen can be offered again.
+    await c.query(`DELETE FROM measure_action WHERE transfer_id = $1`, [requestId]);
     const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_failed' LIMIT 1`, [userId])).rowCount;
     if (!has) { await ensureDefaultRules(c, userId); await saveRule(c, userId, null, TRANSFER_FAILED_RULE); }
     const reason = o.reason?.trim() || (next === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : next === 'rejected' ? 'The bank refused it.' : 'Something went wrong at the bank.');

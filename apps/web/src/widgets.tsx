@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { api, day, iso, money0 } from './api';
+import { api, day, iso, money, money0, monthYear } from './api';
 import { useData } from './main';
 
 /**
@@ -105,6 +105,38 @@ function PatternChange({ d }: { d: any }) {
     </div>
   );
 }
+/** What is left over before payday: one amount, with what it is measured against. */
+function Spare({ d }: { d: any }) {
+  return (
+    <div className="viz-number" role="img" aria-label={`${money0(d.spare)} above your buffer of ${money0(d.buffer)}, ${d.daysLeft} days before your next income`}>
+      <b>{money0(d.spare)}</b><span>above your buffer of {money0(d.buffer)}</span><span>{d.daysLeft} {d.daysLeft === 1 ? 'day' : 'days'} until your next income</span>
+    </div>
+  );
+}
+function RoundUps({ d }: { d: any }) {
+  return (
+    <div className="viz-number" role="img" aria-label={`Round-ups in ${monthYear(d.month)}: ${money(d.amount)}`}>
+      <b>{money(d.amount)}</b><span>rounded up in {monthYear(d.month)}</span>
+    </div>
+  );
+}
+/** Ways to stay above zero, the cheapest first. */
+function Fixes({ d }: { d: any }) {
+  const text = (f: any) => f.kind === 'spend_less' ? <>Spend <b>{money0(f.perDay)} less a day</b> for {f.days} {f.days === 1 ? 'day' : 'days'}</>
+    : f.kind === 'savings' ? <>Move <b>{money0(f.amount)}</b> from {f.name}</>
+    : <>Pay <b>{f.name}</b> ({money0(f.amount)}, due {day(f.date)}) after {d.recoversOn ? day(d.recoversOn) : 'your next income'}</>;
+  const note = (f: any) => f.kind === 'spend_less' ? 'costs nothing' : f.kind === 'savings' ? 'costs nothing, shrinks your cushion' : 'ask first: a late payment can cost a fee';
+  return (
+    <div className="viz-fixes">
+      <p className="viz-fixes-head">Lowest point <b>{money0(d.lowest)}</b> on {day(d.date)}{d.recoversOn && <> · income on {day(d.recoversOn)}</>}</p>
+      {!d.fixes.length ? <p className="muted small">No simple way out was found. Look at Outlook for what is coming.</p> : (
+        <ol>{d.fixes.map((f: any, i: number) => (
+          <li key={i}><div>{f.kind === 'move_payment' && f.seriesId ? <a className="plain" href={`#recurring/${f.seriesId}`}>{text(f)}</a> : text(f)}<span className="muted small">{note(f)}</span></div>
+            <span className={`status ${f.covers ? 'good' : ''}`}>{f.covers ? 'enough on its own' : 'part of it'}</span></li>))}</ol>
+      )}
+    </div>
+  );
+}
 const SUGGEST: Record<string, (s: any) => string> = {
   income: () => 'Follow my income', fixed_day: (s) => `Start on day ${s.financialMonthDay}`, calendar: () => 'Use calendar months',
 };
@@ -160,6 +192,7 @@ const VISUAL: Record<string, (w: any) => ReactNode> = {
   financial_month_review: (w) => <PatternChange d={w.data} />,
   low_balance_ahead: (w) => <BalanceDip d={w.data} />, spending_pace: (w) => <PaceTrack d={w.data} />,
   savings_rate_low: (w) => <RateRing d={w.data} target={w.threshold} />, goals_underfunded: (w) => <GoalGap d={w.data} />,
+  sweep_spare: (w) => <Spare d={w.data} />, round_ups: (w) => <RoundUps d={w.data} />, short_ahead: (w) => <Fixes d={w.data} />,
 };
 const hiddenKey = (key: string) => `pfm.widget.${key}.hidden`;
 
@@ -168,6 +201,10 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
   const { data, reload } = useData<any[]>(`/widgets?screen=${screen}`);
   const answer = (action: string) => api('/financial-months/review', { method: 'POST', body: { action } }).then(() => { reload(); onChange?.(); });
   const [, bump] = useState(0);
+  const [note, setNote] = useState<Record<string, string>>({});
+  // Moving money is asked from the bank; the widget goes away once the offer is answered.
+  const move = (key: string, action: 'transfer' | 'skip') => api(`/measures/${key}/answer`, { method: 'POST', body: { action } })
+    .then(() => { reload(); onChange?.(); }).catch((e) => setNote((n) => ({ ...n, [key]: e.message })));
   const today = iso(new Date());
   const draw = (w: any) => (w.custom ? CUSTOM[w.visual]?.(w.data) : VISUAL[w.key]?.(w));
   const show = (data ?? []).filter((w) => (w.custom ? CUSTOM[w.visual] : VISUAL[w.key]) && localStorage.getItem(hiddenKey(w.key)) !== today);
@@ -187,6 +224,14 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
                 <button className="small" onClick={() => answer('dismiss')}>Got it</button>
               </div>
             )}
+            {w.movable && (
+              <div className="row wrap">
+                <button className="primary small" disabled={!w.data.to} onClick={() => move(w.key, 'transfer')}>{w.data.to ? `Move it to ${w.data.to}` : 'Move it to savings'}</button>
+                <button className="small" onClick={() => move(w.key, 'skip')}>Not this time</button>
+              </div>
+            )}
+            {w.movable && !w.data.to && <p className="small">Add a savings account under <a href="#preferences">Preferences</a> first: that is where it goes.</p>}
+            {note[w.key] && <p className="error small" role="alert">{note[w.key]}</p>}
             <div className="row">
               {w.custom
                 ? <a className="link small" href={`#calculations/${w.calculationId}`} title={`Made from your calculation "${w.calculation}"`}>Change this widget</a>

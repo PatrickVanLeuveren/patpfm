@@ -18,7 +18,7 @@ import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, toDate, today, type Day } from './dates.js';
 import { projectSeries } from './forecast.js';
 import { nominalFor, type DayRule } from './recurring.js';
-import { CALENDAR, CATALOG, INCOME_FACTS, CalcError, NECESSITY, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
+import { CALENDAR, CATALOG, INCOME_FACTS, CalcError, NECESSITY, ROUND_STEPS, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
 import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
 import { pool, tx, type Client } from './db.js';
@@ -401,7 +401,7 @@ export async function routes(app: FastifyInstance) {
         `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type, coalesce(v.display->'fields', '[]'::jsonb) AS fields FROM calculation k
          JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows,
       goals: (await loadGoals(pool, req.userId)).map((g) => ({ id: g.id, name: g.name })),
-      necessities: NECESSITY, calendar: CALENDAR, incomeFacts: INCOME_FACTS, preferences: PREFERENCE_BLOCKS(),
+      necessities: NECESSITY, roundSteps: ROUND_STEPS, calendar: CALENDAR, incomeFacts: INCOME_FACTS, preferences: PREFERENCE_BLOCKS(),
       accounts: (await pool.query(`SELECT id, name FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, name`, [req.userId])).rows,
       tags: (await pool.query(`SELECT tag FROM transaction t, unnest(t.tags) AS tag WHERE t.user_id = $1 GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 200`, [req.userId])).rows.map((r) => r.tag),
       // The merchants you paid, most often first.

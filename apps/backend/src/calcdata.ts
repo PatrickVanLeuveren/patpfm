@@ -1,4 +1,4 @@
-import { CALENDAR, CalcError, INCOME_FACTS, NECESSITY, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
+import { CALENDAR, CalcError, INCOME_FACTS, NECESSITY, PERIODS, ROUND_STEPS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
 import { preferenceValue } from './preferences.js';
 import { incomePattern, loadFinancialMonths, loadIncomeSeries, type FinancialMonths } from './finmonth.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
@@ -216,6 +216,17 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         return money(r.rows[0].v);
       }
       case 'day_to_day': return money(await dayToDayPerDay(c, userId, today));
+      case 'round_ups': {
+        const step = String(n.params?.step ?? '100');
+        if (!(step in ROUND_STEPS)) throw new CalcError('Choose what to round up to');
+        const { from, to, divide } = await range(n);
+        const args: unknown[] = [userId, from, to, Number(step)];
+        const scope = categoryScope(n, args, 't');
+        // Everyday payments only: transfers and recurring payments such as rent are not rounded.
+        const v = Number((await c.query(`SELECT coalesce(sum(($4 - ((-t.amount)::bigint % $4)) % $4), 0)::bigint AS v FROM transaction t JOIN category k ON k.id = t.category_id
+          WHERE t.user_id = $1 AND t.status = 'booked' AND t.booking_date BETWEEN $2 AND $3 AND t.amount < 0 AND k.kind <> 'transfer' AND NOT t.is_internal_transfer AND t.recurring_series_id IS NULL ${scope}`, args)).rows[0].v);
+        return money(Math.round(v / divide));
+      }
       case 'largest_payment': {
         const { from, to } = await range(n);
         const args: unknown[] = [userId, from, to];
