@@ -635,3 +635,24 @@ test('picture: observations state numbers and compare with the same months a yea
   assert.ok(!/\b(too|good|bad|should|well done|careful|worry)\b/i.test(text), 'no verdicts');
   assert.deepEqual(observations({ ...p, months: months.slice(0, 2) }, []), ['There is less than two months of history: trends appear once more months are in.']);
 });
+
+test('balance trend: the month average takes the payday spike out and gives the change per month', async () => {
+  const { buildTrend, movingAverage } = await import('../src/trend.js');
+  assert.deepEqual(movingAverage([3, 6, 9, 12], 3), [null, null, 6, 9]);
+  // A salary of 3000 every 30 days, 100 a day spent, and 10 a day lost on top of that: the level sinks 300 a month.
+  const day = (i: number) => new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10) as never;
+  const bal = (i: number) => 500_000 + (30 - (i % 30)) * 10_000 - i * 1_000;
+  const history = Array.from({ length: 151 }, (_, i) => ({ date: day(i), balance: bal(i) }));
+  const projection = Array.from({ length: 91 }, (_, i) => ({ date: day(150 + i), balance: bal(150 + i) }));
+  const t = buildTrend(history, projection);
+  assert.equal(t.monthsBack, 3);
+  assert.equal(t.perMonth, -30_000);
+  assert.equal(t.aheadPerMonth, -30_000);
+  assert.equal(t.days.filter((d) => d.ahead).length, 90);
+  assert.equal(t.days.find((d) => d.ahead)!.date, day(151));
+  // The daily balance swings by 3000; the average moves by 10 a day.
+  const avgs = t.days.map((d) => d.average).filter((v): v is number => v != null);
+  assert.ok(Math.max(...avgs.slice(1).map((v, i) => Math.abs(v - avgs[i]))) <= 1_000);
+  // With less than a month of history there is no trend yet.
+  assert.equal(buildTrend(history.slice(0, 20), []).averageNow, null);
+});

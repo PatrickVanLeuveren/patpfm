@@ -440,3 +440,9 @@ table.plain { width:100%; } table.plain td { padding:5px 0; border:0; border-bot
 .chart .bar.pick { cursor:pointer; outline:none; } .chart .bar.pick:focus-visible rect { stroke:var(--mark); stroke-width:2; }
 .month-pick { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; margin:0 0 12px; border:1px solid var(--line); border-radius:14px; background:var(--card); font-size:14px; }
 .month-pick b { font-weight:800; }
+
+/* Balance trend */
+.chart svg path.thin { stroke:var(--muted); opacity:.75; filter:none; } .chart svg circle.thin-dot { fill:var(--muted); }
+.legend i.k-strong, .legend i.k-thin, .legend i.k-dash { width:18px; height:0; border-radius:0; border-top:3px solid var(--mark); } .legend i.k-thin { border-top:1px solid var(--muted); } .legend i.k-dash { border-top:3px dashed var(--mark); }
+.trend-stats { margin:6px 0 10px; } .chart svg:focus-visible { outline:2px solid var(--mark); outline-offset:4px; border-radius:8px; }
+.tip small { font-weight:600; opacity:.8; }
