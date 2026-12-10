@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>PFM</title>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d4dff"/><stop offset=".55" stop-color="#a855f7"/><stop offset="1" stop-color="#ff4fa3"/>
+    </linearGradient>
+    <radialGradient id="s" cx=".32" cy=".26" r=".6">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".55" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- ease of mind: the ball rests in an open lotus -->
+  <path d="M31 60C20 60 11 55 7 45c10-1 20 4 24 15Z" fill="#7be0b8"/>
+  <path d="M33 60c11 0 20-5 24-15-10-1-20 4-24 15Z" fill="#7be0b8"/>
+  <!-- looking ahead: a glass ball -->
+  <circle cx="32" cy="26" r="22" fill="url(#g)"/>
+  <circle cx="32" cy="26" r="22" fill="url(#s)"/>
+  <path d="M15.5 21a17.5 17.5 0 0 1 9-11" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- money: the euro inside it -->
+  <g fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round">
+    <path d="M39.8 18.8a9.6 9.6 0 1 0 0 14.4"/><path d="M20.5 23.4h12.2M20.5 28.6h10.4"/>
+  </g>
+  <path d="M32 62c-6-3-7-9-0-15 7 6 6 12 0 15Z" fill="#22c58b"/>
+</svg>

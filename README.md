@@ -1,5 +1,7 @@
 # patpfm – Personal Finance Management
 
+<img src="apps/web/public/favicon.svg" alt="The PFM mark: a glass ball with a euro sign, resting in a lotus" width="96" align="right" />
+
 A monorepo for a Personal Finance Management (PFM) solution: a web app and a backend, with an iPhone app planned.
 
 The system receives financial transactions (designed for Kafka; in this version over HTTP, by upload or by hand), categorises them, resolves the merchant behind
