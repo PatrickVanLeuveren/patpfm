@@ -5,6 +5,17 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Three more measures: left over, round-ups and a way out of a dip
+- *Money left over before payday*: in the last five days before your income, when your balance
+  stays more than €25 above your buffer, Home and Goals offer to move that amount to savings.
+- *Round-ups*: on the 1st, Goals shows what rounding every everyday payment of last month up to the
+  next euro adds up to, and offers to move it. *Round-ups* is also a new calculation block.
+- *Balance heads below zero*: when the prediction goes below zero in the next 30 days, Home and
+  Outlook list the ways to prevent it, cheapest first: spend a little less per day, use savings,
+  or pay one payment later. Each says whether it is enough on its own.
+- Moving is asked from the bank through a transfer request, as with savings goals. *Not this time*
+  hides the offer until the next period.
+
 ### Reporting, and a clear admin side
 - New screen *Reporting*: every recalculation with what triggered it, how long each step took, the
   numbers it handled, what it did to free to spend, and which nudge rules were checked and why

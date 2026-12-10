@@ -413,6 +413,7 @@ CREATE TABLE budget_settings (
     missed_grace_days     smallint NOT NULL DEFAULT 3,
     smooth_bills          boolean NOT NULL DEFAULT false,      -- build up a reserve for quarterly to yearly bills
     measures_added        boolean NOT NULL DEFAULT false,      -- the example measures were added once
+    measures_keys         text[] NOT NULL DEFAULT '{}',        -- which measures were added; each is added once
     savings_rate_target   smallint NOT NULL DEFAULT 10,        -- percent of income the user aims to keep
     fin_month_mode        text NOT NULL DEFAULT 'income' CHECK (fin_month_mode IN ('income','fixed_day','calendar')),  -- when the financial month starts
     fin_month_day         smallint NOT NULL DEFAULT 1 CHECK (fin_month_day BETWEEN 1 AND 28),
@@ -817,4 +818,16 @@ CREATE TABLE app_setting (              -- settings of the installation as a who
     key        text PRIMARY KEY,
     value      jsonb NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE measure_action (           -- what the user did with a measure's offer, once per period
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    key         text NOT NULL,                        -- the measure
+    period      text NOT NULL,                        -- the period the offer was for
+    action      text NOT NULL,                        -- transfer | skip
+    amount      bigint NOT NULL DEFAULT 0,
+    transfer_id uuid,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, key, period)
 );

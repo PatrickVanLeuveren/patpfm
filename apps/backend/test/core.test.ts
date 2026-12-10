@@ -12,6 +12,8 @@ import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, va
 import { dayPattern, detectSeries } from '../src/recurring.js';
 import { logged, noteRule, noteValue, stat, step } from '../src/runlog.js';
 import { isAdminPath } from '../src/reporting.js';
+import { roundUp } from '../src/calc.js';
+import { shortfallFixes } from '../src/measures.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
@@ -342,6 +344,7 @@ test('measures: every example calculation evaluates to the type it promises', as
     safety_buffer: { type: 'money', value: 50_000 }, lowest_balance: { type: 'money', value: 20_000 },
     projected_spending: { type: 'money', value: 300_000 }, seasonal_high: { type: 'money', value: 250_000 },
     savings_rate: { type: 'percentage', value: 6 }, goal_needed_per_month: { type: 'money', value: 40_000 }, net_cashflow: { type: 'money', value: 30_000 },
+    days_left: { type: 'number', value: 3 }, round_ups: { type: 'money', value: 2_037 },
   };
   const results: Record<string, Value | undefined> = {};
   for (const m of MEASURES) {
@@ -352,6 +355,10 @@ test('measures: every example calculation evaluates to the type it promises', as
   assert.equal(results.low_balance_ahead?.value, 30_000);  // 500 buffer, lowest point 200
   assert.equal(results.spending_pace?.value, 50_000);
   assert.equal(results.goals_underfunded?.value, 30_000);  // needs 400, 100 a month left over
+  assert.equal(results.sweep_spare?.value, -30_000);       // 3 days before income: lowest point minus buffer
+  assert.equal(results.short_ahead?.value, -20_000);       // stays 200 above zero
+  const early = await evaluateGraph(MEASURES.find((m) => m.key === 'sweep_spare')!.calculation.graph, async (n) => (n.type === 'days_left' ? { type: 'number', value: 12 } : { type: 'money', value: n.type === 'lowest_balance' ? 90_000 : 10_000 }));
+  assert.equal(early.result.value?.value, 0);              // earlier in the month nothing is offered
   // Without goals nothing is short, however little is left over.
   const none = await evaluateGraph(MEASURES[3].calculation.graph, async (n) => (n.type === 'goal_needed_per_month' ? { type: 'money', value: 0 } : { type: 'money', value: -90_000 }));
   assert.equal(none.result.value?.value, 0);
@@ -500,4 +507,34 @@ test('run log: one row per run with its steps, counters and rules; nothing for a
 test('admin paths: the building and reporting side of the API, not what a customer screen needs', () => {
   for (const u of ['/api/reporting', '/api/calculations/catalog', '/api/calculations?x=1', '/api/nudge-rules/abc', '/api/custom-widgets']) assert.ok(isAdminPath(u), u);
   for (const u of ['/api/nudges', '/api/widgets?screen=home', '/api/placements?slot=home', '/api/me', '/api/free-to-spend/explain', '/api/calculationsx']) assert.ok(!isAdminPath(u), u);
+});
+
+test('round-ups: the difference to the next whole step, nothing when already round', () => {
+  assert.equal(roundUp(-1234, 100), 66);
+  assert.equal(roundUp(-1200, 100), 0);
+  assert.equal(roundUp(-1234, 500), 266);
+  assert.equal(roundUp(-1, 200), 199);
+});
+
+test('shortfall fixes: cheapest first, and whether each one is enough on its own', () => {
+  const pays = [{ name: 'Gym', date: '2026-12-12', amount: -3000 }, { name: 'Rent', date: '2026-12-14', amount: -90000 }, { name: 'Energy', date: '2026-12-15', amount: -30000 }];
+  const f = shortfallFixes({ short: 25000, days: 9, usualPerDay: 4000, savings: 100000, savingsName: 'Savings', payments: pays });
+  assert.deepEqual(f.map((x) => x.kind), ['spend_less', 'savings', 'move_payment']);
+  assert.deepEqual([f[0].perDay, f[0].covers], [2778, true]);
+  assert.deepEqual([f[1].amount, f[1].covers], [25000, true]);
+  // the smallest payment that covers it alone, not the largest
+  assert.deepEqual([f[2].name, f[2].covers], ['Energy', true]);
+  // cutting more than you usually spend is capped and marked as not enough; savings that fall short too
+  const g = shortfallFixes({ short: 90000, days: 3, usualPerDay: 4000, savings: 20000, payments: [pays[0]] });
+  assert.deepEqual([g[0].perDay, g[0].amount, g[0].covers], [4000, 12000, false]);
+  assert.deepEqual([g[1].amount, g[1].covers], [20000, false]);
+  assert.deepEqual([g[2].name, g[2].covers], ['Gym', false]);
+  assert.deepEqual(shortfallFixes({ short: 0, days: 3, usualPerDay: 4000, savings: 1, payments: pays }), []);
+  assert.deepEqual(shortfallFixes({ short: 100, days: 3, usualPerDay: 0, savings: 0, payments: [] }), []);
+});
+
+test('measures: every graph only uses known blocks and every key is unique', () => {
+  const types = new Set(CATALOG.map((b) => b.type));
+  for (const m of MEASURES) for (const n of m.calculation.graph.nodes) assert.ok(types.has(n.type), `${m.key}: ${n.type}`);
+  assert.equal(new Set(MEASURES.map((m) => m.key)).size, MEASURES.length);
 });

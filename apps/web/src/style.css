@@ -391,3 +391,10 @@ table.plain { width:100%; } table.plain td { padding:5px 0; border:0; border-bot
   .admin-note { font-size:13px; padding:10px 12px; } .nav-sep { margin:10px 2px; }
 }
 @media (max-width:1400px) and (min-width:761px) { header { gap:12px; } header nav a { padding:8px 10px; } .nav-sep { margin:8px 2px; } }
+/* Ways out of a predicted dip */
+.viz-fixes { min-width:0; } .viz-fixes-head { margin:0 0 8px; font-size:13px; color:var(--muted); } .viz-fixes-head b { color:var(--bad); }
+.viz-fixes ol { margin:0; padding:0; list-style:none; counter-reset:fix; display:flex; flex-direction:column; gap:8px; }
+.viz-fixes li { counter-increment:fix; display:flex; gap:10px; align-items:flex-start; justify-content:space-between; padding:10px 12px; border-radius:14px; background:var(--card2); font-size:14px; }
+.viz-fixes li > div { display:flex; flex-direction:column; gap:2px; min-width:0; } .viz-fixes li > div::before { content:counter(fix) ". "; font-weight:800; color:var(--muted); float:left; }
+.viz-fixes li > div { display:block; } .viz-fixes li .muted { display:block; } .viz-fixes .status { flex:none; white-space:nowrap; } .viz-fixes a.plain { color:inherit; font-weight:inherit; }
+.m-short_ahead { border-left-color:var(--bad); } .m-short_ahead .measure-viz { flex:1 1 340px; }

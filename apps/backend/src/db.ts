@@ -111,6 +111,19 @@ const UPGRADES = `
       changed_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
+  CREATE TABLE IF NOT EXISTS measure_action (           -- what the user did with a measure's offer, once per period
+      id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      key         text NOT NULL,                        -- the measure
+      period      text NOT NULL,                        -- the period the offer was for
+      action      text NOT NULL,                        -- transfer | skip
+      amount      bigint NOT NULL DEFAULT 0,
+      transfer_id uuid,
+      created_at  timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, key, period)
+  );
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS measures_keys text[] NOT NULL DEFAULT '{}';
+  UPDATE budget_settings SET measures_keys = ARRAY['low_balance_ahead','spending_pace','savings_rate_low','goals_underfunded'] WHERE measures_added AND measures_keys = '{}';
   CREATE TABLE IF NOT EXISTS refresh_batch (            -- one round over all users: at start and when the day changes
       id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       cause       text NOT NULL,

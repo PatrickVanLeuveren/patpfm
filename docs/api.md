@@ -585,7 +585,7 @@ bill lands. Switching it on lowers free to spend at once by what should have bee
 
 ### Measures to save more and avoid running short
 
-Four ready-made measures are added once to every household. Each is ordinary configuration: a
+Seven ready-made measures are added once to every household. Each is ordinary configuration: a
 calculation (folder *Measures*), a nudge rule with a condition on it, and a widget. The widget shows
 on a screen for as long as the rule's condition holds, with the rule's own message next to a picture
 of the numbers. Change the threshold or the text under Nudges and the widget follows; pause or
@@ -597,6 +597,35 @@ remove the rule and the widget is gone.
 | Spending faster than normal | *Over the normal month* = spending by month end − upper limit of normal for this month | above €0 | daily | Home, Insights | Track with spent so far, where it is heading and the normal band |
 | Savings rate is low | *Savings rate, last 3 months* | below 10% | 1st of the month | Insights | Ring with the rate and the level aimed for |
 | Goals ask more than is left over | *Goals: short per month* = needed per month for all goals − left over per month (last 90 days); 0 without goals | above €0 | Mondays | Goals | Two bars: goals need, left over |
+
+| Money left over before payday | *Spare before payday* = lowest balance until the next income − safety buffer, in the last five days before that income; 0 earlier | above €25 | daily | Home, Goals | The amount, with the buffer it is measured against |
+| Round-ups to set aside | *Round-ups last month* = every everyday payment of last month rounded up to the next euro | at least €5 | 1st of the month | Goals | The amount and the month |
+| Balance heads below zero | *Short of zero* = 0 − lowest balance in the next 30 days | above €0 | daily | Home, Outlook | The lowest point and the ways to prevent it, cheapest first |
+
+The first four are added to every household; the last three were added later and reach existing
+households the next time the day changes. Each measure is added once: remove its rule and it stays
+away.
+
+**Moving money.** The first two offer *Move it to savings* and *Not this time*:
+`POST /api/measures/sweep_spare/answer` or `/api/measures/round_ups/answer` with
+`{ "action": "transfer" | "skip" }`. The server works out the amount itself, from the numbers
+the widget shows. `transfer` writes a [transfer request](transfer-requests.md) (purpose
+`sweep_spare` or `round_ups`, 202); the app still never moves money itself. Either answer hides
+the widget for that period (until the next income, or for the month). When the bank rejects the
+transfer or it fails or expires, the offer comes back. A requested transfer does not lower free
+to spend until the booking arrives.
+
+**Ways out of a dip.** The widget of *Balance heads below zero* lists up to three, in this order:
+spend less per day until the lowest point (capped at your usual everyday spending), move money
+from a savings account, or pay one expected payment later (the smallest one that covers the gap
+alone, otherwise the largest before the dip). Each says whether it is enough on its own. While
+this widget shows, *Balance dips below your buffer* does not.
+
+**Round-ups block.** The calculation block *Round-ups* (`round_ups`) takes a period, what to round
+up to (`step`: `100`, `200` or `500` cents) and optionally categories. Recurring payments and
+transfers are not rounded.
+
+![Ways out of a predicted dip](app/measure-short.png)
 
 `GET /api/widgets?screen=home|insights|outlook|goals` returns the widgets that apply today:
 `key`, `ruleId`, `rule`, `title`, `body` (the rule's message, filled in), `threshold` and `data`

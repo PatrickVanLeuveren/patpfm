@@ -7,7 +7,10 @@
 import type { FastifyInstance } from 'fastify';
 import { evaluateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver } from './calcdata.js';
-import { today as todayIs, toDate, type Day } from './dates.js';
+import { addDays, diffDays, monthStart, today as todayIs, toDate, type Day } from './dates.js';
+import { periodEnd } from './calcdata.js';
+import { projectBalance, recompute } from './budget.js';
+import { requestTransfer, transferAccounts } from './transfers.js';
 import { tx, type Client } from './db.js';
 import { patternWidget } from './finmonth.js';
 import { customWidgets } from './customwidgets.js';
@@ -82,14 +85,87 @@ export const MEASURES: Measure[] = [
       message: { title: 'Your goals need {{value}} more a month 🎯', body: 'That is on top of what you had left over lately. Move a target date, lower a target, or free up money each month.' },
     }),
   },
+  {
+    key: 'sweep_spare', screens: ['home', 'goals'],
+    calculation: {
+      name: 'Spare before payday', outputType: 'money',
+      description: 'In the last five days before your next income: how far your balance stays above your safety buffer until it arrives. Zero earlier in the month.',
+      graph: {
+        output: 'spare',
+        nodes: [node('low', 'lowest_balance', 40, 20, { window: 'until_income' }), node('buffer', 'safety_buffer', 40, 190), node('above', 'subtract', 320, 100),
+          node('days', 'days_left', 40, 360), node('five', 'constant', 40, 530, { value: 5, unit: 'number' }), node('soon', 'compare', 320, 440, { op: 'lte' }),
+          node('zero', 'constant', 320, 270, { value: 0, unit: 'money' }), node('spare', 'if', 620, 240)],
+        edges: [edge('low', 'above', 'a'), edge('buffer', 'above', 'b'), edge('days', 'soon', 'a'), edge('five', 'soon', 'b'), edge('soon', 'spare', 'cond'), edge('above', 'spare', 'a'), edge('zero', 'spare', 'b')],
+      },
+    },
+    rule: (calculation) => ({
+      name: 'Money left over before payday', trigger: { type: 'schedule', every: 'day' }, condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 25 }] }, firingMode: 'edge', cooldownDays: 10,
+      message: { title: '{{value}} is left over before payday 💸', body: 'Until your next income your balance stays that far above your buffer. Moved to savings now, it does not disappear into next month.' },
+    }),
+  },
+  {
+    key: 'round_ups', screens: ['goals'],
+    calculation: {
+      name: 'Round-ups last month', outputType: 'money',
+      description: 'What rounding every everyday payment of last month up to the next euro adds up to.',
+      graph: { output: 'ups', nodes: [node('ups', 'round_ups', 60, 60, { period: 'last_month', step: '100' })], edges: [] },
+    },
+    rule: (calculation) => ({
+      name: 'Round-ups to set aside', trigger: { type: 'schedule', every: 'month', dayOfMonth: 1 }, condition: { match: 'all', checks: [{ calculation, op: 'gte', value: 5 }] }, firingMode: 'level', cooldownDays: 20,
+      message: { title: 'Your round-ups last month: {{value}} 🪙', body: 'That is every everyday payment rounded up to the next euro. Small enough not to miss, and it adds up over a year.' },
+    }),
+  },
+  {
+    key: 'short_ahead', screens: ['home', 'outlook'],
+    calculation: {
+      name: 'Short of zero', outputType: 'money',
+      description: 'How far below zero your balance is predicted to go in the next 30 days. Zero or less means it stays above zero.',
+      graph: { output: 'short', nodes: [node('zero', 'constant', 40, 30, { value: 0, unit: 'money' }), node('low', 'lowest_balance', 40, 230, { window: 'next_30_days' }), node('short', 'subtract', 340, 120)],
+        edges: [edge('zero', 'short', 'a'), edge('low', 'short', 'b')] },
+    },
+    rule: (calculation) => ({
+      name: 'Balance heads below zero', trigger: { type: 'schedule', every: 'day' }, condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 0 }] }, firingMode: 'edge', cooldownDays: 3,
+      message: { title: 'You are heading {{value}} below zero ⚠️', body: 'That is where your balance goes in the next 30 days if nothing changes. These are the ways to prevent it, the cheapest first.' },
+    }),
+  },
 ];
+
+/** Measures that offer to move money: the amount comes from the numbers behind the widget, never from the browser. */
+const MOVABLE: Record<string, string> = { sweep_spare: 'Left over before payday', round_ups: 'Round-ups' };
+
+export interface Fix { kind: 'spend_less' | 'savings' | 'move_payment'; amount: number; perDay?: number; days?: number; name?: string; date?: Day; covers: boolean; seriesId?: string | null }
+/**
+ * Ways to prevent a predicted dip below zero, the cheapest first: spending less costs nothing,
+ * savings cost nothing but shrink the cushion, moving a payment may cost a fee or goodwill.
+ * `covers` says whether that fix alone is enough.
+ */
+export function shortfallFixes(o: { short: number; days: number; usualPerDay: number; savings: number; savingsName?: string; payments: { name: string; date: Day; amount: number; seriesId?: string | null }[] }): Fix[] {
+  if (!(o.short > 0)) return [];
+  const out: Fix[] = [];
+  const perDay = Math.ceil(o.short / Math.max(1, o.days));
+  // Cutting more than the usual everyday spending is not a real option.
+  if (o.usualPerDay > 0) out.push({ kind: 'spend_less', amount: Math.min(o.short, o.usualPerDay * Math.max(1, o.days)), perDay: Math.min(perDay, o.usualPerDay), days: Math.max(1, o.days), covers: perDay <= o.usualPerDay });
+  if (o.savings > 0) out.push({ kind: 'savings', amount: Math.min(o.short, o.savings), name: o.savingsName, covers: o.savings >= o.short });
+  // The smallest payment that covers it alone; otherwise the largest one there is.
+  const pays = o.payments.map((x) => ({ ...x, amount: Math.abs(x.amount) })).sort((a, b) => a.amount - b.amount);
+  const pick = pays.find((x) => x.amount >= o.short) ?? pays[pays.length - 1];
+  if (pick) out.push({ kind: 'move_payment', amount: pick.amount, name: pick.name, date: pick.date, seriesId: pick.seriesId ?? null, covers: pick.amount >= o.short });
+  return out;
+}
+
+/** The period an offer belongs to: answered once, it stays away until the next one. */
+async function offerPeriod(c: Client, userId: string, today: Day, key: string): Promise<string> {
+  return key === 'round_ups' ? monthStart(today) : await periodEnd(c, userId, today);
+}
+
 
 /** Adds the measures once per household. Afterwards they are the user's own to change or remove. */
 export async function ensureMeasures(c: Client, userId: string): Promise<boolean> {
-  const done = (await c.query(`SELECT measures_added FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.measures_added;
-  if (done) return false;
+  const have = ((await c.query(`SELECT measures_keys FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.measures_keys ?? []) as string[];
+  const todo = MEASURES.filter((m) => !have.includes(m.key));
+  if (!todo.length) return false;
   await ensureDefaultRules(c, userId);
-  for (const m of MEASURES) {
+  for (const m of todo) {
     const calc = (await c.query(
       `INSERT INTO calculation (owner_user_id, name, description, folder, status, active_version) VALUES ($1, $2, $3, 'Measures', 'active', 1) RETURNING id`, [userId, m.calculation.name, m.calculation.description])).rows[0].id as string;
     await c.query(`INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent) VALUES ($1, 1, $2, $3, '', 'rollup', true)`,
@@ -97,7 +173,8 @@ export async function ensureMeasures(c: Client, userId: string): Promise<boolean
     const rule = await saveRule(c, userId, null, m.rule(calc));
     await c.query(`UPDATE nudge_rule SET widget = $2 WHERE id = $1`, [rule.id, m.key]);
   }
-  await c.query(`INSERT INTO budget_settings (user_id, measures_added) VALUES ($1, true) ON CONFLICT (user_id) DO UPDATE SET measures_added = true`, [userId]);
+  await c.query(`INSERT INTO budget_settings (user_id, measures_added, measures_keys) VALUES ($1, true, $2) ON CONFLICT (user_id) DO UPDATE SET measures_added = true, measures_keys = EXCLUDED.measures_keys`,
+    [userId, [...have, ...todo.map((m) => m.key)]]);
   return true;
 }
 
@@ -117,6 +194,35 @@ async function visual(c: Client, userId: string, today: Day, key: string) {
     }
     case 'savings_rate_low': return { rate: await val('savings_rate', { period: 'last_90_days' }), income: await val('income', { period: 'last_90_days' }), spending: await val('spending', { period: 'last_90_days' }) };
     case 'goals_underfunded': { const left = await val('net_cashflow', { period: 'last_90_days' }); return { needed: await val('goal_needed_per_month'), leftOver: left === null ? null : Math.round(left / 3) }; }
+    case 'sweep_spare': {
+      const { to } = await transferAccounts(c, userId);
+      const lowest = await val('lowest_balance', { window: 'until_income' }), buffer = await val('safety_buffer');
+      return { spare: Math.max(0, (lowest ?? 0) - (buffer ?? 0)), lowest, buffer, daysLeft: await val('days_left'), periodEnd: await periodEnd(c, userId, today), to: to?.name ?? null };
+    }
+    case 'round_ups': {
+      const { to } = await transferAccounts(c, userId);
+      return { amount: await val('round_ups', { period: 'last_month', step: '100' }), payments: await val('transaction_count', { period: 'last_month' }), month: monthStart(addDays(monthStart(today), -1)), to: to?.name ?? null };
+    }
+    case 'short_ahead': {
+      const balance = Number((await c.query(`SELECT coalesce(sum(balance), 0)::bigint AS v FROM account WHERE user_id = $1 AND status = 'active' AND in_free_to_spend`, [userId])).rows[0].v);
+      const items = (await c.query(
+        `SELECT f.expected_date AS date, f.amount_expected::float8 AS amount, f.status, s.id AS "seriesId",
+                coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), f.label, 'A payment') AS name
+         FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
+         LEFT JOIN recurring_series s ON s.id = f.recurring_series_id LEFT JOIN merchant m ON m.id = s.merchant_id
+         WHERE f.user_id = $1 AND f.expected_date <= $2 ORDER BY f.expected_date`, [userId, addDays(today, 30)])).rows as { date: Day; amount: number; status: string; seriesId: string | null; name: string }[];
+      const usual = (await val('day_to_day')) ?? 0;
+      const line = projectBalance(today, balance, items, usual, 30);
+      const low = line.reduce((a, b) => (b.balance < a.balance ? b : a));
+      const savings = (await c.query(`SELECT coalesce(sum(balance), 0)::float8 AS v, min(name) AS name, count(*)::int AS n FROM account WHERE user_id = $1 AND status = 'active' AND type = 'savings' AND NOT in_free_to_spend AND balance > 0`, [userId])).rows[0];
+      const short = Math.max(0, -Math.round(low.balance));
+      const income = items.find((i) => i.status === 'expected' && i.amount > 0 && i.date > low.date);
+      return {
+        short, date: low.date, lowest: Math.round(low.balance), recoversOn: income?.date ?? null,
+        fixes: shortfallFixes({ short, days: diffDays(low.date, today), usualPerDay: usual, savings: savings.v, savingsName: savings.n === 1 ? savings.name : 'your savings',
+          payments: items.filter((i) => i.status === 'expected' && i.amount < 0 && i.date >= today && i.date <= low.date) }),
+      };
+    }
     default: return {};
   }
 }
@@ -135,17 +241,47 @@ export async function measureRoutes(api: FastifyInstance) {
       const rules = (await c.query(
         `SELECT r.id, r.name, r.widget, v.condition_graph, v.message FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
          WHERE r.owner_user_id = $1 AND r.status = 'active' AND r.widget = ANY($2::text[])`, [req.userId, keys])).rows;
-      const out: unknown[] = pattern ? [pattern] : [];
+      const out: ({ key?: string } & Record<string, unknown>)[] = pattern ? [pattern as never] : [];
       for (const key of keys) {
         const r = rules.find((x) => x.widget === key);
         if (!r) continue;
+        if (key in MOVABLE && (await c.query(`SELECT 1 FROM measure_action WHERE user_id = $1 AND key = $2 AND period = $3`, [req.userId, key, await offerPeriod(c, req.userId, today, key)])).rowCount) continue;
         const cond = await evaluateCondition(c, req.userId, today, r.condition_graph);
         if (!cond.outcome) continue;
         const threshold = normaliseCondition(r.condition_graph.spec)?.checks[0]?.value;
         const vars = { ...valueVars(cond.values), threshold: threshold !== undefined ? String(threshold) : '' };
-        out.push({ key, ruleId: r.id, rule: r.name, title: render(r.message.en.title, vars).trim(), body: render(r.message.en.body, vars).trim(), threshold: threshold ?? null, data: await visual(c, req.userId, today, key) });
+        out.push({ key, ruleId: r.id, rule: r.name, movable: key in MOVABLE, title: render(r.message.en.title, vars).trim(), body: render(r.message.en.body, vars).trim(), threshold: threshold ?? null, data: await visual(c, req.userId, today, key) });
       }
-      return [...out, ...own];
+      // Below zero is the stronger message: it replaces "below your buffer" instead of standing next to it.
+      const shown = out.some((w) => w.key === 'short_ahead') ? out.filter((w) => w.key !== 'low_balance_ahead') : out;
+      return [...shown, ...own];
+    });
+  });
+
+  /**
+   * Answers a measure's offer to move money: ask the bank to move it, or leave it for this period.
+   * The amount is worked out here from the same numbers the widget shows.
+   */
+  api.post('/api/measures/:key/answer', async (req, reply) => {
+    const { key } = req.params as { key: string };
+    const action = (req.body as { action?: unknown } | null)?.action;
+    if (!(key in MOVABLE)) return reply.code(404).send({ error: 'This measure has nothing to move' });
+    if (action !== 'transfer' && action !== 'skip') return reply.code(400).send({ error: 'Choose transfer or skip' });
+    return tx(async (c) => {
+      const today = todayIs();
+      const period = await offerPeriod(c, req.userId, today, key);
+      if ((await c.query(`SELECT 1 FROM measure_action WHERE user_id = $1 AND key = $2 AND period = $3`, [req.userId, key, period])).rowCount) return reply.code(409).send({ error: 'You already answered this one' });
+      const d = (await visual(c, req.userId, today, key)) as { spare?: number; amount?: number | null };
+      const amount = Math.round((key === 'sweep_spare' ? d.spare : d.amount) ?? 0);
+      let transferId: string | null = null;
+      if (action === 'transfer') {
+        const r = await requestTransfer(c, req.userId, { purpose: key, paydayId: null, amount, description: `${MOVABLE[key]} to savings` }, today);
+        if ('error' in r) return reply.code(409).send(r);
+        transferId = r.id;
+      }
+      await c.query(`INSERT INTO measure_action (user_id, key, period, action, amount, transfer_id) VALUES ($1,$2,$3,$4,$5,$6)`, [req.userId, key, period, action, action === 'transfer' ? amount : 0, transferId]);
+      const fts = await recompute(c, req.userId, today, { type: 'settings', detail: { measure: key, action } });
+      return reply.code(action === 'transfer' ? 202 : 200).send({ ok: true, amount: action === 'transfer' ? amount : 0, transferId, freeToSpend: fts.amount });
     });
   });
 }

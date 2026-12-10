@@ -14,7 +14,7 @@ export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string 
 export const FIELD_NAME = /^[a-z][a-z0-9_]{0,29}$/;
 export interface NodeResult { value?: Value; error?: string }
 
-type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference' | 'income_fact';
+type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference' | 'income_fact' | 'round_step';
 export interface NodeDef {
   type: string;
   group: 'Your money' | 'Your habits' | 'What is coming' | 'Your goals' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
@@ -49,6 +49,10 @@ export const INCOME_FACTS: Record<string, string> = {
   follows_month: 'One clear monthly income (yes / no)', regular_incomes: 'Number of regular incomes', main_income: 'Main income: expected amount',
   main_income_day: 'Main income: day of the month', days_since_income: 'Days since the main income arrived', second_income_share: 'Second income as % of the main one',
 };
+/** What a payment is rounded up to, in cents. */
+export const ROUND_STEPS: Record<string, string> = { '100': 'The next €1', '200': 'The next €2', '500': 'The next €5' };
+/** The difference between a payment and the next whole step above it; nothing when it is already round. */
+export const roundUp = (cents: number, step: number) => (step - (Math.abs(cents) % step)) % step;
 export const UNITS: Record<string, string> = { money: 'Amount (€)', number: 'Number', percentage: 'Percentage (%)' };
 
 const ab = [{ port: 'a', label: 'A' }, { port: 'b', label: 'B' }];
@@ -70,6 +74,7 @@ export const CATALOG: NodeDef[] = [
   { type: 'balance', group: 'Your money', label: 'Balance', hint: 'What is in your accounts now', inputs: [], params: [{ name: 'scope', label: 'Accounts', kind: 'scope', default: 'free_to_spend' }], source: true },
   { type: 'account_balance', group: 'Your money', label: 'Balance of one account', hint: 'What is in one account now, for example your savings account', inputs: [], params: [{ name: 'account', label: 'Account', kind: 'account' }], source: true },
   { type: 'day_to_day', group: 'Your money', label: 'Usual spending per day', hint: 'Your typical day-to-day spending, without fixed costs', inputs: [], params: [], source: true },
+  { type: 'round_ups', group: 'Your habits', label: 'Round-ups', hint: 'What rounding every everyday payment up would have set aside in a period; fixed costs are left out', inputs: [], params: [period, { name: 'step', label: 'Round up to', kind: 'round_step', default: '100' }, category], source: true },
   { type: 'average_per_day', group: 'Your habits', label: 'Spending per day', hint: 'Average spending per day in a period; compares periods of different length fairly', inputs: [], params: [period, category], source: true },
   { type: 'average_payment', group: 'Your habits', label: 'Average payment', hint: 'The average size of a payment in a period', inputs: [], params: [period, category], source: true },
   { type: 'largest_payment', group: 'Your habits', label: 'Largest payment', hint: 'Your biggest single payment in a period', inputs: [], params: [period, category], source: true },
