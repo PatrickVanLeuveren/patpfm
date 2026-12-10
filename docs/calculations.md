@@ -49,7 +49,7 @@ A value has a type and a value: `money` (in cents), `number`, `percentage` or `b
 as value means "no value", for example after dividing by zero.
 
 **The catalog** (`CATALOG` in `calc.ts`) lists every block type with its group, label, inputs and
-parameters. There are 73 block types in eight groups: Your money (15), Your goals (13), What is
+parameters. There are 72 block types in eight groups: Your money (14), Your goals (13), What is
 coming (12), Your habits (11), Math (11), Logic (7), Numbers (3) and Calculations (1, the block
 that uses another calculation). The editor gets the catalog, with the option lists for the
 parameters, from `GET /api/calculations/catalog`.
