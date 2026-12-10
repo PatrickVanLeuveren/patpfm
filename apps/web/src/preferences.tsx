@@ -4,6 +4,7 @@ import { useData } from './main';
 import { Measures } from './widgets';
 import { Accounts } from './admin';
 import { CoverSettings } from './cover';
+import { MODES, THEMES, changeLook, useLook } from './look';
 
 const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -18,6 +19,33 @@ function Field({ f, save, rev }: { f: any; save: (v: unknown) => void; rev: numb
       <input key={`${f.value}:${rev}`} aria-label={f.label} inputMode={money ? 'decimal' : 'numeric'} defaultValue={money ? (f.value / 100).toFixed(2) : f.value}
         onBlur={(e) => { const v = parse(e.target.value); if (!Number.isNaN(v) && v !== f.value) save(v); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
       {f.kind === 'percentage' && <span>%</span>}{f.kind === 'number' && f.unit && <span>{f.unit}</span>}</span>
+  );
+}
+
+/** The colour theme, and light or dark. Applied at once; kept with the user. */
+function LookCard() {
+  const { look } = useLook();
+  const [error, setError] = useState('');
+  const change = (c: Parameters<typeof changeLook>[0]) => changeLook(c).then(() => setError('')).catch((e) => setError(`Shown here, but not saved: ${e.message}`));
+  return (
+    <section className="card" data-look>
+      <h2>Look</h2>
+      <p className="muted small">Choose the colours you like. They are kept with your account, so the app looks the same on your other devices.</p>
+      <div className="themes" role="radiogroup" aria-label="Colour theme">
+        {THEMES.map((t) => (
+          <button key={t.key} role="radio" aria-checked={look.theme === t.key} className={`theme ${look.theme === t.key ? 'on' : ''}`} data-theme-key={t.key} onClick={() => change({ theme: t.key })}>
+            <span className="theme-sample" style={{ background: `linear-gradient(135deg, ${t.sample[0]}, ${t.sample[1]})` }} aria-hidden="true"><i /><i /></span>
+            <b>{t.name}{look.theme === t.key && <span className="theme-check" aria-hidden="true"> ✓</span>}</b>
+            <span className="muted small">{t.hint}</span>
+          </button>
+        ))}
+      </div>
+      <div className="row between pref">
+        <div><b>Light or dark</b><div className="muted small">The ☀️ / 🌙 button at the top switches between light and dark as well.</div></div>
+        <div className="seg" role="radiogroup" aria-label="Light or dark">{MODES.map(([k, name]) => <button key={k} role="radio" aria-checked={look.mode === k} className={look.mode === k ? 'on' : ''} onClick={() => change({ mode: k })}>{name}</button>)}</div>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }
 
@@ -77,6 +105,7 @@ export function Preferences() {
         </section>
       ))}
       <CoverSettings />
+      <LookCard />
       <Accounts />
       <StartAgain />
       <section className="card">

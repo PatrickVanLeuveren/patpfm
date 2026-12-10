@@ -12,6 +12,7 @@ import { FreeToSpendExplain } from './explain';
 import { Reporting } from './reporting';
 import { Care } from './care';
 import { Manual } from './manual';
+import { adoptLook, changeLook, useLook } from './look';
 import { PushToasts } from './cover';
 import { Picture } from './picture';
 import { isAdminPage } from './adminmark';
@@ -73,10 +74,9 @@ function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [me, setMe] = useState<any>(null);
   const [{ page, sub }, setRoute] = useState(route());
-  const [dark, setDark] = useState(() => (localStorage.getItem('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'dark');
-  useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; }, [dark]);
+  const { dark } = useLook();
   useEffect(() => {
-    api('/me').then((m) => { setMe(m); setSignedIn(true); }).catch(() => setSignedIn(false));
+    api('/me').then((m) => { setMe(m); adoptLook(m.look); setSignedIn(true); }).catch(() => setSignedIn(false));
     const out = () => setSignedIn(false);
     const hash = () => setRoute(route());
     window.addEventListener('signed-out', out);
@@ -94,7 +94,7 @@ function App() {
     return () => window.removeEventListener('nudges-seen', load);
   }, [signedIn, page]);
   if (signedIn === null) return null;
-  if (!signedIn) return <Login onDone={() => api('/me').then((m) => { setMe(m); setSignedIn(true); })} />;
+  if (!signedIn) return <Login onDone={() => api('/me').then((m) => { setMe(m); adoptLook(m.look); setSignedIn(true); })} />;
   const showAdmin = !!me?.adminParts;
   const adminArea = isAdminPage(page, sub);
   const link = ([id, name, icon]: readonly [string, string, string], adm = false) => <a key={id} href={`#${id}`} className={`${id === page && (adm || id !== 'nudges' || !sub) ? 'on' : ''} ${adm ? 'adm' : ''}`} title={adm ? `${name} (admin)` : undefined}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>;
@@ -107,7 +107,7 @@ function App() {
         <span className="who muted small">{me?.name}</span>
         <a className={`icon ${page === 'preferences' ? 'on' : ''}`} href="#preferences" title={`${me?.name ? `Signed in as ${me.name}. ` : ''}Preferences: your safety buffer and other settings`}>👤</a>
         <a className={`icon help ${page === 'help' ? 'on' : ''}`} href="#help" title="Manual: how the app works" aria-label="Manual">?</a>
-        <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { localStorage.setItem('theme', dark ? 'light' : 'dark'); setDark(!dark); }}>{dark ? '☀️' : '🌙'}</button>
+        <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { changeLook({ mode: dark ? 'light' : 'dark' }).catch(() => {}); }}>{dark ? '☀️' : '🌙'}</button>
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>

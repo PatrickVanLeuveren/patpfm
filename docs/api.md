@@ -1005,3 +1005,11 @@ and nudge rules. Placeholders for rules on the two events: `{{name}}`, `{{amount
 ![Bills that don't fit on Home, with the push message](app/bill-cover.png)
 
 ![The settings under Preferences](app/bill-cover-settings.png)
+
+### Look: colour theme and light or dark
+
+`GET /api/me` returns `look: { theme, mode }`. `PUT /api/look` with both fields changes it:
+`theme` is one of `violet`, `ocean`, `forest`, `sunset`, `rose`, `slate`; `mode` is `system`,
+`light` or `dark`. Stored on `app_user` (`color_theme`, `color_mode`). The colours are in the web
+app's style sheet: a theme sets four colours on `[data-accent="…"]` and the rest is derived. The
+web app keeps a copy on the device to paint in the right colours before the answer is in.

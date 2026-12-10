@@ -5,7 +5,7 @@ This app reads the transactions of your accounts and answers the questions that 
 - **Sign in** with your name and password. The owner of the app can leave the name empty.
 - **Find your way** with the bar at the top (on a phone: the bar at the bottom). The pages are Home, Insights, Outlook, Picture, Transactions, Recurring, Goals and Nudges.
 - **Preferences** are behind 👤 at the top right. This manual is behind **?** next to it.
-- **Light or dark**: the ☀️ / 🌙 button switches. Your choice is remembered on this device.
+- **Light or dark**: the ☀️ / 🌙 button switches. Colour themes are under Preferences → Look.
 - **Amounts** are in euros. A minus sign means money going out or a shortage.
 
 > New and want to look around first? Under Preferences → Start again you can load the made-up data of an example household.
@@ -160,6 +160,7 @@ Preferences tell the app how to look at your money. Open them with 👤.
 - **Share of extra money to set aside** when more comes in than usual.
 - **Smooth yearly bills**: see [Goals](#help/goals).
 - **Cover bills that don't fit**: see [Bills that don't fit](#help/bills-that-dont-fit).
+- **Look**: choose one of six colour themes (Violet, Ocean, Forest, Sunset, Rose, Slate) and light, dark or the same as your device. The choice is kept with your account, so the app looks the same on your other devices.
 - **Accounts**: give an account a name of your own, choose whether it counts in free to spend, and which one your main income arrives on. For accounts at other banks you see when they were last refreshed and until when the permission to read them runs; refresh or renew it here.
 - **Start again**: replace everything by the made-up data of an example household, or empty your transactions. This cannot be undone.
 - **Changes**: every change to a preference is kept in a list at the bottom.
