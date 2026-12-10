@@ -10,6 +10,7 @@ import { Preferences } from './preferences';
 import { Prediction } from './prediction';
 import { FreeToSpendExplain } from './explain';
 import { Reporting } from './reporting';
+import { Picture } from './picture';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
@@ -19,6 +20,7 @@ const PAGES = [
   ['home', 'Home', '🏠'],
   ['insights', 'Insights', '📊'],
   ['outlook', 'Outlook', '🔮'],
+  ['picture', 'Picture', '🧭'],
   ['transactions', 'Transactions', '🧾'],
   ['recurring', 'Recurring', '🔁'],
   ['goals', 'Goals', '🎯'],
@@ -103,7 +105,7 @@ function App() {
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
-        {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
+        {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
           : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>

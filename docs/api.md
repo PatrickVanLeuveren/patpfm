@@ -468,6 +468,44 @@ An account that is added as, or changed to, `psd2` starts with a permission of 1
 
 ![Accounts with their connection](app/account-connections.png)
 
+### The financial picture
+
+`GET /api/picture?months=12` (3 to 36, default 24) gives everything the *Picture* screen shows.
+The last month in `months` is the running one: it counts for the balances, not for in and out.
+
+```json
+{ "today": "2026-12-10", "months": ["2025-12-01", "…"],
+  "worth": { "payment": [], "savings": [], "other": [], "total": [] },
+  "income": [], "spending": [], "fixed": [], "saved": [],
+  "categories": [{ "id": "living", "name": "Living", "icon": "🏠", "spending": [] }],
+  "goals": [{ "id": "…", "name": "…", "target": 180000, "balance": 104000, "targetDate": "2027-04-09",
+              "progress": 58, "expectedByNow": 100000, "neededPerMonth": 19300, "daysLeft": 120 }],
+  "goalTotals": { "target": 320000, "balance": 135000, "neededPerMonth": 41400 },
+  "facts": ["Together your accounts hold €12,600 today. A year ago that was €11,854: €746 more now."] }
+```
+
+Every array has one value per month, in cents.
+
+- `worth` is the balance at the end of each month, per kind of account. It is worked back from
+  today's balances: the balance a month earlier is the balance minus what the transactions of
+  that month added. A balance that was changed in another way is not seen.
+- `income` and `spending` come from the monthly rollup and leave out money between the user's own
+  accounts. `fixed` is the part of the spending that belongs to a recurring series, `saved` what
+  went into the savings accounts.
+- `categories` are the top-level categories, largest first.
+- `facts` are the sentences under *What stands out* (`observations` in
+  `apps/backend/src/picture.ts`). They are read from all the months there are, up to 36, whatever
+  period is asked. The last six complete months are compared with the same months a year earlier
+  when there are that many months, otherwise with the six before, so holiday pay or December do
+  not show up as a trend. The three categories that moved most are mentioned, from €25 a
+  month; the heaviest months only when they are well above a usual month. The sentences give
+  numbers and carry no verdict: there is no good or bad colour on the screen either.
+
+On the screen each chart has one axis, a legend with the latest values, a tooltip that lists all
+lines for the month under the pointer (arrow keys work too) and a table with the same numbers.
+
+![The financial picture](app/picture.png)
+
 ### Example data to start with
 
 Six made-up people between 18 and 30, each with their own income and spending behaviour

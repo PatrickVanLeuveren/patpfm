@@ -411,3 +411,26 @@ table.plain { width:100%; } table.plain td { padding:5px 0; border:0; border-bot
 .viz-budgets { display:flex; flex-direction:column; gap:14px; min-width:0; } .viz-budgets > div { display:flex; flex-direction:column; gap:6px; } .m-budget_fast .measure-viz { flex:1 1 300px; }
 /* Subscriptions */
 .subs-total { font-size:22px; font-weight:800; letter-spacing:-.02em; } .subs-table td { vertical-align:top; padding:10px 0; } .subs-table td.num { text-align:right; white-space:nowrap; } .subs-table .status { margin-right:4px; }
+
+/* Picture: the financial situation over time */
+.pic-filter { gap:12px; margin-bottom:16px; align-items:center; flex-wrap:wrap; }
+.pic-tile small { font-size:12px; margin-top:2px; } .pic-tile b { font-variant-numeric:normal; }
+.pic-chart { margin-top:10px; } .pic-plot { position:relative; } .pic-plot svg { display:block; outline-offset:4px; border-radius:8px; touch-action:pan-y; }
+.pic-grid { stroke:var(--line); stroke-width:1; } .pic-axis { stroke:var(--muted); stroke-width:1; opacity:.6; } .pic-cross { stroke:var(--muted); stroke-width:1; }
+.pic-tick { font-size:11px; fill:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; } .pic-dot { stroke:var(--card); stroke-width:2; }
+.pic-legend { display:flex; flex-wrap:wrap; gap:4px 18px; font-size:13px; margin-bottom:8px; color:var(--text); } .pic-legend b { font-variant-numeric:tabular-nums; }
+.key-line, .key-box { display:inline-block; vertical-align:middle; margin-right:6px; } .key-line { width:14px; height:3px; border-radius:2px; } .key-box { width:10px; height:10px; border-radius:3px; }
+.pic-tip { position:absolute; top:0; transform:translate(-50%,-100%); background:var(--text); color:var(--bg); border-radius:12px; padding:8px 12px; font-size:12px; pointer-events:none; white-space:nowrap; display:flex; flex-direction:column; gap:2px; z-index:3; }
+.pic-tip .muted { color:inherit; opacity:.7; } .pic-tip .key-line { outline:1px solid var(--bg); }
+.pic-foot { margin-top:6px; gap:12px; } .pic-table { max-height:320px; overflow:auto; margin-top:8px; border-top:1px solid var(--line); }
+.pic-spark { display:block; } .pic-spark polyline { stroke:var(--muted); } .pic-cats td { padding-top:8px; padding-bottom:8px; } .pic-cats td:first-child { white-space:nowrap; }
+.pic-split { margin:14px 0 6px; } .pic-split-bar { display:flex; gap:2px; height:8px; margin-bottom:8px; } .pic-split-bar i { display:block; border-radius:99px; min-width:4px; }
+.pic-goals { display:grid; gap:4px; margin-top:8px; }
+.pic-goal { display:grid; grid-template-columns:minmax(140px,1.2fr) minmax(120px,2fr) auto; gap:4px 16px; align-items:center; padding:10px 0; border-top:1px solid var(--line); color:inherit; text-decoration:none; }
+.pic-goal-track { position:relative; height:8px; border-radius:99px; background:color-mix(in srgb,var(--s1) 22%,transparent); } .pic-goal-track i { display:block; height:8px; border-radius:99px; background:var(--s1); min-width:4px; }
+.pic-goal-track em { position:absolute; top:-4px; width:2px; height:16px; background:var(--text); border-radius:1px; transform:translateX(-1px); }
+.pic-goal-fig { font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; } .pic-goal-note { grid-column:1 / -1; }
+.pic-facts { margin:8px 0 0; padding-left:20px; display:grid; gap:8px; line-height:1.5; }
+@media (max-width:860px) { .pic-goal { grid-template-columns:1fr; } .pic-goal-fig { text-align:left; } }
+.pic-tile { --h:var(--mark) !important; }
+@media (max-width:860px) { .pic-cats .wide { display:none; } .pic-cats .pic-spark { width:64px; } .pic-cats td, .pic-cats th { padding-right:6px; } }

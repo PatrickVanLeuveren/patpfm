@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Your financial picture
+- A new screen, *Picture*, shows the whole of your money over time: what you have on your accounts
+  at the end of each month, what came in and went out, and the difference month by month. Choose
+  6 months, 1 year or 2 years.
+- *Where it goes* puts the categories side by side: the average per month in the last half of the
+  period next to the half before.
+- Your goals are in the same picture: how much of your savings belongs to a goal, how far each
+  goal is, and what they ask per month next to what actually went into savings.
+- *What stands out* lists the trends in plain sentences, comparing with the same months a year
+  earlier where there is enough history. It gives the numbers and passes no judgement.
+- Every chart can be read by hovering or with the arrow keys, and shown as a table.
+
 ### Accounts at other banks: last refresh, permission and renewing
 - Accounts held at another bank now show when they were last refreshed and until when the
   permission to read them runs, on Home and under Preferences → Accounts.
