@@ -719,3 +719,25 @@ test('bill cover: finds the payments that do not fit and what can be done about 
   assert.deepEqual(assessBills({ accounts: [{ id: 'main', balance: 130_000 }], items, enabled: true, source: null }), []);
   assert.deepEqual(assessBills({ accounts: [{ id: 'main', balance: 0 }], items: [items[1], { ...items[0], date: '2026-12-15' }], enabled: true, source: null }), []);
 });
+
+test('openapi: every route of the backend is described in docs/openapi.yaml, and nothing else', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const src = new URL('../src/', import.meta.url);
+  const inCode = new Set<string>();
+  for (const f of readdirSync(src).filter((n) => n.endsWith('.ts'))) {
+    const text = readFileSync(new URL(f, src), 'utf8');
+    for (const m of text.matchAll(/\b(?:api|app)\.(get|post|put|patch|delete)\('([^']+)'/g)) inCode.add(`${m[1]} ${m[2].replace(/:(\w+)/g, '{$1}')}`);
+  }
+  // The two feeds for announced payments share one handler with the path filled in.
+  for (const p of ['direct-debits', 'payment-orders']) inCode.add(`post /api/feeds/${p}`);
+  const described = new Set<string>();
+  let path = '', inPaths = false;
+  for (const line of readFileSync(new URL('../../../docs/openapi.yaml', import.meta.url), 'utf8').split('\n')) {
+    if (/^\S/.test(line)) inPaths = line.startsWith('paths:');
+    if (!inPaths) continue;
+    const p = /^  (\/\S*):$/.exec(line), m = /^    (get|post|put|patch|delete):$/.exec(line);
+    if (p) path = p[1]; else if (m) described.add(`${m[1]} ${path}`);
+  }
+  assert.deepEqual([...inCode].filter((r) => !described.has(r)).sort(), [], 'routes missing from docs/openapi.yaml');
+  assert.deepEqual([...described].filter((r) => !inCode.has(r)).sort(), [], 'described in docs/openapi.yaml but not in the code');
+});

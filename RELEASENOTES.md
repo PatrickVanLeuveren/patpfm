@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### For developers: an OpenAPI file
+- `docs/openapi.yaml` describes every path of the backend (OpenAPI 3.1): parameters, request
+  bodies, answers and who may call it. Nothing changes in the app itself.
+
 ### A logo
 - The app has its own mark: a glass ball for looking ahead, a euro sign inside it, resting in an
   open lotus for peace of mind. It is the icon of the browser tab and of the app on a phone's

@@ -1,5 +1,7 @@
 # API of the first version
 
+> The machine-readable description of every path is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). This page gives the background per topic.
+
 The web app talks to the backend over JSON on the same origin; the future iPhone app will use
 the same endpoints. Everything is under `/api`. This describes what is implemented now; the
 target surface (calculations, nudges, screen placements) is in
