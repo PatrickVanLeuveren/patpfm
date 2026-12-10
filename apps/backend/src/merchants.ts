@@ -19,7 +19,7 @@ const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 /** A web address we are willing to show or load: https, or a path on this site (the built-in logos). */
-const link = (v: unknown) => (typeof v === 'string' && v.length <= 500 && (/^https:\/\/[^\s<>"']+$/.test(v) || /^\/[\w./-]+$/.test(v)) ? v : null);
+export const link = (v: unknown) => (typeof v === 'string' && v.length <= 500 && (/^https:\/\/[^\s<>"']+$/.test(v) || /^\/[\w./-]+$/.test(v)) ? v : null);
 
 export const TOPICS = {
   transactions: 'pfm.transactions.v1', categories: 'pfm.transaction-categories.v1', merchants: 'pfm.merchants.v1',

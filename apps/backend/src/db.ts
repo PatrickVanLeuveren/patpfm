@@ -101,6 +101,9 @@ const UPGRADES = `
   );
   CREATE INDEX IF NOT EXISTS payday_user_idx ON payday (user_id, pay_date DESC);
   ALTER TABLE outbox ADD COLUMN IF NOT EXISTS topic text;
+  ALTER TABLE account ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'internal';
+  ALTER TABLE account ADD COLUMN IF NOT EXISTS brand_name text;
+  ALTER TABLE account ADD COLUMN IF NOT EXISTS logo_url text;
   ALTER TABLE nudge_rule ADD COLUMN IF NOT EXISTS widget text;
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS measures_added boolean NOT NULL DEFAULT false;
   CREATE TABLE IF NOT EXISTS transfer_request (          -- a transfer the app asked the bank to make

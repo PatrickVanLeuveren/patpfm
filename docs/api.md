@@ -30,8 +30,8 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/recurring` | Detected recurring payments and incomes |
 | `PATCH /api/recurring/{id}` | Body `{"status": "active" \| "paused" \| "rejected"}` |
 | `GET /api/categories` | The category tree |
-| `GET /api/accounts` | Accounts with balances |
-| `PATCH /api/accounts/{id}` | Body with any of `name`, `balance` (cents), `inFreeToSpend` |
+| `GET /api/accounts` | Your accounts with balances: payment accounts, savings accounts and credit cards (`type`), each with `ref` (the IBAN), `name` (your alias), `source` (`internal`, or `psd2` for an account at another bank), `brandName` and `logoUrl` |
+| `PATCH /api/accounts/{id}` | Body with any of `name`, `balance` (cents), `inFreeToSpend`, `source`, `brandName`, `logoUrl` (https; empty text clears it) |
 | `POST /api/transactions/batch` | Upload transactions |
 | `GET /api/calculations` | All calculations (built in and your own) with their current value |
 | `GET /api/calculations/{id}` | One calculation: its graph, result, the value of every block, and who uses it |
@@ -50,7 +50,7 @@ target surface (calculations, nudges, screen placements) is in
 | `POST /api/recurring`, `DELETE /api/recurring/{id}` | Add a pattern by hand; delete one you added (detected ones are dismissed with `PATCH … {"status":"rejected"}`) |
 | `GET /api/expected`, `POST /api/expected`, `DELETE /api/expected/{id}` | One-off payments or incomes planned for a future date |
 | `GET /api/placements?slot=`, `PUT /api/calculations/{id}/placements` | Calculation results pinned to a screen (`home.tiles`, `insights.tiles`, `outlook.tiles`) |
-| `POST /api/accounts` | Add an account (`PATCH` also takes `type` and `status`) |
+| `POST /api/accounts` | Add an account: `name`, `ref`, `type`, optional `balance`, `source`, `brandName`, `logoUrl` (`PATCH` also takes `type` and `status`). An account at another bank is shown under its brand name with your alias next to it, an internal one under the alias |
 | `GET /api/admin/users`, `POST /api/admin/users`, `PATCH /api/admin/users/{id}` | Administrators only: list, add, rename, change role, block, set a new password |
 | `GET /healthz` | Liveness, no sign-in |
 

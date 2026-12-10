@@ -86,7 +86,10 @@ CREATE TABLE account (
     external_ref       text NOT NULL UNIQUE,           -- e.g. IBAN; matches accountRef on Kafka
     type               text NOT NULL CHECK (type IN ('current','savings','credit_card','cash','other')),
     currency           char(3) NOT NULL,
-    name               text NOT NULL,
+    name               text NOT NULL,                  -- the alias the user gave it
+    source             text NOT NULL DEFAULT 'internal' CHECK (source IN ('internal','psd2')),  -- held here, or at another bank and read through PSD2
+    brand_name         text,                           -- the bank or card brand, shown for accounts held elsewhere
+    logo_url           text,
     color              text,
     status             text NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
     is_own             boolean NOT NULL DEFAULT true,  -- transfers between own accounts are internal

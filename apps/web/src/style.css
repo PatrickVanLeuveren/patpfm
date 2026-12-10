@@ -316,3 +316,9 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
 .viz-bars b.need { background:var(--accent); } .viz-bars b.have { background:var(--good); } .viz-bars em { font-style:normal; font-weight:700; } .viz-bars p { margin:0; }
 @media (max-width: 860px) { .measures.n2 { grid-template-columns:1fr; } }
 .viz-facts { flex:1; min-width:0; font-size:12px; } .m-savings_rate_low .viz.ring { width:96px; } .m-savings_rate_low .viz-row { gap:12px; }
+
+/* Accounts: logo, name and IBAN, grouped by kind */
+.account-list { display:flex; flex-direction:column; gap:14px; } .account-group { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); padding-bottom:4px; border-bottom:1px solid var(--line); }
+.account-row { padding:10px 0; flex-wrap:nowrap; gap:12px; } .account-row + .account-row { border-top:1px solid var(--line); } .account-line { flex-wrap:nowrap; min-width:0; gap:12px; } .account-line .ava { flex:none; }
+.account-row .right { text-align:right; white-space:nowrap; } .row.nowrap { flex-wrap:nowrap; } .stack { display:flex; flex-direction:column; gap:2px; } input.bare.small { font-size:12px; color:var(--muted); }
+.grow { flex:1; min-width:0; } .grow input.bare { width:100%; } table.admin .stack input.bare { width:100%; min-width:130px; }
