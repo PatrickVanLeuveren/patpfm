@@ -1,5 +1,5 @@
 import type { Client } from './db.js';
-import { addDays, addMonths, monthStart, toDate, type Day } from './dates.js';
+import { addDays, addMonths, monthStart, nextBankingDay, previousBankingDay, toDate, type Day } from './dates.js';
 import { ingest, type IncomingTransaction } from './ledger.js';
 
 export const CURRENT = 'NL00DEMO0000000001';
@@ -31,15 +31,16 @@ export function generateDemoTransactions(today: Day): IncomingTransaction[] {
   const between = (a: number, b: number) => a + r() * (b - a);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   const card = (date: Day, euros: number, name: string) => add(date, -euros, `BEA NR:${Math.floor(between(10000, 99999))} ${date.slice(8)}.${date.slice(5, 7)} ${name} PAS012`, name);
-  const debit = (date: Day, euros: number, name: string, ref: string) => add(date, -euros, `SEPA INCASSO ${name} ${ref}`, name);
+  // Collections wait for the next banking day; the salary comes on the banking day before.
+  const debit = (date: Day, euros: number, name: string, ref: string) => add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name);
 
   // Fixed monthly items
   for (let m = start, i = 0; m <= today; m = addMonths(m, 1), i++) {
     const day = (d: number, jitter = 0) => addDays(m, d - 1 + Math.round(between(-jitter, jitter)));
     const month = toDate(m).getUTCMonth();
     const year2 = i >= 12;
-    add(day(24), year2 ? 3280 : 3150, `SALARIS ${m.slice(0, 7)} EMPLOYER BV`, 'EMPLOYER BV');
-    if (month === 4) add(day(24), 2450, 'VAKANTIEGELD EMPLOYER BV', 'EMPLOYER BV');
+    add(previousBankingDay(day(24)), year2 ? 3280 : 3150, `SALARIS ${m.slice(0, 7)} EMPLOYER BV`, 'EMPLOYER BV');
+    if (month === 4) add(previousBankingDay(day(24)), 2450, 'VAKANTIEGELD EMPLOYER BV', 'EMPLOYER BV');
     debit(day(1), year2 ? 1012.5 : 975, 'WOONSTAD HUUR', `KLANT 44812`);
     const winter = [10, 11, 0, 1, 2].includes(month);
     debit(day(27, 1), Math.round(between(winter ? 165 : 95, winter ? 215 : 130)), 'NOORDENERGIE', 'TERMIJN');

@@ -12,7 +12,9 @@ import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './season
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
-import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
+import { addDays, addMonths, diffDays, monthStart, toDate, today, type Day } from './dates.js';
+import { projectSeries } from './forecast.js';
+import { nominalFor, type DayRule } from './recurring.js';
 import { CALENDAR, CATALOG, CalcError, NECESSITY, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
 import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
@@ -33,6 +35,8 @@ async function demoUserId() {
   return r.rows[0]?.id as string | undefined;
 }
 
+/** Why a date is not a banking day, in words. */
+const whyNoBanking = (d: Day) => { const w = toDate(d).getUTCDay(); return w === 6 ? 'a Saturday' : w === 0 ? 'a Sunday' : 'a bank holiday'; };
 const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN 'Transfer to own account' WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
 
 export async function routes(app: FastifyInstance) {
@@ -103,12 +107,12 @@ export async function routes(app: FastifyInstance) {
     const forecastItems = async (userId: string, until: Day) =>
       (await pool.query(
         `SELECT f.id, f.expected_date AS date, f.amount_expected AS amount, f.amount_min AS min, f.amount_max AS max, f.certainty, f.status,
-                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source
+                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal
          FROM forecast_item f LEFT JOIN recurring_series s ON s.id = f.recurring_series_id
          JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
          LEFT JOIN merchant m ON m.id = s.merchant_id
          WHERE f.user_id = $1 AND f.expected_date <= $2 ORDER BY f.expected_date, f.amount_expected`, [userId, until])
-      ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) }));
+      ).rows.map((r) => ({ ...r, why: r.nominal ? whyNoBanking(r.nominal) : null, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) }));
 
     api.get('/api/home', async (req) => {
       const t = today();
@@ -287,6 +291,35 @@ export async function routes(app: FastifyInstance) {
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
       ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })));
+
+    /** One pattern with how its next payment is predicted and the transactions that led to it. */
+    api.get('/api/recurring/:id/prediction', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
+      const s = (await pool.query(
+        `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
+                s.next_expected AS "nextExpected", s.next_nominal AS "nextNominal", s.day_of_month AS "dayOfMonth", s.day_rule AS "dayRule",
+                s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status, s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account
+         FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id WHERE s.user_id = $1 AND s.id = $2`, [req.userId, id])).rows[0];
+      if (!s) return reply.code(404).send({ error: 'Not found' });
+      const t = today();
+      const rule = s.dayRule as DayRule;
+      const rows = (await pool.query(
+        `SELECT id, booking_date AS date, amount, description FROM transaction WHERE user_id = $1 AND recurring_series_id = $2 AND status = 'booked' ORDER BY booking_date DESC, created_at DESC LIMIT 24`, [req.userId, id])).rows;
+      // The amount comes from the last three for short rhythms, from the last one for long ones.
+      const forAmount = ['weekly', 'four_weekly', 'monthly'].includes(s.cadence) ? 3 : 1;
+      const transactions = rows.map((r, i) => {
+        const nominal = s.dayOfMonth ? nominalFor(r.date, s.dayOfMonth, rule) : null;
+        return { ...r, nominal, moved: !!nominal && nominal !== r.date, why: nominal && nominal !== r.date ? whyNoBanking(nominal) : null,
+          offDay: !!s.dayOfMonth && !nominal, usedForAmount: !s.manual && i < forAmount };
+      });
+      const upcoming = s.status === 'active' && s.nextExpected
+        ? projectSeries({ id: s.id, accountId: '', cadence: s.cadence, direction: s.direction, amountExpected: s.amount, amountMin: s.min, amountMax: s.max,
+            nextExpected: s.nextExpected, confidence: s.confidence, dayRule: rule, nextNominal: s.nextNominal }, t, 9999, 400).slice(0, 4)
+            .map((i) => ({ date: i.date, nominal: i.nominal ?? null, why: i.nominal ? whyNoBanking(i.nominal) : null, amount: i.amount, overdue: i.date < t }))
+        : [];
+      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming };
+    });
 
     api.patch('/api/recurring/:id', async (req, reply) => {
       const { id } = req.params as { id: string };

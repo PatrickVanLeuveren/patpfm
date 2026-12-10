@@ -9,12 +9,12 @@ import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
 import { Logo, Seasonal } from './merchant';
 
-const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
+export const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
 const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a setting' };
 
 const SOURCE_TAG: Record<string, string> = { direct_debit: 'announced', payment_order: 'scheduled', one_off: 'planned' };
-const Loading = ({ error }: { error?: string }) => <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-const Amount = ({ v }: { v: number }) => <span className={`num ${v > 0 ? 'pos' : ''}`}>{v > 0 ? '+' : ''}{money(v)}</span>;
+export const Loading = ({ error }: { error?: string }) => <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+export const Amount = ({ v }: { v: number }) => <span className={`num ${v > 0 ? 'pos' : ''}`}>{v > 0 ? '+' : ''}{money(v)}</span>;
 function Delta({ now, before, moreIsBad = true }: { now: number; before: number; moreIsBad?: boolean }) {
   const c = change(now, before);
   if (!c) return <span className="muted">new</span>;
@@ -27,9 +27,9 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
     <table>
       <tbody>
         {items.map((i) => (
-          <tr key={i.id}>
+          <tr key={i.id} className={i.source === 'recurring' ? 'click' : ''} title={i.source === 'recurring' ? 'Show how this is predicted' : undefined} onClick={() => { if (i.source === 'recurring') location.hash = `#recurring/${i.seriesId}`; }}>
             <td className="ava-cell"><span className="ava">{i.icon}</span></td>
-            <td><b>{i.name}</b>{SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}</div></td>
+            <td>{i.source === 'recurring' ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}</div></td>
             <td className="right"><Amount v={i.amount} /></td>
           </tr>
         ))}
@@ -340,7 +340,7 @@ export function Recurring() {
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
-              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#transactions?series=${s.id}`} title="Show its transactions"><b>{s.name}</b></a>
+              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`} title="Show how this is predicted and its transactions"><b>{s.name}</b></a>
                 <div className="muted small">{s.manual ? 'Added by you' : `${s.category} · seen ${s.occurrences}× · last on ${day(s.lastSeen)}`}</div></td>
               <td><span className={`status ${STATUS[s.status]?.[1]}`}>{STATUS[s.status]?.[0] ?? s.status}</span>
                 <div className="muted small">{s.manual ? 'your own' : s.confirmed ? 'confirmed by you' : `${Math.round(s.confidence * 100)}% sure`}</div></td>

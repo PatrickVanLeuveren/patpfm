@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Predictions that follow banking days
+- A salary on a fixed day is expected on the banking day before when that day is a weekend or bank
+  holiday; a direct debit such as rent, mortgage or a loan on the next banking day. The app learns
+  per payment which of the two applies, or that it does not move at all.
+- Home and Outlook say when a prediction was moved and why.
+- Click any prediction, or a pattern under Recurring, to see how it is predicted (rhythm, day,
+  amount, how sure) and the transactions that led to it.
+- The demo data now follows banking days too (new installations only).
+
 ### Financial month
 - Choose when your month starts under Preferences: the day your income arrives, a fixed day (1 to 28)
   or the 1st.
