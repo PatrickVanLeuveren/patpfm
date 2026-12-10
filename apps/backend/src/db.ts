@@ -121,6 +121,15 @@ const UPGRADES = `
     consent_expires_at = CASE external_ref WHEN 'NL00DEMO0000000004' THEN now() + interval '9 days' WHEN 'NL00DEMO0000000005' THEN now() - interval '2 days'
                          ELSE greatest(created_at + interval '180 days', now() + interval '30 days') END
     WHERE source = 'psd2' AND consent_expires_at IS NULL;
+  CREATE TABLE IF NOT EXISTS care_score (               -- how well the app looks after a user, per day; for the people improving the app
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      day         date NOT NULL,
+      total       int NOT NULL,
+      parts       jsonb NOT NULL,              -- per question: score and the indicators behind it
+      traits      jsonb NOT NULL,              -- characteristics of the user the scores are grouped by
+      computed_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, day)
+  );
   CREATE TABLE IF NOT EXISTS category_budget (          -- an amount per financial month for a category and everything below it
       id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,

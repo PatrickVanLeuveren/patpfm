@@ -436,17 +436,17 @@ The backend is `apps/backend/src`, one file per module; each registers its own r
 | `enrichment` | `enrich.ts`, `merchants.ts`, `reference.ts` | Merchant recognition, categorisation, the category tree and merchant register that are seeded and extended at start |
 | `ledger` | `ledger.ts`, `db.ts` | Transaction store and the `spend_daily` / `spend_monthly` rollups, updated in the same database transaction |
 | `recurring` | `recurring.ts`, `subscriptions.ts` | Pattern detection with a status the user can change, price rises, the subscriptions list, extra money |
-| `forecast` | `forecast.ts`, `seasonal.ts`, `dates.ts`, `plans.ts` | Predicted payments and incomes on banking days, the projected balance, seasonal and weekly rhythm, one-off planned items |
+| `forecast` | `forecast.ts`, `trend.ts`, `seasonal.ts`, `dates.ts`, `plans.ts` | Predicted payments and incomes on banking days, the projected balance, seasonal and weekly rhythm, one-off planned items |
 | `budget` | `budget.ts`, `explain.ts`, `finmonth.ts`, `goals.ts`, `budgets.ts`, `setaside.ts`, `transfers.ts`, `preferences.ts` | Free to spend and its explanation, the financial month, goals, budgets per category, pay yourself first and bill smoothing, transfer requests, tracked preferences |
 | `insights` | `api.ts`, `picture.ts` | Spending per category level and merchant; the financial picture over time |
 | `calculations` | `calc.ts`, `calcdata.ts`, `customwidgets.ts` | Block catalogue, validation and evaluation; the data behind the blocks; named outputs and widgets built on them |
 | `nudges` | `nudges.ts`, `measures.ts` | Rules (event or schedule, condition, message), the inbox, the ready-made measures with their actions |
-| `admin` / operations | `admin.ts`, `reporting.ts`, `runlog.ts`, `prototypes.ts`, `seed.ts` | Data feeds by hand, the run log and outbox, reporting, example households and demo data |
+| `admin` / operations | `admin.ts`, `reporting.ts`, `runlog.ts`, `care.ts`, `prototypes.ts`, `seed.ts` | Data feeds by hand, the run log and outbox, reporting, the score for how well users are looked after, example households and demo data |
 
 The web app is `apps/web/src`: `main.tsx` (shell, routing, sign-in), `pages.tsx` (Home, Insights,
 Outlook, Transactions, Recurring), `picture.tsx`, `goals.tsx`, `budgets.tsx`, `nudges.tsx`,
 `preferences.tsx`, `accounts.tsx`, and on the admin side `calc.tsx` (the visual editor on React
-Flow), `reporting.tsx` and `admin.tsx`. The admin pages are marked as such in the navigation; a
+Flow), `reporting.tsx`, `care.tsx` and `admin.tsx`. The admin pages are marked as such in the navigation; a
 setting decides whether everyone or only administrators see them (everyone, for now).
 
 ### 11.3 Bringing a user up to date

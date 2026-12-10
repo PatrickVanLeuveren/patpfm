@@ -656,3 +656,41 @@ test('balance trend: the month average takes the payday spike out and gives the 
   // With less than a month of history there is no trend yet.
   assert.equal(buildTrend(history.slice(0, 20), []).averageNow, null);
 });
+
+test('care: a score per question from facts, characteristics, and groups against the average', async () => {
+  const { scoreFacts, buckets, QUESTIONS } = await import('../src/care.js');
+  const good = { historyDays: 700, incomeReason: 'one_monthly' as const, incomePerMonth: 300_000, spendingPerMonth: 250_000, fixedPerMonth: 150_000, freeToSpend: 40_000,
+    buffer: 20_000, lowPoint: 60_000, daysBelowZero: 0, spent90: 700_000, uncategorised90: 0, unknownMerchant90: 0, patterns: 12, certainty: 1, missed: 0,
+    trendPerMonth: 5_000, savingsTarget: 10, goals: 2, goalsOnPace: 2, budgets: 1, budgetsWithin: 1, nudges30: 4, expiredConsents: 0,
+    rent: 300_000, mortgage: 0, children: 0, savings: 500_000, otherBanks: 0 };
+  const a = scoreFacts(good);
+  assert.equal(a.total, 100);
+  assert.equal(a.label, 'Well arranged');
+  assert.deepEqual(a.traits, { income: 'One monthly income', level: 'Over €2,500', housing: 'Pays rent', children: 'No costs for children', savings: 'Has savings',
+    fixed: '40 to 60% of income', history: '6 months or more', banks: 'All accounts here' });
+  // Running short, half of the spending unrecognised, no goal or budget, a flood of nudges.
+  const b = scoreFacts({ ...good, incomeReason: 'none', freeToSpend: -5_000, buffer: 0, lowPoint: -30_000, daysBelowZero: 12, uncategorised90: 350_000, unknownMerchant90: 350_000,
+    trendPerMonth: -40_000, spendingPerMonth: 320_000, goals: 0, goalsOnPace: 0, budgets: 0, budgetsWithin: 0, nudges30: 40, missed: 2, savings: 0, rent: 0 });
+  const part = (c: typeof b, k: string) => c.parts.find((p) => p.key === k)!.score;
+  assert.equal(part(b, 'spend'), 15);     // no income pattern (0) and a negative free to spend (30)
+  assert.equal(part(b, 'short'), 0);
+  assert.equal(part(b, 'where'), 0);
+  assert.equal(part(b, 'goals'), 0);
+  assert.equal(part(b, 'calm'), 10);
+  assert.equal(b.label, 'Needs attention');
+  assert.equal(b.traits.housing, 'No housing costs');
+  // Nothing to judge yet is left out of the score instead of counting as zero or as full marks.
+  const empty = scoreFacts({ ...good, historyDays: 0, spent90: 0, patterns: 0, trendPerMonth: null, incomePerMonth: 0, spendingPerMonth: 0, fixedPerMonth: 0, incomeReason: 'none' });
+  assert.equal(part(empty, 'where'), null);
+  assert.equal(part(empty, 'coming'), null);
+  assert.equal(part(empty, 'ahead'), null);
+  assert.equal(empty.traits.level, 'No income seen');
+  // Groups: share of users, score against the average, and the question where the group trails everyone.
+  const g = buckets([a, a, a, b]);
+  assert.equal(g.average, Math.round((300 + b.total) / 4));
+  const none = g.improve.find((x) => x.trait === 'savings')!;
+  assert.deepEqual([none.value, none.users, none.share, none.score], ['No savings', 1, 25, b.total]);
+  assert.ok(none.weakest && QUESTIONS.some((q) => q.question === none.weakest));
+  assert.ok(g.well.some((x) => x.value === 'Has savings' && x.share === 75 && x.difference > 0));
+  assert.ok(!g.well.concat(g.improve).some((x) => x.trait === 'children'), 'a characteristic everyone shares is not listed');
+});

@@ -5,6 +5,21 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Care: what users ask, how the app answers, and how well that works out (admin)
+- A new admin page, **Care**, with four tabs. It is not a customer screen.
+- *Questions and answers*: the eight questions a user brings to a money app (Can I spend this?
+  Will I make it to payday? Where does my money go? …), how the app answers each, on which
+  screen, what that does for peace of mind, and a score for how well it works out over all users.
+- *Financial stress*: the nine ways the app is built to take money stress away, and the two
+  scores that measure it.
+- *Who we do well for*: users grouped by characteristics read from their data (kind and level
+  of income, housing, children, savings, fixed costs, history, banks) with the share of users in
+  each group, its score against the average, and the question it trails on. Groups above the
+  average and groups that need improvement are listed apart.
+- *Score per user*: 0 to 100 per question and in total, with the indicators behind it.
+- The scores are worked out for every user each day and kept, so they can be followed over time.
+- On a laptop the top bar is more compact so all pages fit; your name is in the tooltip of 👤.
+
 ### Where your balance is heading
 - The Outlook has a new card under the projected balance. Next to the balance per day, with its
   jump on every payday, it draws the average over a month, which leaves the direction: six months

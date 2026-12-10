@@ -23,6 +23,8 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `picture.ts` | The financial picture over time |
 | `connections.ts` | Accounts at other banks: last refresh, permission, refresh and renew |
 | `runlog.ts`, `reporting.ts` | The run log, the outbox and the Reporting endpoints |
+| `care.ts` | The questions users have, how they are answered, and the score per user and group |
+| `trend.ts` | The balance without its payday spike: the average over a month and its change |
 | `prototypes.ts`, `seed.ts` | Example households and demo data |
 
 The endpoints are in [docs/api.md](../../docs/api.md). The schema is `db/schema.sql`; a change goes

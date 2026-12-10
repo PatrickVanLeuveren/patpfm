@@ -5,6 +5,7 @@
  *
  * An administrator sees every user; anyone else sees only their own runs and events.
  */
+import { storeCare } from './care.js';
 import type { FastifyInstance } from 'fastify';
 import { pool, tx } from './db.js';
 import { config } from './config.js';
@@ -19,7 +20,7 @@ export async function adminAccess(): Promise<AdminAccess> {
   return v === 'administrators' ? 'administrators' : 'everyone';
 }
 /** The parts of the API that belong to the admin side of the app. */
-const ADMIN_PATHS = ['/api/reporting', '/api/calculations', '/api/custom-widgets', '/api/nudge-rules'];
+const ADMIN_PATHS = ['/api/care', '/api/reporting', '/api/calculations', '/api/custom-widgets', '/api/nudge-rules'];
 export const isAdminPath = (url: string) => ADMIN_PATHS.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
 
 // ---- Refreshing all users ----
@@ -39,12 +40,15 @@ export async function refreshAll(cause: 'day_passed' | 'initial', onError: (e: u
     for (let u = queue.shift(); u; u = queue.shift()) {
       const id = u.id as string;
       try { await batches.run(batch, () => tx((c) => recompute(c, id, today(), { type: cause }))); } catch (e) { failed++; onError(e); }
+      // The score of the day, after the user is up to date; a failure here must not stop the round.
+      try { await tx((c) => storeCare(c, id, today())); } catch (e) { onError(e); }
     }
   }));
   await pool.query(`UPDATE refresh_batch SET duration_ms = $2, failed = $3 WHERE id = $1`, [batch, Math.round((performance.now() - t) * 10) / 10, failed]);
   // The run log is for looking back a while, not for keeping.
   await pool.query(`DELETE FROM recompute_run WHERE started_at < now() - interval '30 days'`);
   await pool.query(`DELETE FROM refresh_batch WHERE started_at < now() - interval '30 days'`);
+  await pool.query(`DELETE FROM care_score WHERE day < current_date - 400`);
 }
 
 export async function reportingRoutes(api: FastifyInstance) {

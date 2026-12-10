@@ -836,6 +836,16 @@ CREATE TABLE measure_action (           -- what the user did with a measure's of
     UNIQUE (user_id, key, period)
 );
 
+CREATE TABLE care_score (               -- how well the app looks after a user, per day; for the people improving the app
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    day         date NOT NULL,
+    total       int NOT NULL,
+    parts       jsonb NOT NULL,              -- per question: score and the indicators behind it
+    traits      jsonb NOT NULL,              -- characteristics of the user the scores are grouped by
+    computed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, day)
+);
+
 CREATE TABLE category_budget (          -- an amount per financial month for a category and everything below it
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
