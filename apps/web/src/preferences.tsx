@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from './api';
 import { useData } from './main';
 import { Measures } from './widgets';
+import { Accounts } from './admin';
 
 const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -44,6 +45,7 @@ export function Preferences() {
           ))}
         </section>
       ))}
+      <Accounts />
       <section className="card">
         <h2>Changes</h2>
         {!data.history.length ? <p className="muted">Nothing changed yet. Changes you make here show up in this list, and a nudge rule on "You change a preference" can react to them.</p> : (

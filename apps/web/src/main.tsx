@@ -9,6 +9,8 @@ import { Goals } from './goals';
 import { Preferences } from './preferences';
 import { Prediction } from './prediction';
 import { FreeToSpendExplain } from './explain';
+import { Reporting } from './reporting';
+import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
@@ -20,8 +22,13 @@ const PAGES = [
   ['transactions', 'Transactions', '🧾'],
   ['recurring', 'Recurring', '🔁'],
   ['goals', 'Goals', '🎯'],
-  ['calculations', 'Calculations', '🧮'],
   ['nudges', 'Nudges', '🔔'],
+] as const;
+/** The admin side: building blocks and reports, kept apart from what a customer uses. */
+const ADMIN_PAGES = [
+  ['calculations', 'Calculations', '🧮'],
+  ['reporting', 'Reporting', '📋'],
+  ['admin', 'Admin', '⚙️'],
 ] as const;
 
 const route = () => { const [page, sub] = location.hash.slice(1).split('?')[0].split('/'); return { page: page || 'home', sub }; };
@@ -81,21 +88,23 @@ function App() {
   }, [signedIn, page]);
   if (signedIn === null) return null;
   if (!signedIn) return <Login onDone={() => api('/me').then((m) => { setMe(m); setSignedIn(true); })} />;
-  const links = PAGES.map(([id, name, icon]) => <a key={id} href={`#${id}`} className={id === page ? 'on' : ''}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>);
+  const showAdmin = !!me?.adminParts;
+  const adminArea = isAdminPage(page, sub);
+  const link = ([id, name, icon]: readonly [string, string, string], adm = false) => <a key={id} href={`#${id}`} className={`${id === page && (adm || id !== 'nudges' || !sub) ? 'on' : ''} ${adm ? 'adm' : ''}`} title={adm ? `${name} (admin)` : undefined}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>;
+  const links = <>{PAGES.map((p) => link(p))}{showAdmin && <><span className="nav-sep" aria-hidden="true" />{ADMIN_PAGES.map((p) => link(p, true))}</>}</>;
   return (
     <>
-      <header>
+      <header className={adminArea ? 'admin-area' : ''}>
         <a href="#home" className="logo">pfm<i>.</i></a>
         <nav>{links}</nav>
         <span className="who muted small">{me?.name}</span>
         <a className={`icon ${page === 'preferences' ? 'on' : ''}`} href="#preferences" title="Preferences: your safety buffer and other settings">👤</a>
-        <a className={`icon ${page === 'admin' ? 'on' : ''}`} href="#admin" title="Admin: accounts and users">⚙️</a>
         <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { localStorage.setItem('theme', dark ? 'light' : 'dark'); setDark(!dark); }}>{dark ? '☀️' : '🌙'}</button>
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>
     </>

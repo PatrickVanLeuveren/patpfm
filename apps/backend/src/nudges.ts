@@ -6,6 +6,7 @@ import { CalcError, OPS, evaluateGraph, type Graph, type Value } from './calc.js
 import { dataResolver, loadGraph } from './calcdata.js';
 import { toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
+import { logged, noteRule, publish } from './runlog.js';
 
 export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive",
   income_received: 'Your main income comes in (payday)', transfer_failed: "A transfer you asked for doesn't go through", preference_changed: 'You change a preference', income_pattern_changed: 'Your income pattern changes (your financial month can or can no longer follow it)',
@@ -147,7 +148,11 @@ export async function evaluateCondition(c: Client, userId: string, today: Day, g
 }
 
 /** Runs the user's active rules for one event. Idempotent per rule, subject and day. Returns the number of new nudges. */
-export async function evaluateRules(c: Client, userId: string, today: Day, event: NudgeEvent, subjects: Subject[] = []): Promise<number> {
+export function evaluateRules(c: Client, userId: string, today: Day, event: NudgeEvent, subjects: Subject[] = []): Promise<number> {
+  return logged(c, userId, { type: 'event', detail: { event } }, () => evaluateRulesNow(c, userId, today, event, subjects));
+}
+
+async function evaluateRulesNow(c: Client, userId: string, today: Day, event: NudgeEvent, subjects: Subject[]): Promise<number> {
   const rules = (await c.query(
     `SELECT r.id, r.name, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
             coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days, v.priority
@@ -183,7 +188,10 @@ export async function evaluateRules(c: Client, userId: string, today: Day, event
           [userId, r.id, r.version, `${r.id}:${s ? `${s.id}:${s.date}${s.key ? `:${s.key}` : ''}` : today}`, s?.id ?? null, render(msg.title, vars).trim(), render(msg.body, vars).trim(),
            JSON.stringify({ rule: r.name, event, value: cond.value ?? null, condition: spec ?? null }), r.priority])).rowCount ?? 0;
         created += inserted;
+        if (inserted) await publish(c, userId, 'nudge.created', { rule: r.name, ruleVersion: r.version, event, subject: s?.name ?? null, title: render(msg.title, vars).trim(), body: render(msg.body, vars).trim(), channel: 'inbox' });
       }
+      noteRule({ rule: r.name, event, subject: s?.name ?? null, outcome: cond.outcome, sent: inserted > 0,
+        why: inserted ? 'sent' : fire ? 'already sent for this occasion' : st?.muted ? 'muted' : cond.outcome === false ? 'condition not met' : cond.outcome === null ? 'condition could not be worked out' : 'held back: it fires once per change, or is cooling down' });
       await c.query(
         `INSERT INTO nudge_rule_user_state (user_id, rule_id, subject_ref, last_outcome, last_fired_at) VALUES ($1,$2,$3,$4, CASE WHEN $5 THEN now() END)
          ON CONFLICT (user_id, rule_id, subject_ref) DO UPDATE SET last_outcome = EXCLUDED.last_outcome, last_fired_at = coalesce(EXCLUDED.last_fired_at, nudge_rule_user_state.last_fired_at)`,

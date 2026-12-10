@@ -5,6 +5,22 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Reporting, and a clear admin side
+- New screen *Reporting*: every recalculation with what triggered it, how long each step took, the
+  numbers it handled, what it did to free to spend, and which nudge rules were checked and why
+  each did or did not send. Also: stored results that changed, the nudges sent, and every message
+  the app publishes (topic, key and content), waiting or handed over.
+- Under *Predictions* you see when predictions are made, how long it takes and how many users are
+  handled at the same time. When the app starts and when the day changes, up to four users are now
+  brought up to date at once. No sliding window or prepared data is used yet; the screen says so
+  and shows the cost.
+- The app now writes messages for a changed free to spend, patterns found, ended or missed, and
+  every nudge. Kafka is still emulated: the messages are in the outbox and visible in Reporting.
+- Calculations, nudge rules, Reporting and Admin are marked as the admin side: amber in the menu
+  and a strip on each page. An administrator can choose there whether everyone sees them (as now)
+  or administrators only.
+- Your accounts moved from Admin to Preferences.
+
 ### Free to spend, opened up
 - Click the amount on Home (or *Open it up*) to see how it is calculated: a waterfall from your
   balance down to the amount, and for every step the data behind it. That means the accounts that

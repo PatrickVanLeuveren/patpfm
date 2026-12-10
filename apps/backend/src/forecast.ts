@@ -1,6 +1,7 @@
 import type { Client } from './db.js';
 import { addDays, addMonths, diffDays, median, monthStart, type Day } from './dates.js';
 import { applyDayRule, nextDate, type Cadence, type DayRule } from './recurring.js';
+import { stat } from './runlog.js';
 
 export const HORIZON_DAYS = 92;
 
@@ -94,6 +95,7 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
      FROM recurring_series WHERE user_id = $1 AND status = 'active' AND next_expected IS NOT NULL`,
     [userId],
   );
+  stat('activePatterns', rows.length);
   const newlyMissed: { seriesId: string; date: Day; amount: number }[] = [];
   for (const r of rows) {
     const items = projectSeries(
@@ -101,6 +103,7 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
         amountMin: r.amount_min, amountMax: r.amount_max, nextExpected: r.next_expected, confidence: r.confidence, dayRule: r.day_rule, nextNominal: r.next_nominal },
       today, graceDays,
     );
+    stat('predictionsWritten', items.length);
     for (const it of items) {
       await c.query(
         `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source,

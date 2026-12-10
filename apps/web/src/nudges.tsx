@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useData } from './main';
+import { AdminNote } from './adminmark';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ago = (iso: string) => {
@@ -184,17 +185,18 @@ function Inbox() {
   return <section className="card"><NudgeList items={data.items} onDismiss={(id) => api(`/nudges/${id}`, { method: 'DELETE' }).then(reload)} /></section>;
 }
 
-export function Nudges({ sub }: { sub?: string }) {
-  if (sub === 'new') return <RuleForm id="new" />;
-  if (sub?.startsWith('rule-')) return <RuleForm key={sub} id={sub.slice(5)} />;
-  const rules = sub === 'rules';
+export function Nudges({ sub, admin }: { sub?: string; admin: boolean }) {
+  if (admin && sub === 'new') return <><AdminNote /><RuleForm id="new" /></>;
+  if (admin && sub?.startsWith('rule-')) return <><AdminNote /><RuleForm key={sub} id={sub.slice(5)} /></>;
+  const rules = admin && sub === 'rules';
   return (
     <>
       <div className="page-head">
         <div><h1>Nudges</h1><p className="muted">Little heads-ups, on your terms. You decide when, why and what they say.</p></div>
-        <a className="button primary" href="#nudges/new">+ New rule</a>
+        {rules && <a className="button primary" href="#nudges/new">+ New rule</a>}
       </div>
-      <div className="toolbar"><div className="seg"><a className={rules ? '' : 'on'} href="#nudges">Inbox</a><a className={rules ? 'on' : ''} href="#nudges/rules">Rules</a></div></div>
+      {admin && <div className="toolbar"><div className="seg"><a className={rules ? '' : 'on'} href="#nudges">Inbox</a><a className={`adm ${rules ? 'on' : ''}`} href="#nudges/rules">Rules <span className="admin-badge">Admin</span></a></div></div>}
+      {rules && <AdminNote />}
       {rules ? <Rules /> : <Inbox />}
     </>
   );

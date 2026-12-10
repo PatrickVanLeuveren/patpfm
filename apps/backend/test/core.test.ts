@@ -10,6 +10,8 @@ import { periodRange } from '../src/calcdata.js';
 import { cleanTags } from '../src/plans.js';
 import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
 import { dayPattern, detectSeries } from '../src/recurring.js';
+import { logged, noteRule, noteValue, stat, step } from '../src/runlog.js';
+import { isAdminPath } from '../src/reporting.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
@@ -469,4 +471,33 @@ test('named outputs: validated, evaluated next to the result, and usable in a wi
   assert.match(checkAgainst({ ...(w as object), fields: { value: 'spent', target: 'nope' } } as never, outputs)!, /no output "nope"/);
   assert.match(checkAgainst({ ...(w as object), fields: { value: 'spent', target: 'over_budget' } } as never, outputs)!, /yes \/ no/);
   assert.match(checkAgainst({ ...(w as object), showWhen: 'spent' } as never, outputs)!, /yes \/ no output/);
+});
+
+test('run log: one row per run with its steps, counters and rules; nothing for an empty run', async () => {
+  const rows: unknown[][] = [];
+  const c = { query: async (_sql: string, params: unknown[]) => { rows.push(params); return { rows: [], rowCount: 1 }; } } as never;
+  const out = await logged(c, 'u1', { type: 'transaction', detail: { n: 1 } }, async () => {
+    await step('Find recurring patterns', async () => { stat('transactionsRead', 40); stat('transactionsRead', 2); });
+    // a run inside a run joins it instead of writing a second row
+    await logged(c, 'u1', { type: 'event' }, async () => noteRule({ rule: 'Low', event: 'schedule', subject: null, outcome: false, sent: false, why: 'condition not met' }));
+    noteValue(100, 250);
+    return 'done';
+  });
+  assert.equal(out, 'done');
+  assert.equal(rows.length, 1);
+  const [user, batch, cause, detail, took, steps, stats, rules, before, after] = rows[0] as [string, null, string, string, number, string, string, string, number, number];
+  assert.deepEqual([user, batch, cause, JSON.parse(detail), before, after], ['u1', null, 'transaction', { n: 1 }, 100, 250]);
+  assert.ok(took >= 0);
+  assert.equal(JSON.parse(steps)[0].name, 'Find recurring patterns');
+  assert.deepEqual(JSON.parse(stats), { transactionsRead: 42 });
+  assert.equal(JSON.parse(rules)[0].why, 'condition not met');
+  await logged(c, 'u1', { type: 'event' }, async () => undefined);
+  assert.equal(rows.length, 1);
+  // outside a run the helpers do the work and record nothing
+  assert.equal(await step('x', async () => 7), 7);
+});
+
+test('admin paths: the building and reporting side of the API, not what a customer screen needs', () => {
+  for (const u of ['/api/reporting', '/api/calculations/catalog', '/api/calculations?x=1', '/api/nudge-rules/abc', '/api/custom-widgets']) assert.ok(isAdminPath(u), u);
+  for (const u of ['/api/nudges', '/api/widgets?screen=home', '/api/placements?slot=home', '/api/me', '/api/free-to-spend/explain', '/api/calculationsx']) assert.ok(!isAdminPath(u), u);
 });
