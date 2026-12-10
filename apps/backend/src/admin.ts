@@ -52,8 +52,9 @@ export async function adminRoutes(api: FastifyInstance) {
       if ((await c.query(`SELECT 1 FROM account WHERE external_ref = $1`, [ref])).rowCount) return reply.code(409).send({ error: 'An account with this number already exists' });
       const inFts = b.inFreeToSpend ?? b.type === 'current';
       const id = (await c.query(
-        `INSERT INTO account (user_id, external_ref, type, currency, name, in_free_to_spend, balance, balance_at, source, brand_name, logo_url)
-         VALUES ($1,$2,$3,(SELECT base_currency FROM app_user WHERE id = $1),$4,$5,$6,now(),$7,$8,$9) RETURNING id`,
+        `INSERT INTO account (user_id, external_ref, type, currency, name, in_free_to_spend, balance, balance_at, source, brand_name, logo_url, refreshed_at, consent_expires_at)
+         VALUES ($1,$2,$3,(SELECT base_currency FROM app_user WHERE id = $1),$4,$5,$6,now(),$7,$8,$9,
+                 CASE WHEN $7 = 'psd2' THEN now() END, CASE WHEN $7 = 'psd2' THEN now() + interval '180 days' END) RETURNING id`,
         [req.userId, ref, b.type, name, inFts, b.balance ?? 0, extra.source ?? 'internal', extra.brandName ?? null, extra.logoUrl ?? null])).rows[0].id;
       await recompute(c, req.userId, today(), { type: 'settings', detail: { account: id } });
       return reply.code(201).send({ id });

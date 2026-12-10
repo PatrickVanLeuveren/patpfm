@@ -97,6 +97,7 @@ select.quiet { border-color:transparent; background:transparent; padding:4px 6px
 .tile { display:flex; flex-direction:column; gap:4px; padding:16px 18px; margin:0; text-decoration:none; color:var(--text); } .tile b { font-size:24px; letter-spacing:-.02em; }
 .calc-card > a { text-decoration:none; color:var(--text); display:block; } .pins { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
 .chip.pin { cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--muted); margin:0; } .chip.pin.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+td .conn { margin-top:6px; } .conn-flag { font-weight:600; } .conn-expired .conn-flag { color:var(--bad); } .account-line .conn { white-space:normal; }
 .proto-note { flex-basis:100%; margin:0; }
 .form-row { margin:12px 0; padding:14px; background:var(--card2); border-radius:18px; } .form-row input { flex:1; min-width:150px; }
 table.admin td { vertical-align:middle; } table.admin tr.off { opacity:.5; } table.admin select { padding:6px 10px; }

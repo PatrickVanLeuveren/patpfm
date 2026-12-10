@@ -100,6 +100,8 @@ CREATE TABLE account (
     balance            bigint,
     balance_at         timestamptz,
     last_transaction_at timestamptz,
+    refreshed_at       timestamptz,                    -- PSD2: when the other bank was last asked
+    consent_expires_at timestamptz,                    -- PSD2: until when we may read the account
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now()
 );

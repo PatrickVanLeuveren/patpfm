@@ -11,6 +11,7 @@ import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
 import { budgetRoutes } from './budgets.js';
 import { subscriptionRoutes } from './subscriptions.js';
 import { prototypeRoutes } from './prototypes.js';
+import { CONNECTION_COLUMNS, connectionRoutes, withConnection } from './connections.js';
 import { explainRoutes } from './explain.js';
 import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
 import { financialMonthRoutes, loadFinancialMonths } from './finmonth.js';
@@ -101,6 +102,7 @@ export async function routes(app: FastifyInstance) {
     await budgetRoutes(api);
     await subscriptionRoutes(api);
     await prototypeRoutes(api);
+    await connectionRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);
 
@@ -132,7 +134,7 @@ export async function routes(app: FastifyInstance) {
     api.get('/api/home', async (req) => {
       const t = today();
       const fts = await freeToSpend(req.userId);
-      const accounts = (await pool.query(`SELECT id, external_ref AS ref, name, type, balance, in_free_to_spend AS "inFreeToSpend", source, brand_name AS "brandName", logo_url AS "logoUrl" FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, created_at`, [req.userId])).rows;
+      const accounts = (await pool.query(`SELECT id, external_ref AS ref, name, type, balance, in_free_to_spend AS "inFreeToSpend", source, brand_name AS "brandName", logo_url AS "logoUrl", ${CONNECTION_COLUMNS} FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, created_at`, [req.userId])).rows.map((a) => withConnection(a));
       const upcoming = (await forecastItems(req.userId, addDays(t, 30))).filter((i) => i.status === 'expected').slice(0, 6);
       const missed = (await forecastItems(req.userId, t)).filter((i) => i.status === 'missed');
       const months = (await pool.query(
@@ -375,6 +377,8 @@ export async function routes(app: FastifyInstance) {
         const r = await c.query(
           `UPDATE account SET name = coalesce($3, name), balance = coalesce($4, balance), in_free_to_spend = coalesce($5, in_free_to_spend), type = coalesce($6, type), status = coalesce($7, status),
                   source = coalesce($8, source), brand_name = CASE WHEN $9 THEN $10 ELSE brand_name END, logo_url = CASE WHEN $11 THEN $12 ELSE logo_url END,
+                  consent_expires_at = CASE WHEN $8 = 'psd2' AND consent_expires_at IS NULL THEN now() + interval '180 days' ELSE consent_expires_at END,
+                  refreshed_at = CASE WHEN $8 = 'psd2' AND refreshed_at IS NULL THEN now() ELSE refreshed_at END,
                   balance_at = CASE WHEN $4::bigint IS NULL THEN balance_at ELSE now() END, updated_at = now() WHERE user_id = $1 AND id = $2`,
           [req.userId, id, b.name?.trim() ?? null, b.balance ?? null, b.inFreeToSpend ?? null, b.type ?? null, b.status ?? null,
            extra.source ?? null, extra.brandName !== undefined, extra.brandName ?? null, extra.logoUrl !== undefined, extra.logoUrl ?? null]);
@@ -633,7 +637,7 @@ export async function routes(app: FastifyInstance) {
     });
 
     api.get('/api/accounts', async (req) =>
-      (await pool.query(`SELECT id, external_ref AS ref, name, type, currency, balance, in_free_to_spend AS "inFreeToSpend", status, source, brand_name AS "brandName", logo_url AS "logoUrl",
-                                (SELECT count(*)::int FROM transaction t WHERE t.account_id = account.id) AS transactions FROM account WHERE user_id = $1 ORDER BY status, array_position(ARRAY['current','savings','credit_card','cash','other'], type), created_at`, [req.userId])).rows);
+      (await pool.query(`SELECT id, external_ref AS ref, name, type, currency, balance, in_free_to_spend AS "inFreeToSpend", status, source, brand_name AS "brandName", logo_url AS "logoUrl", ${CONNECTION_COLUMNS},
+                                (SELECT count(*)::int FROM transaction t WHERE t.account_id = account.id) AS transactions FROM account WHERE user_id = $1 ORDER BY status, array_position(ARRAY['current','savings','credit_card','cash','other'], type), created_at`, [req.userId])).rows.map((a) => withConnection(a)));
   });
 }

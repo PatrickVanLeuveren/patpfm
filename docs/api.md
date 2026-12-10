@@ -30,7 +30,7 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/recurring` | Detected recurring payments and incomes |
 | `PATCH /api/recurring/{id}` | Body `{"status": "active" \| "paused" \| "rejected"}` |
 | `GET /api/categories` | The category tree |
-| `GET /api/accounts` | Your accounts with balances: payment accounts, savings accounts and credit cards (`type`), each with `ref` (the IBAN), `name` (your alias), `source` (`internal`, or `psd2` for an account at another bank), `brandName` and `logoUrl` |
+| `GET /api/accounts` | Your accounts with balances: payment accounts, savings accounts and credit cards (`type`), each with `ref` (the IBAN), `name` (your alias), `source` (`internal`, or `psd2` for an account at another bank), `brandName`, `logoUrl` and `connection` ([accounts at other banks](#accounts-at-other-banks-psd2)) |
 | `PATCH /api/accounts/{id}` | Body with any of `name`, `balance` (cents), `inFreeToSpend`, `source`, `brandName`, `logoUrl` (https; empty text clears it) |
 | `POST /api/transactions/batch` | Upload transactions |
 | `GET /api/calculations` | All calculations (built in and your own) with their current value |
@@ -356,7 +356,7 @@ A rule says when to look, what must be true, and what to tell you.
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "transfer_failed" | "goal_milestone" | "goal_checked"}` or
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "consent_expiring" | "transfer_failed" | "goal_milestone" | "goal_checked"}` or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in
@@ -411,7 +411,7 @@ costs, so it is visible when that stops being good enough.
 
 **Events.** Besides transfer requests, the app now writes these to the outbox on `pfm.events.v1`,
 keyed by user: `free_to_spend.updated`, `recurring.series_detected`, `recurring.series_ended`,
-`recurring.series_missed` and `nudge.created`. Every payload carries `historical`. There is still
+`recurring.series_missed`, `nudge.created`, `account.refresh_requested` and `account.consent_renewed`. Every payload carries `historical`. There is still
 no Kafka: `POST /api/outbox/relay` (administrators) stands in for the relay and now hands over
 these events as well as the transfer requests.
 
@@ -432,6 +432,41 @@ from Admin to Preferences, because they are yours and not part of managing the a
 `{"name","password"}` for a user added under Admin. Each user has their own accounts,
 transactions, calculations and nudge rules. Passwords of added users are stored as salted scrypt
 hashes. A blocked user is signed out at the next request.
+
+### Accounts at other banks (PSD2)
+
+An account with `source: "psd2"` is read at another bank with the user's permission (consent).
+That permission lasts 180 days and then has to be given again. `GET /api/accounts` and
+`GET /api/home` give such an account a `connection`; for an account held here it is `null`.
+
+| Field | Meaning |
+|---|---|
+| `refreshedAt` | When the other bank was last asked for balance and transactions |
+| `consentExpiresAt` | Until when the permission runs |
+| `daysLeft` | Whole days until then; zero or less when it has ended |
+| `state` | `ok`, `expiring` (14 days or less left), `expired`, or `unknown` when no end date is known |
+| `emulated` | `true` for the made-up accounts of the demo and example data |
+
+| Call | What it does |
+|---|---|
+| `POST /api/accounts/{id}/refresh` | Asks for the latest. Writes the event `account.refresh_requested` and sets `refreshedAt`. Refused with 409 when the permission has ended, with 400 for an account held here. Returns the connection and `transactions`, the number that came in |
+| `POST /api/accounts/{id}/consent` | Gives the permission again for 180 days and writes `account.consent_renewed` |
+
+There is no connection to a real bank. The refresh request is an event for the service that would
+talk to the banks; its answer comes in through the [transaction feed](#data-feeds-the-kafka-records-by-hand).
+For made-up accounts (`emulated`) the answer is made up on the spot: a payment on about half of
+the days since the last refresh, 30 days at most, the same every time for the same account and
+day. Renewing would, with a real bank, send the user to that bank to approve.
+
+The nudge event `consent_expiring` fires once when a permission comes within 14 days of its end
+and once when it has ended (placeholders `{{name}}`, `{{when}}`, `{{valid}}`, `{{date}}`,
+`{{days}}`); the rule *Permission for an account at another bank runs out* is added the first
+time it is needed. It is checked at the daily round. Home shows the last refresh under each such
+account and a warning when the permission is ending; Preferences has **Refresh** and **Renew**.
+
+An account that is added as, or changed to, `psd2` starts with a permission of 180 days.
+
+![Accounts with their connection](app/account-connections.png)
 
 ### Example data to start with
 

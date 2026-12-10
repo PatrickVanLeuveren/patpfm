@@ -133,9 +133,10 @@ user id. Consumers therefore see a user's events in order and can scale by parti
 | `calculation.result_changed` | calculations | nudges |
 | `batch_load.completed` | ingestion | recurring, forecast, nudges |
 | `nudge.created` | nudges | delivery channels |
+| `account.refresh_requested` / `account.consent_renewed` | accounts | the service that reads accounts at other banks (PSD2) |
 
 The current build writes `free_to_spend.updated`, `recurring.series_detected` / `_ended` / `_missed` and
-`nudge.created` to the outbox; the Reporting screen lists them and stands in for the relay. The
+`nudge.created`, `account.refresh_requested` and `account.consent_renewed` to the outbox; the Reporting screen lists them and stands in for the relay. The
 other events in the table are not produced yet.
 
 Every event carries `historical: boolean`. Rollups and calculations treat historical events like
