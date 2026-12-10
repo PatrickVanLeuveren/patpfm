@@ -322,3 +322,8 @@ main > *, .grid2 > *, .calc-grid > *, .tiles > * { animation:rise .35s ease both
 .account-row { padding:10px 0; flex-wrap:nowrap; gap:12px; } .account-row + .account-row { border-top:1px solid var(--line); } .account-line { flex-wrap:nowrap; min-width:0; gap:12px; } .account-line .ava { flex:none; }
 .account-row .right { text-align:right; white-space:nowrap; } .row.nowrap { flex-wrap:nowrap; } .stack { display:flex; flex-direction:column; gap:2px; } input.bare.small { font-size:12px; color:var(--muted); }
 .grow { flex:1; min-width:0; } .grow input.bare { width:100%; } table.admin .stack input.bare { width:100%; min-width:130px; }
+
+/* Preferences */
+.pref { padding:14px 0; gap:24px; flex-wrap:nowrap; align-items:center; } .pref + .pref { border-top:1px solid var(--line); } .pref > div { min-width:0; } .pref > :last-child { flex:none; }
+.unit-input { display:inline-flex; align-items:center; gap:6px; color:var(--muted); } .unit-input input { width:110px; text-align:right; }
+@media (max-width: 560px) { .pref { flex-wrap:wrap; gap:10px; } }

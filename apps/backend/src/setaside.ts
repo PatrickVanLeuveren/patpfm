@@ -15,6 +15,7 @@ import { pool, tx, type Client } from './db.js';
 import { checkMilestones, goalStatus, loadGoals } from './goals.js';
 import { ensureDefaultRules, saveRule, type RuleInput, type Subject } from './nudges.js';
 import { confirmByBooking, loadTransfers, requestTransfer, transferAccounts } from './transfers.js';
+import { changePreferences } from './preferences.js';
 
 type Db = Pick<Client, 'query'>;
 const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
@@ -184,7 +185,7 @@ export async function setAsideRoutes(api: FastifyInstance) {
     const b = (req.body ?? {}) as { smoothBills?: unknown };
     if (typeof b.smoothBills !== 'boolean') return reply.code(400).send({ error: 'smoothBills must be true or false' });
     return tx(async (c) => {
-      await c.query(`INSERT INTO budget_settings (user_id, smooth_bills) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET smooth_bills = EXCLUDED.smooth_bills`, [req.userId, b.smoothBills]);
+      await changePreferences(c, req.userId, { smoothBills: b.smoothBills }, todayIs());
       const fts = await recompute(c, req.userId, todayIs(), { type: 'settings', detail: { smoothBills: b.smoothBills } });
       return { ok: true, freeToSpend: fts.amount };
     });

@@ -10,7 +10,7 @@ import { TagChips, TxTable } from './tx';
 import { Logo, Seasonal } from './merchant';
 
 const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
-const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a recurring payment' };
+const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a setting' };
 
 const SOURCE_TAG: Record<string, string> = { direct_debit: 'announced', payment_order: 'scheduled', one_off: 'planned' };
 const Loading = ({ error }: { error?: string }) => <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;

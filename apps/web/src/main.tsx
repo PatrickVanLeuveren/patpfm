@@ -6,6 +6,7 @@ import { Calculations } from './calc';
 import { Nudges } from './nudges';
 import { Admin } from './admin';
 import { Goals } from './goals';
+import { Preferences } from './preferences';
 import { TransactionDetail } from './tx';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
@@ -85,13 +86,14 @@ function App() {
         <a href="#home" className="logo">pfm<i>.</i></a>
         <nav>{links}</nav>
         <span className="who muted small">{me?.name}</span>
+        <a className={`icon ${page === 'preferences' ? 'on' : ''}`} href="#preferences" title="Preferences: your safety buffer and other settings">👤</a>
         <a className={`icon ${page === 'admin' ? 'on' : ''}`} href="#admin" title="Admin: accounts and users">⚙️</a>
         <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { localStorage.setItem('theme', dark ? 'light' : 'dark'); setDark(!dark); }}>{dark ? '☀️' : '🌙'}</button>
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? <Recurring /> : page === 'goals' ? <Goals />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : <Home />}
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>
     </>

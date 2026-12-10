@@ -479,3 +479,26 @@ Example, the first measure as it is stored:
 ![Measure widgets on Home](app/measure-home.png)
 ![Measure widgets on Insights](app/measure-insights.png)
 ![Measure widget on Goals](app/measure-goals.png)
+
+### Preferences
+
+The parameters a user sets about their own money. One registry (`apps/backend/src/preferences.ts`)
+describes every field; the screen, the validation, the calculation block and the history follow from it.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/preferences` | `fields` (key, group, label, hint, kind, limits, `value`, `shown`) and `history` (the last 30 changes with `from`, `to`, `by`, `at`) |
+| `PATCH /api/preferences` | Any of the keys with a new value, amounts in cents: `{ "safetyBuffer": 25000 }`. Recomputes free to spend |
+
+| Key | Kind | Meaning |
+|---|---|---|
+| `safetyBuffer` | money | Kept out of free to spend; the buffer measure warns when the balance heads below it |
+| `smoothBills` | on/off | Bill smoothing |
+| `savingsRateTarget` | percentage | The savings rate the user aims for (default 10) |
+| `missedGraceDays` | number, 0 to 14 | Days an expected payment may be late before it is reported as missed |
+
+- **Calculations:** the block *Your preference* (group Numbers) returns one of these values, so a
+  calculation can compare, for example, the savings rate with the target.
+- **History:** every change is stored in `preference_change`, whoever made it.
+- **Nudges:** rules on the event `preference_changed` run once per changed preference, with the
+  placeholders `{{setting}}`, `{{from}}` and `{{to}}`.
