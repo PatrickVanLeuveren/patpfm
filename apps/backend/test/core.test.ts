@@ -612,3 +612,26 @@ test('connections: consent state by days left, and made-up bank transactions tha
   assert.deepEqual(madeUpTransactions('NL00DEMO0000000004', 'savings', '2026-11-20', '2026-12-10'), []);
   assert.equal(withConnection({ source: 'internal', ref: 'X', refreshedAt: null, consentExpiresAt: null }).connection, null);
 });
+
+test('picture: observations state numbers and compare with the same months a year earlier, without a verdict', async () => {
+  const { observations } = await import('../src/picture.js');
+  const months = Array.from({ length: 25 }, (_, i) => `${2024 + Math.floor((11 + i) / 12)}-${String(((11 + i) % 12) + 1).padStart(2, '0')}-01`) as never[];
+  const flat = (v: number) => months.map(() => v);
+  const income = flat(300_000), spending = flat(250_000);
+  income[5] = 550_000; income[17] = 550_000;                     // holiday pay in the same month of both years
+  const savings = months.map((_, i) => 500_000 + i * 20_000);
+  const childcare = months.map((_, i) => (i >= 20 ? 100_000 : 0));
+  const p = { today: '2026-12-10' as never, months, worth: { payment: flat(100_000), savings, other: flat(0), total: savings.map((v) => v + 100_000) }, income, spending, fixed: flat(150_000), saved: flat(20_000),
+    categories: [], goals: [{ id: 'g', name: 'Car', target: 900_000, balance: 180_000, startDate: '2026-07-01' as never, targetDate: '2028-08-01' as never, progress: 20, expectedByNow: 190_000, neededPerMonth: 36_000, daysLeft: 600 }],
+    goalTotals: { target: 900_000, balance: 180_000, neededPerMonth: 36_000 } };
+  const facts = observations(p, [{ name: 'Childcare', spending: childcare }, { name: 'Groceries', spending: flat(60_000) }]);
+  const text = facts.join('\n');
+  assert.match(facts[0], /hold €10,800 today\. A year ago that was €8,400: €2,400 more now/);
+  assert.match(text, /Income has been steady: about €3,000 a month came in over the last 6 months, as in the same months a year earlier/);
+  assert.match(text, /Childcare first appears in August 2026 and is now about €667 a month/);
+  assert.match(text, /Your goal adds up to €9,000, of which €1,800 is there \(20%\)/);
+  assert.ok(!/Groceries/.test(text), 'a category that did not move is not mentioned');
+  assert.ok(!/most went out/.test(text), 'no heaviest month when every month is alike');
+  assert.ok(!/\b(too|good|bad|should|well done|careful|worry)\b/i.test(text), 'no verdicts');
+  assert.deepEqual(observations({ ...p, months: months.slice(0, 2) }, []), ['There is less than two months of history: trends appear once more months are in.']);
+});

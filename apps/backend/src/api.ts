@@ -11,6 +11,7 @@ import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
 import { budgetRoutes } from './budgets.js';
 import { subscriptionRoutes } from './subscriptions.js';
 import { prototypeRoutes } from './prototypes.js';
+import { pictureRoutes } from './picture.js';
 import { CONNECTION_COLUMNS, connectionRoutes, withConnection } from './connections.js';
 import { explainRoutes } from './explain.js';
 import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
@@ -102,6 +103,7 @@ export async function routes(app: FastifyInstance) {
     await budgetRoutes(api);
     await subscriptionRoutes(api);
     await prototypeRoutes(api);
+    await pictureRoutes(api);
     await connectionRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);
