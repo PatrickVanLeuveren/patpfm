@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, day, money } from './api';
 import { useData } from './main';
+import { Logo } from './logo';
 
 /**
  * Bills that do not fit the balance: what the app did or will do about each, the settings for
@@ -153,7 +154,7 @@ export function PushToasts({ items }: { items: any[] }) {
     <div className="push-stack" role="region" aria-label="Push messages">
       {open.map((n) => (
         <div className="push" role="alert" key={n.id} data-push>
-          <span className="push-app" aria-hidden="true">p</span>
+          <span className="push-app"><Logo size={38} /></span>
           <div>
             <div className="push-head"><span>PFM</span><span>push message · now</span></div>
             <a className="plain" href="#nudges" onClick={() => close(n.id)}><b>{n.title}</b><p>{n.body}</p></a>

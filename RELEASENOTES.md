@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### A logo
+- The app has its own mark: a glass ball for looking ahead, a euro sign inside it, resting in an
+  open lotus for peace of mind. It is the icon of the browser tab and of the app on a phone's
+  home screen, and it is shown on the sign-in screen, in the top bar and on push messages.
+- In the app the ball takes the colours of your theme.
+
 ### Choose your colours
 - **Preferences → Look** has six colour themes: Violet (the look the app came with), Ocean,
   Forest, Sunset, Rose and Slate. Click one and the whole app follows at once.

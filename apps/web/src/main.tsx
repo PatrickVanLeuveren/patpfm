@@ -12,6 +12,7 @@ import { FreeToSpendExplain } from './explain';
 import { Reporting } from './reporting';
 import { Care } from './care';
 import { Manual } from './manual';
+import { Logo } from './logo';
 import { adoptLook, changeLook, useLook } from './look';
 import { PushToasts } from './cover';
 import { Picture } from './picture';
@@ -60,7 +61,7 @@ function Login({ onDone }: { onDone: () => void }) {
   };
   return (
     <form className="login card" onSubmit={submit} data-login>
-      <h1 className="logo">pfm<i>.</i></h1>
+      <h1 className="logo"><Logo size={56} />pfm<i>.</i></h1>
       <p className="muted">Your money, minus the stress. Sign in to pick up where you left off.</p>
       <label>Name <span className="muted small">(leave empty if you are the owner)</span><input autoCapitalize="none" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>Password<input type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
@@ -102,7 +103,7 @@ function App() {
   return (
     <>
       <header className={adminArea ? 'admin-area' : ''}>
-        <a href="#home" className="logo">pfm<i>.</i></a>
+        <a href="#home" className="logo" aria-label="PFM, to Home"><Logo />pfm<i>.</i></a>
         <nav>{links}</nav>
         <span className="who muted small">{me?.name}</span>
         <a className={`icon ${page === 'preferences' ? 'on' : ''}`} href="#preferences" title={`${me?.name ? `Signed in as ${me.name}. ` : ''}Preferences: your safety buffer and other settings`}>👤</a>
