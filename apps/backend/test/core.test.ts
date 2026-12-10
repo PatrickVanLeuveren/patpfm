@@ -15,6 +15,7 @@ import { isAdminPath } from '../src/reporting.js';
 import { roundUp } from '../src/calc.js';
 import { shortfallFixes } from '../src/measures.js';
 import { budgetState } from '../src/budgets.js';
+import { isWindfall, priceChange } from '../src/subscriptions.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
@@ -552,4 +553,23 @@ test('budgets: what is left per week, and when a budget goes fast or is used up'
   // on the last days the weekly amount is never more than what is left
   assert.equal(budgetState(30_000, 20_000, 30, 29).weekly, 10_000);
   assert.equal(budgetState(30_000, 0, 30, 45).expected, 30_000);
+});
+
+test('subscriptions: a price rise needs a steady price before it', () => {
+  const pay = (...a: number[]) => a.map((amount, i) => ({ date: `2026-${String(i + 1).padStart(2, '0')}-12`, amount: -amount }));
+  assert.deepEqual(priceChange(pay(1399, 1399, 1599)), { from: 1399, to: 1599, pct: 14.3, date: '2026-03-12' });
+  // a second rise after an earlier one is still a rise
+  assert.equal(priceChange(pay(1199, 1199, 1399, 1399, 1599))?.from, 1399);
+  // a bill that varies anyway is not reported, and neither is a small or downward change
+  assert.equal(priceChange(pay(8200, 9100, 9900)), null);
+  assert.equal(priceChange(pay(1399, 1399, 1420)), null);
+  assert.equal(priceChange(pay(1399, 1399, 1199)), null);
+  assert.equal(priceChange(pay(1399, 1599)), null);
+});
+
+test('windfall: at least 200 euro and at least a fifth of the main income', () => {
+  assert.equal(isWindfall(90_000, 280_000), true);
+  assert.equal(isWindfall(40_000, 280_000), false);
+  assert.equal(isWindfall(19_900, 0), false);
+  assert.equal(isWindfall(20_000, 50_000), true);
 });

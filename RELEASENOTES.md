@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Subscriptions in one list, price rises and extra money
+- *Recurring* starts with your subscriptions: what each costs per month and per year, since when,
+  and the total.
+- When a subscription costs more than the last two times, you get a nudge with the old and new
+  price and what it adds up to in a year. The list marks it too.
+- When clearly more comes in than usual and it is not a regular income (a tax refund, a gift),
+  a nudge and a widget on Home and Goals offer to move part of it to savings. Which part is a new
+  preference, *Share of extra money to set aside* (50% to start with).
+
 ### Budgets per category, with an amount per week
 - On Insights you can set a budget per category for your financial month. The app suggests what you
   usually spend there.

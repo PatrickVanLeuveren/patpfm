@@ -149,6 +149,14 @@ function FastBudgets({ d }: { d: any }) {
     </div>
   );
 }
+/** Extra money that came in, and the part the app offers to set aside. */
+function Windfall({ d }: { d: any }) {
+  return (
+    <div className="viz-number" role="img" aria-label={`${money0(d.amount)} from ${d.name} on ${day(d.date)}; ${d.share}% of it is ${money0(d.move)}`}>
+      <b>{money0(d.amount)}</b><span>from {d.name} on {day(d.date)}</span><span>{d.share}% of it is {money0(d.move)}</span>
+    </div>
+  );
+}
 const SUGGEST: Record<string, (s: any) => string> = {
   income: () => 'Follow my income', fixed_day: (s) => `Start on day ${s.financialMonthDay}`, calendar: () => 'Use calendar months',
 };
@@ -204,7 +212,7 @@ const VISUAL: Record<string, (w: any) => ReactNode> = {
   financial_month_review: (w) => <PatternChange d={w.data} />,
   low_balance_ahead: (w) => <BalanceDip d={w.data} />, spending_pace: (w) => <PaceTrack d={w.data} />,
   savings_rate_low: (w) => <RateRing d={w.data} target={w.threshold} />, goals_underfunded: (w) => <GoalGap d={w.data} />,
-  sweep_spare: (w) => <Spare d={w.data} />, round_ups: (w) => <RoundUps d={w.data} />, short_ahead: (w) => <Fixes d={w.data} />, budget_fast: (w) => <FastBudgets d={w.data} />,
+  sweep_spare: (w) => <Spare d={w.data} />, round_ups: (w) => <RoundUps d={w.data} />, short_ahead: (w) => <Fixes d={w.data} />, budget_fast: (w) => <FastBudgets d={w.data} />, windfall: (w) => <Windfall d={w.data} />,
 };
 const hiddenKey = (key: string) => `pfm.widget.${key}.hidden`;
 
@@ -238,7 +246,7 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
             )}
             {w.movable && (
               <div className="row wrap">
-                <button className="primary small" disabled={!w.data.to} onClick={() => move(w.key, 'transfer')}>{w.data.to ? `Move it to ${w.data.to}` : 'Move it to savings'}</button>
+                <button className="primary small" disabled={!w.data.to} onClick={() => move(w.key, 'transfer')}>{w.data.to ? `Move ${w.data.move ? money0(w.data.move) : 'it'} to ${w.data.to}` : 'Move it to savings'}</button>
                 <button className="small" onClick={() => move(w.key, 'skip')}>Not this time</button>
               </div>
             )}
