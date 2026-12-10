@@ -86,7 +86,7 @@ function Block({ id, data }: { id: string; data: BlockData }) {
   if (!def) return <div className="block">Unknown block</div>;
   const calc = data.type === 'calculation' ? x.catalog.calculations.find((c: any) => c.id === data.params.calculation) : null;
   const options = (p: any): [string, string][] => {
-    const o = { period: x.catalog.periods, window: x.catalog.windows, op: x.catalog.operators, unit: x.catalog.units, scope: x.catalog.scopes, necessity: x.catalog.necessities, round_step: x.catalog.roundSteps, calendar: x.catalog.calendar, preference: x.catalog.preferences, income_fact: x.catalog.incomeFacts }[p.kind as string];
+    const o = { period: x.catalog.periods, window: x.catalog.windows, op: x.catalog.operators, unit: x.catalog.units, scope: x.catalog.scopes, necessity: x.catalog.necessities, cover_outcome: x.catalog.coverOutcomes, round_step: x.catalog.roundSteps, calendar: x.catalog.calendar, preference: x.catalog.preferences, income_fact: x.catalog.incomeFacts }[p.kind as string];
     if (o) return Object.entries(o) as [string, string][];
     if (p.kind === 'category') return x.categories.filter((c) => c.kind !== 'transfer').map((c) => [c.id, `${'  '.repeat(c.level - 1)}${c.icon} ${c.name}`]);
     if (p.kind === 'merchant') return (x.catalog.merchants ?? []).map((m: any) => [m.id, m.name]);

@@ -967,3 +967,41 @@ set under Preferences (`apps/backend/src/finmonth.ts`):
 
 ![The widget that explains a changed income pattern](app/financial-month.png)
 
+
+### Bills that don't fit: cover from another account
+
+An expected payment (`forecast_item`) that would push the account it is taken from below zero is a
+bill that does not fit. Per account the expected payments and incomes are walked in date order
+from the current balance; transfers for a cover that are under way count as arrived.
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/api/bill-cover` | The settings, the accounts that can cover, the bills that will not fit in the next 30 days (`upcoming`), what was done before (`recent`) and the counts over 90 days |
+| `PUT` | `/api/bill-cover` | Change `enabled`, `accountId` (or `null`) and `leadDays` (0 to 7). Acts at once on what is due within the lead time |
+
+What happens, each time the user is brought up to date (not while history is loaded):
+
+1. The bills due within `leadDays` that do not fit are found.
+2. Covering is on, an account is chosen and it holds the missing amount: a transfer request is
+   recorded with purpose `bill_cover`, from the chosen account to the account of the payment, for
+   the missing amount only. Its event `transfer.requested` goes to `pfm.transfer-requests.v1` through
+   the outbox, as for [any transfer](transfer-requests.md). The event `bill_covered` fires and
+   the default rule puts a nudge in the inbox.
+3. Otherwise the reason is recorded (`off`, `no_account`, `insufficient`, `same_account`) and the
+   event `bill_not_covered` fires. Its nudge has channel `push`: besides `nudge.created`, an
+   event `push.requested` (title, body, rule) goes to `pfm.events.v1` for a notification service.
+   No such service is connected yet; the web app shows the message as a phone would.
+4. A cover the bank rejects, fails or lets expire becomes `not_possible` with reason `failed`,
+   and the user gets the push. It is not asked for again.
+
+Each bill is handled once per due date (table `bill_cover`). A bill that could not be covered is
+covered after all when that becomes possible, for example after switching covering on.
+
+The calculation block `bill_covers` (parameters `period` and `outcome`: `any`, `covered`,
+`not_possible`) gives the number of bills that did not fit in a period, for calculations, widgets
+and nudge rules. Placeholders for rules on the two events: `{{name}}`, `{{amount}}`, `{{date}}`,
+`{{short}}`, `{{account}}`, `{{from_account}}`, `{{why}}`.
+
+![Bills that don't fit on Home, with the push message](app/bill-cover.png)
+
+![The settings under Preferences](app/bill-cover-settings.png)

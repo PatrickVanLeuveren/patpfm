@@ -694,3 +694,28 @@ test('care: a score per question from facts, characteristics, and groups against
   assert.ok(g.well.some((x) => x.value === 'Has savings' && x.share === 75 && x.difference > 0));
   assert.ok(!g.well.concat(g.improve).some((x) => x.trait === 'children'), 'a characteristic everyone shares is not listed');
 });
+
+test('bill cover: finds the payments that do not fit and what can be done about each', async () => {
+  const { assessBills } = await import('../src/cover.js');
+  const items = [
+    { key: 'rent', accountId: 'main', date: '2026-12-12', amount: -120_000, name: 'Rent' },
+    { key: 'salary', accountId: 'main', date: '2026-12-14', amount: 300_000, name: 'Salary' },
+    { key: 'gym', accountId: 'main', date: '2026-12-13', amount: -3_000, name: 'Gym' },
+    { key: 'other', accountId: 'elsewhere', date: '2026-12-12', amount: -999_999, name: 'Not a spending account' },
+  ];
+  const accounts = [{ id: 'main', balance: 100_000 }];
+  // Covered: only what is missing is moved, and the payments after it count on it.
+  const on = assessBills({ accounts, items, enabled: true, source: { id: 'save', balance: 22_000 } });
+  assert.deepEqual(on.map((s) => [s.key, s.amount, s.short, s.action, s.why]), [['rent', 120_000, 20_000, 'cover', undefined], ['gym', 3_000, 3_000, 'none', 'insufficient']]);
+  // The source is used up in date order: the second bill finds too little left.
+  assert.equal(assessBills({ accounts, items, enabled: true, source: { id: 'save', balance: 23_000 } }).every((s) => s.action === 'cover'), true);
+  // Not possible, each with its reason.
+  assert.deepEqual(assessBills({ accounts, items, enabled: false, source: { id: 'save', balance: 1e9 } }).map((s) => s.why), ['off', 'off']);
+  assert.deepEqual(assessBills({ accounts, items, enabled: true, source: null }).map((s) => s.why), ['no_account', 'no_account']);
+  assert.deepEqual(assessBills({ accounts, items, enabled: true, source: { id: 'main', balance: 100_000 } }).map((s) => s.why), ['same_account', 'same_account']);
+  // A bill that is not covered leaves the account below zero; the next bill is short by its own amount, no more.
+  assert.deepEqual(assessBills({ accounts, items, enabled: false, source: null }).map((s) => s.short), [20_000, 3_000]);
+  // Money that fits is nothing to report; income that arrives first counts.
+  assert.deepEqual(assessBills({ accounts: [{ id: 'main', balance: 130_000 }], items, enabled: true, source: null }), []);
+  assert.deepEqual(assessBills({ accounts: [{ id: 'main', balance: 0 }], items: [items[1], { ...items[0], date: '2026-12-15' }], enabled: true, source: null }), []);
+});

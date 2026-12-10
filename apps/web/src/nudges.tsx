@@ -167,8 +167,8 @@ export function NudgeList({ items, onDismiss }: { items: any[]; onDismiss?: (id:
     <div className="nudges">
       {items.map((n) => (
         <div key={n.id} className={`nudge ${n.state === 'delivered' ? 'new' : ''}`}>
-          <span className="ava">🔔</span>
-          <div><b>{n.title}</b>{n.body && <p>{n.body}</p>}<span className="muted small">{ago(n.createdAt)} · rule: {n.reason.rule}</span></div>
+          <span className="ava">{n.channel === 'push' ? '📲' : '🔔'}</span>
+          <div><b>{n.title}</b>{n.body && <p>{n.body}</p>}<span className="muted small">{ago(n.createdAt)} · {n.channel === 'push' && <><span className="status">Push message</span> · </>}rule: {n.reason.rule}</span></div>
           {onDismiss && <button className="block-x" title="Dismiss" onClick={() => onDismiss(n.id)}>×</button>}
         </div>
       ))}

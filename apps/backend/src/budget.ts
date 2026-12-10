@@ -12,6 +12,7 @@ import { ensureMeasures } from './measures.js';
 import { trackIncomePattern } from './finmonth.js';
 import { logged, noteValue, publish, step } from './runlog.js';
 import { trackConsents } from './connections.js';
+import { checkBillCover } from './cover.js';
 import { trackPrices, trackWindfall } from './subscriptions.js';
 import { refreshRecurring } from './recurring.js';
 
@@ -100,7 +101,7 @@ async function recomputeNow(c: Client, userId: string, today: Day, cause: Cause)
     }
     if (payday) { await ensureSetAsideExample(c, userId); await evaluateRules(c, userId, today, 'income_received', [payday]); }
     if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
-    if (!historical) { await trackIncomePattern(c, userId, today); await trackPrices(c, userId, today); await trackWindfall(c, userId, today); }
+    if (!historical) { await trackIncomePattern(c, userId, today); await trackPrices(c, userId, today); await trackWindfall(c, userId, today); await checkBillCover(c, userId, today); }
     if (cause.type === 'day_passed' || cause.type === 'initial') { await ensureMeasures(c, userId); await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); await trackConsents(c, userId, today); }
   });
   return fts;

@@ -13,6 +13,7 @@ import { subscriptionRoutes } from './subscriptions.js';
 import { prototypeRoutes } from './prototypes.js';
 import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 import { careRoutes } from './care.js';
+import { coverRoutes } from './cover.js';
 import { pictureRoutes } from './picture.js';
 import { CONNECTION_COLUMNS, connectionRoutes, withConnection } from './connections.js';
 import { explainRoutes } from './explain.js';
@@ -25,7 +26,7 @@ import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, toDate, today, type Day } from './dates.js';
 import { projectSeries } from './forecast.js';
 import { nominalFor, type DayRule } from './recurring.js';
-import { CALENDAR, CATALOG, INCOME_FACTS, CalcError, NECESSITY, ROUND_STEPS, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
+import { CALENDAR, CATALOG, COVER_OUTCOMES, INCOME_FACTS, CalcError, NECESSITY, ROUND_STEPS, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
 import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
 import { pool, tx, type Client } from './db.js';
@@ -107,6 +108,7 @@ export async function routes(app: FastifyInstance) {
     await prototypeRoutes(api);
     await pictureRoutes(api);
     await careRoutes(api);
+    await coverRoutes(api);
     await connectionRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);
@@ -422,7 +424,7 @@ export async function routes(app: FastifyInstance) {
         `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type, coalesce(v.display->'fields', '[]'::jsonb) AS fields FROM calculation k
          JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows,
       goals: (await loadGoals(pool, req.userId)).map((g) => ({ id: g.id, name: g.name })),
-      necessities: NECESSITY, roundSteps: ROUND_STEPS, calendar: CALENDAR, incomeFacts: INCOME_FACTS, preferences: PREFERENCE_BLOCKS(),
+      necessities: NECESSITY, coverOutcomes: COVER_OUTCOMES, roundSteps: ROUND_STEPS, calendar: CALENDAR, incomeFacts: INCOME_FACTS, preferences: PREFERENCE_BLOCKS(),
       accounts: (await pool.query(`SELECT id, name FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, name`, [req.userId])).rows,
       tags: (await pool.query(`SELECT tag FROM transaction t, unnest(t.tags) AS tag WHERE t.user_id = $1 GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 200`, [req.userId])).rows.map((r) => r.tag),
       // The merchants you paid, most often first.
@@ -538,7 +540,7 @@ export async function routes(app: FastifyInstance) {
     // ---- Nudges ---------------------------------------------------------------------------------
     const inbox = async (userId: string, limit: number) =>
       (await pool.query(
-        `SELECT n.id, n.title, n.body, n.state, n.created_at AS "createdAt", n.reason, n.rule_id AS "ruleId"
+        `SELECT n.id, n.title, n.body, n.state, n.created_at AS "createdAt", n.reason, n.rule_id AS "ruleId", n.channel
          FROM nudge n WHERE n.user_id = $1 AND n.state <> 'dismissed' ORDER BY n.created_at DESC LIMIT $2`, [userId, limit])).rows;
 
     api.get('/api/nudges', async (req) => {
@@ -574,6 +576,7 @@ export async function routes(app: FastifyInstance) {
       placeholders: { value: 'the value of the first condition', value2: 'the value of the second condition', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)',
         income: 'the income that arrived (payday)', set_aside: 'what to move to your goals (payday)', goals: 'the goals it is for (payday)', left_after: 'income minus what you set aside (payday)', bills_per_month: 'your yearly bills per month (payday)',
         reason: 'why it did not go through (failed transfer)',
+        short: 'what is missing for the payment (bill cover)', account: 'the account the payment is taken from (bill cover)', from_account: 'the account the cover comes from (bill cover)', why: 'why it could not be covered (bill cover)',
         setting: 'the preference that changed (preference change)', from: 'its value before (preference change)', to: 'its new value (preference change)',
         what_changed: 'your income pattern before and now (income pattern)', advice: 'what it means for your financial month (income pattern)',
         goal: 'the name of the goal (goal events)', milestone: 'the milestone that was reached (goal events)', balance: 'what is saved (goal events)', target: 'the target amount (goal events)',

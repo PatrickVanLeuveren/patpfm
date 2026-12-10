@@ -424,7 +424,10 @@ CREATE TABLE budget_settings (
     fin_month_shift       boolean NOT NULL DEFAULT true,       -- a start in a weekend or on a bank holiday moves to the banking day before
     income_pattern        jsonb,                               -- what was last seen: can the month follow the income?
     fin_month_review      jsonb,                               -- an unanswered note that the income pattern changed
-    pattern_rule_added    boolean NOT NULL DEFAULT false
+    pattern_rule_added    boolean NOT NULL DEFAULT false,
+    cover_bills           boolean NOT NULL DEFAULT false,
+    cover_from_account    uuid REFERENCES account ON DELETE SET NULL,
+    cover_lead_days       smallint NOT NULL DEFAULT 2 CHECK (cover_lead_days BETWEEN 0 AND 7)
 );
 
 CREATE TABLE preference_change (         -- every change to a preference, for the history and for rules
@@ -714,7 +717,7 @@ CREATE INDEX ON outbox (id) WHERE published_at IS NULL;
 CREATE TABLE transfer_request (          -- a transfer the app asked the bank to make
     id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),   -- also the idempotency key on the topic
     user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
-    purpose          text NOT NULL,                    -- pay_yourself_first
+    purpose          text NOT NULL,                    -- pay_yourself_first | bill_cover | …
     payday_id        uuid,
     from_account_id  uuid NOT NULL REFERENCES account,
     to_account_id    uuid NOT NULL REFERENCES account,
@@ -835,6 +838,24 @@ CREATE TABLE measure_action (           -- what the user did with a measure's of
     created_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, key, period)
 );
+
+CREATE TABLE bill_cover (               -- each time an expected payment did not fit the balance, and what was done
+    id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    item_key         text NOT NULL,           -- the series or commitment the payment belongs to
+    due_date         date NOT NULL,
+    name             text NOT NULL,
+    amount           bigint NOT NULL,         -- the payment
+    short            bigint NOT NULL,         -- what was missing for it
+    account_id       uuid NOT NULL REFERENCES account ON DELETE CASCADE,
+    from_account_id  uuid REFERENCES account ON DELETE SET NULL,
+    outcome          text NOT NULL CHECK (outcome IN ('covered','not_possible')),
+    reason           text,                    -- why not: off | no_account | insufficient | same_account | failed
+    transfer_id      uuid REFERENCES transfer_request ON DELETE SET NULL,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, item_key, due_date)
+);
+CREATE INDEX bill_cover_user_idx ON bill_cover (user_id, created_at DESC);
 
 CREATE TABLE care_score (               -- how well the app looks after a user, per day; for the people improving the app
     user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,

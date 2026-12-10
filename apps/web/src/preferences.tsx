@@ -3,6 +3,7 @@ import { api } from './api';
 import { useData } from './main';
 import { Measures } from './widgets';
 import { Accounts } from './admin';
+import { CoverSettings } from './cover';
 
 const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -75,6 +76,7 @@ export function Preferences() {
           ))}
         </section>
       ))}
+      <CoverSettings />
       <Accounts />
       <StartAgain />
       <section className="card">

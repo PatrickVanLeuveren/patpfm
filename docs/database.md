@@ -494,11 +494,13 @@ These came with features built after the draft. All user-owned ones carry `user_
 | `recompute_run` | The run log: one row each time a user is brought up to date | `cause_type`, `cause_detail`, `duration_ms`, `steps`, `stats`, `rules`, `value_before`, `value_after`, `batch_id` |
 | `refresh_batch` | A round over all users (start, day changed) | `cause`, `users`, `concurrency`, `duration_ms`, `failed` |
 | `care_score` | How well the app looks after a user, per day, for the Care page | `day`, `total`, `parts`, `traits` |
+| `bill_cover` | Each time an expected payment did not fit the balance, and what was done | `item_key`, `due_date`, `amount`, `short`, `account_id`, `from_account_id`, `outcome`, `reason`, `transfer_id` |
 
 Columns added to tables of the draft include `account.refreshed_at` and
 `account.consent_expires_at` (accounts at other banks), the brand, alias and IBAN of an account,
 the status of a recurring series, tags on transactions, and the preferences in `budget_settings`
-(buffer, financial month, bill smoothing, savings rate, grace days, share of extra money).
+(buffer, financial month, bill smoothing, savings rate, grace days, share of extra money,
+covering bills from another account).
 `schema.sql` is the reference.
 
 ## Row-level security

@@ -210,6 +210,11 @@ endpoints stand in for the adapters and do exactly what the adapters will do.
 | `GET /api/transfers` | The user's requests with status, reason and how they were confirmed |
 | `POST /api/set-aside/payday/:id` `{ "action": "transfer" }` | Start a request for the open payday (202) |
 
+The same request carries a bill that does not fit: purpose `bill_cover`, from the account the user
+chose to the account the payment is taken from, for the missing amount. A cover that is rejected,
+fails or expires leads to a push message instead of the general nudge. See
+[the API notes](api.md#bills-that-dont-fit-cover-from-another-account).
+
 Under **Admin → Transfer requests** an administrator can publish waiting requests and answer as the
 bank (accept, execute, reject) to try the whole flow. The stand-in result endpoint accepts outcomes
 for the signed-in user's requests only; the Kafka consumer will find the user through the `requestId`.

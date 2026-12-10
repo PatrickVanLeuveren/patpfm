@@ -14,7 +14,7 @@ export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string 
 export const FIELD_NAME = /^[a-z][a-z0-9_]{0,29}$/;
 export interface NodeResult { value?: Value; error?: string }
 
-type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference' | 'income_fact' | 'round_step';
+type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference' | 'income_fact' | 'round_step' | 'cover_outcome';
 export interface NodeDef {
   type: string;
   group: 'Your money' | 'Your habits' | 'What is coming' | 'Your goals' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
@@ -39,6 +39,7 @@ export const WINDOWS: Record<string, string> = { until_income: 'Until next incom
 /** Days a forward window covers, counted from today; until_income is resolved from the forecast. */
 export const WINDOW_DAYS: Record<string, number> = { next_7_days: 7, next_14_days: 14, next_30_days: 30, next_90_days: 90 };
 export const OPS: Record<string, string> = { gt: 'is more than', gte: 'is at least', lt: 'is less than', lte: 'is at most', eq: 'equals', neq: 'is not' };
+export const COVER_OUTCOMES: Record<string, string> = { any: 'Every time a bill did not fit', covered: 'Covered from another account', not_possible: 'Could not be covered' };
 export const NECESSITY: Record<string, string> = { essential: 'Essentials (housing, groceries, insurance …)', non_essential: 'Everything else' };
 export const CALENDAR: Record<string, string> = {
   day_of_month: 'Day of the month', days_in_month: 'Days in this month', days_left_in_month: 'Days left in this month',
@@ -74,6 +75,7 @@ export const CATALOG: NodeDef[] = [
   { type: 'balance', group: 'Your money', label: 'Balance', hint: 'What is in your accounts now', inputs: [], params: [{ name: 'scope', label: 'Accounts', kind: 'scope', default: 'free_to_spend' }], source: true },
   { type: 'average_balance', group: 'Your money', label: 'Average balance', hint: 'Your balance averaged over the last 30 days: the level without the jump on payday', inputs: [], params: [], source: true },
   { type: 'balance_trend', group: 'Your money', label: 'Balance trend per month', hint: 'How much your average balance went up or down per month over the last three months; negative when it is going down', inputs: [], params: [], source: true },
+  { type: 'bill_covers', group: 'Your money', label: 'Bills that did not fit', hint: 'How often a payment did not fit your balance in a period: covered from another account, not covered, or both', inputs: [], params: [{ ...period, default: 'last_30_days' }, { name: 'outcome', label: 'What happened', kind: 'cover_outcome', default: 'any' }], source: true },
   { type: 'account_balance', group: 'Your money', label: 'Balance of one account', hint: 'What is in one account now, for example your savings account', inputs: [], params: [{ name: 'account', label: 'Account', kind: 'account' }], source: true },
   { type: 'day_to_day', group: 'Your money', label: 'Usual spending per day', hint: 'Your typical day-to-day spending, without fixed costs', inputs: [], params: [], source: true },
   { type: 'round_ups', group: 'Your habits', label: 'Round-ups', hint: 'What rounding every everyday payment up would have set aside in a period; fixed costs are left out', inputs: [], params: [period, { name: 'step', label: 'Round up to', kind: 'round_step', default: '100' }, category], source: true },
