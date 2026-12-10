@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const BLUE = 'currentColor'; // marks take the theme's single chart hue from CSS
 
@@ -6,38 +6,90 @@ function Tip({ x, y, children }: { x: number; y: number; children: React.ReactNo
   return <div className="tip" style={{ left: x, top: y }}>{children}</div>;
 }
 
-/** Vertical bars for a short time series. One measure, one hue; the last bar can be marked as partial. */
-export function Bars({ data, format, height = 180, partialLast }: { data: { label: string; value: number; title?: string }[]; format: (v: number) => string; height?: number; partialLast?: boolean }) {
+/** Axis labels: full under €10,000, compact from there. */
+export const axisMoney = (cents: number, compact: boolean) => (Math.abs(cents) < 1 ? '€0' : compact ? `€${(cents / 100000).toLocaleString('en-GB', { maximumFractionDigits: 1 })}K` : `${cents < 0 ? '−' : ''}€${Math.round(Math.abs(cents) / 100).toLocaleString('en-GB')}`);
+
+/** Round steps for the value axis: about four lines (or `lines`), on 1, 2, 2.5 or 5 times a power of ten. */
+export function ticks(lo: number, hi: number, lines = 4, cover = false): number[] {
+  const span = hi - lo || 1, raw = span / lines, pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw)!;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 0.001; v += step) out.push(Math.round(v) || 0);
+  // With `cover` the top line lies on or above the highest value, so nothing sticks out of the scale.
+  if (cover && out[out.length - 1] < hi) out.push(Math.round(out[out.length - 1] + step));
+  return out;
+}
+
+/** The real width of the chart, so text keeps its size on a phone and the axis labels stay readable. */
+export function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(640);
+  useEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.round(e.contentRect.width))));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return { ref, width };
+}
+
+/** The value axis: a labelled line per round step. */
+function ValueAxis({ marks, Y, x1, x2, compact }: { marks: number[]; Y: (v: number) => number; x1: number; x2: number; compact: boolean }) {
+  return <>{marks.map((v) => (
+    <g key={v}>
+      <line x1={x1} x2={x2} y1={Y(v)} y2={Y(v)} className={v === 0 ? 'axis' : 'grid'} />
+      <text x={x1 - 8} y={Y(v) + 4} textAnchor="end" className="tick num">{axisMoney(v, compact)}</text>
+    </g>
+  ))}</>;
+}
+
+/**
+ * Vertical bars for a short time series. One measure, one hue, euros up the side on round steps.
+ * The last bar can be marked as partial; with `onPick` a bar can be chosen and chosen again to let go.
+ */
+export function Bars({ data, format, height = 200, partialLast, selected = null, onPick }: {
+  data: { label: string; value: number; title?: string }[]; format: (v: number) => string; height?: number; partialLast?: boolean;
+  selected?: number | null; onPick?: (i: number) => void;
+}) {
+  const { ref, width: W } = useWidth();
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640, pad = { l: 8, r: 8, t: 12, b: 22 };
-  const max = Math.max(1, ...data.map((d) => d.value));
-  const step = (W - pad.l - pad.r) / data.length;
-  const bw = Math.min(28, step - 2);
-  const h = (v: number) => (v / max) * (height - pad.t - pad.b);
+  const marks = ticks(0, Math.max(1, ...data.map((d) => d.value)), 5, true);
+  const max = marks[marks.length - 1];
+  const compact = max >= 1_000_000;
+  const pad = { l: compact ? 44 : 54, r: 6, t: 20, b: 24 };
+  const step = (W - pad.l - pad.r) / Math.max(1, data.length);
+  const bw = Math.max(3, Math.min(24, step - 2));
+  const Y = (v: number) => height - pad.b - (v / max) * (height - pad.t - pad.b);
+  // Every label when they fit, otherwise every second or third, counted back from the newest.
+  const every = Math.max(1, Math.ceil(30 / step));
+  const shown = (i: number) => data[i].label && (selected === i || (data.length - 1 - i) % every === 0);
+  const strong = hover ?? selected;
   return (
-    <div className="chart">
-      <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label="Bar chart">
-        {[0.5, 1].map((f) => <line key={f} x1={pad.l} x2={W - pad.r} y1={height - pad.b - h(max * f)} y2={height - pad.b - h(max * f)} className="grid" />)}
-        <line x1={pad.l} x2={W - pad.r} y1={height - pad.b} y2={height - pad.b} className="axis" />
+    <div className="chart" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={`Bar chart, from ${axisMoney(0, compact)} to ${axisMoney(max, compact)}`}>
+        <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         {data.map((d, i) => {
-          const x = pad.l + i * step + (step - bw) / 2, bh = Math.max(d.value ? 2 : 0, h(d.value)), y = height - pad.b - bh;
-          const r = Math.min(4, bh);
+          const x = pad.l + i * step + (step - bw) / 2, bh = Math.max(d.value ? 2 : 0, Y(0) - Y(d.value)), y = Y(0) - bh;
+          const rr = Math.min(4, bh, bw / 2);
+          const pick = onPick ? { role: 'button', tabIndex: 0, 'aria-pressed': selected === i, 'aria-label': `${d.title ?? d.label}: ${format(d.value)}`, onClick: () => onPick(i),
+            onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(i); } } } : {};
           return (
-            <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+            <g key={i} className={onPick ? 'bar pick' : 'bar'} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} {...pick}>
               <rect x={pad.l + i * step} y={0} width={step} height={height} fill="transparent" />
-              <path d={`M${x},${y + bh} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${y + bh} Z`}
-                fill={BLUE} opacity={hover === null || hover === i ? (partialLast && i === data.length - 1 ? 0.45 : 1) : 0.35} />
-              <text x={pad.l + i * step + step / 2} y={height - 6} textAnchor="middle" className="tick">{d.label}</text>
+              <path d={`M${x},${y + bh} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + bw - rr} Q${x + bw},${y} ${x + bw},${y + rr} V${y + bh} Z`}
+                fill={BLUE} opacity={strong === null || strong === i || selected === i ? (partialLast && i === data.length - 1 ? 0.5 : 1) : 0.3} />
+              {selected === i && hover === null && <text x={Math.max(pad.l + 20, Math.min(W - pad.r - 20, x + bw / 2))} y={y - 6} textAnchor="middle" className="tick on num">{format(d.value)}</text>}
+              {shown(i) && <text x={pad.l + i * step + step / 2} y={height - 7} textAnchor="middle" className={selected === i ? 'tick on' : 'tick'}>{d.label}</text>}
             </g>
           );
         })}
       </svg>
       {hover !== null && (
-        <Tip x={((pad.l + hover * step + step / 2) / W) * 100} y={0}>
+        <Tip x={Math.min(100 - 9000 / W, Math.max(9000 / W, ((pad.l + hover * step + step / 2) / W) * 100))} y={0}>
           <b>{format(data[hover].value)}</b><span>{data[hover].title ?? data[hover].label}</span>
         </Tip>
       )}
-      <div className="chart-note">Scale: 0 to {format(max)}{partialLast ? ' · last bar is the month so far' : ''}</div>
+      {partialLast && <div className="chart-note">The last bar is the month so far.</div>}
     </div>
   );
 }
@@ -46,34 +98,35 @@ export function Bars({ data, format, height = 180, partialLast }: { data: { labe
 export function Line({ data, format, label, markers = [], height = 220 }: { data: { x: string; y: number }[]; format: (v: number) => string; label: (x: string) => string; markers?: { x: string; text: string }[]; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
-  const W = 640, pad = { l: 8, r: 8, t: 16, b: 22 };
+  const { ref: box, width: W } = useWidth();
   const ys = data.map((d) => d.y);
-  const lo = Math.min(0, ...ys), hi = Math.max(...ys, 1);
+  const marks = ticks(Math.min(0, ...ys), Math.max(...ys, 1));
+  const lo = Math.min(0, ...ys, marks[0]), hi = Math.max(...ys, 1, marks[marks.length - 1]);
+  const compact = Math.max(Math.abs(lo), Math.abs(hi)) >= 1_000_000;
+  const pad = { l: compact ? 44 : 54, r: 8, t: 16, b: 24 };
   const X = (i: number) => pad.l + (i / Math.max(1, data.length - 1)) * (W - pad.l - pad.r);
   const Y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (height - pad.t - pad.b);
   const path = data.map((d, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(d.y).toFixed(1)}`).join(' ');
   const move = (e: React.MouseEvent) => {
-    const box = ref.current!.getBoundingClientRect();
-    const i = Math.round((((e.clientX - box.left) / box.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, data.length - 1)));
+    const rect = ref.current!.getBoundingClientRect();
+    const i = Math.round((((e.clientX - rect.left) / rect.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, data.length - 1)));
     setHover(Math.max(0, Math.min(data.length - 1, i)));
   };
-  const ticks = data.map((d, i) => ({ d, i })).filter(({ i }) => i % Math.ceil(data.length / 6) === 0);
+  const days = data.map((d, i) => ({ d, i })).filter(({ i }) => i % Math.ceil(data.length / Math.max(2, Math.floor((W - pad.l) / 90))) === 0);
   return (
-    <div className="chart">
+    <div className="chart" ref={box}>
       <svg ref={ref} viewBox={`0 0 ${W} ${height}`} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label="Line chart">
-        <line x1={pad.l} x2={W - pad.r} y1={Y(hi)} y2={Y(hi)} className="grid" />
-        <line x1={pad.l} x2={W - pad.r} y1={Y(0)} y2={Y(0)} className="axis" />
+        <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         <path d={`${path} L${X(data.length - 1)},${Y(0)} L${X(0)},${Y(0)} Z`} fill={BLUE} opacity={0.08} />
         <path d={path} fill="none" stroke={BLUE} strokeWidth={2} strokeLinejoin="round" />
         {markers.map((m) => {
           const i = data.findIndex((d) => d.x === m.x);
           return i < 0 ? null : <g key={m.x}><line x1={X(i)} x2={X(i)} y1={pad.t} y2={Y(0)} className="marker" /><text x={Math.min(X(i) + 4, W - 70)} y={pad.t + 2} className="tick">{m.text}</text></g>;
         })}
-        {ticks.map(({ d, i }) => <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? 'start' : 'middle'} className="tick">{label(d.x)}</text>)}
+        {days.map(({ d, i }) => <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? 'start' : 'middle'} className="tick">{label(d.x)}</text>)}
         {hover !== null && <g><line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={Y(0)} className="cross" /><circle cx={X(hover)} cy={Y(data[hover].y)} r={4.5} fill={BLUE} stroke="#fff" strokeWidth={2} /></g>}
       </svg>
       {hover !== null && <Tip x={(X(hover) / W) * 100} y={0}><b>{format(data[hover].y)}</b><span>{label(data[hover].x)}</span></Tip>}
-      <div className="chart-note">Scale: {format(lo)} to {format(hi)}</div>
     </div>
   );
 }
@@ -106,9 +159,12 @@ export function Band({ history, forecast, now, format, label, tick = label, unit
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
-  const W = 640, pad = { l: 8, r: 8, t: 16, b: 22 };
+  const { ref: box, width: W } = useWidth();
   const n = history.length + forecast.length;
-  const hi = Math.max(1, ...history.map((d) => d.y), ...forecast.map((d) => d.high), now?.y ?? 0);
+  const marks = ticks(0, Math.max(1, ...history.map((d) => d.y), ...forecast.map((d) => d.high), now?.y ?? 0), 4, true);
+  const hi = marks[marks.length - 1];
+  const compact = hi >= 1_000_000;
+  const pad = { l: compact ? 44 : 54, r: 8, t: 16, b: 24 };
   const X = (i: number) => pad.l + (i / Math.max(1, n - 1)) * (W - pad.l - pad.r);
   const Y = (v: number) => pad.t + (1 - v / hi) * (height - pad.t - pad.b);
   const line = (pts: [number, number][]) => pts.map(([i, v], k) => `${k ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
@@ -121,27 +177,25 @@ export function Band({ history, forecast, now, format, label, tick = label, unit
     ? `${line([...lead, ...forecast.map((d, i) => [h0 + i, d.high] as [number, number])])} ${[...forecast].reverse().map((d, i) => `L${X(h0 + forecast.length - 1 - i).toFixed(1)},${Y(d.low).toFixed(1)}`).join(' ')}${h0 ? ` L${X(h0 - 1).toFixed(1)},${Y(history[h0 - 1].y).toFixed(1)}` : ''} Z`
     : '';
   const move = (e: React.MouseEvent) => {
-    const box = ref.current!.getBoundingClientRect();
-    const i = Math.round((((e.clientX - box.left) / box.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, n - 1)));
+    const rect = ref.current!.getBoundingClientRect();
+    const i = Math.round((((e.clientX - rect.left) / rect.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, n - 1)));
     setHover(Math.max(0, Math.min(n - 1, i)));
   };
   const xs = [...history.map((d) => d.x), ...forecast.map((d) => d.x)];
-  const ticks = xs.map((x, i) => ({ x, i })).filter(({ i }) => i % Math.ceil(n / 7) === 0);
+  const labels = xs.map((x, i) => ({ x, i })).filter(({ i }) => i % Math.ceil(n / Math.max(2, Math.floor((W - pad.l) / 80))) === 0);
   const f = hover !== null && hover >= h0 ? forecast[hover - h0] : null;
   const isNow = f && now && f.x === now.x;
   return (
-    <div className="chart">
+    <div className="chart" ref={box}>
       <svg ref={ref} viewBox={`0 0 ${W} ${height}`} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label="Past months and the forecast with its likely range">
-        <line x1={pad.l} x2={W - pad.r} y1={Y(hi)} y2={Y(hi)} className="grid" />
-        <line x1={pad.l} x2={W - pad.r} y1={Y(hi / 2)} y2={Y(hi / 2)} className="grid" />
-        <line x1={pad.l} x2={W - pad.r} y1={Y(0)} y2={Y(0)} className="axis" />
+        <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         {area && <path d={area} fill={BLUE} opacity={0.18} className="flat" />}
         {h0 > 0 && <path d={past} fill="none" stroke={BLUE} strokeWidth={2} strokeLinejoin="round" />}
         {forecast.length > 0 && <path d={ahead} fill="none" stroke={BLUE} strokeWidth={2} strokeDasharray="5 5" strokeLinejoin="round" />}
         {forecast.length > 0 && <line x1={X(h0 - 0.5)} x2={X(h0 - 0.5)} y1={pad.t} y2={Y(0)} className="marker" />}
         {forecast.length > 0 && h0 > 0 && <text x={Math.min(X(h0 - 0.5) + 5, W - 60)} y={pad.t + 2} className="tick">Forecast</text>}
         {now && forecast.some((d) => d.x === now.x) && <circle cx={X(h0 + forecast.findIndex((d) => d.x === now.x))} cy={Y(now.y)} r={5} fill={BLUE} stroke="#fff" strokeWidth={2} />}
-        {ticks.map(({ x, i }) => <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="tick">{tick(x)}</text>)}
+        {labels.map(({ x, i }) => <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="tick">{tick(x)}</text>)}
         {hover !== null && <g><line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={Y(0)} className="cross" /><circle cx={X(hover)} cy={Y(f ? f.y : history[hover].y)} r={4.5} fill={BLUE} stroke="#fff" strokeWidth={2} /></g>}
       </svg>
       {hover !== null && (
@@ -154,7 +208,6 @@ export function Band({ history, forecast, now, format, label, tick = label, unit
         <span><i className="key line" />Past {unit}</span><span><i className="key dash" />Expected</span><span><i className="key range" />Likely range (about 8 in 10 {unit})</span>
         {now && <span><i className="key dot" />This month so far</span>}
       </div>
-      <div className="chart-note">Scale: 0 to {format(hi)}</div>
     </div>
   );
 }

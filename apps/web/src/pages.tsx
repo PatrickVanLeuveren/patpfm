@@ -133,15 +133,18 @@ export function Insights() {
   // What the list of transactions underneath shows: a category without levels below it, a merchant or a tag.
   const [pick, setPick] = useState<{ kind: string; id: string; name: string } | null>(null);
   const drill = (id: string) => { setParent(id); setPick(null); };
+  // One month picked from the bars: everything on the page is about that month until it is let go.
+  const [sel, setSel] = useState<{ from: string; to: string; name: string; prev?: { from: string; to: string } } | null>(null);
+  const shown = sel ?? period;
   // Nothing chosen = all accounts together.
   const accounts = (useData<any[]>('/accounts').data ?? []).filter((a) => a.status === 'active');
   const [only, setOnly] = useState<string[]>([]);
   const acc = only.length ? `&accounts=${only.join(',')}` : '';
-  const { data, error } = useData<any>(`/insights?from=${period.from}&to=${period.to}${period.prev ? `&prevFrom=${period.prev.from}&prevTo=${period.prev.to}` : ''}${financial ? '&financial=1' : ''}&direction=${direction}${parent ? `&parent=${parent}` : ''}${acc}`);
+  const { data, error } = useData<any>(`/insights?from=${shown.from}&to=${shown.to}${shown.prev ? `&prevFrom=${shown.prev.from}&prevTo=${shown.prev.to}` : ''}${sel ? `&trendTo=${period.to}` : ''}${financial ? '&financial=1' : ''}&direction=${direction}${parent ? `&parent=${parent}` : ''}${acc}`);
   return (
     <>
       <div className="toolbar">
-        <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} title={p.title} onClick={() => { setPeriod(p.id); }}>{p.name}</button>)}</div>
+        <div className="seg">{ps.map((p) => <button key={p.id} className={p.id === period.id ? 'on' : ''} title={p.title} onClick={() => { setPeriod(p.id); setSel(null); setPick(null); }}>{p.name}</button>)}</div>
         <div className="seg">{[['out', 'Spending'], ['in', 'Income']].map(([id, name]) => <button key={id} className={id === direction ? 'on' : ''} onClick={() => { setDirection(id); drill(''); }}>{name}</button>)}</div>
       </div>
       <div className="toolbar">
@@ -156,8 +159,23 @@ export function Insights() {
       <Measures screen="insights" />
       {direction === 'out' && <Budgets />}
       <Tiles slot="insights.tiles" />
-      {!data ? <Loading error={error} /> : (
+      {!data ? <Loading error={error} /> : (() => {
+        // The bars with the days they stand for, so one can be picked.
+        const bars = data.trend.map((m: any, i: number) => {
+          const from = m.from ?? m.month, end = m.to ?? iso(new Date(Date.UTC(Number(m.month.slice(0, 4)), Number(m.month.slice(5, 7)), 0)));
+          const before = data.trend[i - 1];
+          return { from, to: end > today ? today : end, name: m.label ? `${m.label} (${day(from)} – ${day(end > today ? today : end)})` : monthYear(m.month),
+            prev: m.from && before?.from ? { from: before.from, to: before.to } : undefined };
+        });
+        const selected = sel ? bars.findIndex((b: any) => b.from === sel.from) : -1;
+        return (
         <>
+          {sel && (
+            <div className="month-pick" data-month-pick>
+              <span>Showing <b>{sel.name}</b> only.</span>
+              <button className="link" onClick={() => { setSel(null); setPick(null); }}>✕ Back to {period.name.toLowerCase()}</button>
+            </div>
+          )}
           <div className="grid2">
             <section className="card">
               <h2>{direction === 'out' ? 'Where the money went' : 'Where the money came from'}</h2>
@@ -169,8 +187,11 @@ export function Insights() {
             </section>
             <section className="card">
               <h2>Per {financial ? 'financial month' : 'month'}{data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}</h2>
-              <Bars data={data.trend.map((m: any) => ({ label: m.label ? m.label.slice(0, 3) : month(m.month), value: m.amount, title: m.label ? `${m.label}: ${day(m.from)} – ${day(m.to)}` : monthYear(m.month) }))} format={money0} partialLast={period.to === today} />
-              <h2>Top merchants</h2>
+              <p className="muted small">Click a month to see the categories, merchants and transactions of that month only{sel ? '; click it again to let go' : ''}.</p>
+              <Bars data={data.trend.map((m: any) => ({ label: m.label ? m.label.slice(0, 3) : month(m.month), value: m.amount, title: m.label ? `${m.label}: ${day(m.from)} – ${day(m.to)}` : monthYear(m.month) }))} format={money0}
+                partialLast={bars.length > 0 && bars[bars.length - 1].to === today} selected={selected >= 0 ? selected : null}
+                onPick={(i) => { setPick(null); setSel(selected === i ? null : bars[i]); }} />
+              <h2>Top merchants{sel ? ` in ${sel.name.split(' (')[0]}` : ''}</h2>
               <Ranked rows={data.merchants.map((m: any) => ({ id: m.id, name: m.name === 'Unknown' ? 'Other / unknown' : m.name, value: m.amount, pick: true, note: <span className="muted">{m.count}×</span> }))} format={money0}
                 onPick={(id) => setPick({ kind: 'merchant', id, name: data.merchants.find((m: any) => m.id === id).name })} />
               {data.tags.length > 0 && <>
@@ -181,11 +202,12 @@ export function Insights() {
           </div>
           {(pick || parent) && (
             <TxTable title={`Transactions: ${pick ? pick.name : data.trail[data.trail.length - 1]?.name ?? ''}`}
-              query={`from=${period.from}&to=${period.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`} />
+              query={`from=${shown.from}&to=${shown.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`} />
           )}
           {!pick && !parent && <p className="muted small">Tip: click a category, merchant or tag to see the transactions behind it.</p>}
         </>
-      )}
+        );
+      })()}
     </>
   );
 }

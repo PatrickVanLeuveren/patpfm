@@ -130,6 +130,10 @@ how the screen drills down through the levels. Defaults: this month, `out`.
 It reads only the rollup tables (`spend_daily`, `spend_monthly`), never the ledger. Transfers
 between own accounts are left out.
 
+`trendTo=<day>` keeps the twelve months of `trend` ending at that day when `from` and `to` are
+one month picked from it; the web app sends it when a bar is chosen, so the bars stay where they
+are while the categories, merchants and tags are those of the chosen month.
+
 ### `GET /api/outlook?days=60`
 
 `days` between 14 and 92.

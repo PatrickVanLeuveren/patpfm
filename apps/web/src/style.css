@@ -60,7 +60,7 @@ select.quiet { border-color:transparent; background:transparent; padding:4px 6px
 .login { max-width:360px; margin:16vh auto; display:flex; flex-direction:column; gap:12px; } .login .logo { font-size:40px; } .login label { display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); font-weight:600; }
 .page-head { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
 .chart { position:relative; } .chart svg { width:100%; height:auto; display:block; overflow:visible; } .chart svg path[fill]:not([fill="none"]), .chart svg circle { fill:var(--mark); } .chart svg path[stroke] { stroke:var(--mark); }
-.chart .grid { stroke:var(--line); stroke-dasharray:2 4; } .chart .axis { stroke:var(--line); } .chart .cross, .chart .marker { stroke:var(--muted); } .chart .marker { stroke-dasharray:3 3; } .chart circle { stroke:var(--card); }
+.chart .grid { stroke:var(--line); stroke-width:1; } .chart .axis { stroke:var(--line); } .chart .cross, .chart .marker { stroke:var(--muted); } .chart .marker { stroke-dasharray:3 3; } .chart circle { stroke:var(--card); }
 .chart .tick { font-size:11px; fill:var(--muted); font-weight:600; } .chart-note { font-size:12px; color:var(--muted); margin-top:4px; }
 .tip { position:absolute; transform:translate(-50%,-8px); background:var(--text); color:var(--bg); border-radius:12px; padding:6px 12px; font-size:12px; pointer-events:none; white-space:nowrap; display:flex; flex-direction:column; z-index:2; } .tip span { opacity:.7; }
 .ranked { display:flex; flex-direction:column; }
@@ -434,3 +434,9 @@ table.plain { width:100%; } table.plain td { padding:5px 0; border:0; border-bot
 @media (max-width:860px) { .pic-goal { grid-template-columns:1fr; } .pic-goal-fig { text-align:left; } }
 .pic-tile { --h:var(--mark) !important; }
 @media (max-width:860px) { .pic-cats .wide { display:none; } .pic-cats .pic-spark { width:64px; } .pic-cats td, .pic-cats th { padding-right:6px; } }
+
+/* Charts: a readable value axis and bars that can be chosen */
+.chart .tick.num { font-variant-numeric:tabular-nums; } .chart .tick.on { fill:var(--text); font-weight:800; }
+.chart .bar.pick { cursor:pointer; outline:none; } .chart .bar.pick:focus-visible rect { stroke:var(--mark); stroke-width:2; }
+.month-pick { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; margin:0 0 12px; border:1px solid var(--line); border-radius:14px; background:var(--card); font-size:14px; }
+.month-pick b { font-weight:800; }

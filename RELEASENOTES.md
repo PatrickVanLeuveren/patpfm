@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Insights for one month, and scales you can read
+- On Insights, click a month in the bar chart to see the categories, merchants, tags and
+  transactions of that month only. A line above the cards says which month is shown; click the
+  month again, or *Back to …*, to return to the whole period.
+- All charts now have the amounts written along the side on round steps (€1,000, €2,000, …)
+  instead of a note under the chart, and keep a readable text size on a phone.
+
 ### Documentation brought in line with the app
 - No change in the app. The architecture description now has a section on what is built and
   running today and where it differs from the design; the technical specification, the database
