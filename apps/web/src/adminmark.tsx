@@ -3,7 +3,7 @@ import { useData } from './main';
 
 /** Pages that manage the app rather than serve the customer. */
 export function isAdminPage(page: string, sub?: string) {
-  return page === 'calculations' || page === 'reporting' || page === 'admin' || (page === 'nudges' && !!sub);
+  return page === 'calculations' || page === 'reporting' || page === 'care' || page === 'admin' || (page === 'nudges' && !!sub);
 }
 
 /**

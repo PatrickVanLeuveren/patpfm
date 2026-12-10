@@ -12,6 +12,7 @@ import { budgetRoutes } from './budgets.js';
 import { subscriptionRoutes } from './subscriptions.js';
 import { prototypeRoutes } from './prototypes.js';
 import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
+import { careRoutes } from './care.js';
 import { pictureRoutes } from './picture.js';
 import { CONNECTION_COLUMNS, connectionRoutes, withConnection } from './connections.js';
 import { explainRoutes } from './explain.js';
@@ -105,6 +106,7 @@ export async function routes(app: FastifyInstance) {
     await subscriptionRoutes(api);
     await prototypeRoutes(api);
     await pictureRoutes(api);
+    await careRoutes(api);
     await connectionRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);

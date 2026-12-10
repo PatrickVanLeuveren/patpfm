@@ -10,6 +10,7 @@ import { Preferences } from './preferences';
 import { Prediction } from './prediction';
 import { FreeToSpendExplain } from './explain';
 import { Reporting } from './reporting';
+import { Care } from './care';
 import { Picture } from './picture';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
@@ -30,6 +31,7 @@ const PAGES = [
 const ADMIN_PAGES = [
   ['calculations', 'Calculations', '🧮'],
   ['reporting', 'Reporting', '📋'],
+  ['care', 'Care', '🫶'],
   ['admin', 'Admin', '⚙️'],
 ] as const;
 
@@ -100,13 +102,13 @@ function App() {
         <a href="#home" className="logo">pfm<i>.</i></a>
         <nav>{links}</nav>
         <span className="who muted small">{me?.name}</span>
-        <a className={`icon ${page === 'preferences' ? 'on' : ''}`} href="#preferences" title="Preferences: your safety buffer and other settings">👤</a>
+        <a className={`icon ${page === 'preferences' ? 'on' : ''}`} href="#preferences" title={`${me?.name ? `Signed in as ${me.name}. ` : ''}Preferences: your safety buffer and other settings`}>👤</a>
         <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { localStorage.setItem('theme', dark ? 'light' : 'dark'); setDark(!dark); }}>{dark ? '☀️' : '🌙'}</button>
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'care' ? <Care sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
       <nav className="tabbar">{links}</nav>
     </>

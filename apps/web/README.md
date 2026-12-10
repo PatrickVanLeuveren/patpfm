@@ -12,7 +12,7 @@ shared tokens from `packages/design-tokens` are planned.
 | `tx.tsx`, `merchant.tsx`, `prediction.tsx` | Details of a transaction, a merchant and a prediction |
 | `goals.tsx`, `budgets.tsx`, `nudges.tsx` | Goals, budgets per category, nudges and nudge rules |
 | `preferences.tsx`, `accounts.tsx` | Preferences, accounts and their bank connections, starting again with example data |
-| `calc.tsx`, `reporting.tsx`, `admin.tsx`, `adminmark.tsx` | The admin side: the visual calculation editor (React Flow), Reporting, users, accounts and data feeds |
+| `calc.tsx`, `reporting.tsx`, `care.tsx`, `admin.tsx`, `adminmark.tsx` | The admin side: the visual calculation editor (React Flow), Reporting, Care, users, accounts and data feeds |
 
 `pnpm dev` starts Vite with `/api` proxied to `http://localhost:3000` (override with `API_URL`);
 `pnpm build` writes `dist/`, which the backend serves.

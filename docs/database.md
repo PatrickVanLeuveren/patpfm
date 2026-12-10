@@ -21,7 +21,7 @@ the ones the first version added are [at the end](#tables-added-by-the-first-ver
 
 ## Overview
 
-43 tables in nine groups in the design, and 12 more added by the first version (55 in all).
+43 tables in nine groups in the design, and 13 more added by the first version (56 in all).
 
 | Group | Tables | Purpose |
 |---|---|---|
@@ -493,6 +493,7 @@ These came with features built after the draft. All user-owned ones carry `user_
 | `transfer_event` | The outcomes received for a request, applied once | `request_id`, `event_id`, `status`, `reason_code`, `occurred_at` |
 | `recompute_run` | The run log: one row each time a user is brought up to date | `cause_type`, `cause_detail`, `duration_ms`, `steps`, `stats`, `rules`, `value_before`, `value_after`, `batch_id` |
 | `refresh_batch` | A round over all users (start, day changed) | `cause`, `users`, `concurrency`, `duration_ms`, `failed` |
+| `care_score` | How well the app looks after a user, per day, for the Care page | `day`, `total`, `parts`, `traits` |
 
 Columns added to tables of the draft include `account.refreshed_at` and
 `account.consent_expires_at` (accounts at other banks), the brand, alias and IBAN of an account,

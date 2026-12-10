@@ -451,6 +451,63 @@ from Admin to Preferences, because they are yours and not part of managing the a
 
 ![The reporting screen](app/reporting.png)
 
+### Care: how well the app looks after its users
+
+An admin page (`#care`, `apps/web/src/care.tsx`, `apps/backend/src/care.ts`) that states what the
+app is for and measures it. It follows the setting for who sees the admin side.
+
+`GET /api/care` returns today's scores; `POST /api/care/refresh` works them out again for every
+active user first.
+
+```json
+{ "today": "2026-12-10", "average": 78, "label": "Well arranged",
+  "bands": [{ "label": "Well arranged", "users": 7, "share": 88 }],
+  "questions": [{ "key": "spend", "question": "Can I spend this?", "answer": "…", "where": ["Home"], "stress": "…",
+                  "weight": 20, "score": 94, "users": 8, "low": 0 }],
+  "calm": [{ "title": "One honest number", "how": "…", "where": "Home" }],
+  "users": [{ "id": "…", "name": "…", "total": 80, "label": "Well arranged",
+              "parts": [{ "key": "spend", "score": 100, "indicators": [{ "label": "A regular income is recognised", "value": "one monthly income", "points": 100 }] }],
+              "traits": { "income": "One monthly income", "housing": "Pays rent" } }],
+  "well": [{ "trait": "fixed", "traitName": "Fixed costs", "value": "40 to 60% of income", "users": 3, "share": 38,
+             "score": 90, "difference": 12, "strongest": "Do I keep my spending in hand?", "weakest": null }],
+  "improve": [], "buckets": [], "history": [{ "day": "2026-12-10", "score": 78, "users": 8 }] }
+```
+
+**The questions and what is measured.** A question's score is the average of its indicators that
+apply; the total is the average of the questions weighted as below. An indicator that cannot be
+judged yet (no spending, too little history) is left out instead of counting as zero or as full.
+
+| Question (weight) | Indicators, each 0 to 100 |
+|---|---|
+| Can I spend this? (20) | A regular income is recognised (one monthly 100, several or not monthly 60, none 0); free to spend is worked out and not negative (100, negative 30, none 0) |
+| Will I make it to payday? (20) | Lowest predicted balance in 60 days (at or above the buffer 100, above zero 60, below 0); days below zero in the last 90 (none 100, up to 3: 60, up to 10: 30); a buffer is set |
+| Where does my money go? (15) | Share of spending in the last 90 days with a category; share at a recognised merchant (100% gives 100, 50% or less gives 0) |
+| What is coming up? (15) | Recurring patterns found (3 or more 100, some 50); their average certainty; expected payments that did not come (none 100, one 50) |
+| Am I getting ahead or falling behind? (10) | Trend of the balance per month (not falling 100, down to 0 at a fall of 10% of income); savings rate against the rate aimed for |
+| Will I reach what I am saving for? (10) | Has a goal; share of goals on pace |
+| Do I keep my spending in hand? (10) | Has a budget; share of budgets not exceeded |
+| Can I stop thinking about it? (10) | Nudges in 30 days (up to 3 a week 100, up to 6: 60, more 20); nothing left open (missed payments, ended bank permissions) |
+
+75 and up reads *Well arranged*, 50 to 74 *Partly arranged*, below that *Needs attention*.
+
+**Groups.** Each user gets characteristics from their own data: kind of income, income per month
+(under €1,000, to €2,500, over), housing (rent, mortgage, none), costs for children, savings,
+fixed costs as a share of income, history in the app (under or over six months) and whether there
+are accounts at other banks. Per group: number and share of users, average score, the difference
+with the average of all users, and the question on which the group is furthest behind (or ahead
+of) everyone. A group is listed under *do well* or *need to improve* from three points difference;
+a characteristic that every user shares is not listed. With few users one person moves a group,
+and the page says so under 20 users.
+
+**Kept per day.** The daily round stores the score of every user in `care_score`
+(`user_id`, `day`, `total`, `parts`, `traits`), 400 days back, so scores and the make-up of the
+groups can be analysed later. The score reads only what the screens already show and is not
+shown to the user.
+
+![Questions and answers](app/care-questions.png)
+
+![Who we do well for](app/care-groups.png)
+
 ### Users and sign-in
 
 `POST /api/login` takes `{"password"}` for the first user (the password set as `APP_PASSWORD`) or
