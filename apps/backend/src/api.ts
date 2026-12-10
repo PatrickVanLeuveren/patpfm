@@ -8,6 +8,7 @@ import { transferRoutes } from './transfers.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
 import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
+import { budgetRoutes } from './budgets.js';
 import { explainRoutes } from './explain.js';
 import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
 import { financialMonthRoutes, loadFinancialMonths } from './finmonth.js';
@@ -95,6 +96,7 @@ export async function routes(app: FastifyInstance) {
     await customWidgetRoutes(api);
     await explainRoutes(api);
     await reportingRoutes(api);
+    await budgetRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);
 

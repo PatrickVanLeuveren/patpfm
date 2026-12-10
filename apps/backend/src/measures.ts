@@ -11,6 +11,7 @@ import { addDays, diffDays, monthStart, today as todayIs, toDate, type Day } fro
 import { periodEnd } from './calcdata.js';
 import { projectBalance, recompute } from './budget.js';
 import { requestTransfer, transferAccounts } from './transfers.js';
+import { loadBudgets } from './budgets.js';
 import { tx, type Client } from './db.js';
 import { patternWidget } from './finmonth.js';
 import { customWidgets } from './customwidgets.js';
@@ -128,6 +129,18 @@ export const MEASURES: Measure[] = [
       message: { title: 'You are heading {{value}} below zero ⚠️', body: 'That is where your balance goes in the next 30 days if nothing changes. These are the ways to prevent it, the cheapest first.' },
     }),
   },
+  {
+    key: 'budget_fast', screens: ['insights', 'home'],
+    calculation: {
+      name: 'Budgets going fast', outputType: 'number',
+      description: 'How many of your category budgets are clearly ahead of an even pace this financial month, or already used up. Zero without budgets.',
+      graph: { output: 'fast', nodes: [node('fast', 'budgets_fast', 60, 60)], edges: [] },
+    },
+    rule: (calculation) => ({
+      name: 'A budget is going fast', trigger: { type: 'schedule', every: 'day' }, condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 0 }] }, firingMode: 'edge', cooldownDays: 5,
+      message: { title: 'A budget is going faster than the month 🧺', body: 'At this pace it is used up before your next income. The amount per week shows what keeps it within the budget.' },
+    }),
+  },
 ];
 
 /** Measures that offer to move money: the amount comes from the numbers behind the widget, never from the browser. */
@@ -222,6 +235,10 @@ async function visual(c: Client, userId: string, today: Day, key: string) {
         fixes: shortfallFixes({ short, days: diffDays(low.date, today), usualPerDay: usual, savings: savings.v, savingsName: savings.n === 1 ? savings.name : 'your savings',
           payments: items.filter((i) => i.status === 'expected' && i.amount < 0 && i.date >= today && i.date <= low.date) }),
       };
+    }
+    case 'budget_fast': {
+      const b = await loadBudgets(c, userId, today);
+      return { period: b.period, budgets: b.budgets.filter((x) => x.status !== 'on_track').sort((x, y) => (y.spent - y.expected) - (x.spent - x.expected)).slice(0, 3) };
     }
     default: return {};
   }

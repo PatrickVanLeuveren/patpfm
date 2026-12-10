@@ -1,3 +1,4 @@
+import { Budgets } from './budgets';
 import { useEffect, useMemo, useState } from 'react';
 import { api, change, day, dayLong, iso, money, money0, month, monthYear } from './api';
 import { Bars, Line, Ranked } from './charts';
@@ -153,6 +154,7 @@ export function Insights() {
       </div>
       {financial && <p className="muted small fin-note">{fin.fallback ?? (fin.effectiveMode === 'income' ? 'Your financial month runs from income to income.' : `Your financial month starts on day ${fin.day}${fin.shift ? ', or the banking day before it' : ''}.`)} <a className="link" href="#preferences">Change</a></p>}
       <Measures screen="insights" />
+      {direction === 'out' && <Budgets />}
       <Tiles slot="insights.tiles" />
       {!data ? <Loading error={error} /> : (
         <>

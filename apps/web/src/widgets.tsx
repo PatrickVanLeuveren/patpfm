@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { api, day, iso, money, money0, monthYear } from './api';
 import { useData } from './main';
+import { BudgetBar } from './budgets';
 
 /**
  * Measure widgets: each belongs to a nudge rule and shows on a screen for as long as that rule's
@@ -137,6 +138,17 @@ function Fixes({ d }: { d: any }) {
     </div>
   );
 }
+/** The budgets that are ahead of an even pace, each on its own track. */
+function FastBudgets({ d }: { d: any }) {
+  return (
+    <div className="viz-budgets">
+      {d.budgets.map((b: any) => (
+        <div key={b.id}><div className="row between small"><b>{b.icon} {b.name}</b><span>{money0(b.spent)} of {money0(b.amount)}</span></div><BudgetBar b={b} />
+          <span className="muted small">{b.left > 0 ? `${money0(b.weekly)} per week keeps it within budget` : `${money0(-b.left)} over`}</span></div>
+      ))}
+    </div>
+  );
+}
 const SUGGEST: Record<string, (s: any) => string> = {
   income: () => 'Follow my income', fixed_day: (s) => `Start on day ${s.financialMonthDay}`, calendar: () => 'Use calendar months',
 };
@@ -192,7 +204,7 @@ const VISUAL: Record<string, (w: any) => ReactNode> = {
   financial_month_review: (w) => <PatternChange d={w.data} />,
   low_balance_ahead: (w) => <BalanceDip d={w.data} />, spending_pace: (w) => <PaceTrack d={w.data} />,
   savings_rate_low: (w) => <RateRing d={w.data} target={w.threshold} />, goals_underfunded: (w) => <GoalGap d={w.data} />,
-  sweep_spare: (w) => <Spare d={w.data} />, round_ups: (w) => <RoundUps d={w.data} />, short_ahead: (w) => <Fixes d={w.data} />,
+  sweep_spare: (w) => <Spare d={w.data} />, round_ups: (w) => <RoundUps d={w.data} />, short_ahead: (w) => <Fixes d={w.data} />, budget_fast: (w) => <FastBudgets d={w.data} />,
 };
 const hiddenKey = (key: string) => `pfm.widget.${key}.hidden`;
 
