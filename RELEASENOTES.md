@@ -5,6 +5,25 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Bills that don't fit are covered from another account
+- When an expected payment is larger than what is in the account it is taken from, the app can
+  ask your bank to move the missing amount from an account you choose. Switch it on under
+  **Preferences → Cover bills that don't fit**: choose the account, and how many days ahead the
+  money is asked for (two by default, because a transfer between banks takes time).
+- The app does not move money itself. It publishes a transfer request for the bank and follows
+  the outcome. Only the missing amount is asked for, never more than the other account holds.
+- When a bill was covered you get a nudge that says which payment, how much was moved and from
+  where. Home shows a card with each bill as a bar: what your account holds for it and what came
+  from the other account, with the status at the bank.
+- When covering is not possible (it is switched off, no account is chosen, the other account
+  does not hold enough, or the bank did not carry out the transfer) you get a **push message**
+  that says what is missing and why. For now the push is shown in the app the way a phone shows
+  it, and it is marked as a push message in your Nudges inbox.
+- A new block in the calculation palette, under *Your money*: **Bills that did not fit**, the
+  number of times in a period, either covered, not covered, or both. Use it in a nudge rule, for
+  example "tell me when a bill did not fit three times in 30 days". Nudge rules can also react
+  to two new events: a bill was covered, and a bill could not be covered.
+
 ### Care: what users ask, how the app answers, and how well that works out (admin)
 - A new admin page, **Care**, with four tabs. It is not a customer screen.
 - *Questions and answers*: the eight questions a user brings to a money app (Can I spend this?

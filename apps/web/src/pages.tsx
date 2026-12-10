@@ -5,6 +5,7 @@ import { Bars, Line, Ranked, TrendLine } from './charts';
 import { useData } from './main';
 import { NudgeList } from './nudges';
 import { Tiles } from './admin';
+import { CoverHome } from './cover';
 import { Measures } from './widgets';
 import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
@@ -58,6 +59,7 @@ export function Home() {
     <>
       {data.nudges.length > 0 ? <section className="card"><div className="row between"><h2>New for you</h2><a href="#nudges">All nudges ›</a></div><NudgeList items={data.nudges} /></section> : <Missed items={data.missed} />}
       <Measures screen="home" />
+      <CoverHome />
       <Tiles slot="home.tiles" />
       <div className="grid2">
         <section className="card hero-card">

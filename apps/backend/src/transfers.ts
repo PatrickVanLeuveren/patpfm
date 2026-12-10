@@ -51,8 +51,14 @@ export async function transferAccounts(c: Pick<Client, 'query'>, userId: string)
 }
 
 /** Records the request and its event in one transaction. One open request per payday. */
-export async function requestTransfer(c: Client, userId: string, o: { purpose: string; paydayId: string | null; amount: number; description: string }, today: Day) {
-  const { from, to } = await transferAccounts(c, userId);
+export async function requestTransfer(c: Client, userId: string, o: { purpose: string; paydayId: string | null; amount: number; description: string; fromId?: string; toId?: string }, today: Day) {
+  let { from, to } = await transferAccounts(c, userId);
+  if (o.fromId || o.toId) {
+    // The caller says which accounts: a bill that is covered from an account the user chose.
+    const own = (await c.query(`SELECT id, external_ref AS ref, name FROM account WHERE user_id = $1 AND status = 'active' AND id = ANY($2)`, [userId, [o.fromId, o.toId]])).rows;
+    from = own.find((a) => a.id === o.fromId); to = own.find((a) => a.id === o.toId);
+    if (!from || !to || from.id === to.id) return { error: 'Choose two of your own accounts' };
+  }
   if (!from || !to) return { error: 'Add a savings account under Admin first: that is where the money goes' };
   if (!(o.amount > 0)) return { error: 'There is nothing to move' };
   const busy = (await c.query(`SELECT 1 FROM transfer_request WHERE payday_id = $1 AND status IN ('requested','accepted','executed')`, [o.paydayId])).rowCount;
@@ -75,7 +81,7 @@ export const TRANSFER_FAILED_RULE: RuleInput = {
 
 /** Moves a request to a new status and does what follows from it. Returns false when nothing changed. */
 async function moveTo(c: Client, userId: string, requestId: string, incoming: TransferStatus, today: Day, o: { reason?: string | null; by: string; bankReference?: string | null }) {
-  const r = (await c.query(`SELECT status, payday_id, amount::float8 AS amount FROM transfer_request WHERE id = $1 AND user_id = $2 FOR UPDATE`, [requestId, userId])).rows[0];
+  const r = (await c.query(`SELECT status, payday_id, purpose, amount::float8 AS amount FROM transfer_request WHERE id = $1 AND user_id = $2 FOR UPDATE`, [requestId, userId])).rows[0];
   if (!r) return false;
   const next = nextStatus(r.status, incoming);
   if (!next) return false;
@@ -85,6 +91,8 @@ async function moveTo(c: Client, userId: string, requestId: string, incoming: Tr
   if (next === 'rejected' || next === 'failed' || next === 'expired') {
     // A measure's "move it" that did not happen can be offered again.
     await c.query(`DELETE FROM measure_action WHERE transfer_id = $1`, [requestId]);
+    // A bill that was to be covered is open again; that message says more than the general one.
+    if (r.purpose === 'bill_cover') { await (await import('./cover.js')).coverFailed(c, userId, requestId, today); return true; }
     const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_failed' LIMIT 1`, [userId])).rowCount;
     if (!has) { await ensureDefaultRules(c, userId); await saveRule(c, userId, null, TRANSFER_FAILED_RULE); }
     const reason = o.reason?.trim() || (next === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : next === 'rejected' ? 'The bank refused it.' : 'Something went wrong at the bank.');

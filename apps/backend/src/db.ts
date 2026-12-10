@@ -242,6 +242,26 @@ const UPGRADES = `
       PRIMARY KEY (request_id, event_id)
   );
   CREATE UNIQUE INDEX IF NOT EXISTS app_user_login_key ON app_user (lower(login));
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS cover_bills boolean NOT NULL DEFAULT false;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS cover_from_account uuid REFERENCES account ON DELETE SET NULL;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS cover_lead_days smallint NOT NULL DEFAULT 2 CHECK (cover_lead_days BETWEEN 0 AND 7);
+  CREATE TABLE IF NOT EXISTS bill_cover (               -- each time an expected payment did not fit the balance, and what was done
+      id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id          uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      item_key         text NOT NULL,           -- the series or commitment the payment belongs to
+      due_date         date NOT NULL,
+      name             text NOT NULL,
+      amount           bigint NOT NULL,         -- the payment
+      short            bigint NOT NULL,         -- what was missing for it
+      account_id       uuid NOT NULL REFERENCES account ON DELETE CASCADE,
+      from_account_id  uuid REFERENCES account ON DELETE SET NULL,
+      outcome          text NOT NULL CHECK (outcome IN ('covered','not_possible')),
+      reason           text,                    -- why not: off | no_account | insufficient | same_account | failed
+      transfer_id      uuid REFERENCES transfer_request ON DELETE SET NULL,
+      created_at       timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, item_key, due_date)
+  );
+  CREATE INDEX IF NOT EXISTS bill_cover_user_idx ON bill_cover (user_id, created_at DESC);
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

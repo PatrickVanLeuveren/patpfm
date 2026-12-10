@@ -9,14 +9,14 @@ import type { Client } from './db.js';
 import { logged, noteRule, publish } from './runlog.js';
 
 export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive",
-  income_received: 'Your main income comes in (payday)', transfer_failed: "A transfer you asked for doesn't go through", preference_changed: 'You change a preference', income_pattern_changed: 'Your income pattern changes (your financial month can or can no longer follow it)',
+  income_received: 'Your main income comes in (payday)', transfer_failed: "A transfer you asked for doesn't go through", bill_covered: 'A bill that did not fit is covered from another account', bill_not_covered: 'A bill does not fit and cannot be covered', preference_changed: 'You change a preference', income_pattern_changed: 'Your income pattern changes (your financial month can or can no longer follow it)',
   consent_expiring: 'The permission to read an account at another bank runs out', price_increased: 'A subscription raises its price', windfall_received: 'Extra money comes in (clearly more than usual, not a regular income)',
   goal_milestone: 'A savings goal reaches a milestone (25, 50, 75 or 100%)', goal_checked: 'Every day, for each savings goal' };
 /** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
-const SUBJECT_EVENTS = new Set(['consent_expiring', 'price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked']);
+const SUBJECT_EVENTS = new Set(['bill_covered', 'bill_not_covered', 'consent_expiring', 'price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked']);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
-export type NudgeEvent = 'consent_expiring' | 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule';
+export type NudgeEvent = 'bill_covered' | 'bill_not_covered' | 'consent_expiring' | 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule';
 
 export interface RuleInput {
   name: string;
@@ -135,7 +135,9 @@ export function shouldFire(o: { outcome: boolean; hasCondition: boolean; firingM
 }
 
 /** `key` tells two nudges about the same subject on the same day apart; `vars` are extra message placeholders. */
-export interface Subject { id: string; name: string; amount: number; date: Day; key?: string; vars?: Record<string, string> }
+export interface Subject { id: string; name: string; amount: number; date: Day; key?: string; vars?: Record<string, string>;
+  /** 'push' reaches the user outside the app as well; the default is the inbox only. */
+  channel?: 'inbox' | 'push' }
 
 /** Evaluates a condition now. Returns the outcome and the value of the calculation it looks at. */
 export async function evaluateCondition(c: Client, userId: string, today: Day, graph: Graph, goalId?: string): Promise<{ outcome: boolean; value?: Value; values?: (Value | undefined)[]; error?: string }> {
@@ -185,11 +187,13 @@ async function evaluateRulesNow(c: Client, userId: string, today: Day, event: Nu
         const msg = r.message.en;
         inserted = (await c.query(
           `INSERT INTO nudge (user_id, rule_id, rule_version, dedupe_key, subject_ref, title, body, reason, priority, channel, state, delivered_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'inbox','delivered',now()) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'delivered',now()) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
           [userId, r.id, r.version, `${r.id}:${s ? `${s.id}:${s.date}${s.key ? `:${s.key}` : ''}` : today}`, s?.id ?? null, render(msg.title, vars).trim(), render(msg.body, vars).trim(),
-           JSON.stringify({ rule: r.name, event, value: cond.value ?? null, condition: spec ?? null }), r.priority])).rowCount ?? 0;
+           JSON.stringify({ rule: r.name, event, value: cond.value ?? null, condition: spec ?? null }), r.priority, s?.channel ?? 'inbox'])).rowCount ?? 0;
         created += inserted;
-        if (inserted) await publish(c, userId, 'nudge.created', { rule: r.name, ruleVersion: r.version, event, subject: s?.name ?? null, title: render(msg.title, vars).trim(), body: render(msg.body, vars).trim(), channel: 'inbox' });
+        if (inserted) await publish(c, userId, 'nudge.created', { rule: r.name, ruleVersion: r.version, event, subject: s?.name ?? null, title: render(msg.title, vars).trim(), body: render(msg.body, vars).trim(), channel: s?.channel ?? 'inbox' });
+        // The push itself is sent by a notification service that reads this event; the app only asks for it.
+        if (inserted && s?.channel === 'push') await publish(c, userId, 'push.requested', { title: render(msg.title, vars).trim(), body: render(msg.body, vars).trim(), rule: r.name, event, subject: s.name });
       }
       noteRule({ rule: r.name, event, subject: s?.name ?? null, outcome: cond.outcome, sent: inserted > 0,
         why: inserted ? 'sent' : fire ? 'already sent for this occasion' : st?.muted ? 'muted' : cond.outcome === false ? 'condition not met' : cond.outcome === null ? 'condition could not be worked out' : 'held back: it fires once per change, or is cooling down' });

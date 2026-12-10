@@ -11,6 +11,7 @@ import { Prediction } from './prediction';
 import { FreeToSpendExplain } from './explain';
 import { Reporting } from './reporting';
 import { Care } from './care';
+import { PushToasts } from './cover';
 import { Picture } from './picture';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
@@ -83,9 +84,10 @@ function App() {
   }, []);
   // Unread count for the badge: refreshed on navigation and when the inbox is opened.
   const [unread, setUnread] = useState(0);
+  const [inbox, setInbox] = useState<any[]>([]);
   useEffect(() => {
     if (!signedIn) return;
-    const load = () => api('/nudges').then((d) => setUnread(d.unread)).catch(() => {});
+    const load = () => api('/nudges').then((d) => { setUnread(d.unread); setInbox(d.items); }).catch(() => {});
     load();
     window.addEventListener('nudges-seen', load);
     return () => window.removeEventListener('nudges-seen', load);
@@ -110,6 +112,7 @@ function App() {
         {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
           : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'care' ? <Care sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
+      <PushToasts items={inbox} />
       <nav className="tabbar">{links}</nav>
     </>
   );

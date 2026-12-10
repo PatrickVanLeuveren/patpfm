@@ -1,4 +1,4 @@
-import { CALENDAR, CalcError, INCOME_FACTS, NECESSITY, PERIODS, ROUND_STEPS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
+import { CALENDAR, COVER_OUTCOMES, CalcError, INCOME_FACTS, NECESSITY, PERIODS, ROUND_STEPS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
 import { preferenceValue } from './preferences.js';
 import { incomePattern, loadFinancialMonths, loadIncomeSeries, type FinancialMonths } from './finmonth.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
@@ -299,6 +299,13 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         const { first, history } = await monthlyHistory(c, userId, today, 'out', cats.length ? cats : undefined);
         const f = seasonalForecast(history, first, 1).forecast[0];
         return money(n.type === 'seasonal_expected' ? f.expected : n.type === 'seasonal_high' ? f.high : f.low);
+      }
+      case 'bill_covers': {
+        const outcome = String(n.params?.outcome ?? 'any');
+        if (!(outcome in COVER_OUTCOMES)) throw new CalcError('Choose what happened to the bill');
+        const { from, to } = await range(n);
+        return { type: 'number', value: (await c.query(
+          `SELECT count(*)::int AS n FROM bill_cover WHERE user_id = $1 AND created_at::date BETWEEN $2 AND $3 AND ($4 = 'any' OR outcome = $4)`, [userId, from, to, outcome])).rows[0].n };
       }
       case 'average_balance': case 'balance_trend': {
         const tr = buildTrend(await balanceHistory(c, userId, today, 4 * TREND_WINDOW), []);
