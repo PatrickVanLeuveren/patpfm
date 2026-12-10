@@ -166,6 +166,8 @@ export async function routes(app: FastifyInstance) {
       const direction = q.direction === 'in' ? 'in' : 'out';
       const parent = q.parent ? categoryById(q.parent) : undefined;
       if (q.parent && !parent) return reply.code(400).send({ error: 'Unknown category' });
+      // The months of the trend end here; given when the period itself is one month picked from that trend.
+      const trendTo = isDay(q.trendTo) && q.trendTo >= to ? q.trendTo : to;
       const level = Math.min(4, (parent?.level ?? 0) + 1);
       const span = diffDays(to, from) + 1;
       const given = isDay(q.prevFrom) && isDay(q.prevTo) && q.prevFrom <= q.prevTo;
@@ -211,7 +213,7 @@ export async function routes(app: FastifyInstance) {
          FROM generate_series($2::date, $3::date, interval '1 month') g
          LEFT JOIN (spend_monthly s JOIN category k ON k.id = s.category_id AND k.kind <> 'transfer')
            ON s.user_id = $1 AND s.month = g AND s.direction = $4 ${scope}
-         GROUP BY 1 ORDER BY 1`, args(addMonths(monthStart(to), -11), monthStart(to)))).rows;
+         GROUP BY 1 ORDER BY 1`, args(addMonths(monthStart(trendTo), -11), monthStart(trendTo)))).rows;
       const tagArgs: unknown[] = [req.userId, from, to];
       let tagScope = '';
       if (parent) { tagArgs.push(parent.id); tagScope += ` AND k.path <@ (SELECT path FROM category WHERE id = $${tagArgs.length})`; }

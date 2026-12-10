@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { axisMoney, ticks, useWidth } from './charts';
 import { day, money0, month, monthYear } from './api';
 import { useData } from './main';
 
@@ -10,30 +11,6 @@ import { useData } from './main';
 interface Series { name: string; color: string; values: number[]; strong?: boolean }
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 const signed = (cents: number) => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${money0(Math.abs(cents))}`;
-/** Axis labels: full under €10,000, compact from there. */
-const axisMoney = (cents: number, compact: boolean) => (Math.abs(cents) < 1 ? '€0' : compact ? `€${(cents / 100000).toLocaleString('en-GB', { maximumFractionDigits: 1 })}K` : money0(cents));
-
-/** Round steps for the value axis: about four lines, on 1, 2, 2.5 or 5 times a power of ten. */
-function ticks(lo: number, hi: number): number[] {
-  const span = hi - lo || 1, raw = span / 4, pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw)!;
-  const out: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 0.001; v += step) out.push(Math.round(v) || 0);
-  return out;
-}
-
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(640);
-  useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.round(e.contentRect.width))));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return { ref, width };
-}
-
 /**
  * Months along the bottom, euros up the side, one scale. Lines for levels and flows, columns for a
  * single series around zero. Pointing at a month (or the arrow keys) reads every series for it;
