@@ -225,6 +225,9 @@ and from Recurring.
 
 ### Calculations
 
+How calculations are stored, combined and executed, and where results go, is in
+[calculations.md](calculations.md).
+
 A calculation is a graph: blocks (`nodes`), connections (`edges`, each into a named input `port`
 of the target block) and the block that is the result (`output`). Free to spend is the built-in
 calculation `sys.free_to_spend` and is evaluated by the same engine; built-in calculations are

@@ -261,6 +261,8 @@ from `pfm.events.v1`, without changing the API.
 
 ## 5. Custom calculations
 
+> What is built today is described in [calculations.md](calculations.md); this chapter is the design.
+
 ### 5.1 Model
 
 A calculation is a typed, acyclic graph of nodes, stored as JSON. The visual editor is a direct
