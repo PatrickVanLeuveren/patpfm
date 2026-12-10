@@ -10,7 +10,7 @@ export interface GraphEdge { from: string; to: string; port: string }
 export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string | null }
 export interface NodeResult { value?: Value; error?: string }
 
-type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar';
+type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference';
 export interface NodeDef {
   type: string;
   group: 'Your money' | 'Your habits' | 'What is coming' | 'Your goals' | 'Numbers' | 'Math' | 'Logic' | 'Calculations';
@@ -90,6 +90,7 @@ export const CATALOG: NodeDef[] = [
   { type: 'irregular_bills_monthly', group: 'Your habits', label: 'Yearly bills per month', hint: 'Your quarterly, half-yearly and yearly bills, spread over the months', inputs: [], params: [], source: true },
   { type: 'payday_set_aside', group: 'Your goals', label: 'To move on payday', hint: 'The monthly amounts of your goals together: what pay yourself first asks you to move when your income arrives', inputs: [], params: [], source: true },
   { type: 'constant', group: 'Numbers', label: 'Fixed value', hint: 'A number you type in', inputs: [], params: [{ name: 'value', label: 'Value', kind: 'number', default: 0 }, { name: 'unit', label: 'Kind', kind: 'unit', default: 'number' }] },
+  { type: 'preference', group: 'Numbers', label: 'Your preference', hint: 'A value from your preferences, such as your safety buffer or the savings rate you aim for', inputs: [], params: [{ name: 'preference', label: 'Preference', kind: 'preference', default: 'safetyBuffer' }], source: true },
   { type: 'calendar', group: 'Numbers', label: 'Today in the calendar', hint: 'A number from the date, such as the day of the month or the days left in it. Handy for "am I on pace?"', inputs: [], params: [{ name: 'what', label: 'What', kind: 'calendar', default: 'day_of_month' }], source: true },
   { type: 'add', group: 'Math', label: 'A + B', hint: 'Add', inputs: ab, params: [] },
   { type: 'subtract', group: 'Math', label: 'A − B', hint: 'Subtract', inputs: ab, params: [] },

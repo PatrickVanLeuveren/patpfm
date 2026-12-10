@@ -100,6 +100,17 @@ const UPGRADES = `
       created_at      timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS payday_user_idx ON payday (user_id, pay_date DESC);
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS savings_rate_target smallint NOT NULL DEFAULT 10;
+  CREATE TABLE IF NOT EXISTS preference_change (         -- every change to a preference, for the history and for rules
+      id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      key         text NOT NULL,
+      old_value   jsonb,
+      new_value   jsonb,
+      changed_by  text NOT NULL DEFAULT 'you',
+      changed_at  timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS preference_change_user_idx ON preference_change (user_id, changed_at DESC);
   ALTER TABLE outbox ADD COLUMN IF NOT EXISTS topic text;
   ALTER TABLE account ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'internal';
   ALTER TABLE account ADD COLUMN IF NOT EXISTS brand_name text;

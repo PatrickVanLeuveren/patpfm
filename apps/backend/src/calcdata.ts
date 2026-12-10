@@ -1,4 +1,5 @@
 import { CALENDAR, CalcError, NECESSITY, PERIODS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
+import { preferenceValue } from './preferences.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
@@ -166,6 +167,11 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
       case 'average_payment': {
         const count = await rollup(n, 'out', 'txn_count');
         return { type: 'money', value: count > 0 ? Math.round((await rollup(n, 'out', 'amount_sum')) / count) : null };
+      }
+      case 'preference': {
+        const v = await preferenceValue(c, userId, n.params?.preference);
+        if (!v) throw new CalcError('Choose a preference');
+        return v;
       }
       case 'calendar': {
         const what = String(n.params?.what ?? '');

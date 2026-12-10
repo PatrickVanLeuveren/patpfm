@@ -408,8 +408,20 @@ CREATE TABLE budget_settings (
     period_anchor         text NOT NULL DEFAULT 'main_income', -- or 'calendar_month'
     missed_grace_days     smallint NOT NULL DEFAULT 3,
     smooth_bills          boolean NOT NULL DEFAULT false,      -- build up a reserve for quarterly to yearly bills
-    measures_added        boolean NOT NULL DEFAULT false       -- the example measures were added once
+    measures_added        boolean NOT NULL DEFAULT false,      -- the example measures were added once
+    savings_rate_target   smallint NOT NULL DEFAULT 10         -- percent of income the user aims to keep
 );
+
+CREATE TABLE preference_change (         -- every change to a preference, for the history and for rules
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    key         text NOT NULL,
+    old_value   jsonb,
+    new_value   jsonb,
+    changed_by  text NOT NULL DEFAULT 'you',
+    changed_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX preference_change_user_idx ON preference_change (user_id, changed_at DESC);
 
 CREATE TABLE payday (                  -- pay yourself first: one row per arrival of the main income
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),

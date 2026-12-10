@@ -6,6 +6,7 @@ import { goalRoutes, goalSubject, loadGoals } from './goals.js';
 import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { measureRoutes } from './measures.js';
+import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
 import { projectBalance, recompute } from './budget.js';
@@ -80,6 +81,7 @@ export async function routes(app: FastifyInstance) {
     await setAsideRoutes(api);
     await transferRoutes(api);
     await measureRoutes(api);
+    await preferenceRoutes(api);
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login FROM app_user WHERE id = $1`, [req.userId])).rows[0];
@@ -345,7 +347,7 @@ export async function routes(app: FastifyInstance) {
         `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type FROM calculation k
          JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows,
       goals: (await loadGoals(pool, req.userId)).map((g) => ({ id: g.id, name: g.name })),
-      necessities: NECESSITY, calendar: CALENDAR,
+      necessities: NECESSITY, calendar: CALENDAR, preferences: PREFERENCE_BLOCKS(),
       accounts: (await pool.query(`SELECT id, name FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, name`, [req.userId])).rows,
       tags: (await pool.query(`SELECT tag FROM transaction t, unnest(t.tags) AS tag WHERE t.user_id = $1 GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 200`, [req.userId])).rows.map((r) => r.tag),
       // The merchants you paid, most often first.
@@ -491,6 +493,7 @@ export async function routes(app: FastifyInstance) {
       placeholders: { value: 'the value of the first condition', value2: 'the value of the second condition', free_to_spend: 'your free-to-spend amount', per_day: 'free to spend per day', name: 'who the payment is to (missed payments)', amount: 'the expected amount (missed payments)', date: 'the expected date (missed payments)',
         income: 'the income that arrived (payday)', set_aside: 'what to move to your goals (payday)', goals: 'the goals it is for (payday)', left_after: 'income minus what you set aside (payday)', bills_per_month: 'your yearly bills per month (payday)',
         reason: 'why it did not go through (failed transfer)',
+        setting: 'the preference that changed (preference change)', from: 'its value before (preference change)', to: 'its new value (preference change)',
         goal: 'the name of the goal (goal events)', milestone: 'the milestone that was reached (goal events)', balance: 'what is saved (goal events)', target: 'the target amount (goal events)',
         remaining: 'what is still to save (goal events)', progress: 'saved as % of the target (goal events)', pace: 'saved as % of where you should be by now (goal events)',
         needed_per_month: 'what to set aside each month to make it (goal events)', target_date: 'the target date (goal events)', days_left: 'days to the target date (goal events)' },

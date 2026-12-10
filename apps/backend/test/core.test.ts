@@ -12,6 +12,7 @@ import { detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
+import { PREFERENCES, checkPreference, preferenceByKey, showPreference } from '../src/preferences.js';
 
 const monthly = (n: number, amount: (i: number) => number, start = '2026-01-05') =>
   Array.from({ length: n }, (_, i) => ({ id: String(i), date: addMonths(start, i), amount: amount(i) }));
@@ -347,4 +348,17 @@ test('measures: every example calculation evaluates to the type it promises', as
   // Without goals nothing is short, however little is left over.
   const none = await evaluateGraph(MEASURES[3].calculation.graph, async (n) => (n.type === 'goal_needed_per_month' ? { type: 'money', value: 0 } : { type: 'money', value: -90_000 }));
   assert.equal(none.result.value?.value, 0);
+});
+
+test('preferences: values are checked against their kind and limits', () => {
+  const buffer = preferenceByKey('safetyBuffer')!, grace = preferenceByKey('missedGraceDays')!, smooth = preferenceByKey('smoothBills')!;
+  assert.deepEqual(checkPreference(buffer, 25_000), { value: 25_000 });
+  assert.ok('error' in checkPreference(buffer, -1));
+  assert.ok('error' in checkPreference(buffer, 12.5));
+  assert.ok('error' in checkPreference(grace, 15));
+  assert.ok('error' in checkPreference(smooth, 'yes'));
+  assert.deepEqual(checkPreference(smooth, false), { value: false });
+  assert.equal(showPreference(buffer, 25_000), '€250.00');
+  assert.equal(showPreference(smooth, true), 'on');
+  assert.equal(new Set(PREFERENCES.map((p) => p.key)).size, PREFERENCES.length);
 });
