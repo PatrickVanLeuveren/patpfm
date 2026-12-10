@@ -7,7 +7,11 @@ export type ValueType = 'money' | 'number' | 'percentage' | 'boolean';
 export interface Value { type: ValueType; value: number | boolean | null } // null = no value (e.g. division by zero)
 export interface GraphNode { id: string; type: string; params?: Record<string, unknown>; x?: number; y?: number }
 export interface GraphEdge { from: string; to: string; port: string }
-export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string | null }
+/** A named output: one block whose value the calculation also offers under a name. */
+export interface GraphOutput { name: string; node: string }
+export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; output: string | null; outputs?: GraphOutput[] }
+/** Names of outputs: lower case, digits and underscores. "result" is the calculation's own result. */
+export const FIELD_NAME = /^[a-z][a-z0-9_]{0,29}$/;
 export interface NodeResult { value?: Value; error?: string }
 
 type ParamKind = 'period' | 'window' | 'category' | 'number' | 'unit' | 'op' | 'scope' | 'calculation' | 'goal' | 'merchant' | 'tag' | 'account' | 'necessity' | 'calendar' | 'preference' | 'income_fact';
@@ -118,7 +122,7 @@ export const CATALOG: NodeDef[] = [
   { type: 'or', group: 'Logic', label: 'Either true', hint: 'True when A or B is true', inputs: ab, params: [] },
   { type: 'not', group: 'Logic', label: 'Not', hint: 'Turns true into false', inputs: [{ port: 'a', label: 'Value' }], params: [] },
   { type: 'if', group: 'Logic', label: 'If … then … else', hint: 'Pick one of two values', inputs: [{ port: 'cond', label: 'If' }, { port: 'a', label: 'Then' }, { port: 'b', label: 'Else' }], params: [] },
-  { type: 'calculation', group: 'Calculations', label: 'Calculation', hint: 'The result of another calculation', inputs: [], params: [{ name: 'calculation', label: 'Calculation', kind: 'calculation' }], source: true },
+  { type: 'calculation', group: 'Calculations', label: 'Calculation', hint: 'The result of another calculation, or one of its named outputs', inputs: [], params: [{ name: 'calculation', label: 'Calculation', kind: 'calculation' }], source: true },
 ];
 const DEFS = new Map(CATALOG.map((d) => [d.type, d]));
 
@@ -222,16 +226,26 @@ export function validateGraph(g: Graph): Record<string, string> {
       if (g.edges.filter((e) => e.to === n.id && e.port === i.port).length !== 1) errors[n.id] = `Connect "${i.label}"`;
   }
   for (const e of g.edges) if (!ids.has(e.from) || !ids.has(e.to)) return { '': 'A connection points to a missing block' };
+  if (g.outputs !== undefined) {
+    if (!Array.isArray(g.outputs) || g.outputs.length > 12) return { '': 'A calculation has 12 named outputs at most' };
+    const names = new Set<string>();
+    for (const o of g.outputs) {
+      if (!o || typeof o.name !== 'string' || !FIELD_NAME.test(o.name) || o.name === 'result') return { '': 'Name an output with lower-case letters, digits and _ (not "result")' };
+      if (names.has(o.name)) return { '': `Two outputs are called "${o.name}"` };
+      if (!ids.has(o.node)) return { '': `Output "${o.name}" points to a missing block` };
+      names.add(o.name);
+    }
+  }
   if (!g.nodes.length) errors[''] = 'Add a block to start';
   else if (!g.output || !ids.has(g.output)) errors[''] = 'Choose which block is the result';
   return errors;
 }
 
 /** Evaluates every node (so the editor can show intermediate values) and returns the output. */
-export async function evaluateGraph(g: Graph, source: SourceResolver): Promise<{ result: NodeResult; nodes: Record<string, NodeResult> }> {
+export async function evaluateGraph(g: Graph, source: SourceResolver): Promise<{ result: NodeResult; nodes: Record<string, NodeResult>; fields: Record<string, NodeResult> }> {
   const structural = validateGraph(g);
   const nodes: Record<string, NodeResult> = {};
-  if (structural[''] && !g?.nodes?.length) return { result: { error: structural[''] }, nodes };
+  if (structural[''] && !g?.nodes?.length) return { result: { error: structural[''] }, nodes, fields: {} };
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
   const visiting = new Set<string>();
   const run = async (id: string): Promise<NodeResult> => {
@@ -260,7 +274,8 @@ export async function evaluateGraph(g: Graph, source: SourceResolver): Promise<{
   };
   for (const n of g.nodes) await run(n.id);
   const result = structural[''] ? { error: structural[''] } : nodes[g.output!];
-  return { result, nodes };
+  const fields = Object.fromEntries((structural[''] ? [] : g.outputs ?? []).map((o) => [o.name, nodes[o.node]]));
+  return { result, nodes, fields };
 }
 
 /** Other calculations a graph refers to. */

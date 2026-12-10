@@ -252,6 +252,52 @@ be added together, an amount times a percentage is an amount, comparisons give t
 - **Today in the calendar** also knows `day_of_financial_month`, `days_in_financial_month` and
   `days_left_in_financial_month`.
 
+#### Named outputs
+
+A calculation has one result and, next to it, up to 12 **named outputs**: values of other blocks in
+the same graph that are offered under a name. They are stored in the graph:
+
+```json
+{ "nodes": [...], "edges": [...], "output": "left",
+  "outputs": [{ "name": "spent", "node": "b1" }, { "name": "budget", "node": "b2" }] }
+```
+
+- Names are lower case with digits and `_` (30 characters at most); `result` stands for the result itself.
+- Every endpoint that evaluates a calculation returns `fields` (name → value or error) next to
+  `result`; a calculation is only saved when all its named outputs evaluate.
+- The **Calculation** block takes an optional `field`, so another calculation can use one named
+  output instead of the result. The catalog lists each calculation's `fields` with their kind.
+- In the editor: *+ Name this output* under a block.
+
+#### Widgets from your own calculations
+
+A widget shows one calculation on a screen as a card with a picture. Each part of the picture is
+filled by the result or a named output.
+
+| Picture | Parts |
+|---|---|
+| `number` | `value` |
+| `progress` | `value`, `target` |
+| `compare` | `a`, `b` |
+| `band` | `value`, `low`, `high` |
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/custom-widgets/options` | The pictures with their parts, and the screens (`home`, `insights`, `outlook`, `goals`) |
+| `GET /api/custom-widgets?calculation=<id>` | The user's widgets, each with `problem` when it cannot be drawn now |
+| `POST /api/custom-widgets`, `PUT /api/custom-widgets/:id` | `{ calculationId, screen, title, body, visual, fields: { value: "spent", target: "budget" }, showWhen }` |
+| `DELETE /api/custom-widgets/:id` | Removes it |
+
+- `body` and `title` may quote outputs: `Spent {{spent}} of {{budget}}`.
+- `showWhen` names a yes/no output; the widget shows only while it is yes.
+- The parts of one picture must be of the same kind, and not yes/no.
+- `GET /api/widgets?screen=` returns these after the measures, with `custom: true`, `visual` and
+  `data` (part → value with a label). A widget whose calculation lost an output is left out and
+  reports the problem in the list.
+- In the web app: the *Widgets* section under a saved calculation.
+
+![A widget made from a calculation with named outputs](app/custom-widget.png)
+
 ### `POST /api/transactions/batch`
 
 Stand-in for the Kafka consumers. Safe to repeat: a transaction with a known

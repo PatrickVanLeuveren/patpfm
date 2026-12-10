@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 10 December 2026
 
+### Named outputs and your own widgets
+- A calculation can offer more values than its result: name any block's value (*+ Name this
+  output*). Other calculations can pick a named output.
+- Make your own widgets from a calculation, under *Widgets* in the editor: choose a screen, a
+  picture (one number, progress, two bars, or a value in a range) and which output fills each part.
+  The text can quote outputs, and a yes/no output can decide when the widget shows.
+
 ### Calculation blocks: several categories and your income pattern
 - Blocks that look at a category can now take several at once: tick them in the block.
 - New block *Your income pattern*: whether there is one clear monthly income, how many regular

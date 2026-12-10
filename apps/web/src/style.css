@@ -344,3 +344,13 @@ tr.click { cursor:pointer; } tr.click:hover td { background:color-mix(in srgb, v
 .multi summary::-webkit-details-marker { display:none; } .multi summary::after { content:' ▾'; color:var(--muted); } .multi[open] summary { border-color:var(--accent); }
 .multi-list { max-height:190px; overflow:auto; margin-top:4px; border:1px solid var(--line); border-radius:10px; background:var(--card); padding:4px; }
 .multi-list label { display:flex; align-items:center; gap:6px; padding-top:3px; padding-bottom:3px; white-space:nowrap; cursor:pointer; } .multi-list input { width:auto; margin:0; min-height:0; } .multi-list button.link { padding:2px 4px; min-height:0; }
+
+/* Named outputs and widgets made from calculations */
+.block-out { padding:0 10px 8px; display:flex; flex-direction:column; gap:3px; } .block-out input { width:100%; padding:4px 8px; border-radius:10px; font-size:12.5px; background:var(--card); }
+.block-out button.link { padding:0; min-height:0; text-align:left; font-size:12px; margin:0; } .chip.out { align-self:flex-start; margin:0; border-color:var(--accent); color:var(--accent); background:transparent; }
+.result-bar .field { margin-top:3px; font-size:12px; text-transform:none; letter-spacing:0; opacity:1; color:inherit; white-space:nowrap; } .result-bar .field:first-of-type { margin-top:8px; } .result-bar .field b { font-size:12px; font-weight:700; display:inline; }
+.calc-widgets { margin-top:16px; } .widget-form { border-top:1px solid var(--line); margin-top:12px; padding-top:14px; display:grid; gap:12px; }
+.measure.m-custom { border-left-color:var(--accent); }
+.viz-number { display:flex; flex-direction:column; gap:2px; } .viz-number b { font-size:40px; font-weight:800; letter-spacing:-.03em; line-height:1.1; font-variant-numeric:tabular-nums; } .viz-number span { color:var(--muted); font-size:13px; }
+.viz-progress { display:grid; gap:8px; } .viz-progress > .row > b { font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; }
+.viz-progress > i { display:block; height:14px; border-radius:7px; background:var(--card2); overflow:hidden; } .viz-progress > i > b { display:block; height:100%; border-radius:7px; background:var(--accent); }

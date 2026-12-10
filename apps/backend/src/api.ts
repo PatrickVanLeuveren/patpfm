@@ -6,6 +6,7 @@ import { goalRoutes, goalSubject, loadGoals } from './goals.js';
 import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { measureRoutes } from './measures.js';
+import { customWidgetRoutes } from './customwidgets.js';
 import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
 import { financialMonthRoutes, loadFinancialMonths } from './finmonth.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
@@ -86,6 +87,7 @@ export async function routes(app: FastifyInstance) {
     await setAsideRoutes(api);
     await transferRoutes(api);
     await measureRoutes(api);
+    await customWidgetRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);
 
@@ -389,7 +391,7 @@ export async function routes(app: FastifyInstance) {
       slots: SLOTS, periods: PERIODS, windows: WINDOWS, operators: OPS, units: UNITS,
       scopes: { free_to_spend: 'Accounts in free to spend', all: 'All accounts' },
       calculations: (await pool.query(
-        `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type FROM calculation k
+        `SELECT k.id, k.name, k.owner_user_id IS NULL AS system, v.output_type AS type, coalesce(v.display->'fields', '[]'::jsonb) AS fields FROM calculation k
          JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} ORDER BY system DESC, k.name`, [req.userId])).rows,
       goals: (await loadGoals(pool, req.userId)).map((g) => ({ id: g.id, name: g.name })),
       necessities: NECESSITY, calendar: CALENDAR, incomeFacts: INCOME_FACTS, preferences: PREFERENCE_BLOCKS(),
@@ -411,7 +413,7 @@ export async function routes(app: FastifyInstance) {
         const out = [];
         for (const { graph, ...r } of rows) {
           const run = await evaluateGraph(graph, dataResolver(c, req.userId, today(), [r.id]));
-          out.push({ ...r, blocks: graph.nodes.length, result: run.result, slots: pins.filter((p) => p.calculation_id === r.id).map((p) => p.slot) });
+          out.push({ ...r, blocks: graph.nodes.length, result: run.result, fields: run.fields, slots: pins.filter((p) => p.calculation_id === r.id).map((p) => p.slot) });
         }
         return out;
       }));
@@ -428,7 +430,7 @@ export async function routes(app: FastifyInstance) {
         const usedBy = (await c.query(
           `SELECT k.id, k.name FROM calculation k JOIN calculation_dependency d ON d.calculation_id = k.id AND d.version = k.active_version
            WHERE ${visible} AND d.kind = 'calculation' AND d.ref_id = $2`, [req.userId, id])).rows;
-        return { ...r, result: run.result, nodes: run.nodes, usedBy };
+        return { ...r, result: run.result, nodes: run.nodes, fields: run.fields, usedBy };
       });
     });
 
@@ -438,16 +440,22 @@ export async function routes(app: FastifyInstance) {
       if (!b.graph || !Array.isArray(b.graph.nodes) || !Array.isArray(b.graph.edges) || JSON.stringify(b.graph).length > 200_000) return reply.code(400).send({ error: 'graph is missing or too large' });
       return tx(async (c) => {
         const run = await evaluateGraph(b.graph!, dataResolver(c, req.userId, today(), isUuid(b.id) ? [b.id] : []));
-        return { result: run.result, nodes: run.nodes };
+        return { result: run.result, nodes: run.nodes, fields: run.fields };
       });
     });
 
     const saveVersion = async (c: Client, userId: string, id: string, version: number, graph: Graph) => {
       const run = await evaluateGraph(graph, dataResolver(c, userId, today(), [id]));
       if (!run.result.value) return run.result.error ?? 'The calculation has a problem';
+      // Named outputs are kept with their kind, so other calculations and widgets can offer them.
+      const fields = [];
+      for (const [name, f] of Object.entries(run.fields)) {
+        if (!f.value) return `Output "${name}": ${f.error ?? 'has a problem'}`;
+        fields.push({ name, type: f.value.type });
+      }
       await c.query(
-        `INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent) VALUES ($1,$2,$3,$4,'','mixed',true)`,
-        [id, version, JSON.stringify(graph), run.result.value.type]);
+        `INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent, display) VALUES ($1,$2,$3,$4,'','mixed',true,$5)`,
+        [id, version, JSON.stringify(graph), run.result.value.type, JSON.stringify({ fields })]);
       for (const ref of new Set(referencedCalculations(graph)))
         await c.query(`INSERT INTO calculation_dependency (calculation_id, version, kind, ref_id) VALUES ($1,$2,'calculation',$3)`, [id, version, ref]);
       await c.query(`UPDATE calculation SET active_version = $2, status = 'active', updated_at = now() WHERE id = $1`, [id, version]);

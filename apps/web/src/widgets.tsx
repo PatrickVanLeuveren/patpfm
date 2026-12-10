@@ -109,6 +109,53 @@ const SUGGEST: Record<string, (s: any) => string> = {
   income: () => 'Follow my income', fixed_day: (s) => `Start on day ${s.financialMonthDay}`, calendar: () => 'Use calendar months',
 };
 
+// ───────────── Widgets made from your own calculations ─────────────
+
+/** A value of a calculation the way it reads best in a picture. */
+const val = (v: any) => (v.type === 'money' ? money0(v.value) : v.type === 'percentage' ? `${Math.round(v.value * 10) / 10}%` : String(Math.round(v.value * 10) / 10));
+
+function CustomNumber({ d }: { d: any }) {
+  return <div className="viz-number" role="img" aria-label={`${d.value.label}: ${val(d.value)}`}><b>{val(d.value)}</b><span>{d.value.label}</span></div>;
+}
+function CustomProgress({ d }: { d: any }) {
+  const share = d.target.value > 0 ? Math.min(1, Math.max(0, d.value.value / d.target.value)) : 0;
+  return (
+    <div className="viz-progress" role="img" aria-label={`${d.value.label} ${val(d.value)} of ${d.target.label} ${val(d.target)}`}>
+      <div className="row between"><b>{val(d.value)}</b><span className="muted small">of {val(d.target)}</span></div>
+      <i><b style={{ width: `${share * 100}%` }} /></i>
+      <div className="row between muted small"><span>{d.value.label}</span><span>{Math.round(share * 100)}% of {d.target.label.toLowerCase()}</span></div>
+    </div>
+  );
+}
+function CustomCompare({ d }: { d: any }) {
+  const max = Math.max(Math.abs(d.a.value), Math.abs(d.b.value), 1);
+  const bar = (v: number) => `${Math.max(0, (Math.abs(v) / max) * 100)}%`;
+  return (
+    <div className="viz-bars" role="img" aria-label={`${d.a.label} ${val(d.a)}; ${d.b.label} ${val(d.b)}`}>
+      <div><span>{d.a.label}</span><i><b className="need" style={{ width: bar(d.a.value) }} /></i><em>{val(d.a)}</em></div>
+      <div><span>{d.b.label}</span><i><b className="have" style={{ width: bar(d.b.value) }} /></i><em>{val(d.b)}</em></div>
+    </div>
+  );
+}
+function CustomBand({ d }: { d: any }) {
+  const lo = Math.min(d.low.value, d.high.value), hi = Math.max(d.low.value, d.high.value);
+  const max = Math.max(d.value.value, hi) * 1.08 || 1;
+  const x = (v: number) => (Math.max(0, v) / max) * W;
+  const y = 34, h = 14, right = x(d.value.value) > W * 0.7;
+  return (
+    <svg className="viz" viewBox={`0 0 ${W} 84`} role="img" aria-label={`${d.value.label} ${val(d.value)}; the range is ${val(d.low)} to ${val(d.high)}.`}>
+      <rect x="0" y={y} width={W} height={h} rx="7" className="viz-track" />
+      <rect x={x(lo)} y={y - 6} width={Math.max(2, x(hi) - x(lo))} height={h + 12} rx="6" className="viz-band" />
+      <rect x="0" y={y} width={Math.max(4, x(d.value.value))} height={h} rx="7" className="viz-fill" />
+      <text x={x(d.value.value) + (right ? -6 : 6)} y={y - 12} textAnchor={right ? 'end' : 'start'} className="viz-value">{d.value.label} {val(d.value)}</text>
+      <text x={Math.min(W, x(hi))} y={y + h + 24} textAnchor="end" className="viz-label">{d.low.label} {val(d.low)} – {d.high.label} {val(d.high)}</text>
+    </svg>
+  );
+}
+const CUSTOM: Record<string, (d: any) => ReactNode> = {
+  number: (d) => <CustomNumber d={d} />, progress: (d) => <CustomProgress d={d} />, compare: (d) => <CustomCompare d={d} />, band: (d) => <CustomBand d={d} />,
+};
+
 const VISUAL: Record<string, (w: any) => ReactNode> = {
   financial_month_review: (w) => <PatternChange d={w.data} />,
   low_balance_ahead: (w) => <BalanceDip d={w.data} />, spending_pace: (w) => <PaceTrack d={w.data} />,
@@ -122,13 +169,14 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
   const answer = (action: string) => api('/financial-months/review', { method: 'POST', body: { action } }).then(() => { reload(); onChange?.(); });
   const [, bump] = useState(0);
   const today = iso(new Date());
-  const show = (data ?? []).filter((w) => VISUAL[w.key] && localStorage.getItem(hiddenKey(w.key)) !== today);
+  const draw = (w: any) => (w.custom ? CUSTOM[w.visual]?.(w.data) : VISUAL[w.key]?.(w));
+  const show = (data ?? []).filter((w) => (w.custom ? CUSTOM[w.visual] : VISUAL[w.key]) && localStorage.getItem(hiddenKey(w.key)) !== today);
   if (!show.length) return null;
   return (
     <div className={`measures n${Math.min(show.length, 2)}`}>
       {show.map((w) => (
-        <section key={w.key} className={`card measure m-${w.key}`} aria-label={w.title}>
-          <div className="measure-viz">{VISUAL[w.key](w)}</div>
+        <section key={w.key} className={`card measure ${w.custom ? 'm-custom' : `m-${w.key}`}`} aria-label={w.title}>
+          <div className="measure-viz">{draw(w)}</div>
           <div className="measure-text">
             <h2>{w.title}</h2>
             <p>{w.body}</p>
@@ -140,7 +188,9 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
               </div>
             )}
             <div className="row">
-              <a className="link small" href={`#nudges/rule-${w.ruleId}`} title={`Shown by your rule "${w.rule}"`}>Change this rule</a>
+              {w.custom
+                ? <a className="link small" href={`#calculations/${w.calculationId}`} title={`Made from your calculation "${w.calculation}"`}>Change this widget</a>
+                : <a className="link small" href={`#nudges/rule-${w.ruleId}`} title={`Shown by your rule "${w.rule}"`}>Change this rule</a>}
               <button className="link small" onClick={() => { localStorage.setItem(hiddenKey(w.key), today); bump((n) => n + 1); }}>Hide for today</button>
             </div>
           </div>

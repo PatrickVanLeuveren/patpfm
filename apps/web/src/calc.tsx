@@ -21,6 +21,7 @@ const KIND: Record<string, string> = { money: 'amount', number: 'number', percen
 
 const Ctx = createContext<{
   catalog: any; categories: any[]; results: Record<string, Res>; output: string | null; readOnly: boolean; selfId?: string;
+  outputs: { name: string; node: string }[]; nameOutput: (id: string, name: string | null) => string | null;
   setParam: (id: string, name: string, value: unknown) => void; setOutput: (id: string) => void; remove: (id: string) => void;
 }>(null as any);
 
@@ -42,6 +43,38 @@ function Multi({ options, value, onChange, disabled, all }: { options: [string, 
         ))}
       </div>
     </details>
+  );
+}
+
+/** Turns what was typed into an output name: lower case, digits and underscores. */
+const fieldName = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'n$1').slice(0, 30);
+
+/** The name under which a block's value is offered to other calculations and to widgets. */
+function OutputName({ id }: { id: string }) {
+  const x = useContext(Ctx);
+  const current = x.outputs.find((o) => o.node === id)?.name ?? null;
+  const [editing, setEditing] = useState(false);
+  const [problem, setProblem] = useState('');
+  if (x.readOnly && !current) return null;
+  const done = (text: string) => {
+    const name = fieldName(text);
+    const err = x.nameOutput(id, name || null);
+    setProblem(err ?? '');
+    if (!err) setEditing(false);
+  };
+  if (editing) return (
+    <div className="block-out nodrag">
+      <input autoFocus defaultValue={current ?? ''} placeholder="name, e.g. spent" aria-label="Output name" onBlur={(e) => done(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setProblem(''); setEditing(false); } }} />
+      {problem && <span className="block-err">{problem}</span>}
+    </div>
+  );
+  return (
+    <div className="block-out nodrag">
+      {current
+        ? <button className="chip out" disabled={x.readOnly} title="A named output: other calculations and widgets can use this value. Click to rename; empty the name to remove it." onClick={() => setEditing(true)}>⇢ {current}</button>
+        : <button className="link small" title="Give this value a name, so other calculations and widgets can use it next to the result" onClick={() => setEditing(true)}>+ Name this output</button>}
+    </div>
   );
 }
 
@@ -85,10 +118,19 @@ function Block({ id, data }: { id: string; data: BlockData }) {
               </select>}
         </label>
       ))}
+      {calc?.fields?.length > 0 && (
+        <label className="block-param nodrag">
+          <select disabled={x.readOnly} value={data.params.field ?? ''} onChange={(e) => x.setParam(id, 'field', e.target.value || undefined)} aria-label="Which output">
+            <option value="">Its result</option>
+            {calc.fields.map((f: any) => <option key={f.name} value={f.name}>⇢ {f.name} ({KIND[f.type]})</option>)}
+          </select>
+        </label>
+      )}
       <div className="block-foot">
         {r?.error ? <span className="block-err">{r.error}</span> : <b>{show(r?.value)}</b>}
         {x.output === id ? <span className="chip on">Result</span> : !x.readOnly && <button className="nodrag chip" onClick={() => x.setOutput(id)}>Make result</button>}
       </div>
+      <OutputName id={id} />
       <Handle type="source" position={Position.Right} />
     </div>
   );
@@ -99,7 +141,8 @@ const toFlow = (g: any): { nodes: BlockNode[]; edges: Edge[] } => ({
   nodes: g.nodes.map((n: any) => ({ id: n.id, type: 'block', position: { x: n.x ?? 0, y: n.y ?? 0 }, data: { type: n.type, params: n.params ?? {} } })),
   edges: g.edges.map((e: any) => ({ id: `${e.from}>${e.to}.${e.port}`, source: e.from, target: e.to, targetHandle: e.port })),
 });
-const toGraph = (nodes: BlockNode[], edges: Edge[], output: string | null, withPositions = true) => ({
+const toGraph = (nodes: BlockNode[], edges: Edge[], output: string | null, withPositions = true, outputs: { name: string; node: string }[] = []) => ({
+  ...(outputs.length ? { outputs: outputs.filter((o) => nodes.some((n) => n.id === o.node)) } : {}),
   nodes: nodes.map((n) => ({ id: n.id, type: n.data.type, params: n.data.params, ...(withPositions ? { x: Math.round(n.position.x), y: Math.round(n.position.y) } : {}) })),
   edges: edges.map((e) => ({ from: e.source, to: e.target, port: e.targetHandle })),
   output,
@@ -113,18 +156,20 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
   const [nodes, setNodes] = useState<BlockNode[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [output, setOutput] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ result: Res; nodes: Record<string, Res> }>({ result: {}, nodes: {} });
+  const [outputs, setOutputs] = useState<{ name: string; node: string }[]>([]);
+  const [preview, setPreview] = useState<{ result: Res; nodes: Record<string, Res>; fields?: Record<string, Res> }>({ result: {}, nodes: {} });
   const [loaded, setLoaded] = useState(isNew);
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
   const flow = useReactFlow();
   const seq = useRef(0);
+  const [savedAt, setSavedAt] = useState(0);
 
   useEffect(() => {
     if (isNew) return;
     api(`/calculations/${id}`).then((c) => {
       const f = toFlow(c.graph);
-      setNodes(f.nodes); setEdges(f.edges); setOutput(c.graph.output);
+      setNodes(f.nodes); setEdges(f.edges); setOutput(c.graph.output); setOutputs(c.graph.outputs ?? []);
       setMeta({ name: c.name, description: c.description ?? '', system: c.system, usedBy: c.usedBy });
       setLoaded(true);
       setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1 }), 50);
@@ -132,7 +177,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
   }, [id]);
 
   // Only what changes the outcome triggers a new preview: moving blocks around does not.
-  const logical = useMemo(() => JSON.stringify(toGraph(nodes, edges, output, false)), [nodes, edges, output]);
+  const logical = useMemo(() => JSON.stringify(toGraph(nodes, edges, output, false, outputs)), [nodes, edges, output, outputs]);
   useEffect(() => {
     if (!loaded) return;
     const t = setTimeout(() => api('/calculations/preview', { method: 'POST', body: { graph: JSON.parse(logical), id: isNew ? undefined : id } }).then(setPreview).catch(() => {}), 200);
@@ -162,19 +207,28 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
     touch();
   };
   const ctx = {
-    catalog: catalog.data, categories: categories.data ?? [], results: preview.nodes, output, readOnly, selfId: isNew ? undefined : id,
+    catalog: catalog.data, categories: categories.data ?? [], results: preview.nodes, output, readOnly, selfId: isNew ? undefined : id, outputs,
+    // Names a block's value, renames it, or (with null) takes the name away. Returns what is wrong, if anything.
+    nameOutput: (nid: string, name: string | null) => {
+      if (name === 'result') return '"result" is the calculation itself';
+      if (name && outputs.some((o) => o.name === name && o.node !== nid)) return `"${name}" is used already`;
+      if (name && outputs.length >= 12 && !outputs.some((o) => o.node === nid)) return '12 named outputs at most';
+      const rest = outputs.filter((o) => o.node !== nid);
+      setOutputs(name ? [...rest, { name, node: nid }] : rest); touch();
+      return null;
+    },
     setParam: (nid: string, name: string, value: unknown) => { setNodes((ns) => ns.map((n) => (n.id === nid ? { ...n, data: { ...n.data, params: { ...n.data.params, [name]: value } } } : n))); touch(); },
     setOutput: (nid: string) => { setOutput(nid); touch(); },
-    remove: (nid: string) => { setNodes((n) => n.filter((x) => x.id !== nid)); setEdges((e) => e.filter((x) => x.source !== nid && x.target !== nid)); if (output === nid) setOutput(null); touch(); },
+    remove: (nid: string) => { setNodes((n) => n.filter((x) => x.id !== nid)); setEdges((e) => e.filter((x) => x.source !== nid && x.target !== nid)); if (output === nid) setOutput(null); setOutputs((o) => o.filter((x) => x.node !== nid)); touch(); },
   };
   const save = () => {
-    const body = { name: meta.name, description: meta.description || null, graph: toGraph(nodes, edges, output) };
+    const body = { name: meta.name, description: meta.description || null, graph: toGraph(nodes, edges, output, true, outputs) };
     (isNew ? api('/calculations', { method: 'POST', body }) : api(`/calculations/${id}`, { method: 'PUT', body }))
-      .then((r) => { setDirty(false); setMessage('Saved ✓'); if (isNew) location.hash = `calculations/${r.id}`; })
+      .then((r) => { setDirty(false); setMessage('Saved ✓'); setSavedAt(Date.now()); if (isNew) location.hash = `calculations/${r.id}`; })
       .catch((e) => setMessage(e.message));
   };
   const duplicate = () => {
-    sessionStorage.setItem('calc-draft', JSON.stringify({ name: `${meta.name} (my version)`, description: meta.description, graph: toGraph(nodes, edges, output) }));
+    sessionStorage.setItem('calc-draft', JSON.stringify({ name: `${meta.name} (my version)`, description: meta.description, graph: toGraph(nodes, edges, output, true, outputs) }));
     location.hash = 'calculations/new';
   };
   const del = () => confirm(`Delete "${meta.name}"?`) && api(`/calculations/${id}`, { method: 'DELETE' }).then(() => (location.hash = 'calculations')).catch((e) => setMessage(e.message));
@@ -183,7 +237,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
     if (!draft) return;
     sessionStorage.removeItem('calc-draft');
     const d = JSON.parse(draft), f = toFlow(d.graph);
-    setNodes(f.nodes); setEdges(f.edges); setOutput(d.graph.output); setMeta({ name: d.name, description: d.description, system: false, usedBy: [] }); setDirty(true);
+    setNodes(f.nodes); setEdges(f.edges); setOutput(d.graph.output); setOutputs(d.graph.outputs ?? []); setMeta({ name: d.name, description: d.description, system: false, usedBy: [] }); setDirty(true);
     setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1 }), 50);
   }, []);
 
@@ -234,11 +288,69 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
             <span>{readOnly ? 'Built-in calculation · result' : 'Result'}</span>
             {preview.result.error ? <b>{preview.result.error}</b> : <b>{show(preview.result.value)}</b>}
             {preview.result.value && <i>{KIND[preview.result.value.type]}</i>}
+            {outputs.map((o) => <span key={o.name} className="field" title={`Named output "${o.name}"`}>⇢ {o.name} <b>{preview.fields?.[o.name]?.error ? '⚠' : show(preview.fields?.[o.name]?.value)}</b></span>)}
           </div>
         </div>
       </div>
       {meta.usedBy.length > 0 && <p className="muted small">Used by: {meta.usedBy.map((u) => u.name).join(', ')}</p>}
+      {!isNew && <CalcWidgets key={savedAt} id={id} name={meta.name} dirty={dirty} outputs={[{ name: 'result', type: preview.result.value?.type }, ...outputs.map((o) => ({ name: o.name, type: preview.fields?.[o.name]?.value?.type }))]} />}
     </Ctx.Provider>
+  );
+}
+
+const emptyWidget = { screen: 'home', title: '', body: '', visual: 'number', fields: {} as Record<string, string>, showWhen: '' };
+
+/** The widgets made from one calculation: where they show, which picture, and which output fills each part of it. */
+function CalcWidgets({ id, name, outputs, dirty }: { id: string; name: string; outputs: { name: string; type?: string }[]; dirty: boolean }) {
+  const { data, reload } = useData<any[]>(`/custom-widgets?calculation=${id}`);
+  const opts = useData<any>('/custom-widgets/options').data;
+  const [form, setForm] = useState<(typeof emptyWidget & { id?: string }) | null>(null);
+  const [error, setError] = useState('');
+  if (!data || !opts) return null;
+  const numeric = outputs.filter((o) => o.type && o.type !== 'boolean'), yesNo = outputs.filter((o) => o.type === 'boolean');
+  const label = (o: string) => (o === 'result' ? `Result (${name || 'this calculation'})` : `⇢ ${o}`);
+  const slots: { slot: string; label: string }[] = form ? opts.visuals[form.visual].slots : [];
+  const save = () => {
+    if (!form) return;
+    const body = { calculationId: id, screen: form.screen, title: form.title, body: form.body, visual: form.visual, showWhen: form.showWhen || null,
+      fields: Object.fromEntries(slots.map((s) => [s.slot, form.fields[s.slot] ?? numeric[0]?.name ?? 'result'])) };
+    (form.id ? api(`/custom-widgets/${form.id}`, { method: 'PUT', body }) : api('/custom-widgets', { method: 'POST', body }))
+      .then(() => { setForm(null); setError(''); reload(); }).catch((e) => setError(e.message));
+  };
+  return (
+    <section className="card calc-widgets">
+      <div className="row between"><div><h2>Widgets</h2><p className="muted small">Show this calculation as a card with a picture on one of your screens. Each part of the picture takes the result or a named output.</p></div>
+        {!form && <button onClick={() => { setForm({ ...emptyWidget, title: name }); setError(''); }}>+ Add a widget</button>}</div>
+      {data.map((w) => (
+        <div className="row between pref" key={w.id}>
+          <div><b>{w.title}</b> <span className="tag">{opts.screens[w.screen]}</span> <span className="tag">{opts.visuals[w.visual]?.label}</span>
+            <div className={`small ${w.problem ? 'error' : 'muted'}`}>{w.problem ?? Object.entries(w.fields).map(([slot, f]) => `${slot}: ${f}`).join(' · ')}{!w.problem && w.showWhen ? ` · only while ${w.showWhen} is yes` : ''}</div></div>
+          <div className="row"><button onClick={() => { setForm({ ...emptyWidget, ...w, showWhen: w.showWhen ?? '' }); setError(''); }}>Change</button>
+            <button onClick={() => api(`/custom-widgets/${w.id}`, { method: 'DELETE' }).then(reload)}>Remove</button></div>
+        </div>
+      ))}
+      {!data.length && !form && <p className="muted">No widgets yet.</p>}
+      {form && (
+        <div className="widget-form">
+          {dirty && <p className="muted small">Save the calculation first: a widget uses the saved version, so outputs you just named are not there yet.</p>}
+          <div className="fields">
+            <label>Title<input value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+            <label>Screen<select value={form.screen} onChange={(e) => setForm({ ...form, screen: e.target.value })}>{Object.entries(opts.screens).map(([k, v]) => <option key={k} value={k}>{v as string}</option>)}</select></label>
+            <label>Picture<select value={form.visual} onChange={(e) => setForm({ ...form, visual: e.target.value })}>{Object.entries(opts.visuals).map(([k, v]: any) => <option key={k} value={k}>{v.label}: {v.hint.toLowerCase()}</option>)}</select></label>
+            {slots.map((s) => (
+              <label key={s.slot}>{s.label}<select value={form.fields[s.slot] ?? numeric[0]?.name ?? 'result'} onChange={(e) => setForm({ ...form, fields: { ...form.fields, [s.slot]: e.target.value } })}>
+                {numeric.map((o) => <option key={o.name} value={o.name}>{label(o.name)}</option>)}</select></label>
+            ))}
+            <label>Show<select value={form.showWhen} onChange={(e) => setForm({ ...form, showWhen: e.target.value })}>
+              <option value="">Always</option>{yesNo.map((o) => <option key={o.name} value={o.name}>Only while {label(o.name)} is yes</option>)}</select></label>
+            <label className="wide">Text <span className="muted small">(optional; quote an output with {'{{name}}'}, for example {outputs.slice(0, 3).map((o) => `{{${o.name}}}`).join(' ')})</span>
+              <input value={form.body} maxLength={300} onChange={(e) => setForm({ ...form, body: e.target.value })} /></label>
+          </div>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="row"><button className="primary" disabled={!form.title.trim()} onClick={save}>{form.id ? 'Save widget' : 'Add widget'}</button><button onClick={() => setForm(null)}>Cancel</button></div>
+        </div>
+      )}
+    </section>
   );
 }
 

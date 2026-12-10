@@ -320,6 +320,14 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         const g = await loadGraph(c, userId, id);
         if (!g) throw new CalcError('That calculation no longer exists');
         const r = await evaluateGraph(g, dataResolver(c, userId, today, [...stack, id], ctx));
+        // Without a field the calculation's result; with one, that named output.
+        const field = n.params?.field;
+        if (field && field !== 'result') {
+          const f = r.fields[String(field)];
+          if (!f) throw new CalcError(`That calculation has no output "${String(field)}"`);
+          if (!f.value) throw new CalcError(`Its output "${String(field)}" has a problem`);
+          return f.value;
+        }
         if (!r.result.value) throw new CalcError('The calculation it uses has a problem');
         return r.result.value;
       }

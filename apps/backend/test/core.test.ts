@@ -13,6 +13,8 @@ import { dayPattern, detectSeries } from '../src/recurring.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
+import { checkAgainst, cleanWidget } from '../src/customwidgets.js';
+import { evaluateGraph as evalG, validateGraph as validG } from '../src/calc.js';
 import { bankHolidays, buildMonths, easter, incomePattern, isBankingDay, nextBankingDay, periodStarts, previousBankingDay } from '../src/finmonth.js';
 import { chosenCategories, financialRange } from '../src/calcdata.js';
 import { PREFERENCES, checkPreference, preferenceByKey, showPreference } from '../src/preferences.js';
@@ -440,4 +442,31 @@ test('category parameters take one id or a list; the palette offers income patte
   const spending = CATALOG.find((b) => b.type === 'spending')!;
   assert.equal(spending.params.find((p) => p.kind === 'category')!.multiple, true);
   assert.ok(CATALOG.some((b) => b.type === 'income_pattern'));
+});
+
+test('named outputs: validated, evaluated next to the result, and usable in a widget', async () => {
+  const c = (id: string, value: number, unit = 'money') => ({ id, type: 'constant', params: { value, unit } });
+  const graph = { nodes: [c('spent', 120), c('budget', 400), { id: 'left', type: 'subtract' }, { id: 'over', type: 'compare', params: { op: 'gt' } }],
+    edges: [{ from: 'budget', to: 'left', port: 'a' }, { from: 'spent', to: 'left', port: 'b' }, { from: 'spent', to: 'over', port: 'a' }, { from: 'budget', to: 'over', port: 'b' }],
+    output: 'left', outputs: [{ name: 'spent', node: 'spent' }, { name: 'budget', node: 'budget' }, { name: 'over_budget', node: 'over' }] };
+  assert.deepEqual(validG(graph), {});
+  assert.match(validG({ ...graph, outputs: [{ name: 'Spent!', node: 'spent' }] })[''], /lower-case/);
+  assert.match(validG({ ...graph, outputs: [{ name: 'result', node: 'spent' }] })[''], /result/);
+  assert.match(validG({ ...graph, outputs: [{ name: 'a', node: 'spent' }, { name: 'a', node: 'budget' }] })[''], /Two outputs/);
+  assert.match(validG({ ...graph, outputs: [{ name: 'a', node: 'gone' }] })[''], /missing block/);
+  const run = await evalG(graph, async () => { throw new Error('no data needed'); });
+  assert.deepEqual(run.result.value, { type: 'money', value: 28000 });
+  assert.deepEqual(run.fields.spent.value, { type: 'money', value: 12000 });
+  assert.deepEqual(run.fields.over_budget.value, { type: 'boolean', value: false });
+
+  const id = '11111111-1111-4111-8111-111111111111';
+  const w = cleanWidget({ calculationId: id, screen: 'home', title: 'Budget', body: '{{spent}} of {{budget}}', visual: 'progress', fields: { value: 'spent', target: 'budget' }, showWhen: 'over_budget' });
+  assert.ok(typeof w !== 'string');
+  const outputs = { ...run.fields, result: run.result };
+  assert.equal(checkAgainst(w as never, outputs), null);
+  assert.match(cleanWidget({ calculationId: id, screen: 'home', title: 'x', visual: 'progress', fields: { value: 'spent' } }) as string, /Target/);
+  assert.match(cleanWidget({ calculationId: id, screen: 'moon', title: 'x', visual: 'number', fields: { value: 'result' } }) as string, /screen/);
+  assert.match(checkAgainst({ ...(w as object), fields: { value: 'spent', target: 'nope' } } as never, outputs)!, /no output "nope"/);
+  assert.match(checkAgainst({ ...(w as object), fields: { value: 'spent', target: 'over_budget' } } as never, outputs)!, /yes \/ no/);
+  assert.match(checkAgainst({ ...(w as object), showWhen: 'spent' } as never, outputs)!, /yes \/ no output/);
 });
