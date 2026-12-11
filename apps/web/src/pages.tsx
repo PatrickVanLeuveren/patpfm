@@ -6,6 +6,7 @@ import { useData } from './main';
 import { NudgeList } from './nudges';
 import { Tiles } from './admin';
 import { CoverHome } from './cover';
+import { InlineMoney } from './inline';
 import { Measures } from './widgets';
 import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
@@ -51,16 +52,17 @@ function Missed({ items }: { items: any[] }) {
 }
 
 export function Home() {
-  const { data, error } = useData<any>('/home');
+  const { data, error, reload } = useData<any>('/home');
+  const [rev, setRev] = useState(0); // the cards that follow a preference are loaded again after a change
   if (!data) return <Loading error={error} />;
   const f = data.freeToSpend, b = f.breakdown;
-  const lines: [string, number][] = [['In your account', b.balance], ['Still coming in', b.expectedIncome], ['Bills on the way', -b.expectedPayments], [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Set aside for goals', -b.goals], ...(b.bills ? [['Set aside for yearly bills', -b.bills] as [string, number]] : []), ['Safety buffer', -b.buffer]];
+  const lines: [string, number][] = [['In your account', b.balance], ['Still coming in', b.expectedIncome], ['Bills on the way', -b.expectedPayments], [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Set aside for goals', -b.goals], ...(b.bills ? [['Set aside for yearly bills', -b.bills] as [string, number]] : [])];
   return (
     <>
       {data.nudges.length > 0 ? <section className="card"><div className="row between"><h2>New for you</h2><a href="#nudges">All nudges ›</a></div><NudgeList items={data.nudges} /></section> : <Missed items={data.missed} />}
-      <Measures screen="home" />
+      <Measures key={`m${rev}`} screen="home" />
       <CoverHome />
-      <Tiles slot="home.tiles" />
+      <Tiles key={`t${rev}`} slot="home.tiles" />
       <div className="grid2">
         <section className="card hero-card">
           <span className="eyebrow">Free to spend</span>
@@ -70,6 +72,7 @@ export function Home() {
             <summary>How we got there</summary>
             <table className="build"><tbody>
               {lines.filter(([, v]) => v !== 0).map(([k, v]) => <tr key={k}><td>{k}</td><td className="right num">{v < 0 ? '− ' : ''}{money(Math.abs(v))}</td></tr>)}
+              <tr className="buffer-row"><td>Safety buffer</td><td className="right num"><InlineMoney prefKey="safetyBuffer" label="Safety buffer" value={b.buffer} sign="− " onSaved={() => { reload(); setRev((n) => n + 1); }} /></td></tr>
               <tr className="sum"><td>Free to spend</td><td className="right num">{money(f.amount)}</td></tr>
             </tbody></table>
             <a href="#free-to-spend">Open it up: the data behind every line ›</a>

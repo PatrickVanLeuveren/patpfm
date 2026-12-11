@@ -3,6 +3,14 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
+## 11 December 2026
+
+### Change your safety buffer on Home
+- The line **Safety buffer** under *How we got there* on Home now has a pencil. Click it, type
+  the new amount and save: free to spend follows at once. No trip to Preferences needed.
+- The line is always there. When you have no buffer it says *not set*, with a button to set one.
+- It is the same setting as under Preferences, and the change is kept in the list of changes there.
+
 ## 10 December 2026
 
 ### For developers: an OpenAPI file

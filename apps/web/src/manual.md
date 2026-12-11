@@ -34,7 +34,7 @@ It is worked out like this:
 4. minus your usual everyday spending for the days that are left
 5. minus your safety buffer, if you set one.
 
-The result is also shown per day. Under **How we got there** on Home you see each line with its amount. Click the number, or *Open it up*, for the page **How free to spend is calculated**: it shows the period, every payment and income that was counted, and how the everyday spending was estimated.
+The result is also shown per day. Under **How we got there** on Home you see each line with its amount. The line *Safety buffer* has a pencil (or *Set one* when you have none): change the amount there and free to spend follows at once. Click the number, or *Open it up*, for the page **How free to spend is calculated**: it shows the period, every payment and income that was counted, and how the everyday spending was estimated.
 
 - A negative number means you are heading for a shortage before your next income. Home then tells you what you can do.
 - The period normally runs from income to income. You can change that under Preferences → *When your month starts*.
@@ -153,7 +153,7 @@ Examples of what you can be told: your balance is heading below your buffer, a p
 
 Preferences tell the app how to look at your money. Open them with 👤.
 
-- **Safety buffer**: an amount you always want to keep. It is taken off your free to spend, and you are warned when the balance is heading below it.
+- **Safety buffer**: an amount you always want to keep. It is taken off your free to spend, and you are warned when the balance is heading below it. You can also change it on Home, on its line under *How we got there*.
 - **When your month starts**: from income to income, on a fixed day, or the calendar month. With *Follow banking days* a start in a weekend or on a bank holiday moves to the banking day before. When your income pattern changes, the app tells you and suggests what fits.
 - **Days to wait for an expected payment** before it counts as missed.
 - **Savings rate you aim for**, in percent of your income.
