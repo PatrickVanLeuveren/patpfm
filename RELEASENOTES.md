@@ -25,6 +25,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   charts on Insights.
 - Insights now shows the line with a calendar month too, so the setting can always be found.
 
+### Switch on bill cover where the bill is shown
+- The card on Home about bills that will not fit now holds the setting itself: choose the
+  account to cover from and switch *Cover automatically* on, without leaving Home. The bill in
+  the card turns to *Covers on …* straight away.
+- *More settings* still leads to Preferences, for how far ahead and the overview of what happened.
+
 ## 10 December 2026
 
 ### For developers: an OpenAPI file

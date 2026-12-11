@@ -21,10 +21,10 @@ export const PREVIEW_DAYS = 30;
 
 export type WhyNot = 'off' | 'no_account' | 'insufficient' | 'same_account' | 'failed';
 const WHY: Record<WhyNot, string> = {
-  off: 'Covering bills from another account is switched off. Switch it on under Preferences, or move the money yourself.',
-  no_account: 'No account is chosen to cover bills from. Choose one under Preferences, or move the money yourself.',
+  off: 'Covering bills from another account is switched off. Switch it on, on Home or under Preferences, or move the money yourself.',
+  no_account: 'No account is chosen to cover bills from. Choose one, on Home or under Preferences, or move the money yourself.',
   insufficient: 'The account that covers your bills does not hold enough either. Move money in, or ask to shift the payment.',
-  same_account: 'The account that covers your bills is the one this payment is taken from. Choose another under Preferences.',
+  same_account: 'The account that covers your bills is the one this payment is taken from. Choose another, on Home or under Preferences.',
   failed: 'The bank did not carry out the transfer that was asked for. Move the money yourself to be on time.',
 };
 
