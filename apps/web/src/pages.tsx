@@ -8,6 +8,7 @@ import { Tiles } from './admin';
 import { CoverHome } from './cover';
 import { InlineMoney } from './inline';
 import { MonthStart } from './monthstart';
+import { PerDay, Steps, Swipe } from './ftsviews';
 import { Measures } from './widgets';
 import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
@@ -79,11 +80,17 @@ export function Home() {
           <p className="hero-sub">{f.amount > 0 ? <>That's <b>{money(f.perDay)} a day</b> for {f.daysLeft} days — payday is {day(f.periodEnd)} 🎉</> : <>You're {money(-f.amount)} short until payday on {day(f.periodEnd)}. Check what's coming up 👉</>}</p>
           <details open>
             <summary>How we got there</summary>
-            <table className="build"><tbody>
-              {lines.filter(([, v]) => v !== 0).map(([k, v]) => <tr key={k}><td>{k}</td><td className="right num">{v < 0 ? '− ' : ''}{money(Math.abs(v))}</td></tr>)}
-              <tr className="buffer-row"><td>Safety buffer</td><td className="right num"><InlineMoney prefKey="safetyBuffer" label="Safety buffer" value={b.buffer} sign="− " onSaved={again} /></td></tr>
-              <tr className="sum"><td>Free to spend</td><td className="right num">{money(f.amount)}</td></tr>
-            </tbody></table>
+            <Swipe id="fts" label="Ways to show how free to spend is made up" views={[
+              { key: 'list', name: 'List', body: (
+                  <table className="build"><tbody>
+                    {lines.filter(([, v]) => v !== 0).map(([k, v]) => <tr key={k}><td>{k}</td><td className="right num">{v < 0 ? '− ' : ''}{money(Math.abs(v))}</td></tr>)}
+                    <tr className="buffer-row"><td>Safety buffer</td><td className="right num"><InlineMoney prefKey="safetyBuffer" label="Safety buffer" value={b.buffer} sign="− " onSaved={again} /></td></tr>
+                    <tr className="sum"><td>Free to spend</td><td className="right num">{money(f.amount)}</td></tr>
+                  </tbody></table>
+              ) },
+              { key: 'steps', name: 'Steps', body: <Steps lines={[...lines, ['Safety buffer', -b.buffer]]} result={f.amount} /> },
+              { key: 'days', name: 'Per day', body: <PerDay today={data.today} f={f} /> },
+            ]} />
             <a href="#free-to-spend">Open it up: the data behind every line ›</a>
           </details>
           <MonthStart onSaved={again} />

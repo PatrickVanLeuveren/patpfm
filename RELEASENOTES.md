@@ -40,6 +40,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - **Extra money**: the suggestion that offers to set a share aside shows the share with a
   pencil. Change it and the amount on the button follows.
 
+### Three ways to see how free to spend is made up
+- *How we got there* on Home now has three views. **Swipe** sideways on a phone, or use the
+  three buttons below it (or the arrow keys on them):
+  - **List**: the lines with their amounts, as before, with the pencil for your safety buffer.
+  - **Steps**: every line as a bar that starts where the one before ended, so you see what is
+    there, what comes on top and what each thing takes away until free to spend is left.
+  - **Per day**: what that is per day and per week, and the days until your next income.
+- The app remembers the view you chose on this device.
+
 ## 10 December 2026
 
 ### For developers: an OpenAPI file
