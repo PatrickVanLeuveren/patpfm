@@ -162,7 +162,7 @@ are while the categories, merchants and tags are those of the chosen month.
 
 ```json
 {
-  "today": "2026-12-09", "days": 60, "balance": 184250, "dayToDayPerDay": 5394, "periodEnd": "2026-12-24",
+  "today": "2026-12-09", "days": 60, "balance": 184250, "buffer": 10000, "dayToDayPerDay": 5394, "periodEnd": "2026-12-24",
   "items": [{ "date": "2026-12-24", "amount": 328000, "name": "Employer BV", "cadence": "monthly", "certainty": 0.96, "…": "…" }],
   "missed": [],
   "projection": [{ "date": "2026-12-09", "balance": 184250 }, { "date": "2026-12-10", "balance": 178856 }],

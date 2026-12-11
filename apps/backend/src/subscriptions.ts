@@ -10,7 +10,7 @@
 import type { FastifyInstance } from 'fastify';
 import { addDays, today as todayIs, type Day } from './dates.js';
 import { pool, type Client } from './db.js';
-import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
+import { ensureDefaultRules, evaluateRules, render, saveRule, type RuleInput } from './nudges.js';
 import { categoryById, categoryIcon, categoryLabel } from './reference.js';
 
 const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
@@ -106,7 +106,7 @@ export async function trackWindfall(c: Client, userId: string, today: Day): Prom
 /** The latest windfall of the last seven days that was nudged about and not answered yet. */
 export async function windfallOffer(c: Pick<Client, 'query'>, userId: string) {
   const r = (await c.query(
-    `SELECT n.subject_ref AS "txId", n.title, n.body, r.id AS "ruleId", r.name AS rule, t.amount::float8 AS amount, t.booking_date AS date,
+    `SELECT n.subject_ref AS "txId", n.title, n.body, v.message AS message, r.id AS "ruleId", r.name AS rule, t.amount::float8 AS amount, t.booking_date AS date,
             coalesce(nullif(m.display_name, 'Unknown'), t.counterparty_name, 'someone') AS name
      FROM nudge n JOIN nudge_rule r ON r.id = n.rule_id AND r.status = 'active'
      JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version AND v.trigger_event = 'windfall_received'
@@ -116,7 +116,13 @@ export async function windfallOffer(c: Pick<Client, 'query'>, userId: string) {
      ORDER BY n.created_at DESC LIMIT 1`, [userId])).rows[0];
   if (!r) return null;
   const share = await windfallShare(c, userId);
-  return { ...r, share, move: Math.round((r.amount * share) / 100) } as { txId: string; title: string; body: string; ruleId: string; rule: string; amount: number; date: Day; name: string; share: number; move: number };
+  const move = Math.round((r.amount * share) / 100);
+  // The nudge was written with the share of that moment; the offer follows the share as it is now.
+  const vars: Record<string, string> = { name: r.name, amount: eur.format(r.amount / 100), share: `${share}%`, part: eur.format(move / 100),
+    date: new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) };
+  const now = (text: unknown, sent: string) => (typeof text === 'string' && [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].every((m) => m[1] in vars) ? render(text, vars).trim() : sent);
+  const { message, ...rest } = r;
+  return { ...rest, title: now(message?.en?.title, r.title), body: now(message?.en?.body, r.body), share, move } as { txId: string; title: string; body: string; ruleId: string; rule: string; amount: number; date: Day; name: string; share: number; move: number };
 }
 
 export async function subscriptionRoutes(api: FastifyInstance) {

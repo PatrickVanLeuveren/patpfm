@@ -66,6 +66,7 @@ A budget is an amount per financial month for a category and everything below it
 Outlook looks ahead.
 
 - **Projected balance** draws the balance of your spending accounts day by day for the period you choose: known payments and incomes, plus your usual everyday spending. The lowest point is marked.
+- **Safety buffer**: the tile shows your buffer and whether the lowest point stays above it; the pencil changes it. The dashed line in the chart is your buffer.
 - **Where your balance is heading** leaves out the jump on every payday. Next to the balance per day it draws the average over a month, six months back and three months ahead, and says in euros per month whether the level goes up or down.
 - **Expected payments and incomes** lists what the projection counts on. Click one to see **how it is predicted**: the pattern that was found and the transactions behind it.
 
@@ -76,7 +77,7 @@ Dates follow banking days: a payment that would fall in a weekend or on a bank h
 Your financial picture is the long view: what you have, what comes in and what goes out, month by month.
 
 - **What you have**: the total of your accounts over time.
-- **In and out**: income and spending per month, and **the difference** per month.
+- **In and out**: income and spending per month, and **the difference** per month. Below it: the share of your income you kept over these months, next to the savings rate you aim for. Change the aim with the pencil.
 - **Where it goes**: spending per group of categories.
 - **Your goals in this picture**: how your savings goals are doing.
 - **What stands out**: a few plain sentences about the trends, such as months that were clearly heavier than usual.
@@ -115,7 +116,7 @@ Goals helps you save towards something.
 - **A goal** has a name, a target amount and a date. The app shows what is saved, what you need to set aside per month, and whether you are on pace.
 - **Pay yourself first**: on payday the app proposes what to move to your goals. You can ask the bank to make the transfer, or mark that you moved it yourself.
 - **Smooth your yearly bills**: bills that come quarterly or yearly are spread over the months, so you put a fixed amount aside and the large bill does not surprise you. Switch it on here or under Preferences.
-- **Extra money**: when more comes in than usual, the app offers to set a share aside. You choose the share under Preferences.
+- **Extra money**: when more comes in than usual, the app offers to set a share aside. You choose the share in the offer itself (the pencil next to it) or under Preferences.
 
 A transfer you asked for shows its status: asked, accepted by the bank, moved, or not carried out. When it is not carried out you get a nudge, and nothing was moved.
 

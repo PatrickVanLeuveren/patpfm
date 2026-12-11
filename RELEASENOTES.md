@@ -31,6 +31,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   the card turns to *Covers on …* straight away.
 - *More settings* still leads to Preferences, for how far ahead and the overview of what happened.
 
+### More settings where you see their effect
+- **Outlook** shows your safety buffer as a tile, with a pencil to change it, and says how far
+  the lowest point stays above it or drops below it. The buffer is drawn as a dashed line in
+  the projected balance.
+- **Picture**, under *The difference, month by month*, says which share of your income you kept
+  over the chosen months, against the savings rate you aim for. The aim has a pencil.
+- **Extra money**: the suggestion that offers to set a share aside shows the share with a
+  pencil. Change it and the amount on the button follows.
+
 ## 10 December 2026
 
 ### For developers: an OpenAPI file

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { api, day, iso, money, money0, monthYear } from './api';
+import { InlineMoney } from './inline';
 import { useData } from './main';
 import { BudgetBar } from './budgets';
 
@@ -244,6 +245,7 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
                 <button className="small" onClick={() => answer('dismiss')}>Got it</button>
               </div>
             )}
+            {w.key === 'windfall' && <p className="small inline-line" data-windfall-share>Share of extra money you set aside: <InlineMoney prefKey="windfallShare" label="the share of extra money to set aside" kind="percentage" value={w.data.share} onSaved={() => { reload(); onChange?.(); }} /></p>}
             {w.movable && (
               <div className="row wrap">
                 <button className="primary small" disabled={!w.data.to} onClick={() => move(w.key, 'transfer')}>{w.data.to ? `Move ${w.data.move ? money0(w.data.move) : 'it'} to ${w.data.to}` : 'Move it to savings'}</button>
