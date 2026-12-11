@@ -37,14 +37,14 @@ It is worked out like this:
 The result is also shown per day. Under **How we got there** on Home you see each line with its amount. The line *Safety buffer* has a pencil (or *Set one* when you have none): change the amount there and free to spend follows at once. Click the number, or *Open it up*, for the page **How free to spend is calculated**: it shows the period, every payment and income that was counted, and how the everyday spending was estimated.
 
 - A negative number means you are heading for a shortage before your next income. Home then tells you what you can do.
-- The period normally runs from income to income. You can change that under Preferences → *When your month starts*.
+- The period normally runs from income to income. The line under the card on Home says which period is used; click *Change* next to it to choose another start, or do it under Preferences → *When your month starts*.
 - Which accounts count is set per account: with the switch in the list of accounts on Home, or under Preferences → Accounts.
 
 ## Insights
 
 Insights shows where your money went.
 
-- **Choose a period** at the top, whether you look at spending or income, and which accounts count.
+- **Choose a period** at the top, whether you look at spending or income, and which accounts count. The line below says when your month starts; *Change* opens that setting on the spot.
 - **Categories** are listed with their share. Click a category to see what is in it.
 - **Pick a month**: click a bar in the chart of months to see the categories and merchants of that month only. A chip shows which month is chosen; click *Back to …* to return to the whole period. With the keyboard: tab to a bar and press Enter.
 - **Budgets** (when looking at spending): give a category an amount per month and see how fast it goes. See [Budgets](#help/budgets).

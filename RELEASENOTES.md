@@ -17,6 +17,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   *Why your free-to-spend moved* shows the change.
 - It is the same setting as *Counts for free to spend* under Preferences → Accounts.
 
+### Change when your month starts, on Home and Insights
+- Home (under the free to spend card) and Insights (under the period buttons) say when your
+  month starts, with **Change** next to it. It opens the setting right there: from income to
+  income, a fixed day or the calendar month, the day, and whether it follows banking days.
+- The page follows at once: free to spend and its period on Home; the periods, budgets and
+  charts on Insights.
+- Insights now shows the line with a calendar month too, so the setting can always be found.
+
 ## 10 December 2026
 
 ### For developers: an OpenAPI file
