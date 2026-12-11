@@ -570,3 +570,16 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .cover-quick label { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:600; } .cover-quick select { max-width:260px; }
 .cover-quick .cover-quick-note { flex-basis:100%; } .cover-quick .error { flex-basis:100%; margin:0; }
 @media (max-width:860px) { .cover-quick { flex-direction:column; align-items:stretch; } .cover-quick label { justify-content:space-between; } .cover-quick select { max-width:60%; } }
+
+/* More settings where they are shown: Outlook buffer, Picture savings aim, share of extra money */
+.stats.five { grid-template-columns:repeat(5,1fr); } .stat .inline-pref { justify-content:flex-start; } .stat .inline-edit { font-weight:600; letter-spacing:0; }
+.stat .inline-field input { width:7ch; font-size:16px; }
+.chart .reference { stroke:var(--warn, #c77700); stroke-width:1.5; stroke-dasharray:6 4; } .chart .reference-text { fill:var(--text); font-weight:600; }
+.inline-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0; } .inline-line .inline-pref { justify-content:flex-start; } .inline-field.pct input { width:5ch; }
+.kept-aim { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); } .kept-aim p { margin:8px 0 0; line-height:2; } .kept-aim .inline-pref { display:inline-flex; vertical-align:middle; }
+.kept-bar { position:relative; height:10px; border-radius:99px; background:var(--line); } .kept-bar i { display:block; height:100%; border-radius:99px; background:var(--s1); min-width:4px; }
+.kept-aim.ok .kept-bar i { background:var(--good); } .kept-bar u { position:absolute; top:-4px; width:2px; height:18px; background:var(--text); transform:translateX(-1px); }
+.kept-aim .status-word { color:var(--muted); white-space:nowrap; } .kept-aim.ok .status-word { color:var(--good); font-weight:600; }
+@media (max-width:1100px) { .stats.five { grid-template-columns:repeat(3,1fr); } }
+@media (max-width:860px) { .stats.five { grid-template-columns:1fr 1fr; } .stats.five > :last-child { grid-column:1 / -1; } }
+.stat b .inline-pref, .stat b .inline-pref span { font-size:inherit; color:inherit; font-weight:inherit; } .stat b .inline-edit { font-size:13px; }

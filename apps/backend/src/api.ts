@@ -262,7 +262,7 @@ export async function routes(app: FastifyInstance) {
       const trend = buildTrend(await balanceHistory(pool, req.userId, t, 180 + 4 * TREND_WINDOW), ahead);
       const open = items.filter((i) => i.status === 'expected');
       return {
-        today: t, days, balance, dayToDayPerDay: perDay, periodEnd: fts?.periodEnd, items: open, missed: items.filter((i) => i.status === 'missed'),
+        today: t, days, balance, buffer: fts?.breakdown.buffer ?? 0, dayToDayPerDay: perDay, periodEnd: fts?.periodEnd, items: open, missed: items.filter((i) => i.status === 'missed'),
         projection, lowPoint: low, trend,
         totals: { income: open.filter((i) => i.amount > 0).reduce((s, i) => s + i.amount, 0), payments: -open.filter((i) => i.amount < 0).reduce((s, i) => s + i.amount, 0) },
       };

@@ -264,25 +264,28 @@ function BalanceTrend({ trend }: { trend: any }) {
 
 export function Outlook() {
   const [days, setDays] = useState(60);
-  const { data, error } = useData<any>(`/outlook?days=${days}`);
+  const { data, error, reload } = useData<any>(`/outlook?days=${days}`);
+  const [rev, setRev] = useState(0);
   if (!data) return <Loading error={error} />;
   const incomes = data.items.filter((i: any) => i.amount > 0 && i.amount > 100000).map((i: any) => ({ x: i.date, text: i.name }));
   return (
     <>
       <div className="toolbar"><div className="seg">{[30, 60, 90].map((d) => <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}</div></div>
       <Missed items={data.missed} />
-      <Measures screen="outlook" />
-      <Tiles slot="outlook.tiles" />
-      <div className="stats">
+      <Measures key={`m${rev}`} screen="outlook" />
+      <Tiles key={`t${rev}`} slot="outlook.tiles" />
+      <div className="stats five">
         <div className="card stat"><span>Balance now</span><b>{money(data.balance)}</b></div>
         <div className="card stat"><span>Expected income</span><b>{money(data.totals.income)}</b></div>
         <div className="card stat"><span>Expected payments</span><b>{money(data.totals.payments)}</b></div>
         <div className="card stat"><span>Lowest point</span><b>{money(data.lowPoint.balance)}</b><small className="muted">on {day(data.lowPoint.date)}</small></div>
+        <div className="card stat" data-outlook-buffer><span>Safety buffer</span><b><InlineMoney prefKey="safetyBuffer" label="Safety buffer" value={data.buffer} onSaved={() => { reload(); setRev((n) => n + 1); }} /></b>
+          <small className={data.buffer && data.lowPoint.balance < data.buffer ? 'conn-flag' : 'muted'}>{!data.buffer ? 'the amount you always want to keep' : data.lowPoint.balance < data.buffer ? `lowest point is ${money0(data.buffer - data.lowPoint.balance)} below it` : `lowest point stays ${money0(data.lowPoint.balance - data.buffer)} above it`}</small></div>
       </div>
       <section className="card">
         <h2>Projected balance</h2>
         <p className="muted">Expected payments and incomes on their dates, plus your usual day-to-day spending of {money0(data.dayToDayPerDay)} per day.</p>
-        <Line data={data.projection.map((p: any) => ({ x: p.date, y: p.balance }))} format={money0} label={day} markers={incomes} />
+        <Line data={data.projection.map((p: any) => ({ x: p.date, y: p.balance }))} format={money0} label={day} markers={incomes} reference={data.buffer ? { y: data.buffer, text: `Your buffer ${money0(data.buffer)}` } : undefined} />
       </section>
       <BalanceTrend trend={data.trend} />
       <section className="card">

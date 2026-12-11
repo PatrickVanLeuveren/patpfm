@@ -95,11 +95,11 @@ export function Bars({ data, format, height = 200, partialLast, selected = null,
 }
 
 /** Line with a crosshair. Used for the projected balance; a zero line appears when the balance dips below it. */
-export function Line({ data, format, label, markers = [], height = 220 }: { data: { x: string; y: number }[]; format: (v: number) => string; label: (x: string) => string; markers?: { x: string; text: string }[]; height?: number }) {
+export function Line({ data, format, label, markers = [], reference, height = 220 }: { data: { x: string; y: number }[]; format: (v: number) => string; label: (x: string) => string; markers?: { x: string; text: string }[]; reference?: { y: number; text: string }; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
   const { ref: box, width: W } = useWidth();
-  const ys = data.map((d) => d.y);
+  const ys = [...data.map((d) => d.y), ...(reference ? [reference.y] : [])];
   const marks = ticks(Math.min(0, ...ys), Math.max(...ys, 1));
   const lo = Math.min(0, ...ys, marks[0]), hi = Math.max(...ys, 1, marks[marks.length - 1]);
   const compact = Math.max(Math.abs(lo), Math.abs(hi)) >= 1_000_000;
@@ -119,6 +119,7 @@ export function Line({ data, format, label, markers = [], height = 220 }: { data
         <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         <path d={`${path} L${X(data.length - 1)},${Y(0)} L${X(0)},${Y(0)} Z`} fill={BLUE} opacity={0.08} />
         <path d={path} fill="none" stroke={BLUE} strokeWidth={2} strokeLinejoin="round" />
+        {reference && <g data-reference><line x1={pad.l} x2={W - pad.r} y1={Y(reference.y)} y2={Y(reference.y)} className="reference" /><text x={W - pad.r} y={Y(reference.y) - 5} textAnchor="end" className="tick reference-text">{reference.text}</text></g>}
         {markers.map((m) => {
           const i = data.findIndex((d) => d.x === m.x);
           return i < 0 ? null : <g key={m.x}><line x1={X(i)} x2={X(i)} y1={pad.t} y2={Y(0)} className="marker" /><text x={Math.min(X(i) + 4, W - 70)} y={pad.t + 2} className="tick">{m.text}</text></g>;

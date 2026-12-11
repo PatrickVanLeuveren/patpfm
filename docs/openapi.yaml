@@ -782,6 +782,9 @@ paths:
                     type: integer
                   balance:
                     type: integer
+                  buffer:
+                    type: integer
+                    description: The safety buffer, in cents; 0 when none is set
                   dayToDayPerDay:
                     type: integer
                   periodEnd:

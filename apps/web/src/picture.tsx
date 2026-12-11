@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { axisMoney, ticks, useWidth } from './charts';
 import { day, money0, month, monthYear } from './api';
 import { useData } from './main';
+import { InlineMoney } from './inline';
 
 /**
  * Your whole financial situation over time. It shows numbers and trends and leaves the verdict
@@ -97,6 +98,7 @@ const RANGES: [number, string][] = [[6, '6 months'], [12, '1 year'], [24, '2 yea
 
 export function Picture() {
   const { data, error } = useData<any>('/picture');
+  const prefs = useData<any>('/preferences');
   const [range, setRange] = useState(12);
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
   const total = data.months.length, full = total - 1;
@@ -106,6 +108,9 @@ export function Picture() {
   const flow = <T,>(xs: T[]): T[] => xs.slice(full - span, full), level = <T,>(xs: T[]): T[] => xs.slice(total - span - 1);
   const fMonths = flow<string>(data.months), lMonths = level<string>(data.months);
   const income = flow<number>(data.income), spending = flow<number>(data.spending), kept = income.map((v, i) => v - spending[i]);
+  const sum = (xs: number[]) => xs.reduce((s, v) => s + v, 0);
+  const aim = prefs.data?.fields.find((f: any) => f.key === 'savingsRateTarget')?.value as number | undefined;
+  const keptRate = sum(income) > 0 ? Math.round((sum(kept) / sum(income)) * 100) : null;
   const w = data.worth as Record<string, number[]>, worthNow = w.total[total - 1], worthThen = level(w.total)[0];
   const half = Math.floor(span / 2);
   const late = (xs: number[]) => avg(xs.slice(span - half)), early = (xs: number[]) => avg(xs.slice(span - 2 * half, span - half));
@@ -150,6 +155,16 @@ export function Picture() {
           <p className="muted small">What came in minus what went out. Above the line more came in, below it more went out.</p>
           <Trend months={fMonths} kind="columns" label="Income minus spending per month" series={[{ name: 'Difference', color: 'var(--mark)', values: kept }]}
             note={`More came in than went out in ${kept.filter((v: number) => v > 0).length} of ${span} months.`} />
+          {keptRate !== null && aim !== undefined && (
+            <div className={`kept-aim ${keptRate >= aim ? 'ok' : 'under'}`} data-kept-aim role="group" aria-label="What you kept against what you aim for">
+              <div className="kept-bar" role="img" aria-label={`You kept ${keptRate}% of what came in; you aim for ${aim}%`}>
+                <i style={{ width: `${Math.max(0, Math.min(100, (keptRate / Math.max(aim, keptRate, 1)) * 100))}%` }} />
+                {aim > 0 && <u style={{ left: `${Math.min(100, (aim / Math.max(aim, keptRate, 1)) * 100)}%` }} />}
+              </div>
+              <p className="small">Over {span === 1 ? 'this month' : `these ${span} months`} you kept <b>{keptRate}%</b> of what came in{keptRate < 0 ? ': more went out than came in' : ''}. You aim for <InlineMoney prefKey="savingsRateTarget" label="the savings rate you aim for" kind="percentage" value={aim} onSaved={prefs.reload} />
+                {' '}<span className="status-word">{keptRate >= aim ? '✓ on or above your aim' : `${aim - keptRate} points below your aim`}</span></p>
+            </div>
+          )}
         </section>
       </div>
 
