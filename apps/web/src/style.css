@@ -534,3 +534,17 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .logo { display:inline-flex; align-items:center; } .logo .mark { flex:none; margin-right:8px; } .login .logo .mark { margin-right:12px; }
 @media (min-width:861px) and (max-width:1700px) { header .logo { font-size:0; } header .logo .mark { margin-right:0; width:32px; height:32px; } }
 .push-app { background:none; box-shadow:none; }
+
+/* A preference changed where it is shown */
+.inline-pref { display:inline-flex; align-items:center; gap:6px; justify-content:flex-end; white-space:nowrap; } .inline-pref.editing { flex-wrap:wrap; }
+.inline-none { font-style:italic; opacity:.8; }
+.inline-edit, .inline-save, .inline-cancel { font:inherit; font-size:13px; line-height:1; padding:5px 9px; min-height:28px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; }
+.inline-edit:hover, .inline-save:hover, .inline-cancel:hover { border-color:var(--a2); }
+.inline-field { display:inline-flex; align-items:center; gap:4px; }
+.inline-field input { width:8ch; text-align:right; padding:4px 6px; font:inherit; }
+.inline-error { flex-basis:100%; text-align:right; font-size:12px; color:var(--bad, #c0392b); }
+.hero-card .inline-edit, .hero-card .inline-save, .hero-card .inline-cancel { background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.35); color:#fff; }
+.hero-card .inline-edit:hover, .hero-card .inline-save:hover, .hero-card .inline-cancel:hover { background:rgba(255,255,255,.28); border-color:#fff; }
+.hero-card .inline-field input { background:#fff; color:#1b1b1f; border:0; border-radius:6px; }
+.hero-card .inline-error { color:#fff; font-weight:600; }
+@media (max-width:860px) { .inline-edit, .inline-save, .inline-cancel { min-height:36px; padding:8px 12px; } }
