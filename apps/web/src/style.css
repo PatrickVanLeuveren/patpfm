@@ -548,3 +548,9 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .hero-card .inline-field input { background:#fff; color:#1b1b1f; border:0; border-radius:6px; }
 .hero-card .inline-error { color:#fff; font-weight:600; }
 @media (max-width:860px) { .inline-edit, .inline-save, .inline-cancel { min-height:36px; padding:8px 12px; } }
+
+/* Whether an account counts in free to spend, switched in the list of accounts */
+.account-row.countable { flex-wrap:wrap; } .account-row.countable > .account-line { flex:1 1 0; min-width:0; } .account-row.countable > .right { flex:none; } .count-switch { display:flex; flex-basis:100%; align-items:center; gap:8px; justify-content:flex-end; cursor:pointer; margin-top:2px; }
+.switch.mini { width:34px; height:20px; padding:2px; flex:none; } .switch.mini i { width:16px; height:16px; } .switch.mini.on i { transform:translateX(14px); }
+.switch:disabled { opacity:.6; }
+@media (max-width:860px) { .count-switch { padding:6px 0; } .switch.mini { width:44px; height:26px; padding:3px; } .switch.mini i { width:20px; height:20px; } .switch.mini.on i { transform:translateX(18px); } }

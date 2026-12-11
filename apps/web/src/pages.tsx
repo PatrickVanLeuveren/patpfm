@@ -54,7 +54,15 @@ function Missed({ items }: { items: any[] }) {
 export function Home() {
   const { data, error, reload } = useData<any>('/home');
   const [rev, setRev] = useState(0); // the cards that follow a preference are loaded again after a change
+  const [counting, setCounting] = useState<{ id?: string; error?: string; note?: string }>({});
   if (!data) return <Loading error={error} />;
+  const again = () => { reload(); setRev((n) => n + 1); };
+  const count = (a: any, counts: boolean) => {
+    setCounting({ id: a.id });
+    api(`/accounts/${a.id}`, { method: 'PATCH', body: { inFreeToSpend: counts } })
+      .then(() => { setCounting({ note: `${accountName(a)} ${counts ? 'now counts' : 'no longer counts'} in free to spend.` }); again(); })
+      .catch((e) => setCounting({ error: e.message }));
+  };
   const f = data.freeToSpend, b = f.breakdown;
   const lines: [string, number][] = [['In your account', b.balance], ['Still coming in', b.expectedIncome], ['Bills on the way', -b.expectedPayments], [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay], ['Set aside for goals', -b.goals], ...(b.bills ? [['Set aside for yearly bills', -b.bills] as [string, number]] : [])];
   return (
@@ -72,7 +80,7 @@ export function Home() {
             <summary>How we got there</summary>
             <table className="build"><tbody>
               {lines.filter(([, v]) => v !== 0).map(([k, v]) => <tr key={k}><td>{k}</td><td className="right num">{v < 0 ? '− ' : ''}{money(Math.abs(v))}</td></tr>)}
-              <tr className="buffer-row"><td>Safety buffer</td><td className="right num"><InlineMoney prefKey="safetyBuffer" label="Safety buffer" value={b.buffer} sign="− " onSaved={() => { reload(); setRev((n) => n + 1); }} /></td></tr>
+              <tr className="buffer-row"><td>Safety buffer</td><td className="right num"><InlineMoney prefKey="safetyBuffer" label="Safety buffer" value={b.buffer} sign="− " onSaved={again} /></td></tr>
               <tr className="sum"><td>Free to spend</td><td className="right num">{money(f.amount)}</td></tr>
             </tbody></table>
             <a href="#free-to-spend">Open it up: the data behind every line ›</a>
@@ -92,7 +100,10 @@ export function Home() {
         </section>
         <section className="card">
           <h2>Accounts</h2>
-          <AccountList accounts={data.accounts} />
+          <p className="muted small">Switch an account on to count its balance in free to spend, or off to leave it out, for example for savings.</p>
+          <AccountList accounts={data.accounts} onCount={count} busy={counting.id} />
+          {counting.error && <p className="error" role="alert">{counting.error}</p>}
+          {counting.note && <p className="muted small" role="status">{counting.note}</p>}
           <h3>Why your free-to-spend moved</h3>
           <table><tbody>{data.history.map((h: any, i: number) => <tr key={i}><td className="muted nowrap">{new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</td><td>{CAUSE[h.cause] ?? h.cause}</td><td className="right num">{h.previous !== null && <span className="muted">{money0(h.previous)} → </span>}{money0(h.value)}</td></tr>)}</tbody></table>
         </section>

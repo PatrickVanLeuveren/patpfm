@@ -55,8 +55,11 @@ export function AccountLine({ a }: { a: any }) {
   );
 }
 
-/** All accounts by kind, each with its balance and a total per kind. */
-export function AccountList({ accounts }: { accounts: any[] }) {
+/**
+ * All accounts by kind, each with its balance and a total per kind. With `onCount` every account
+ * gets a switch for whether it counts in free to spend.
+ */
+export function AccountList({ accounts, onCount, busy }: { accounts: any[]; onCount?: (a: any, counts: boolean) => void; busy?: string }) {
   return (
     <div className="account-list">
       {ACCOUNT_GROUPS.map(([title, types]) => {
@@ -66,9 +69,13 @@ export function AccountList({ accounts }: { accounts: any[] }) {
           <div key={title}>
             <div className="row between account-group"><span>{title}</span>{rows.length > 1 && <span className="num">{money(rows.reduce((s, a) => s + Number(a.balance), 0))}</span>}</div>
             {rows.map((a) => (
-              <div className="row between account-row" key={a.id}>
+              <div className={`row between account-row ${onCount ? 'countable' : ''}`} key={a.id}>
                 <AccountLine a={a} />
-                <div className="right"><b className="num">{money(a.balance)}</b>{a.inFreeToSpend && <div className="muted small">in free to spend</div>}</div>
+                <div className="right"><b className="num">{money(a.balance)}</b>{!onCount && a.inFreeToSpend && <div className="muted small">in free to spend</div>}</div>
+                {onCount && (
+                  <label className="count-switch small" data-count={a.id}><span className={a.inFreeToSpend ? '' : 'muted'}>{a.inFreeToSpend ? 'in free to spend' : 'not in free to spend'}</span>
+                    <button className={`switch mini ${a.inFreeToSpend ? 'on' : ''}`} role="switch" aria-checked={a.inFreeToSpend} disabled={busy === a.id} aria-label={`${accountName(a)} counts in free to spend`} onClick={() => onCount(a, !a.inFreeToSpend)}><i /></button></label>
+                )}
               </div>
             ))}
           </div>
