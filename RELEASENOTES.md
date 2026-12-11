@@ -11,6 +11,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - The line is always there. When you have no buffer it says *not set*, with a button to set one.
 - It is the same setting as under Preferences, and the change is kept in the list of changes there.
 
+### Choose on Home which accounts count
+- Every account in the list on Home has a switch: on and its balance counts in free to spend,
+  off and it is left out (for example a savings account). Free to spend follows at once, and
+  *Why your free-to-spend moved* shows the change.
+- It is the same setting as *Counts for free to spend* under Preferences → Accounts.
+
 ## 10 December 2026
 
 ### For developers: an OpenAPI file

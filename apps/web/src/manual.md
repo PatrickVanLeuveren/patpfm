@@ -20,7 +20,7 @@ Home is the page to open when you want to know where you stand today.
 - **Free to spend** is the large number. See the next chapter.
 - **Coming up** lists the payments and incomes expected in the next 30 days.
 - **Your spending** compares this month so far with the same day last month, and shows the last months as bars.
-- **Accounts** lists your accounts with their balance. Below it, *Why your free-to-spend moved* shows what changed the number lately.
+- **Accounts** lists your accounts with their balance. The switch under each account decides whether its balance counts in free to spend. Below it, *Why your free-to-spend moved* shows what changed the number lately.
 
 ## Free to spend
 
@@ -38,7 +38,7 @@ The result is also shown per day. Under **How we got there** on Home you see eac
 
 - A negative number means you are heading for a shortage before your next income. Home then tells you what you can do.
 - The period normally runs from income to income. You can change that under Preferences → *When your month starts*.
-- Which accounts count is set per account under Preferences → Accounts.
+- Which accounts count is set per account: with the switch in the list of accounts on Home, or under Preferences → Accounts.
 
 ## Insights
 
