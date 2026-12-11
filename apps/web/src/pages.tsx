@@ -7,6 +7,7 @@ import { NudgeList } from './nudges';
 import { Tiles } from './admin';
 import { CoverHome } from './cover';
 import { InlineMoney } from './inline';
+import { MonthStart } from './monthstart';
 import { Measures } from './widgets';
 import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
@@ -85,6 +86,7 @@ export function Home() {
             </tbody></table>
             <a href="#free-to-spend">Open it up: the data behind every line ›</a>
           </details>
+          <MonthStart onSaved={again} />
         </section>
         <section className="card">
           <h2>Coming up</h2>
@@ -139,7 +141,9 @@ function periods(today: string, fin?: any): Period[] {
 
 export function Insights() {
   const today = iso(new Date());
-  const fin = useData<any>('/financial-months?months=6').data;
+  const finQ = useData<any>('/financial-months?months=6');
+  const fin = finQ.data;
+  const finKey = fin ? `${fin.effectiveMode}:${fin.day}:${fin.shift}` : ''; // what follows the month is loaded again when its start changes
   const financial = !!fin && fin.effectiveMode !== 'calendar';
   const ps = useMemo(() => periods(today, fin), [today, fin]);
   const [periodId, setPeriod] = useState('last');
@@ -171,9 +175,9 @@ export function Insights() {
           </div>
         )}
       </div>
-      {financial && <p className="muted small fin-note">{fin.fallback ?? (fin.effectiveMode === 'income' ? 'Your financial month runs from income to income.' : `Your financial month starts on day ${fin.day}${fin.shift ? ', or the banking day before it' : ''}.`)} <a className="link" href="#preferences">Change</a></p>}
-      <Measures screen="insights" />
-      {direction === 'out' && <Budgets />}
+      <MonthStart onSaved={finQ.reload} />
+      <Measures key={`m${finKey}`} screen="insights" />
+      {direction === 'out' && <Budgets key={`b${finKey}`} />}
       <Tiles slot="insights.tiles" />
       {!data ? <Loading error={error} /> : (() => {
         // The bars with the days they stand for, so one can be picked.

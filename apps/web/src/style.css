@@ -554,3 +554,13 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .switch.mini { width:34px; height:20px; padding:2px; flex:none; } .switch.mini i { width:16px; height:16px; } .switch.mini.on i { transform:translateX(14px); }
 .switch:disabled { opacity:.6; }
 @media (max-width:860px) { .count-switch { padding:6px 0; } .switch.mini { width:44px; height:26px; padding:3px; } .switch.mini i { width:20px; height:20px; } .switch.mini.on i { transform:translateX(18px); } }
+
+/* When the month starts, changed where the period is shown */
+.month-start .fin-note { margin:8px 0 0; color:var(--muted); }
+.month-start-panel { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-end; margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); }
+.month-start-panel label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+.month-start-panel label input { width:7ch; } .month-start-panel .hint { font-size:12px; }
+.month-start-panel .month-start-shift { flex-direction:row; align-items:center; gap:10px; }
+.month-start-panel .error { flex-basis:100%; margin:0; }
+.hero-card .month-start .fin-note { color:rgba(255,255,255,.85); } .hero-card .month-start .link { color:#fff; text-decoration:underline; }
+@media (max-width:860px) { .month-start-panel { flex-direction:column; align-items:stretch; } .month-start-panel .month-start-shift { justify-content:space-between; } }
