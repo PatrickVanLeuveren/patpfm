@@ -123,7 +123,7 @@ A transfer you asked for shows its status: asked, accepted by the bank, moved, o
 
 When an expected payment is larger than what will be in the account it is taken from, the payment would bounce or put you below zero. The app can prevent that.
 
-**Switching it on**: Preferences → *Cover bills that don't fit*.
+**Switching it on**: in the card *Bills that will not fit* on Home (choose the account and switch it on), or under Preferences → *Cover bills that don't fit*, where all three steps are:
 
 1. Choose the account to cover from, for example your savings account.
 2. Switch on *Cover bills automatically*.

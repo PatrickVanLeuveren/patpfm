@@ -67,17 +67,36 @@ function Counts({ c }: { c: any }) {
 
 /** Home: shown when a bill ahead does not fit, or when one was dealt with recently. */
 export function CoverHome() {
-  const { data } = useData<any>('/bill-cover');
+  const { data, reload } = useData<any>('/bill-cover');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   if (!data) return null;
+  const s = data.settings;
+  // the same settings as under Preferences, changed where the bills are shown
+  const save = (body: Record<string, unknown>) => {
+    setBusy(true);
+    api('/bill-cover', { method: 'PUT', body }).then(() => { setError(''); reload(); window.dispatchEvent(new Event('nudges-seen')); }).catch((e) => setError(e.message)).finally(() => setBusy(false));
+  };
   const rows = [...data.upcoming.map((u: any) => upcomingRow(u, data.settings.account?.name, data.today)), ...data.recent.filter((r: any) => r.date >= data.today).map(recentRow)];
   if (!rows.length) return null;
   const open = rows.filter((r) => r.state === 'open').length;
   return (
     <section className="card" data-bill-cover>
-      <div className="row between"><h2>{open ? `${open} bill${open > 1 ? 's' : ''} will not fit` : 'Your bills are covered'}</h2><a href="#preferences">{data.settings.enabled ? 'Settings ›' : 'Switch on covering ›'}</a></div>
+      <div className="row between"><h2>{open ? `${open} bill${open > 1 ? 's' : ''} will not fit` : 'Your bills are covered'}</h2><a href="#preferences">More settings ›</a></div>
       <p className="muted">{open
         ? 'A payment ahead is larger than what will be in the account it is taken from.'
         : `Money from ${data.settings.account?.name ?? 'another account'} makes up the difference, so every payment can go through.`}</p>
+      <div className="cover-quick" data-cover-quick>
+        <label><span>Cover from</span>
+          <select aria-label="Account to cover bills from" value={s.accountId ?? ''} disabled={busy} onChange={(e) => save(e.target.value ? { accountId: e.target.value } : { accountId: null, enabled: false })}>
+            <option value="">Choose an account…</option>
+            {data.accounts.map((a: any) => <option key={a.id} value={a.id}>{a.name} · {money(a.balance)}</option>)}
+          </select></label>
+        <label className="cover-quick-switch"><span>{s.enabled ? 'Covering automatically' : 'Cover automatically'}</span>
+          <button className={`switch ${s.enabled ? 'on' : ''}`} role="switch" aria-checked={s.enabled} aria-label="Cover bills automatically" disabled={busy} onClick={() => save({ enabled: !s.enabled })}><i /></button></label>
+        {!s.enabled && <span className="muted small cover-quick-note">{s.accountId ? 'Off: you get a push message when a bill does not fit.' : 'Choose the account to take the missing amount from, then switch it on.'}</span>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </div>
       <div className="cover-list">{rows.slice(0, 4).map((r, i) => <CoverItem key={i} r={r} />)}</div>
       {rows.length > 4 && <p className="muted small">and {rows.length - 4} more under Preferences</p>}
       {(data.counts.covered > 0 || data.counts.notCovered > 0) && <Counts c={data.counts} />}
