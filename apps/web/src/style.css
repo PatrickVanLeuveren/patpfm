@@ -583,3 +583,31 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 @media (max-width:1100px) { .stats.five { grid-template-columns:repeat(3,1fr); } }
 @media (max-width:860px) { .stats.five { grid-template-columns:1fr 1fr; } .stats.five > :last-child { grid-column:1 / -1; } }
 .stat b .inline-pref, .stat b .inline-pref span { font-size:inherit; color:inherit; font-weight:inherit; } .stat b .inline-edit { font-size:13px; }
+
+/* Views to swipe through */
+.swipe-track { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; align-items:flex-start; overflow-y:hidden; transition:height .2s ease; } @media (prefers-reduced-motion: reduce) { .swipe-track { transition:none; } } .swipe-track::-webkit-scrollbar { display:none; }
+.swipe-pane { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
+.swipe-nav { display:flex; justify-content:center; gap:6px; margin:10px 0 8px; }
+.swipe-nav button { display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:12px; font-weight:600; min-height:28px; padding:4px 10px; border-radius:999px; border:1px solid transparent; background:none; color:var(--muted); cursor:pointer; box-shadow:none; }
+.swipe-nav button i { width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.5; } .swipe-nav button.on { color:var(--text); border-color:var(--line); } .swipe-nav button.on i { opacity:1; }
+.hero-card .swipe-nav button { color:rgba(255,255,255,.75); } .hero-card .swipe-nav button.on { color:#fff; border-color:rgba(255,255,255,.45); background:rgba(255,255,255,.14); }
+@media (max-width:860px) { .swipe-nav button { min-height:36px; padding:6px 12px; } }
+
+/* Free to spend, step by step */
+.steps { margin-top:10px; display:grid; gap:9px; } .step-head { display:flex; justify-content:space-between; gap:12px; font-size:13px; color:rgba(255,255,255,.88); } .step-head b { color:#fff; }
+.step-track { position:relative; height:10px; margin-top:4px; border-radius:4px; background:rgba(255,255,255,.1); }
+.step-track i { position:absolute; top:0; bottom:0; border-radius:4px; } .step-track u { position:absolute; top:-3px; bottom:-3px; width:1px; background:rgba(255,255,255,.7); }
+.steps .plus { background:rgba(255,255,255,.92); }
+.steps .minus { background:repeating-linear-gradient(135deg, rgba(255,255,255,.75) 0 2px, rgba(255,255,255,.18) 2px 6px); outline:1px solid rgba(255,255,255,.55); outline-offset:-1px; }
+.steps .left { background:#7df0b8; } .steps .short { background:#ffd166; }
+.step-row.total { padding-top:9px; border-top:1px solid rgba(255,255,255,.3); } .step-row.total .step-head { font-size:14px; font-weight:700; color:#fff; } .step-row.total .step-track { height:14px; }
+.steps-key { display:flex; flex-wrap:wrap; gap:4px 14px; margin:2px 0 0; color:rgba(255,255,255,.85); } .steps-key span { display:inline-flex; align-items:center; gap:6px; } .steps-key i { width:14px; height:8px; border-radius:2px; display:inline-block; }
+
+/* Free to spend over the days that are left */
+.perday { margin-top:10px; } .perday-figs { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.perday-figs div { display:flex; flex-direction:column; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.12); } .perday-figs b { font-size:20px; font-weight:800; letter-spacing:-.02em; } .perday-figs span { font-size:12px; color:rgba(255,255,255,.85); }
+.perday-strip { display:flex; flex-wrap:wrap; gap:4px; margin:12px 0 8px; }
+.perday-strip span { display:flex; flex-direction:column; align-items:center; justify-content:center; width:30px; height:38px; border-radius:8px; background:rgba(255,255,255,.16); font-size:13px; font-weight:700; line-height:1.1; }
+.perday-strip small { font-size:9px; font-weight:600; opacity:.8; } .perday-strip .weekend { background:rgba(255,255,255,.07); } .perday-strip .today { background:#fff; color:#3b1d8f; } .perday-strip .payday { background:none; outline:1px dashed rgba(255,255,255,.6); outline-offset:-1px; }
+.perday-note { margin:0; color:rgba(255,255,255,.88); }
+@media (max-width:420px) { .perday-figs b { font-size:17px; } .perday-strip span { width:27px; } }

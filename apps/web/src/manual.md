@@ -34,7 +34,7 @@ It is worked out like this:
 4. minus your usual everyday spending for the days that are left
 5. minus your safety buffer, if you set one.
 
-The result is also shown per day. Under **How we got there** on Home you see each line with its amount. The line *Safety buffer* has a pencil (or *Set one* when you have none): change the amount there and free to spend follows at once. Click the number, or *Open it up*, for the page **How free to spend is calculated**: it shows the period, every payment and income that was counted, and how the everyday spending was estimated.
+The result is also shown per day. Under **How we got there** on Home you see how it is made up, in three views: swipe sideways, or use the buttons *List*, *Steps* and *Per day* below it. *List* shows each line with its amount; *Steps* draws every line as a bar that starts where the one before ended; *Per day* shows the amount per day and per week and the days until your next income. The view you chose is remembered on this device. In *List*: The line *Safety buffer* has a pencil (or *Set one* when you have none): change the amount there and free to spend follows at once. Click the number, or *Open it up*, for the page **How free to spend is calculated**: it shows the period, every payment and income that was counted, and how the everyday spending was estimated.
 
 - A negative number means you are heading for a shortage before your next income. Home then tells you what you can do.
 - The period normally runs from income to income. The line under the card on Home says which period is used; click *Change* next to it to choose another start, or do it under Preferences → *When your month starts*.
