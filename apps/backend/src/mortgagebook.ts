@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { pool, type Client } from './db.js';
+import { pool, tx, type Client } from './db.js';
 import { addMonths, today, type Day } from './dates.js';
 import { annuity, EXAMPLE_NEW_RATE, looksLikeMortgage, monthsToRepay, viewOf, type MortgageFacts } from './products.js';
 import { effectiveMortgage, readSimulate } from './simulate.js';
@@ -90,6 +90,60 @@ export function byYear(parts: { id: string; balance: number; savings: number; mo
   return rows;
 }
 
+/** The home a mortgage is secured on, as the user filled it in. */
+export interface Home {
+  name: string; marketValue: number; valuedOn: Day; valuation: 'appraisal' | 'woz' | 'own_estimate';
+  wozValue: number | null; wozYear: number | null; nhg: boolean; energyLabel: string | null; builtYear: number | null; example?: boolean;
+}
+export const VALUATIONS = ['appraisal', 'woz', 'own_estimate'] as const;
+export const ENERGY_LABELS = ['A++++', 'A+++', 'A++', 'A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
+export class HomeError extends Error { constructor(message: string, public field: string) { super(message); } }
+
+/** Checks what the user filled in about the home; throws a HomeError with the field. */
+export function readHome(v: unknown, t: Day): Home {
+  const b = (v ?? {}) as Record<string, unknown>;
+  const cents = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 5_000_000_000;
+  const year = Number(t.slice(0, 4));
+  const name = b.name === undefined || b.name === null ? 'Our home' : typeof b.name === 'string' ? b.name.trim() : '';
+  if (name.length < 1 || name.length > 60) throw new HomeError('The name must be 1 to 60 characters', 'name');
+  if (!cents(b.marketValue)) throw new HomeError('The value must be more than €0', 'marketValue');
+  if (typeof b.valuedOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.valuedOn) || b.valuedOn > t || b.valuedOn < `${year - 30}-01-01`) throw new HomeError('Valued on must be a date in the last 30 years, not after today', 'valuedOn');
+  if (b.valuation !== undefined && !VALUATIONS.includes(b.valuation as Home['valuation'])) throw new HomeError('How it was valued must be appraisal, woz or own_estimate', 'valuation');
+  if (b.wozValue != null && !cents(b.wozValue)) throw new HomeError('The WOZ value must be more than €0, or empty', 'wozValue');
+  if (b.wozYear != null && !(Number.isInteger(b.wozYear) && (b.wozYear as number) >= 2000 && (b.wozYear as number) <= year + 1)) throw new HomeError(`The WOZ year must be between 2000 and ${year + 1}`, 'wozYear');
+  if (b.nhg !== undefined && typeof b.nhg !== 'boolean') throw new HomeError('NHG must be true or false', 'nhg');
+  if (b.energyLabel != null && !ENERGY_LABELS.includes(b.energyLabel as string)) throw new HomeError('The energy label must be one of A++++ to G, or empty', 'energyLabel');
+  if (b.builtYear != null && !(Number.isInteger(b.builtYear) && (b.builtYear as number) >= 1200 && (b.builtYear as number) <= year + 3)) throw new HomeError(`The year built must be between 1200 and ${year + 3}`, 'builtYear');
+  return { name, marketValue: b.marketValue as number, valuedOn: b.valuedOn as Day, valuation: (b.valuation as Home['valuation'] | undefined) ?? 'own_estimate',
+    wozValue: (b.wozValue as number | null | undefined) ?? null, wozYear: (b.wozYear as number | null | undefined) ?? null, nhg: b.nhg === true,
+    energyLabel: (b.energyLabel as string | null | undefined) ?? null, builtYear: (b.builtYear as number | null | undefined) ?? null };
+}
+
+/** The steps most lenders use for the risk surcharge on the rate: the loan as a share of the home's value. */
+export const LTV_CLASSES = [60, 70, 80, 90, 100];
+const classOf = (ltv: number) => LTV_CLASSES.find((c) => ltv <= c) ?? null;
+
+/**
+ * Loan to value now, and from which month the mortgage drops into each lower risk class, with
+ * the home's value as it is now: the whole loan, also the part a savings mortgage's savings will pay.
+ */
+export function loanToValue(value: number, balance: number, parts: { balance: number; months: ScheduleMonth[] }[]) {
+  const now = Math.round((balance / value) * 1000) / 10;
+  const months = [...new Set(parts.flatMap((p) => p.months.map((m) => m.date.slice(0, 7))))].sort();
+  const totalAfter = (ym: string) => parts.reduce((x, p) => x + (p.months.filter((m) => m.date.slice(0, 7) <= ym).at(-1)?.balance ?? p.balance), 0);
+  const steps: { below: number; from: string }[] = [];
+  const cls = classOf(now);
+  for (const c of [...LTV_CLASSES, 0].filter((c) => c < (cls ?? Infinity) && c < now).sort((a, b) => b - a)) {
+    // The first month in which the loan is at most this share of the value.
+    const from = months.find((ym) => totalAfter(ym) <= (value * c) / 100);
+    if (from) steps.push({ below: c, from });
+  }
+  return { now, class: cls, steps };
+}
+
+const HOME_COLUMNS = `name, market_value::float8 AS "marketValue", valued_on AS "valuedOn", valuation, woz_value::float8 AS "wozValue", woz_year AS "wozYear", nhg,
+  energy_label AS "energyLabel", built_year AS "builtYear", example, updated_at AS "updatedAt"`;
+
 /** Everything on the Mortgage page: each loan part, the totals, how it comes down per year, and payments that may be one not filled in yet. */
 export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: Day) {
   const rows = (await c.query(
@@ -109,6 +163,10 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: 
   const savings = parts.reduce((x, p) => x + (p.facts.savings?.balance ?? 0), 0);
   const payoff = parts.map((p) => p.months.at(-1)?.date ?? null);
   const years = byYear(parts.map((p) => ({ id: p.id, balance: p.facts.balance, savings: p.facts.savings?.balance ?? 0, months: p.months })), t);
+  const home = ((await c.query(`SELECT ${HOME_COLUMNS} FROM home_collateral WHERE user_id = $1`, [userId])).rows[0] ?? null) as (Home & { updatedAt: string }) | null;
+  const ltv = home && parts.length ? loanToValue(home.marketValue, balance, parts.map((p) => ({ balance: p.facts.balance, months: p.months }))) : null;
+  // No home yet: the largest home value filled in on a part, to start from.
+  const suggest = home ? null : parts.reduce((x, p) => Math.max(x, p.facts.homeValue ?? 0), 0) || null;
   // Payments that look like a mortgage but were not filled in yet.
   const candidates = (await c.query(
     `SELECT s.id, s.direction, s.category_id AS "categoryId", coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name, s.amount_expected::float8 AS amount
@@ -132,11 +190,32 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: 
       // Mortgage-free: when the last part is repaid; null when a part is not repaid by its schedule (interest only without an end date).
       freeOn: parts.length && parts.every((p, i) => payoff[i] && (p.months.at(-1)?.balance ?? 1) === 0) ? payoff.reduce((a, b) => (a! > b! ? a : b)) : null,
     },
-    years,
+    years: years.map((y) => ({ ...y, ltv: home ? Math.round((y.total / home.marketValue) * 1000) / 10 : null })),
+    home, homeSuggest: suggest, ltv,
     candidates,
   };
 }
 
 export function mortgageBookRoutes(api: FastifyInstance) {
   api.get('/api/mortgage', async (req) => mortgageBook(pool, req.userId, today()));
+
+  /** The home the mortgage is secured on: its value, WOZ, NHG, energy label and year built. */
+  api.put('/api/mortgage/home', async (req, reply) => {
+    let h: Home;
+    try { h = readHome(req.body, today()); } catch (e) { if (e instanceof HomeError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+    await tx(async (c) => c.query(
+      `INSERT INTO home_collateral (user_id, name, market_value, valued_on, valuation, woz_value, woz_year, nhg, energy_label, built_year, example)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,false)
+       ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name, market_value = EXCLUDED.market_value, valued_on = EXCLUDED.valued_on, valuation = EXCLUDED.valuation,
+         woz_value = EXCLUDED.woz_value, woz_year = EXCLUDED.woz_year, nhg = EXCLUDED.nhg, energy_label = EXCLUDED.energy_label, built_year = EXCLUDED.built_year,
+         example = false, updated_at = now()`,
+      [req.userId, h.name, h.marketValue, h.valuedOn, h.valuation, h.wozValue, h.wozYear, h.nhg, h.energyLabel, h.builtYear]));
+    return { ok: true };
+  });
+
+  /** Forgets the home. */
+  api.delete('/api/mortgage/home', async (req, reply) => {
+    const r = await tx(async (c) => c.query(`DELETE FROM home_collateral WHERE user_id = $1`, [req.userId]));
+    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'No home filled in' });
+  });
 }

@@ -962,6 +962,20 @@ processed. `candidates` are monthly payments that look like a mortgage and are n
   "candidates": [] }
 ```
 
+**The home as collateral.** One home per household, for all loan parts:
+
+| Call | What it does |
+|---|---|
+| `PUT /api/mortgage/home` with `{ "name": "Our home", "marketValue": 54500000, "valuedOn": "2025-04-01", "valuation": "appraisal", "wozValue": 51200000, "wozYear": 2026, "nhg": false, "energyLabel": "B", "builtYear": 1998 }` | Fills in or changes the home. `marketValue` (cents above 0) and `valuedOn` (not after today, at most 30 years back) are needed; `valuation` is `appraisal`, `woz` or `own_estimate` (the default); `energyLabel` A++++ to G; the rest may be null. 400 with `field` for a wrong value |
+| `DELETE /api/mortgage/home` | Forgets it (404 when there is none) |
+
+`GET /api/mortgage` then has `home`, `ltv` (`now`: the whole loan as a percentage of the market
+value; `class`: the risk class it is in, up to 60, 70, 80, 90 or 100%, the steps most lenders use
+for the surcharge on the rate; `steps`: from which month, `YYYY-MM`, it drops into each lower class,
+0 being repaid) and per year `ltv`. The value is kept as it is; savings in a savings mortgage are not
+taken off, as most lenders count the whole loan. Without a home, `homeSuggest` is the largest home
+value filled in on a part. The example family has a home with example figures.
+
 **Extra repayments, simulated as processed.** The app sends payment orders; the lender lowers the
 balance later. `product.simulation` lists the booked payments to the lender's account (the account
 of the pattern) outside the pattern, made after the facts were last saved (`updated_at`), and the

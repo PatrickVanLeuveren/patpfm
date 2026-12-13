@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
-import { byYear, schedule } from '../src/mortgagebook.js';
+import { byYear, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
@@ -1308,4 +1308,18 @@ test('Mortgage schedule: each way of repaying comes down to what its card says',
   assert.equal(ys[1].year, 2026);
   assert.equal(ys.at(-1)!.total, 0);
   assert.equal(ys[2].interest, a.slice(0, 12).reduce((x, m) => x + m.interest, 0));
+});
+
+test('The home: what is filled in is checked, and the loan to value steps down by risk class', () => {
+  const t = '2026-12-13';
+  const h = readHome({ marketValue: 500_000_00, valuedOn: '2026-01-10', energyLabel: 'A+', nhg: true }, t);
+  assert.equal(h.name, 'Our home'); assert.equal(h.valuation, 'own_estimate'); assert.equal(h.nhg, true); assert.equal(h.wozValue, null);
+  for (const [body, field] of [[{ marketValue: 0, valuedOn: t }, 'marketValue'], [{ marketValue: 1, valuedOn: '2027-01-01' }, 'valuedOn'], [{ marketValue: 1, valuedOn: t, energyLabel: 'H' }, 'energyLabel'],
+    [{ marketValue: 1, valuedOn: t, wozYear: 1990 }, 'wozYear'], [{ marketValue: 1, valuedOn: t, name: '' }, 'name'], [{ marketValue: 1, valuedOn: t, valuation: 'guess' }, 'valuation']] as const)
+    assert.throws(() => readHome(body, t), (e: unknown) => e instanceof HomeError && e.field === field);
+  // €400,000 on a €500,000 home is 80%: in the class up to 80%, then below 70% and 60% as it is repaid.
+  const months = Array.from({ length: 200 }, (_, i) => ({ date: `${2027 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`, balance: 400_000_00 - (i + 1) * 1_000_00, interest: 0, repayment: 1_000_00, payment: 1_000_00 }));
+  const l = loanToValue(500_000_00, 400_000_00, [{ balance: 400_000_00, months }]);
+  assert.equal(l.now, 80); assert.equal(l.class, 80);
+  assert.deepEqual(l.steps, [{ below: 70, from: '2031-02' }, { below: 60, from: '2035-04' }]);
 });

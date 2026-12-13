@@ -781,3 +781,14 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
   .mortgage-parts td:last-child { grid-column:1 / -1; }
 }
 .all-parts { margin-right:8px; }
+.home-grid { display:grid; grid-template-columns:1.2fr 1fr; gap:20px; align-items:start; }
+.home-facts { display:grid; grid-template-columns:auto 1fr; gap:8px 16px; margin:0; } .home-facts dt { color:var(--muted); font-weight:600; font-size:13px; } .home-facts dd { margin:0; font-weight:600; }
+.home-ltv { background:var(--card2); border-radius:16px; padding:14px 16px; display:flex; flex-direction:column; gap:4px; } .home-ltv > b { font-size:26px; font-weight:800; letter-spacing:-.02em; }
+.ltv-bar { position:relative; height:8px; border-radius:99px; background:color-mix(in srgb,var(--s1) 18%,transparent); margin:4px 0 6px; } .ltv-bar i { display:block; height:100%; border-radius:99px; background:var(--s1); min-width:4px; }
+.ltv-bar u { position:absolute; top:-3px; width:2px; height:14px; background:var(--card); border-radius:1px; transform:translateX(-1px); }
+.ltv-steps { list-style:none; padding:0; margin:2px 0 4px; display:grid; gap:2px; }
+.energy-label { display:inline-block; min-width:2.4em; text-align:center; padding:1px 8px; border-radius:6px; color:#fff; font-weight:800; font-size:13px; background:#5a8f29; }
+.energy-label.e-C, .energy-label.e-D { background:#b88a00; color:#fff; } .energy-label.e-E, .energy-label.e-F, .energy-label.e-G { background:#c0392b; }
+@media (max-width:640px) { .home-grid { grid-template-columns:1fr; } }
+.home-actions { gap:8px; align-items:center; } .home-sub { margin:-6px 0 12px; }
+.home-card .card-head { display:flex; justify-content:space-between; flex-wrap:nowrap; align-items:center; gap:8px; } .home-card .card-head h2 { margin:0; } .home-sub { margin:2px 0 12px; }

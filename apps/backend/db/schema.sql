@@ -440,6 +440,21 @@ CREATE TABLE request_mute (
     PRIMARY KEY (user_id, from_user)
 );
 
+CREATE TABLE home_collateral (          -- the home the mortgage is secured on: one per household
+    user_id      uuid PRIMARY KEY REFERENCES app_user ON DELETE CASCADE,
+    name         text NOT NULL DEFAULT 'Our home',
+    market_value bigint NOT NULL CHECK (market_value > 0),
+    valued_on    date NOT NULL,
+    valuation    text NOT NULL DEFAULT 'own_estimate' CHECK (valuation IN ('appraisal','woz','own_estimate')),
+    woz_value    bigint CHECK (woz_value > 0),
+    woz_year     int,
+    nhg          boolean NOT NULL DEFAULT false,
+    energy_label text CHECK (energy_label IN ('A++++','A+++','A++','A+','A','B','C','D','E','F','G')),
+    built_year   int,
+    example      boolean NOT NULL DEFAULT false,
+    updated_at   timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE payment_commitment (      -- announced direct debits and scheduled payment orders
     id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id               uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,

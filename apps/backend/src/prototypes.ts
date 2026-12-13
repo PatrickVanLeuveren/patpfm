@@ -13,6 +13,7 @@ import { ingest, type IncomingTransaction } from './ledger.js';
 import { rng } from './seed.js';
 import { setShared } from './shares.js';
 import { examplesFor, warnMortgages, type MortgageType } from './products.js';
+import type { Home } from './mortgagebook.js';
 import { exampleInvestment, investmentView } from './investments.js';
 import { exampleInsurance, warnInsurance, type InsuranceFacts } from './insurance.js';
 import { exampleLoan, warnLoans, type LoanFacts } from './loans.js';
@@ -61,6 +62,8 @@ export interface Prototype {
   products?: ({ counterparty: string; type: MortgageType } | { counterparty: string; investment: true } | { counterparty: string; insurance: Partial<InsuranceFacts> } | { counterparty: string; loan: Partial<LoanFacts> })[];
   /** What the user wrote on a pattern: what it is for, and the last payment in months from today. */
   details?: { counterparty: string; purpose: string; endInMonths?: number }[];
+  /** The home the mortgage is secured on, valued this many months ago. */
+  collateral?: Omit<Home, 'valuedOn' | 'example'> & { valuedMonthsAgo: number };
   /** Repeating payment orders the bank knows, with their last date: the pattern of the same payment takes them along. */
   orders?: { counterparty: string; description: string; euros: number; dayOfMonth: number; lastInMonths?: number; toSavings?: boolean }[];
 }
@@ -269,6 +272,7 @@ export const PROTOTYPES: Prototype[] = [
     low: 42_000, savings: 1_950_000, buffer: 40_000,
     goals: [['House maintenance fund', 'shopping.home', 600_000, 240_000, 300, 400], ['Family car', 'transport.car', 900_000, 180_000, 150, 600]],
     details: [{ counterparty: 'WARMTEFONDS', purpose: 'Solar panels', endInMonths: 106 }],
+    collateral: { name: 'Our home', marketValue: 545_000_00, valuedMonthsAgo: 20, valuation: 'appraisal', wozValue: 512_000_00, wozYear: 2026, nhg: false, energyLabel: 'B', builtYear: 1998 },
     products: [{ counterparty: 'HYPOTHEEKBANK NEDERLAND', type: 'annuity' }, { counterparty: 'WONINGFONDS HYPOTHEKEN', type: 'interest_only' }, { counterparty: 'SPAARHYPOTHEEK DIRECT', type: 'savings' },
       // Two adults on one health policy, so twice the deductible; the home package covers four things.
       { counterparty: 'WARMTEFONDS', loan: { kind: 'energy' } },
@@ -380,7 +384,7 @@ export function openingBalance(p: Prototype, items: IncomingTransaction[], curre
  * preferences and the sign-in stay.
  */
 export async function clearData(c: Client, userId: string, everything: boolean) {
-  for (const t of ['incoming_request', 'request_link', 'payment_share', 'transfer_request', 'measure_action', 'payday', 'nudge', 'nudge_rule_user_state', 'forecast_item', 'payment_commitment', 'recurring_series',
+  for (const t of ['home_collateral', 'incoming_request', 'request_link', 'payment_share', 'transfer_request', 'measure_action', 'payday', 'nudge', 'nudge_rule_user_state', 'forecast_item', 'payment_commitment', 'recurring_series',
     'transaction_split', 'transaction_raw', 'transaction', 'transaction_key', 'spend_daily', 'spend_monthly', 'calculation_result', 'calculation_history', 'batch_load'])
     await c.query(`DELETE FROM ${t} WHERE user_id = $1`, [userId]);
   await c.query(`UPDATE budget_settings SET income_pattern = NULL, fin_month_review = NULL WHERE user_id = $1`, [userId]);
@@ -481,6 +485,14 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
       [userId, s.id, 'investment' in x ? 'investment' : 'insurance' in x ? 'insurance' : 'loan' in x ? 'loan' : 'mortgage', JSON.stringify(facts)]);
     n++;
   }
+  if (p.collateral) {
+    const { valuedMonthsAgo, ...h } = p.collateral;
+    await c.query(
+      `INSERT INTO home_collateral (user_id, name, market_value, valued_on, valuation, woz_value, woz_year, nhg, energy_label, built_year, example)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true) ON CONFLICT (user_id) DO NOTHING`,
+      [userId, h.name, h.marketValue, addMonths(monthStart(day), -valuedMonthsAgo), h.valuation, h.wozValue, h.wozYear, h.nhg, h.energyLabel, h.builtYear]);
+    n++;
+  }
   return n;
 }
 
@@ -497,7 +509,7 @@ export async function prototypeRoutes(api: FastifyInstance) {
       await clearData(c, req.userId, !!p);
       const loaded = p ? await loadPrototype(c, req.userId, p, today()) : { accounts: 0, transactions: 0, goals: 0 };
       await recompute(c, req.userId, today(), { type: 'initial' });
-      if (p && await sampleDetails(c, req.userId, p, today()) + (p.products?.length ? await sampleProducts(c, req.userId, p, today()) : 0)) {
+      if (p && await sampleDetails(c, req.userId, p, today()) + (p.products?.length || p.collateral ? await sampleProducts(c, req.userId, p, today()) : 0)) {
         await recompute(c, req.userId, today(), { type: 'settings', detail: { products: 'example' } });
         await warnMortgages(c, req.userId, today()); await warnInsurance(c, req.userId, today()); await warnLoans(c, req.userId, today());
       }
