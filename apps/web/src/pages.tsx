@@ -457,7 +457,7 @@ export function Recurring() {
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
-              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`} title="Show how this is predicted and its transactions"><b>{s.name}</b></a>{s.purpose && <span className="tag purpose" data-purpose-tag>{s.purpose}</span>}{s.product === 'mortgage' && <span className="tag" data-product-tag>mortgage</span>}
+              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`} title="Show how this is predicted and its transactions"><b>{s.name}</b></a>{s.purpose && <span className="tag purpose" data-purpose-tag>{s.purpose}</span>}{s.product === 'mortgage' && <span className="tag" data-product-tag>mortgage</span>}{s.product === 'investment' && <span className="tag" data-product-tag>investing</span>}
                 <div className="muted small">{s.manual ? 'Added by you' : `${s.category} · seen ${s.occurrences}× · last on ${day(s.lastSeen)}`}{s.endDate ? ` · until ${dayYear(s.endDate)}${s.endSource === 'bank' ? ' (bank order)' : ''}` : ''}</div></td>
               <td><span className={`status ${STATUS[s.status]?.[1]}`}>{STATUS[s.status]?.[0] ?? s.status}</span>
                 <div className="muted small">{s.manual ? 'your own' : s.confirmed ? 'confirmed by you' : `${Math.round(s.confidence * 100)}% sure`}</div></td>

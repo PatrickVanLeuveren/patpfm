@@ -132,7 +132,7 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
   };
 }
 
-const TYPE_BY_ROOT: Record<string, string> = { income: 'income', living: 'fixed cost', transport: 'fixed cost', finance: 'fixed cost', leisure: 'subscription', transfers: 'transfer' };
+const TYPE_BY_ROOT: Record<string, string> = { income: 'income', living: 'fixed cost', transport: 'fixed cost', finance: 'fixed cost', leisure: 'subscription', transfers: 'transfer', investing: 'investment' };
 
 /** Re-runs detection over the whole ledger of a user and stores the outcome. Returns what changed. */
 export async function refreshRecurring(c: Client, userId: string, today: Day) {

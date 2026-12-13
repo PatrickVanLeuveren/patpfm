@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { exampleInvestment, investmentView, InvestmentError, looksLikeInvestment, readInvestmentFacts, warnInvestments, type InvestmentFacts } from './investments.js';
 import { pool, tx, type Client } from './db.js';
 import { addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { recompute } from './budget.js';
@@ -452,13 +453,22 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
 export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { id: string; direction: string; categoryId?: string | null; name?: string | null; amount: number; nextExpected: Day | null; cadence: string }, t: Day) {
   const p = (await c.query(`SELECT id, kind, status, facts, example, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`, [userId, s.id])).rows[0];
   const monthly = s.cadence === 'monthly' && !!s.nextExpected;
+  // Investing: the deposits come from the bank, the value from the user.
+  if (p?.kind === 'investment' || (!p && looksLikeInvestment(s))) {
+    const facts = p?.status === 'active' ? p.facts as InvestmentFacts : null;
+    const view = await investmentView(c, userId, s.id, facts, t);
+    const exampleInvest = await exampleInvestment(c, userId, s.id, t);
+    if (!p) return { product: null, dismissed: false, dismissedKind: null, suggest: 'investment', investment: view, exampleInvestment: exampleInvest };
+    if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'investment', suggest: null };
+    return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, exampleInvestment: exampleInvest };
+  }
   const suggest = !p && monthly && looksLikeMortgage(s) ? 'mortgage' : null;
   const can = (suggest || p?.kind === 'mortgage') && monthly;
   const examples = can ? examplesFor(s.amount, t) : null;
   const ex = { example: examples?.annuity ?? null, exampleSavings: examples?.savings ?? null, examples, exampleNewRate: EXAMPLE_NEW_RATE };
-  if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', suggest, ...ex };
+  if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', dismissedKind: p?.status === 'dismissed' ? p.kind : null, suggest, ...ex };
   const view = monthly ? viewOf(p.facts, s.amount, s.nextExpected!, t) : null;
-  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, suggest: null, ...ex };
+  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
 }
 
 /** Date markers for the outlook: the days a payment changes. */
@@ -485,12 +495,17 @@ export function productRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const b = (req.body ?? {}) as { kind?: string; facts?: unknown; dismissed?: boolean; example?: boolean };
     if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
-    if (b.kind !== 'mortgage') return reply.code(400).send({ error: 'kind must be mortgage', field: 'kind' });
+    if (b.kind !== 'mortgage' && b.kind !== 'investment') return reply.code(400).send({ error: 'kind must be mortgage or investment', field: 'kind' });
     const t = today();
-    const s = (await pool.query(`SELECT id, direction, cadence FROM recurring_series WHERE user_id = $1 AND id = $2`, [req.userId, id])).rows[0];
+    const s = (await pool.query(
+      `SELECT s.id, s.direction, s.cadence, (SELECT p.facts FROM financial_product p WHERE p.series_id = s.id AND p.kind = 'investment' AND p.status = 'active') AS before
+       FROM recurring_series s WHERE s.user_id = $1 AND s.id = $2`, [req.userId, id])).rows[0];
     if (!s) return reply.code(404).send({ error: 'Not found' });
-    let facts: MortgageFacts | Record<string, never> = {};
-    if (!b.dismissed) {
+    let facts: MortgageFacts | InvestmentFacts | Record<string, never> = {};
+    if (!b.dismissed && b.kind === 'investment') {
+      if (s.direction !== 'out') return reply.code(409).send({ error: 'An investment plan is money going out to the provider' });
+      try { facts = readInvestmentFacts(b.facts, t, s.before); } catch (e) { if (e instanceof InvestmentError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+    } else if (!b.dismissed) {
       if (s.direction !== 'out' || s.cadence !== 'monthly') return reply.code(409).send({ error: 'A mortgage is a monthly payment going out' });
       try { facts = readMortgageFacts(b.facts, t); } catch (e) { if (e instanceof FactsError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
     }
@@ -502,7 +517,7 @@ export function productRoutes(app: FastifyInstance) {
       // The forecast picks up the new amount after the fixed rate; the pattern is then clearly the user's own.
       if (!b.dismissed) await c.query(`UPDATE recurring_series SET status = 'active', confirmed_by_user = true, updated_at = now() WHERE id = $1 AND status = 'candidate'`, [id]);
       await recompute(c, req.userId, t, { type: 'settings', detail: { series: id, product: b.dismissed ? 'dismissed' : b.kind } });
-      if (!b.dismissed) await warnMortgages(c, req.userId, t);
+      if (!b.dismissed) await (b.kind === 'investment' ? warnInvestments(c, req.userId, t) : warnMortgages(c, req.userId, t));
     });
     return { ok: true };
   });

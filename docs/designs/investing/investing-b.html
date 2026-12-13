@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Investing design B: from your payments</title><link rel="stylesheet" href="proto.css"><script src="investing-data.js"></script>
+<style>.step{display:none}.step.on{display:block}.fact{display:flex;flex-direction:column;gap:4px}.fact input{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}</style></head>
+<body>
+<div class="proto-note">Design B · Recognised from your payments: the monthly deposit to an investment provider becomes an investment plan on its pattern, counted as saving, with the value you read in your provider's app · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span>Transactions</span><span class="on">Recurring</span></div>
+<main>
+  <h1>Indexfonds Direct</h1>
+  <p class="muted">Every month on the 2nd · €250.00 · since February 2025 · Investing</p>
+  <div class="grid">
+    <div>
+      <section class="card step on" id="s1">
+        <div class="row"><span class="ava">📈</span><div class="grow"><h2 style="margin:0">Is this an investment plan?</h2><p class="muted small" style="margin:0">A monthly payment to an investment provider, the same amount for almost two years.</p></div></div>
+        <p style="margin-top:12px">Then it is money you put aside, not money spent. The app counts it as saving and shows what you have put in, and what it is worth when you tell it.</p>
+        <div class="row"><button class="primary" onclick="go('s2')">Yes, it is</button><button onclick="go('s0')">It is not</button></div>
+      </section>
+      <section class="card step" id="s0"><p class="muted">Fine: it stays an ordinary recurring payment.</p><button onclick="go('s1')">Undo</button></section>
+      <section class="card step" id="s2">
+        <h2>What is it worth?</h2>
+        <p class="muted small">Optional. Look it up in your provider's app; only you see it.</p>
+        <div class="grid" style="gap:12px"><label class="fact">Value<input value="€ 7,420"></label><label class="fact">On<input value="1 December 2026"></label></div>
+        <div class="row" style="margin-top:12px"><button class="primary" onclick="go('s3')">Save</button><button onclick="go('s3')">Skip</button></div>
+      </section>
+      <section class="card step" id="s3">
+        <div class="row between"><h2 style="margin:0">Your investment plan</h2><span class="tag">counted as saving</span></div>
+        <table style="margin-top:8px"><tr><td>Put in so far<div class="small muted" id="pd"></div></td><td class="r num" id="pi"></td></tr>
+          <tr><td>Worth<div class="small muted">your figure of 1 Dec · <a href="#s2" onclick="go('s2')">update</a></div></td><td class="r num" id="w"></td></tr>
+          <tr><td>Difference</td><td class="r num pos" id="d"></td></tr></table>
+        <p class="muted small" style="margin-top:10px">The value goes up and down; this is what you entered, not a price the app follows. Your outlook and free to spend count the €250 on the 2nd as money going out.</p>
+      </section>
+    </div>
+    <div>
+      <section class="card"><h2>Insights</h2><p>You set aside <b>18% of your income</b> this year: €650 a month to savings and €250 to Indexfonds Direct. Investing is not counted as spending.</p>
+        <div class="bar-track"><i style="width:59%;background:#b9b3cf"></i><i style="width:13%;background:#6a4cf5"></i><i style="width:5%;background:#ff4fa3"></i></div>
+        <div class="legend" style="margin-top:6px"><span><i style="background:#b9b3cf"></i>Spent</span><span><i style="background:#6a4cf5"></i>Saved</span><span><i style="background:#ff4fa3"></i>Invested</span></div></section>
+      <section class="card" style="margin-top:16px"><h2>Nudges</h2>
+        <div class="nudge"><span class="ava">🗓️</span><div><b>Note the value of 1 January</b><span class="small muted">Your tax return asks what your investments were worth on 1 January. Look it up in Indexfonds Direct and add it here.</span></div></div>
+        <div class="nudge" style="margin-top:8px"><span class="ava">📈</span><div><b>Your investment value is three months old</b><span class="small muted">You entered €7,420 on 1 December. Update it to keep Picture right.</span></div></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const go = (id) => document.querySelectorAll('.step').forEach((s) => s.classList.toggle('on', s.id === id));
+$('pi').textContent = eur(putIn); $('pd').textContent = `${deposits} deposits of €250 and one of €1,000, from your bank`; $('w').textContent = eur(I.value); $('d').textContent = `+${eur(gain)}`;
+if (location.hash) go(location.hash.slice(1));
+</script></body></html>

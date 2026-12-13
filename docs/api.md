@@ -607,8 +607,8 @@ of transactions ending today, a buffer and one or two goals.
 | `student_home` | 19, studying, living with parents | A basic grant, a delivery job with changing hours (more in summer), tuition in ten terms |
 | `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car, a fixed amount saved each month |
 | `student_room` | 22, studying, renting a room | A grant with a loan and a café job; the month is tight and savings are sometimes used |
-| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, and a standing order of €200 a month to the own savings account |
-| `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house |
+| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, a standing order of €200 a month to the own savings account, and €50 a month to Flux Beleggen for half a year that the app asks about |
+| `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house; €250 a month to an index fund plan at Indexfonds Direct by standing order since February 2025, €1,000 extra in January, with example values |
 | `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035 |
 
 | Call | What it does |
@@ -624,9 +624,9 @@ follows right after. The same prototype on the same day gives the same transacti
 balance is chosen so that the current account never went below a small amount. Account numbers
 are made up (`NL.. SYNT ...`). Preferences has *Start again* for the last two calls.
 
-The examples use eight categories and some twenty merchants that are added to existing
+The examples use nine categories and some twenty merchants that are added to existing
 installations at start-up: Mortgage, Children, Childcare, Study, Bike, Going out, Home and
-furniture, and Insurance.
+furniture, Insurance, and Investing (counted as money set aside, like a transfer).
 
 ![Adding a user with example data](app/user-example-data.png)
 ![Start again, in Preferences](app/start-again.png)
@@ -886,8 +886,9 @@ nudge such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*. 
 
 Bank data shows the payment to a lender, not the mortgage. A product (`financial_product`) hangs on
 a recurring pattern and holds the facts the user enters; the design and why it was chosen are in
-[designs/mortgage.md](designs/mortgage.md). A mortgage is the first kind; consumer loans, insurance
-and investing follow on the same model.
+[designs/mortgage.md](designs/mortgage.md). A mortgage was the first kind, an
+[investment plan](#investment-plans) the second; consumer loans and insurance follow on the same model.
+When the user said it is not one, `dismissed` is `true` and `dismissedKind` says which question it answered.
 
 `GET /api/recurring/{id}/prediction` adds:
 
@@ -964,6 +965,53 @@ out), with certainty 0.5 and a `note`; Outlook, Coming up and `/api/outlook` →
 and `/api/recurring` rows carry `product` (`mortgage` or `null`). The nudge rule
 `mortgage_rate_ending` is added the first time it applies and fires six, three and one month before
 the fixed rate ends, once each (the pattern is the subject).
+
+### Investment plans
+
+The bank shows what goes to an investment provider, not what it is worth. An investment plan is a
+product (`kind: "investment"`) on the recurring pattern of the deposits: the app adds up what went in
+from the transactions, and the user adds the value read in the provider's app. The design and why it
+was chosen are in [designs/investing.md](designs/investing.md). Payments to the top category
+`investing` (kind `transfer`) are money set aside: they stay in the forecast and free to spend as
+payments, but not in spending, Insights or the budgets.
+
+`GET /api/recurring/{id}/prediction` adds, for a pattern going out in the `investing` category or to a
+name with *belegg*, *invest*, *indexfonds* or *broker* in it:
+
+```json
+{
+  "suggest": "investment", "dismissed": false, "dismissedKind": null,
+  "investment": { "putIn": 40000, "takenOut": 0, "deposits": 8, "firstOn": "2026-05-10", "value": null, "valueOn": null,
+                  "netAtValue": null, "difference": null, "sinceValue": 0, "stale": false },
+  "exampleInvestment": { "value": 38000, "valueOn": "2026-12-01", "history": [] }
+}
+```
+
+Once it is a plan, `product` is `{ id, kind: "investment", facts, example, updatedAt, view }` with
+`facts` `{ value, valueOn, history: [{ on, value }] }` and `view` as `investment` above:
+- `putIn`, `takenOut` and `deposits`: what went to the provider from the pattern's account (the same
+  merchant, the pattern's own transactions, or the same counterparty name) and what came back, in cents.
+- `netAtValue` and `difference`: put in minus taken out up to `valueOn`, and the value minus that.
+- `sinceValue`: put in after `valueOn`, not in the value yet.
+- `stale`: the value is more than 92 days old.
+
+`exampleInvestment` is 8% over what was put in up to the first of the month, read on that day.
+
+| Call | What it does |
+|---|---|
+| `PUT /api/recurring/{id}/product` with `{ "kind": "investment", "facts": {} }` | *Yes, keep count*: a plan without a value yet |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "investment", "facts": { "value": 742000, "valueOn": "2026-12-01" }, "example": false }` | Stores a value in cents (0 to €100 million) and the day it was read (not in the future, at most five years ago). The earlier value moves to `history` (up to 24, one per day). A wrong value gives 400 with `field`; money coming in gives 409 |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "investment", "dismissed": true }` | *It is not*: the app stops asking |
+| `DELETE /api/recurring/{id}/product` | Forgets the plan or the answer |
+
+Two nudge rules are added the first time they apply, checked once a day:
+- `investment_value_old`: the value is more than three months old, once for each value.
+- `investment_new_year`: between 1 and 14 January, once a year, when there is no value for 1 January
+  (the tax return asks for it).
+
+`/api/recurring` rows carry `product: "investment"`. `/api/picture` → `worth.invested` is what was
+put into `investing` minus what came back, up to each month end, and is counted in `worth.total`;
+`investments` lists the plans with a value (`name`, `value`, `valueOn`), and a fact sentence names them.
 
 ### Payment requests: split a payment
 

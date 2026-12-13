@@ -13,6 +13,7 @@ import { ingest, type IncomingTransaction } from './ledger.js';
 import { rng } from './seed.js';
 import { setShared } from './shares.js';
 import { examplesFor, warnMortgages, type MortgageType } from './products.js';
+import { exampleInvestment, investmentView } from './investments.js';
 import { upsertCommitments, type CommitmentInput } from './commitments.js';
 import { warnEndingPatterns } from './patterns.js';
 
@@ -54,8 +55,8 @@ export interface Prototype {
   habits(d: DayCtx): Habits;
   /** Recent card payments split with others, and the repayments that already came in. */
   splits?: SplitSample[];
-  /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind. */
-  products?: { counterparty: string; type: MortgageType }[];
+  /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind (a mortgage of a type, or an investment plan). */
+  products?: ({ counterparty: string; type: MortgageType } | { counterparty: string; investment: true })[];
   /** What the user wrote on a pattern: what it is for, and the last payment in months from today. */
   details?: { counterparty: string; purpose: string; endInMonths?: number }[];
   /** Repeating payment orders the bank knows, with their last date: the pattern of the same payment takes them along. */
@@ -198,6 +199,8 @@ export const PROTOTYPES: Prototype[] = [
       if (m.month === 9) k.card(m.day(15), k.between(300, 450), 'REISBUREAU ZON');
       if (m.ago === 16) k.card(m.day(13), k.between(420, 640), 'WOONWINKEL NORD');
       k.save(m.day(26), 200);
+      // Started investing a little half a year ago; the app has not been told yet, so it asks.
+      if (m.ago <= 7) k.out(m.day(10), 50, 'INLEG BELEGGINGSREKENING', 'FLUX BELEGGEN');
     },
     habits: () => ({ shop: [38, 70], midweek: [0.7, 14, 32], small: [0.14, 4, 14], coffee: 0.22, eatOut: [0.22, 25, 55], takeaway: [0.08, 16, 30], nights: [0.22, 15, 42], ov: [0.3, 4, 13], clothes: [0.035, 25, 110], online: [0.045, 12, 70], electronics: 0.01, drugstore: 0.04, cash: 0.012, requests: 0.05, home: 0.01 }),
     orders: [{ counterparty: 'P DE BOER', description: 'TERUGBETALING LENING OUDERS', euros: 150, dayOfMonth: 15, lastInMonths: 0 },
@@ -233,8 +236,14 @@ export const PROTOTYPES: Prototype[] = [
       if (m.month === 6) { k.save(m.day(5), -900); k.card(m.day(8), k.between(1400, 1900), 'REISBUREAU ZON'); }
       if (m.month === 8) k.card(m.day(17), k.between(300, 480), 'GARAGE VAN DIJK');
       if (m.ago >= 20 && m.ago <= 22) { k.save(m.day(8), -600); k.card(m.day(13, 3), k.between(400, 800), 'WOONWINKEL NORD'); }
-      k.save(m.day(26), 650);
+      // An index fund plan by standing order for almost two years: €250 of the €650 a month they set aside goes there,
+      // and in January €1000 of the savings went in as an extra deposit.
+      k.save(m.day(26), m.ago <= 22 ? 400 : 650);
+      if (m.ago <= 22) k.out(m.day(2), 250, 'PERIODIEKE INLEG 4471', 'INDEXFONDS DIRECT');
+      if (m.ago === 11) { k.save(m.day(19), -1000); k.out(m.day(20), 1000, 'EXTRA INLEG 4471', 'INDEXFONDS DIRECT'); }
     },
+    orders: [{ counterparty: 'INDEXFONDS DIRECT', description: 'PERIODIEKE INLEG 4471', euros: 250, dayOfMonth: 2 }],
+    products: [{ counterparty: 'INDEXFONDS DIRECT', investment: true }],
     habits: () => ({ shop: [72, 125], midweek: [0.75, 22, 48], small: [0.16, 6, 22], coffee: 0.18, eatOut: [0.32, 40, 95], takeaway: [0.1, 22, 40], nights: [0.1, 15, 40], fuel: 0.075, parking: 0.05, ov: [0.04, 4, 18], clothes: [0.04, 30, 140], online: [0.06, 12, 85], electronics: 0.01, drugstore: 0.04, cash: 0.015, requests: 0.01, home: 0.02 }),
   },
   {
@@ -417,8 +426,16 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
       `SELECT s.id, s.amount_expected::float8 AS amount FROM recurring_series s WHERE s.user_id = $1 AND s.status = 'active' AND s.cadence = 'monthly' AND s.direction = 'out'
          AND s.id IN (SELECT recurring_series_id FROM transaction WHERE user_id = $1 AND counterparty_name ILIKE $2) LIMIT 1`, [userId, x.counterparty])).rows[0];
     if (!s) continue;
-    const facts = examplesFor(s.amount, day)[x.type];
-    await c.query(`INSERT INTO financial_product (user_id, series_id, kind, facts, example) VALUES ($1,$2,'mortgage',$3,true) ON CONFLICT (user_id, series_id) DO NOTHING`, [userId, s.id, JSON.stringify(facts)]);
+    let facts: object;
+    if ('investment' in x) {
+      // A value for this month and one for 1 January, as someone who looks it up now and then would have.
+      const jan = `${day.slice(0, 4)}-01-01` as Day;
+      const atJan = await investmentView(c, userId, s.id, { value: 0, valueOn: jan, history: [] }, day);
+      const now = await exampleInvestment(c, userId, s.id, day);
+      facts = { ...now, history: atJan.netAtValue ? [{ on: jan, value: Math.round((atJan.netAtValue * 1.04) / 1000) * 1000 }] : [] };
+    } else facts = examplesFor(s.amount, day)[x.type];
+    await c.query(`INSERT INTO financial_product (user_id, series_id, kind, facts, example) VALUES ($1,$2,$3,$4,true) ON CONFLICT (user_id, series_id) DO NOTHING`,
+      [userId, s.id, 'investment' in x ? 'investment' : 'mortgage', JSON.stringify(facts)]);
     n++;
   }
   return n;

@@ -180,6 +180,18 @@ Your bank shows the monthly payment to your lender, not the mortgage itself. Ope
 
 These are calculations with your figures, not advice: your lender's offer decides. The example family (*Married, a baby, own house*, under Preferences → Start again) has three loan parts to try it with, filled in with example figures: an annuity, an interest-only part that is due at once in twenty years, and a savings mortgage.
 
+### Your investment plan
+
+Your bank shows what you transfer to your investment provider, not what it is worth. Open the pattern of that payment and the app asks **Is this an investment plan?**
+
+- **Yes, keep count** adds up what you put in: every deposit to that provider from that account, the monthly ones and any extra, minus what came back.
+- **Fill in the value** with what your provider's app or yearly statement says it is worth, and the day you read it. The card then shows the difference against what you had put in up to that day, and what you put in since. Your earlier values are kept under *Earlier values*. No figure at hand? **Fill in an example figure** shows how it works.
+- What you put in counts as money set aside, not as spending: it is left out of Insights and budgets, but stays in the outlook and free to spend as a payment, so the month ahead stays right. Under **Your financial picture**, *What you have* shows *Investments (put in)*.
+- A nudge reminds you when your value is more than three months old, and early in January to note what it was worth on 1 January, which your tax return asks for.
+- **It is not** stops the question; **Not an investment plan** forgets it. Is your plan not recognised? Give the payment the category *Investing* and open its pattern.
+
+These are your own numbers, not advice: the app does not say what to invest in or how much. Investing carries risk: the value can go down as well as up. The example couple (*Living together, renting*, under Preferences → Start again) has an index fund plan with example values; the shared starters have just started one, so the app asks.
+
 ## Goals
 
 Goals helps you save towards something.

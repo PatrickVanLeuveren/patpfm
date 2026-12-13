@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Investing design C: planner</title><link rel="stylesheet" href="proto.css"><script src="investing-data.js"></script>
+<style>.out b{font-size:26px;display:block}.out span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}.slider{margin:14px 0}.slider .row{justify-content:space-between}.check{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}</style></head>
+<body>
+<div class="proto-note">Design C · Investing planner: is there room to invest, and what could a monthly amount grow to · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span class="on">Plan</span><span>Goals</span></div>
+<main>
+  <h1>Start investing?</h1>
+  <p class="muted">Three checks first, then try an amount. Nothing happens until you act.</p>
+  <div class="grid">
+    <section class="card"><h2>Is there room?</h2>
+      <div class="check"><span>✅</span><div><b>A buffer for setbacks</b><div class="small muted" id="buf"></div></div></div>
+      <div class="check"><span>✅</span><div><b>No expensive debt</b><div class="small muted">No credit card or loan payments seen.</div></div></div>
+      <div class="check"><span>✅</span><div><b>Money left each month</b><div class="small muted">On average €1,170 is left before payday.</div></div></div>
+      <div class="slider"><div class="row"><label>Each month</label><b id="mv"></b></div><input id="m" type="range" min="25" max="750" step="25" value="250"></div>
+      <div class="slider"><div class="row"><label>For</label><b id="yv"></b></div><input id="y" type="range" min="1" max="30" step="1" value="10"></div>
+      <div class="row"><button class="primary" id="go">Transfer €250 every month</button><button>Save as a goal</button></div>
+    </section>
+    <section class="card">
+      <div class="grid" style="gap:12px">
+        <div class="out"><span>You put in</span><b class="num" id="in"></b></div>
+        <div class="out"><span>Could be worth</span><b class="num" id="mid"></b><div class="small muted">at 4% a year</div></div>
+        <div class="out"><span>In a bad stretch</span><b class="num neg" id="low"></b><div class="small muted">at −2% a year</div></div>
+        <div class="out"><span>In a good stretch</span><b class="num pos" id="high"></b><div class="small muted">at 7% a year</div></div>
+      </div>
+      <svg viewBox="0 0 500 150" width="100%" height="150" id="chart"></svg>
+      <p class="muted small">Let op! Beleggen brengt risico's met zich mee: you can lose (part of) what you put in. Scenarios, not a forecast and not advice.</p>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('buf').textContent = `Your savings of ${eur(I.savings)} cover ${bufferMonths} months of fixed costs.`;
+function draw() {
+  const m = +$('m').value, y = +$('y').value, n = y * 12;
+  $('mv').textContent = eur(m); $('yv').textContent = `${y} years`; $('go').textContent = `Transfer ${eur(m)} every month`;
+  $('in').textContent = eur(m * n); $('mid').textContent = eur(project(0, m, 4, n)); $('low').textContent = eur(project(0, m, -2, n)); $('high').textContent = eur(project(0, m, 7, n));
+  const max = project(0, m, 7, n), pt = (p) => Array.from({ length: 21 }, (_, i) => `${i * 25},${145 - project(0, m, p, Math.round(n * i / 20)) / max * 135}`).join(' ');
+  $('chart').innerHTML = `<polyline points="${pt(7)}" fill="none" stroke="#0a8f55" stroke-width="2"/><polyline points="${pt(4)}" fill="none" stroke="#6a4cf5" stroke-width="2.5"/><polyline points="${pt(-2)}" fill="none" stroke="#d13a3a" stroke-width="2"/><polyline points="${Array.from({ length: 21 }, (_, i) => `${i * 25},${145 - m * n * i / 20 / max * 135}`).join(' ')}" fill="none" stroke="#b9b3cf" stroke-dasharray="5 4" stroke-width="2"/>`;
+}
+$('m').oninput = $('y').oninput = draw; draw();
+</script></body></html>

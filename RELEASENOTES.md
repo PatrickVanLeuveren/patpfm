@@ -5,6 +5,22 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your investment plan
+- A monthly transfer to an investment provider is now recognised. Open its pattern under Recurring
+  and the app asks **Is this an investment plan?**
+- **Yes, keep count** adds up what you put in from your bank: the monthly deposits, any extra, and
+  what came back.
+- Fill in what it is worth, from your provider's app, with the day you read it. The plan then shows
+  the difference against what you had put in by then, what you put in since, and your earlier values.
+- What goes to investing is money set aside, not spending: it is left out of Insights and budgets,
+  and stays in the outlook and free to spend as a payment. *What you have* under Your financial
+  picture shows *Investments (put in)*.
+- Nudges when your value is more than three months old, and early in January for the value on
+  1 January that your tax return asks for.
+- The numbers are yours; the app gives no advice on investing.
+- Example data: the renting couple has an index fund plan by standing order, with an extra deposit in
+  January and example values; the shared starters started €50 a month, so the app asks.
+
 ### Transfers between your own accounts, on both sides
 - A scheduled transfer between your own accounts is now expected on both: going out of the account
   it leaves and coming in on the one it arrives on. That also goes for a standing order at your

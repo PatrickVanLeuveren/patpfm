@@ -710,3 +710,4 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .pattern-details .row.between { flex-wrap:nowrap; } .pattern-details h2 { margin:0; } .pattern-details .how { margin-top:10px; }
 .pattern-ask { margin:0 0 14px; } .pattern-ask p { margin:4px 0; }
 .tag.purpose { background:var(--card2); color:var(--text); }
+.investment-history { margin:6px 0 10px; } .investment-history summary { cursor:pointer; } .investment-history table { max-width:360px; margin-top:6px; }

@@ -988,10 +988,28 @@ paths:
                         type: array
                         items:
                           type: integer
+                      invested:
+                        type: array
+                        description: What was put into investments minus what came back, up to each month end
+                        items:
+                          type: integer
                       total:
                         type: array
                         items:
                           type: integer
+                  investments:
+                    type: array
+                    description: Investment plans with a value the user entered
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        value:
+                          type: integer
+                        valueOn:
+                          type: string
+                          format: date
                   income:
                     type: array
                     items:
@@ -2513,11 +2531,25 @@ paths:
                     - string
                     enum:
                     - mortgage
+                    - investment
                     - null
                     description: What the payment looks like, when the user has not said yet
                   dismissed:
                     type: boolean
-                    description: The user said it is not a mortgage
+                    description: The user said it is not a mortgage or not an investment plan
+                  dismissedKind:
+                    type:
+                    - 'null'
+                    - string
+                    enum:
+                    - mortgage
+                    - investment
+                    - null
+                    description: Which question the user answered with "it is not"
+                  investment:
+                    $ref: '#/components/schemas/InvestmentView'
+                  exampleInvestment:
+                    $ref: '#/components/schemas/InvestmentFacts'
                   example:
                     oneOf:
                     - $ref: '#/components/schemas/MortgageFacts'
@@ -2578,7 +2610,7 @@ paths:
     put:
       tags:
       - Recurring and expected
-      summary: Say what product is behind a pattern (a mortgage) with its facts, or that it is not one
+      summary: Say what product is behind a pattern (a mortgage or an investment plan) with its facts, or that it is not one
       operationId: put_recurring_id_product
       parameters:
       - name: id
@@ -2598,14 +2630,17 @@ paths:
                   type: string
                   enum:
                   - mortgage
+                  - investment
                 facts:
-                  $ref: '#/components/schemas/MortgageFacts'
+                  oneOf:
+                  - $ref: '#/components/schemas/MortgageFacts'
+                  - $ref: '#/components/schemas/InvestmentFacts'
                 example:
                   type: boolean
                   description: The facts are example figures, not the user's own
                 dismissed:
                   type: boolean
-                  description: It is not a mortgage; the app stops asking
+                  description: It is not a mortgage or not an investment plan; the app stops asking
               required:
               - kind
       responses:
@@ -7375,135 +7410,203 @@ components:
           type: string
           enum:
           - mortgage
+          - investment
         example:
           type: boolean
         updatedAt:
           type: string
           format: date-time
         facts:
-          $ref: '#/components/schemas/MortgageFacts'
+          oneOf:
+          - $ref: '#/components/schemas/MortgageFacts'
+          - $ref: '#/components/schemas/InvestmentFacts'
         view:
+          anyOf:
+          - $ref: '#/components/schemas/InvestmentView'
+          - type:
+            - object
+            - 'null'
+            properties:
+              payment:
+                type: integer
+              interest:
+                type: integer
+              repayment:
+                type: integer
+              monthsLeft:
+                type:
+                - integer
+                - 'null'
+              payoffDate:
+                type:
+                - string
+                - 'null'
+                format: date
+              rateEnded:
+                type: boolean
+              monthsToRateEnd:
+                type: integer
+              newRatePct:
+                type: number
+              newRateIsExample:
+                type: boolean
+              balanceAtRateEnd:
+                type: integer
+              newPayment:
+                type:
+                - integer
+                - 'null'
+              change:
+                type:
+                - integer
+                - 'null'
+              ltv:
+                type:
+                - integer
+                - 'null'
+              equity:
+                type:
+                - integer
+                - 'null'
+              monthlyDrop:
+                type: integer
+                description: Only for a linear mortgage, how much the payment falls each month
+              interestOnly:
+                type: object
+                description: Only for interest only
+                properties:
+                  endDate:
+                    type:
+                    - string
+                    - 'null'
+                    format: date
+                  dueAtEnd:
+                    type: integer
+                  monthsToEnd:
+                    type:
+                    - integer
+                    - 'null'
+                  saveMonthly:
+                    type:
+                    - integer
+                    - 'null'
+                    description: What to set aside each month to have the loan by the end date
+              savings:
+                type: object
+                description: Only for a savings mortgage; repayment is then the deposit into the savings and monthsLeft the payments to the target date
+                properties:
+                  balance:
+                    type: integer
+                  ratePct:
+                    type: number
+                  target:
+                    type: integer
+                  targetDate:
+                    type: string
+                    format: date
+                  deposit:
+                    type: integer
+                  earned:
+                    type: integer
+                    description: Interest the savings earn this month
+                  netCost:
+                    type: integer
+                    description: Interest paid minus interest earned, a month
+                  monthsToTarget:
+                    type: integer
+                  projected:
+                    type: integer
+                    description: What the savings hold at the target date
+                  shortfall:
+                    type: integer
+                    description: Positive when short of the target, negative when above it
+                  depositNeeded:
+                    type: integer
+                    description: The deposit a month that reaches the target exactly
+                  paysOff:
+                    type: integer
+                  loanLeft:
+                    type: integer
+                  paymentAfter:
+                    type: integer
+                    description: The payment after the target date (interest on what is left), 0 when paid off
+                  interestBefore:
+                    type: integer
+                    description: The interest a month just before the payout, at the rate valid then
+                  paymentBefore:
+                    type: integer
+                  depositStops:
+                    type: integer
+                  interestStops:
+                    type: integer
+                    description: The interest that stops at the payout (on what the savings paid off)
+                  payoutFrom:
+                    type: string
+                    format: date
+                    description: The first day of the month after the target date
+    InvestmentFacts:
+      type: object
+      description: The value of an investment plan as the user read it; amounts in cents
+      properties:
+        value:
           type:
-          - object
+          - integer
           - 'null'
-          properties:
-            payment:
-              type: integer
-            interest:
-              type: integer
-            repayment:
-              type: integer
-            monthsLeft:
-              type:
-              - integer
-              - 'null'
-            payoffDate:
-              type:
-              - string
-              - 'null'
-              format: date
-            rateEnded:
-              type: boolean
-            monthsToRateEnd:
-              type: integer
-            newRatePct:
-              type: number
-            newRateIsExample:
-              type: boolean
-            balanceAtRateEnd:
-              type: integer
-            newPayment:
-              type:
-              - integer
-              - 'null'
-            change:
-              type:
-              - integer
-              - 'null'
-            ltv:
-              type:
-              - integer
-              - 'null'
-            equity:
-              type:
-              - integer
-              - 'null'
-            monthlyDrop:
-              type: integer
-              description: Only for a linear mortgage, how much the payment falls each month
-            interestOnly:
-              type: object
-              description: Only for interest only
-              properties:
-                endDate:
-                  type:
-                  - string
-                  - 'null'
-                  format: date
-                dueAtEnd:
-                  type: integer
-                monthsToEnd:
-                  type:
-                  - integer
-                  - 'null'
-                saveMonthly:
-                  type:
-                  - integer
-                  - 'null'
-                  description: What to set aside each month to have the loan by the end date
-            savings:
-              type: object
-              description: Only for a savings mortgage; repayment is then the deposit into the savings and monthsLeft the payments to the target date
-              properties:
-                balance:
-                  type: integer
-                ratePct:
-                  type: number
-                target:
-                  type: integer
-                targetDate:
-                  type: string
-                  format: date
-                deposit:
-                  type: integer
-                earned:
-                  type: integer
-                  description: Interest the savings earn this month
-                netCost:
-                  type: integer
-                  description: Interest paid minus interest earned, a month
-                monthsToTarget:
-                  type: integer
-                projected:
-                  type: integer
-                  description: What the savings hold at the target date
-                shortfall:
-                  type: integer
-                  description: Positive when short of the target, negative when above it
-                depositNeeded:
-                  type: integer
-                  description: The deposit a month that reaches the target exactly
-                paysOff:
-                  type: integer
-                loanLeft:
-                  type: integer
-                paymentAfter:
-                  type: integer
-                  description: The payment after the target date (interest on what is left), 0 when paid off
-                interestBefore:
-                  type: integer
-                  description: The interest a month just before the payout, at the rate valid then
-                paymentBefore:
-                  type: integer
-                depositStops:
-                  type: integer
-                interestStops:
-                  type: integer
-                  description: The interest that stops at the payout (on what the savings paid off)
-                payoutFrom:
-                  type: string
-                  format: date
-                  description: The first day of the month after the target date
+        valueOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        history:
+          type: array
+          description: Earlier values, newest first, up to 24
+          items:
+            type: object
+            properties:
+              'on':
+                type: string
+                format: date
+              value:
+                type: integer
+    InvestmentView:
+      type: object
+      description: What was put into an investment plan, from the bank, next to the user's value; amounts in cents
+      properties:
+        putIn:
+          type: integer
+        takenOut:
+          type: integer
+        deposits:
+          type: integer
+        firstOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        value:
+          type:
+          - integer
+          - 'null'
+        valueOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        netAtValue:
+          type:
+          - integer
+          - 'null'
+          description: Put in minus taken out up to the day of the value
+        difference:
+          type:
+          - integer
+          - 'null'
+        sinceValue:
+          type: integer
+          description: Put in after the day of the value
+        stale:
+          type: boolean
+          description: The value is more than 92 days old
     ScheduledPayment:
       type: object
       description: A payment for a later date, once or repeating; made in the app (origin app) or a payment order your bank told about (origin bank)

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, money, money0, monthYear } from './api';
 
 /** "376,155", "376.155" and "376155" are all whole euros; only two digits at the end after a point or comma are cents. */
-const euros = (s: string) => {
+export const euros = (s: string) => {
   const v = s.replace(/[\s€]/g, ''), cents = /[.,]\d{2}$/.test(v) ? v.slice(-2) : '';
   return Number((cents ? v.slice(0, -3) : v).replace(/[.,]/g, '')) * 100 + Number(cents || 0);
 };
@@ -34,7 +34,7 @@ export function MortgagePanel({ s, reload }: { s: any; reload: () => void }) {
   const dismiss = () => api(`/recurring/${s.id}/product`, { method: 'PUT', body: { kind: 'mortgage', dismissed: true } }).then(reload);
   if (editing) return <MortgageForm s={s} onDone={() => { setEditing(false); reload(); }} onBack={() => setEditing(false)} />;
   if (s.product?.kind === 'mortgage' && s.product.view) return <MortgageCard s={s} onEdit={() => setEditing(true)} onForget={forget} />;
-  if (s.dismissed) return <p className="muted small" data-mortgage="dismissed">You said this is not a mortgage, so it stays an ordinary recurring payment. <button className="link" onClick={forget}>Undo</button></p>;
+  if (s.dismissed && (s.dismissedKind ?? 'mortgage') === 'mortgage') return <p className="muted small" data-mortgage="dismissed">You said this is not a mortgage, so it stays an ordinary recurring payment. <button className="link" onClick={forget}>Undo</button></p>;
   if (s.suggest === 'mortgage') return (
     <section className="card mortgage-ask" data-mortgage="ask">
       <h2>🏠 Is this your mortgage?</h2>
