@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { overview, coverSettings, isUuid, LEAD_DAYS } from '../cover.js';
 import { today as todayNow } from '../dates.js';
-import { pool, tx } from '../db.js';
+import { pool, txAnswer } from '../db.js';
 
 export async function coverRoutes(api: FastifyInstance) {
   api.get('/api/bill-cover', async (req) => overview(pool, req.userId, todayNow()));
@@ -10,7 +10,7 @@ export async function coverRoutes(api: FastifyInstance) {
   /** Switch covering on or off, choose the account and how many days ahead the money is asked for. */
   api.put('/api/bill-cover', async (req, reply) => {
     const b = (req.body ?? {}) as { enabled?: unknown; accountId?: unknown; leadDays?: unknown };
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const day = todayNow();
       const cur = await coverSettings(c, req.userId);
       const next = { ...cur };

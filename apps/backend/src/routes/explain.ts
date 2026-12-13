@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { loadFinancialMonths, periodEnd } from '../finmonth.js';
 import { today as todayIs, addDays } from '../dates.js';
-import { tx } from '../db.js';
+import { txAnswer } from '../db.js';
 import { SERIES } from '../explain.js';
 import { dayToDayMonths } from '../forecast.js';
 import { categoryIcon } from '../reference.js';
@@ -9,7 +9,7 @@ import { latestPayday, loadBills } from '../setaside.js';
 
 export async function explainRoutes(api: FastifyInstance) {
   api.get('/api/free-to-spend/explain', async (req, reply) =>
-    tx(async (c) => {
+    txAnswer(reply, async (c, reply) => {
       const today = todayIs();
       const row = (await c.query(
         `SELECT r.value, r.computed_at AS at, k.id FROM calculation_result r JOIN calculation k ON k.id = r.calculation_id
