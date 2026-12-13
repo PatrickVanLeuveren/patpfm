@@ -90,12 +90,29 @@ export function nextDate(from: Day, cadence: Cadence, dayOfMonth?: number): Day 
  * A series needs evenly spaced occurrences; the amount may drift (energy, price increases).
  */
 export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | null {
-  const occ = [...input].sort((a, b) => a.date.localeCompare(b.date));
+  let occ = [...input].sort((a, b) => a.date.localeCompare(b.date));
   if (occ.length < 2) return null;
-  const gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date));
-  const typical = median(gaps);
-  const c = CADENCES.find((x) => Math.abs(typical - x.days) <= x.tolerance);
-  if (!c || occ.length < c.min) return null;
+  let gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date));
+  const rhythm = () => { const typical = median(gaps); return CADENCES.find((x) => Math.abs(typical - x.days) <= x.tolerance); };
+  let c = rhythm();
+  if (!c) return null;
+  // An extra bill from the same counterparty in between (a deductible bill from the health insurer, a yearly
+  // settlement) is not part of the rhythm: of two payments going out closer than half a period, the one
+  // nearer the usual amount stays.
+  if (occ.every((o) => o.amount < 0)) {
+    const usual = median(occ.map((o) => -o.amount)), kept: Occurrence[] = [];
+    for (const o of occ) {
+      const prev = kept[kept.length - 1];
+      if (prev && diffDays(o.date, prev.date) < c.days / 2) { if (Math.abs(-o.amount - usual) < Math.abs(-prev.amount - usual)) kept[kept.length - 1] = o; }
+      else kept.push(o);
+    }
+    if (kept.length < occ.length) {
+      // The extra bill shortened the typical gap: find the rhythm again without it.
+      occ = kept; gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date)); c = rhythm();
+      if (!c) return null;
+    }
+  }
+  if (occ.length < c.min) return null;
   const regular = gaps.filter((g) => Math.abs(g - c.days) <= c.tolerance + 1).length / gaps.length;
   if (regular < 0.75) return null;
 

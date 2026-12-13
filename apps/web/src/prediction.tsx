@@ -3,6 +3,7 @@ import { day, dayLong, money, money0 } from './api';
 import { useData } from './main';
 import { MortgagePanel } from './mortgage';
 import { InvestmentPanel } from './investment';
+import { InsurancePanel } from './insurance';
 import { PatternDetails } from './details';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
@@ -32,6 +33,7 @@ export function Prediction({ id }: { id: string }) {
       <PatternDetails key={`${s.purpose}|${s.endDate}`} s={s} reload={reload} />
       <MortgagePanel s={s} reload={reload} />
       <InvestmentPanel s={s} reload={reload} />
+      <InsurancePanel s={s} reload={reload} />
       <div className="grid2">
         <section className="card">
           <h2>{out ? 'Next payment' : 'Next income'}</h2>
@@ -46,7 +48,7 @@ export function Prediction({ id }: { id: string }) {
             {s.changes?.length > 0 && <>
               <h3>Changes ahead</h3>
               <table data-changes><tbody>{s.changes.map((c: any) => (
-                <tr key={c.from}><td><b>{c.kind === 'balloon' ? 'The whole loan is due' : c.kind === 'payoff' ? (c.note.includes('savings') ? (c.amount === 0 ? 'Paid off by the savings' : 'The savings pay out') : 'Paid off') : 'The fixed rate ends'}</b>
+                <tr key={c.from}><td><b>{c.kind === 'premium' ? 'The new premium' : c.kind === 'balloon' ? 'The whole loan is due' : c.kind === 'payoff' ? (c.note.includes('savings') ? (c.amount === 0 ? 'Paid off by the savings' : 'The savings pay out') : 'Paid off') : 'The fixed rate ends'}</b>
                   <div className="muted small">from {dateYear(c.from)}: {c.note}</div></td>
                   <td className="right nowrap"><span className="muted small"><s>{money(c.before)}</s></span><br /><b>{c.amount === 0 ? 'nothing' : money(c.amount)}</b></td></tr>
               ))}</tbody></table>

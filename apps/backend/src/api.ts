@@ -8,7 +8,8 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { paymentRoutes } from './payments.js';
 import { scheduledRoutes } from './scheduled.js';
-import { mortgageChanges, outlookEvents, productFor, productRoutes } from './products.js';
+import { insuranceChanges, mortgageChanges, outlookEvents, productFor, productRoutes } from './products.js';
+import { looksLikeInsurance } from './insurance.js';
 import { applyChange } from './forecast.js';
 import { shareRoutes } from './shares.js';
 import { measureRoutes } from './measures.js';
@@ -358,10 +359,13 @@ export async function routes(app: FastifyInstance) {
                 (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name,
                   'fromAccount', (SELECT coalesce(nullif(fa.brand_name, ''), fa.name) FROM account fa WHERE fa.id = k.account_id),
                   'toAccount', (SELECT coalesce(nullif(ta.brand_name, ''), ta.name) FROM account ta WHERE ta.id = k.to_account_id)) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder",
-                (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active') AS product
+                (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active') AS product,
+                (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'dismissed') AS "dismissedKind"
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
-      ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })));
+      ).rows.map(({ dismissedKind, ...r }) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId),
+        // An insurance premium: the user said so, or it looks like one and they did not say it is not.
+        insurance: r.product === 'insurance' || (!r.product && !dismissedKind && looksLikeInsurance(r)) })));
 
     /** One pattern with how its next payment is predicted and the transactions that led to it. */
     api.get('/api/recurring/:id/prediction', async (req, reply) => {
@@ -388,7 +392,8 @@ export async function routes(app: FastifyInstance) {
           offDay: !!s.dayOfMonth && !nominal, usedForAmount: !s.manual && i < forAmount };
       });
       const product = await productFor(pool, req.userId, s, t);
-      const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChanges(product.product.facts, s.amount, s.nextExpected, t) : undefined;
+      const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChanges(product.product.facts, s.amount, s.nextExpected, t)
+        : product.product?.kind === 'insurance' ? insuranceChanges(product.product.facts) : undefined;
       // A payment order at the bank comes before the detection: its own dates and amount.
       const order = s.bankOrder?.kind === 'payment_order' ? s.bankOrder : null;
       const upcoming = order ? (order.status === 'open' && order.cadence

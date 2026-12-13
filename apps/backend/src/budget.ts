@@ -3,6 +3,7 @@ import { applyCommitments, settleCommitments } from './commitments.js';
 import { askBank, runScheduled, warnScheduled } from './scheduled.js';
 import { warnMortgages } from './products.js';
 import { warnInvestments } from './investments.js';
+import { warnInsurance } from './insurance.js';
 import { refreshShares, remindShares } from './shares.js';
 import type { Client } from './db.js';
 import { evaluateGraph } from './calc.js';
@@ -111,7 +112,7 @@ async function recomputeNow(c: Client, userId: string, today: Day, cause: Cause)
     if (payday) { await ensureSetAsideExample(c, userId); await evaluateRules(c, userId, today, 'income_received', [payday]); }
     if (cause.type === 'transaction' && !cause.detail?.historical) await evaluateRules(c, userId, today, 'transaction_received');
     if (!historical) { await trackIncomePattern(c, userId, today); await trackPrices(c, userId, today); await trackWindfall(c, userId, today); await checkBillCover(c, userId, today); }
-    if (cause.type === 'day_passed' || cause.type === 'initial') { await ensureMeasures(c, userId); await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); await trackConsents(c, userId, today); if (!historical) { await warnMortgages(c, userId, today); await remindShares(c, userId, today); if (cause.type === 'day_passed') { await warnEndingPatterns(c, userId, today); await warnInvestments(c, userId, today); } } }
+    if (cause.type === 'day_passed' || cause.type === 'initial') { await ensureMeasures(c, userId); await evaluateRules(c, userId, today, 'schedule'); await checkGoals(c, userId, today); await trackConsents(c, userId, today); if (!historical) { await warnMortgages(c, userId, today); await remindShares(c, userId, today); if (cause.type === 'day_passed') { await warnEndingPatterns(c, userId, today); await warnInvestments(c, userId, today); await warnInsurance(c, userId, today); } } }
   });
   return fts;
 }

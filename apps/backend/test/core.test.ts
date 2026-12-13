@@ -996,3 +996,35 @@ test('an investment value is checked, and the earlier one goes into the history'
   assert.equal(looksLikeInvestment({ direction: 'in', name: 'Flux Beleggen' }), false, 'money coming back is not the plan');
   assert.equal(looksLikeInvestment({ direction: 'out', name: 'Albert Heijn' }), false);
 });
+
+test('insurance facts, premium changes and renewals', async () => {
+  const { readInsuranceFacts, premiumChanges, nextRenewal, guessCovers, looksLikeInsurance, InsuranceError } = await import('../src/insurance.js');
+  const t = '2026-12-13' as never;
+  assert.deepEqual(readInsuranceFacts({ covers: ['health', 'health'], deductible: 38500, newPremium: 15995, newFrom: '2027-01-01' }, t),
+    { covers: ['health'], renewsOn: null, deductible: 38500, newPremium: 15995, newFrom: '2027-01-01' });
+  assert.equal(readInsuranceFacts({ covers: ['car'], newFrom: '2027-01-01' }, t).newFrom, null, 'no date without a new premium');
+  for (const [facts, field] of [[{ covers: [] }, 'covers'], [{ covers: ['boat'] }, 'covers'], [{ covers: ['car'], renewsOn: '2027-02-30' }, 'renewsOn'],
+    [{ covers: ['health'], deductible: 1.5 }, 'deductible'], [{ covers: ['health'], newPremium: 0, newFrom: '2027-01-01' }, 'newPremium'],
+    [{ covers: ['health'], newPremium: 16000 }, 'newFrom'], [{ covers: ['health'], newPremium: 16000, newFrom: '2028-06-01' }, 'newFrom']] as const)
+    assert.throws(() => readInsuranceFacts(facts, t), (e: unknown) => e instanceof InsuranceError && e.field === field, JSON.stringify(facts));
+  const pay = (date: string, amount: number) => ({ date: date as never, amount: -amount });
+  assert.deepEqual(premiumChanges([pay('2025-11-28', 14495), pay('2025-12-28', 14495), pay('2026-01-28', 15280), pay('2026-02-28', 15280)]),
+    [{ on: '2026-01-28', before: 14495, after: 15280, pct: 5.4 }]);
+  assert.deepEqual(premiumChanges([pay('2026-01-28', 15280), pay('2026-02-28', 15280), pay('2026-03-28', 9610), pay('2026-04-28', 15280), pay('2026-05-28', 15280)]), [], 'a one-off amount is not a change');
+  assert.equal(nextRenewal('2025-03-01' as never, t), '2027-03-01', 'rolled forward a year at a time');
+  assert.equal(nextRenewal('2029-03-01' as never, t), '2027-03-01', 'and back');
+  assert.equal(nextRenewal('2026-12-13' as never, t), '2026-12-13', 'today counts');
+  assert.deepEqual(guessCovers({ name: 'Verzekeraar Unie', description: 'WOONPAKKET' }), ['liability', 'contents']);
+  assert.deepEqual(guessCovers({ name: 'Zorgzeker' }), ['health']);
+  assert.equal(looksLikeInsurance({ direction: 'out', name: 'Verzekeraar Unie' }), true);
+  assert.equal(looksLikeInsurance({ direction: 'in', name: 'Verzekeraar Unie' }), false, 'a payout is not a premium');
+});
+
+test('an extra bill from the same counterparty stays out of the rhythm', () => {
+  const occ = ['2026-01-28', '2026-02-28', '2026-03-28', '2026-04-20', '2026-04-28', '2026-05-28', '2026-06-28']
+    .map((d, i) => ({ id: String(i), date: d as never, amount: d === '2026-04-20' ? -12840 : -15280 }));
+  const s = detectSeries(occ, '2026-07-10' as never)!;
+  assert.equal(s.cadence, 'monthly');
+  assert.equal(s.transactionIds.includes('3'), false, 'the deductible bill is not part of the premium');
+  assert.equal(s.amountMin, 15280);
+});
