@@ -14,6 +14,21 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   open to everyone.
 - Nothing changes in the app itself.
 
+### How your investments developed
+- The Investments page now shows a chart of what your investments were worth each week against
+  what you put in, for the last year or since you started.
+- With the change over the last 12 months, apart from what you put in, and your return a year,
+  which counts when each deposit went in.
+
+### Your investments on one page
+- **Investments** in the menu shows the index funds behind your investment plan: what it is worth
+  now, what you put in, the result and what the funds cost a year.
+- See how your money is spread: by fund, shares against bonds, and by region.
+- Set once which funds your plan buys and what share of each deposit; every deposit then buys
+  them at that day's price.
+- The prices come from an emulated price feed, not from the market: your provider's app has the
+  real value.
+
 ### Break your fixed rate, worked out
 - *Break the fixed rate* on the Mortgage page shows the penalty interest your lender would ask,
   and what a new rate does: pay the penalty at once, or average it into the new rate.

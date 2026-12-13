@@ -128,3 +128,14 @@ was put in, since that is what the bank knows), and a plain risk sentence from C
 The value is the user's figure; the app does not fetch prices and does not compute returns ahead.
 The card ends with *These are your own numbers, not advice. Investing carries risk: the value can
 go down as well as up.*
+
+## Later: the Investments page (December 2026)
+
+Users asked to see how their portfolio is put together and how its value moves, which is design A's
+ground. We added that on top of B rather than replacing it:
+- The deposits still come from the bank; the user sets the **split** of each deposit over index
+  funds once, as their provider's app shows it. Units follow from each deposit at that day's price.
+- There is still no link to providers, so the prices come from an **emulated price feed** of a
+  made-up fund house, said plainly on the page; the user's own value from the provider stays next to it.
+- It only shows the user's own spread (by fund, asset class and region) and the ongoing charges. It
+  makes no suggestion about the spread and shows no returns ahead, so it stays clear of advice.
