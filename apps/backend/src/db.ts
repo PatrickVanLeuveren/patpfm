@@ -487,6 +487,19 @@ const UPGRADES = `
   END $f$;
   DROP TRIGGER IF EXISTS account_consent_event ON account;
   CREATE TRIGGER account_consent_event AFTER INSERT OR UPDATE OF status, consent_expires_at ON account FOR EACH ROW EXECUTE FUNCTION account_consent_event();
+  -- Joint accounts: an account number and a transaction's key from its source are unique per user, so
+  -- both holders of a joint account can have it, each with their own copy of the bank's records. Both
+  -- keys only get wider: the rows there are already meet them.
+  ALTER TABLE account DROP CONSTRAINT IF EXISTS account_external_ref_key;
+  DO $j$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'account_user_id_external_ref_key') THEN
+      ALTER TABLE account ADD CONSTRAINT account_user_id_external_ref_key UNIQUE (user_id, external_ref);
+    END IF;
+    IF (SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'transaction_key_pkey') <> 'PRIMARY KEY (user_id, source, external_id)' THEN
+      ALTER TABLE transaction_key DROP CONSTRAINT transaction_key_pkey, ADD PRIMARY KEY (user_id, source, external_id);
+    END IF;
+  END $j$;
+  DROP INDEX IF EXISTS account_user_id_idx;
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

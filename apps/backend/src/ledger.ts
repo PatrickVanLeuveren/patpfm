@@ -83,7 +83,7 @@ export async function ingest(c: Client, userId: string, items: IncomingTransacti
       // First sight of an account: create it so your own data can be loaded without a set-up step.
       const r = await c.query(
         `INSERT INTO account (user_id, external_ref, type, currency, name, balance) VALUES ($1, $2, 'current', $3, $2, 0)
-         ON CONFLICT (external_ref) DO NOTHING RETURNING id, external_ref, currency`,
+         ON CONFLICT (user_id, external_ref) DO NOTHING RETURNING id, external_ref, currency`,
         [userId, it.accountRef, it.currency ?? 'EUR'],
       );
       if (r.rowCount) accounts.set(it.accountRef, (account = r.rows[0]));
@@ -109,7 +109,7 @@ export async function ingest(c: Client, userId: string, items: IncomingTransacti
       await c.query(
         `UPDATE transaction SET status = 'booked', amount = $3, booking_date = $4, description = $5, counterparty_name = coalesce($6, counterparty_name), updated_at = now()
          WHERE user_id = $1 AND id = $2 AND booking_date = $7`, [userId, was.id, it.amount, it.bookingDate, it.description, it.counterpartyName ?? null, was.booking_date]);
-      await c.query(`UPDATE transaction_key SET booking_date = $3 WHERE source = $1 AND external_id = $2`, [opts.source, it.externalId, it.bookingDate]);
+      await c.query(`UPDATE transaction_key SET booking_date = $3 WHERE source = $1 AND external_id = $2 AND user_id = $4`, [opts.source, it.externalId, it.bookingDate, userId]);
       ids.push(was.id);
       delta.set(account.id, (delta.get(account.id) ?? 0) + it.amount - Number(was.amount));
       res.booked++;

@@ -58,7 +58,7 @@ erDiagram
     ACCOUNT {
         uuid id PK
         uuid user_id FK
-        text external_ref UK
+        text external_ref UK "unique per user"
         text type
         char currency
         text name
@@ -86,6 +86,8 @@ erDiagram
 ```
 
 - `account.external_ref` (for example the IBAN) is how an incoming Kafka record finds its account.
+  It is unique per user, not across users: the two holders of a joint account each have the
+  account, and each gets their own copy of its transactions.
 - The three `in_*` switches are the per-account settings from the account-management screen.
 - `app_user.data_version` is increased on every change to the user's data. Caches and the apps
   compare against it to know whether anything changed.
@@ -205,7 +207,8 @@ erDiagram
   and old months can be archived or dropped as a whole. Its indexes all start with `user_id`,
   because every query is for one user.
 - **`transaction_key` is the idempotency key.** It is a separate, unpartitioned table because a
-  partitioned table cannot guarantee uniqueness of `(source, external_id)` across months. Inserting
+  partitioned table cannot guarantee uniqueness of `(user_id, source, external_id)` across months.
+  The key includes the user because both holders of a joint account receive the same record. Inserting
   into it first is what makes a redelivered Kafka record harmless. It is also how a category record,
   which carries only the external transaction id, finds its transaction in one lookup.
 - **Three category columns.** `category_id` is the one in effect; `external_category_id` is what

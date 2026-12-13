@@ -85,7 +85,8 @@ CREATE INDEX ON audit_log (subject_user_id, at DESC);
 CREATE TABLE account (
     id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id            uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
-    external_ref       text NOT NULL UNIQUE,           -- e.g. IBAN; matches accountRef on Kafka
+    external_ref       text NOT NULL,                  -- e.g. IBAN; matches accountRef on Kafka. Unique per user:
+                                                       -- the two holders of a joint account each have it
     type               text NOT NULL CHECK (type IN ('current','savings','credit_card','cash','other')),
     currency           char(3) NOT NULL,
     name               text NOT NULL,                  -- the alias the user gave it
@@ -105,9 +106,9 @@ CREATE TABLE account (
     refreshed_at       timestamptz,                    -- PSD2: when the other bank was last asked
     consent_expires_at timestamptz,                    -- PSD2: until when we may read the account
     created_at         timestamptz NOT NULL DEFAULT now(),
-    updated_at         timestamptz NOT NULL DEFAULT now()
+    updated_at         timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, external_ref)
 );
-CREATE INDEX ON account (user_id);
 
 -- ─────────────────── Reference data: categories, merchants ───────────────────
 
@@ -235,13 +236,14 @@ CREATE INDEX ON transaction USING gin (tags) WHERE tags <> '{}';
 
 -- Idempotency key and locator. Not partitioned, so uniqueness holds across all months,
 -- and a category record (which only carries the external id) finds its transaction in one lookup.
+-- Per user: both holders of a joint account get the same record from the bank, each a copy of their own.
 CREATE TABLE transaction_key (
     source          text NOT NULL,                     -- producer / import source
     external_id     text NOT NULL,
     transaction_id  uuid NOT NULL,
     booking_date    date NOT NULL,
     user_id         uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
-    PRIMARY KEY (source, external_id)
+    PRIMARY KEY (user_id, source, external_id)
 );
 CREATE INDEX ON transaction_key (transaction_id);
 
