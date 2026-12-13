@@ -7947,7 +7947,7 @@ paths:
                   - administrator
                 prototype:
                   type: string
-                  description: Key of an example household
+                  description: Key of an example household. Loads its accounts, transactions, goals, products and home, as POST /api/data/reset does
               required:
               - name
               - login

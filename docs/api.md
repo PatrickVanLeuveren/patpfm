@@ -634,7 +634,7 @@ of transactions ending today, a buffer and one or two goals.
 | Call | What it does |
 |---|---|
 | `GET /api/prototypes` | The list: `key`, `name`, `age`, `home`, `summary` |
-| `POST /api/admin/users` with `"prototype": key` | Adds the user with that example data (administrators). Without it the user starts empty |
+| `POST /api/admin/users` with `"prototype": key` | Adds the user with that example data (administrators), the example products and home included, the same as *Start again* gives. Without it the user starts empty |
 | `POST /api/data/reset` with `{ "prototype": key }` | Replaces your accounts, transactions, goals and budgets by the example |
 | `POST /api/data/reset` with `{}` | Removes your transactions and everything worked out from them (patterns, predictions, nudges, results); accounts, goals and budgets stay |
 

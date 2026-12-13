@@ -496,6 +496,21 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
   return n;
 }
 
+/**
+ * What a prototype adds after its accounts and transactions: the example user's own details and
+ * products (mortgage, investments, insurance, loans, home), with the nudges they lead to. Both
+ * starting again with example data and an administrator creating a user with it call this, after
+ * loadPrototype and the first recompute.
+ */
+export async function sampleExtras(c: Client, userId: string, p: Prototype, day: Day) {
+  if (await sampleDetails(c, userId, p, day) + (p.products?.length || p.collateral ? await sampleProducts(c, userId, p, day) : 0)) {
+    await recompute(c, userId, day, { type: 'settings', detail: { products: 'example' } });
+    await warnMortgages(c, userId, day); await warnInsurance(c, userId, day); await warnLoans(c, userId, day);
+  }
+  // After the example user's own details, so the nudge says what the payment is for.
+  await warnEndingPatterns(c, userId, day);
+}
+
 export async function prototypeRoutes(api: FastifyInstance) {
   api.get('/api/prototypes', async () => prototypeList());
 
@@ -509,12 +524,7 @@ export async function prototypeRoutes(api: FastifyInstance) {
       await clearData(c, req.userId, !!p);
       const loaded = p ? await loadPrototype(c, req.userId, p, today()) : { accounts: 0, transactions: 0, goals: 0 };
       await recompute(c, req.userId, today(), { type: 'initial' });
-      if (p && await sampleDetails(c, req.userId, p, today()) + (p.products?.length || p.collateral ? await sampleProducts(c, req.userId, p, today()) : 0)) {
-        await recompute(c, req.userId, today(), { type: 'settings', detail: { products: 'example' } });
-        await warnMortgages(c, req.userId, today()); await warnInsurance(c, req.userId, today()); await warnLoans(c, req.userId, today());
-      }
-      // After the example user's own details, so the nudge says what the payment is for.
-      if (p) await warnEndingPatterns(c, req.userId, today());
+      if (p) await sampleExtras(c, req.userId, p, today());
       return { prototype: p?.key ?? null, ...loaded };
     });
   });
