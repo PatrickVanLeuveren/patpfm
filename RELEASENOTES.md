@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Friendlier example prices for investments
+- The example prices on the Investments page now grow over the years, with ups and downs along
+  the way, as index funds tend to. The example couple's plan is now worth a little more than they put in.
+- They are still example prices, not market prices.
+
 ### The bank's answer reaches an open transfer task directly (administrators)
 - When the bank answers a transfer while its *Check the transfer with the bank* task is open, the app
   now tells Camunda in a way that only reaches a task open at that moment, and hears back whether it

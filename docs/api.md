@@ -1160,8 +1160,9 @@ Once it is a plan, `product` is `{ id, kind: "investment", facts, example, updat
 | `DELETE /api/recurring/{id}/product` | Forgets the plan or the answer |
 
 **The Investments page.** The index funds behind the plans. The split is the user's, the deposits come
-from the bank, and the prices come from an emulated price feed: a fixed random walk per fund from
-2015, the same on every run. The funds are those of a made-up fund house (`Kompasroos`), each with an
+from the bank, and the prices come from an emulated price feed: per fund a growth line from 2015 with
+swings around it that are pulled back towards it, the same on every run (with a seed picked so the
+example plan stays above what was put in from 2026 to 2030). The funds are those of a made-up fund house (`Kompasroos`), each with an
 asset class (`shares`, `bonds` or `property`), a region spread (North America, Europe, Asia-Pacific,
 emerging markets) and ongoing charges.
 
@@ -1183,22 +1184,22 @@ now: XIRR), only after a year of deposits; `returns.year` is the last 12 months:
 then minus what was put in since.
 
 ```json
-"history": [{ "date": "2025-02-02", "value": 25000, "putIn": 25000 }, { "date": "2026-12-13", "value": 659805, "putIn": 675000 }],
-"returns": { "since": "2025-02-02", "moneyWeightedPct": -2.4, "year": { "from": "2025-12-14", "valueThen": 276063, "putIn": 400000, "gain": -16258 } }
+"history": [{ "date": "2025-02-02", "value": 25000, "putIn": 25000 }, { "date": "2026-12-13", "value": 707521, "putIn": 675000 }],
+"returns": { "since": "2025-02-02", "moneyWeightedPct": 5.1, "year": { "from": "2025-12-14", "valueThen": 277334, "putIn": 400000, "gain": 30188 } }
 ```
 
 ```json
 { "today": "2026-12-13", "pricesOn": "2026-12-13", "emulated": true,
   "plans": [{ "id": "…", "name": "Indexfonds Direct", "example": true, "monthly": 25000, "putIn": 675000, "firstOn": "2025-02-02",
-              "funds": [{ "fund": "world", "name": "Kompasroos World Equity Index", "asset": "shares", "weight": 70, "units": 23.0686,
-                          "price": 20636.47, "value": 476054, "putIn": 472500, "result": 3554 }],
-              "value": 663973, "result": -11027, "yours": { "value": 702000, "on": "2026-12-01" } }],
-  "totals": { "value": 663973, "putIn": 675000, "result": -11027, "costsYear": 813 },
-  "composition": { "byFund": [{ "key": "world", "label": "Kompasroos World Equity Index", "value": 476054, "pct": 71.7 }],
-                   "byAsset": [{ "key": "shares", "label": "Shares", "value": 530130, "pct": 79.8 }],
-                   "byRegion": [{ "key": "north_america", "label": "North America", "value": 412509, "pct": 62.1 }] },
+              "funds": [{ "fund": "world", "name": "Kompasroos World Equity Index", "asset": "shares", "weight": 70, "units": 19.6099,
+                          "price": 25690.12, "value": 503782, "putIn": 472500, "result": 31282 }],
+              "value": 707522, "result": 32522, "yours": { "value": 702000, "on": "2026-12-01" } }],
+  "totals": { "value": 707522, "putIn": 675000, "result": 32522, "costsYear": 877 },
+  "composition": { "byFund": [{ "key": "world", "label": "Kompasroos World Equity Index", "value": 503782, "pct": 71.2 }],
+                   "byAsset": [{ "key": "shares", "label": "Shares", "value": 572571, "pct": 80.9 }],
+                   "byRegion": [{ "key": "north_america", "label": "North America", "value": 433527, "pct": 61.3 }] },
   "funds": [{ "id": "world", "name": "Kompasroos World Equity Index", "asset": "shares", "ter": 0.12,
-              "regions": { "north_america": 74, "europe": 15, "asia_pacific": 11, "emerging": 0 }, "price": 20636.47, "yearAgo": 19631.52 }] }
+              "regions": { "north_america": 74, "europe": 15, "asia_pacific": 11, "emerging": 0 }, "price": 25690.12, "yearAgo": 23870 }] }
 ```
 
 Two nudge rules are added the first time they apply, checked once a day:
