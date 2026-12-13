@@ -41,6 +41,7 @@ import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, re
 import { pool, tx, type Client } from './db.js';
 import { ingest, recategorise, type IncomingTransaction } from './ledger.js';
 import { UNKNOWN_MERCHANT, allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
+import { MOMENT_PATHS, pickMoments } from './moments.js';
 
 const COOKIE = 'pfm_session';
 const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
@@ -264,10 +265,15 @@ export async function routes(app: FastifyInstance) {
         `SELECT tag, sum(abs(t.amount) - t.shared_out)::bigint AS amount, count(*)::int AS count FROM transaction t JOIN category k ON k.id = t.category_id, unnest(t.tags) AS tag
          WHERE t.user_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND t.amount ${direction === 'in' ? '>' : '<'} 0 AND k.kind <> 'transfer'
            ${tagScope} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, tagArgs)).rows;
+      // Your month in moments: only for spending on the top level; the accounts chosen still count.
+      const moments = direction === 'out' && !parent ? pickMoments(allCategories().filter((c) => MOMENT_PATHS.includes(c.path)), (await pool.query(
+        `SELECT s.cat_l2 AS l2, s.cat_l3 AS l3, sum(s.amount_sum)::bigint AS amount, sum(s.txn_count)::int AS count
+         FROM spend_daily s JOIN category k ON k.id = s.category_id
+         WHERE s.user_id = $1 AND s.day BETWEEN $2 AND $3 AND s.direction = $4 AND k.kind <> 'transfer' ${scope} GROUP BY 1, 2`, args(from, to))).rows) : [];
       const trail = [];
       for (let c = parent; c; c = c.parentId ? categoryById(c.parentId) : undefined) trail.unshift({ id: c.id, name: c.name });
       return {
-        from, to, previousFrom: prevFrom, previousTo: prevTo, direction, trail, categories, merchants, tags, trend,
+        from, to, previousFrom: prevFrom, previousTo: prevTo, direction, trail, categories, merchants, tags, trend, moments,
         total: cur.reduce((s, r) => s + r.amount, 0), previousTotal: prev.reduce((s, r) => s + r.amount, 0),
       };
     });

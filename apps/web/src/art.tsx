@@ -30,3 +30,35 @@ export function Art({ name, className = '' }: { name: ArtName; className?: strin
 export function Empty({ art, children }: { art: ArtName; children: ReactNode }) {
   return <div className="empty"><Art name={art} /><p className="muted">{children}</p></div>;
 }
+
+/** The photo for each category in "Your month in moments", by the category's path (see moments.ts in the backend). */
+const MOMENT_PHOTO: Record<string, string> = {
+  'living.groceries': 'groceries', 'leisure.eating_out.restaurants': 'restaurants', 'leisure.eating_out.takeaway': 'takeaway',
+  'leisure.eating_out.coffee': 'coffee', 'leisure.going_out': 'going-out', 'leisure.hobbies': 'sport', 'transport.public': 'train',
+};
+
+export interface Moment { id: string; path: string; name: string; amount: number; count: number }
+
+/**
+ * Your month in moments: at most three categories with a photo, the booked amount and the number of payments.
+ * A tile opens the transactions behind it. The text stays outside the photo.
+ */
+export function Moments({ items, period, picked, money, onPick }: { items: Moment[]; period: string; picked?: string; money: (v: number) => string; onPick: (m: Moment) => void }) {
+  const shown = items.filter((m) => MOMENT_PHOTO[m.path]);
+  if (!shown.length) return null;
+  return (
+    <section className="card" data-moments>
+      <h2>Your month in moments</h2>
+      <p className="muted small">{period} · booked payments</p>
+      <div className="moments">
+        {shown.map((m) => (
+          <button key={m.id} className={`moment ${picked === m.id ? 'on' : ''}`} onClick={() => onPick(m)} title={`Show the ${m.name.toLowerCase()} payments`}>
+            <img src={`/images/moments/${MOMENT_PHOTO[m.path]}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />
+            <b>{m.name}</b>
+            <span>{money(m.amount)} · {m.count} {m.count === 1 ? 'payment' : 'payments'}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

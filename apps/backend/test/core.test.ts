@@ -25,6 +25,7 @@ import { evaluateGraph as evalG, validateGraph as validG } from '../src/calc.js'
 import { bankHolidays, buildMonths, easter, incomePattern, isBankingDay, nextBankingDay, periodStarts, previousBankingDay } from '../src/finmonth.js';
 import { chosenCategories, financialRange } from '../src/calcdata.js';
 import { PREFERENCES, checkPreference, preferenceByKey, showPreference } from '../src/preferences.js';
+import { pickMoments } from '../src/moments.js';
 
 const monthly = (n: number, amount: (i: number) => number, start = '2026-01-05') =>
   Array.from({ length: n }, (_, i) => ({ id: String(i), date: addMonths(start, i), amount: amount(i) }));
@@ -1204,4 +1205,23 @@ test('Simulated extra mortgage repayment: lower payment or shorter term, and the
   assert.equal(s3.total, 1_000_000); assert.equal(s3.possible, true); assert.equal(s3.after!.balance, 19_000_000); assert.equal(s3.after!.payment, pay);
   assert.ok(s3.after!.monthsLeft! < s3.before.monthsLeft!);
   assert.equal(simulation(io, 80_000, next, t, [{ date: t, amount: 3_000_000 }], { on: true, mode: 'payment' }).modeMatters, false);
+});
+
+test('month in moments: the largest three categories with a photo, each with everything below it', () => {
+  const cats = [
+    { id: 'gro', path: 'living.groceries', level: 2, name: 'Groceries' },
+    { id: 'res', path: 'leisure.eating_out.restaurants', level: 3, name: 'Restaurants' },
+    { id: 'tak', path: 'leisure.eating_out.takeaway', level: 3, name: 'Takeaway' },
+    { id: 'cof', path: 'leisure.eating_out.coffee', level: 3, name: 'Coffee' },
+    { id: 'pub', path: 'transport.public', level: 2, name: 'Public transport' },
+  ];
+  const rows = [
+    { l2: 'gro', l3: null, amount: '50000', count: 6 }, { l2: 'gro', l3: 'gro-bakery', amount: '12856', count: 3 },
+    { l2: 'eat', l3: 'res', amount: '25724', count: 3 }, { l2: 'eat', l3: 'tak', amount: '20490', count: 6 },
+    { l2: 'eat', l3: 'cof', amount: '3660', count: 6 }, { l2: 'housing', l3: null, amount: '156619', count: 4 },
+  ];
+  assert.deepEqual(pickMoments(cats, rows).map((m) => [m.id, m.amount, m.count]), [['gro', 62856, 9], ['res', 25724, 3], ['tak', 20490, 6]]);
+  // Nothing spent: not shown, also when fewer than three are left.
+  assert.deepEqual(pickMoments(cats, rows.filter((r) => r.l2 !== 'gro' && r.l2 !== 'eat')), []);
+  assert.deepEqual(pickMoments(cats, [{ l2: 'pub', l3: null, amount: 4200, count: 2 }]).map((m) => m.name), ['Public transport']);
 });

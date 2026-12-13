@@ -125,6 +125,14 @@ tr.click { cursor:pointer; } tr.click:hover td { background:var(--card2); } a.pl
 .art img { display:block; width:100%; height:100%; object-fit:contain; }
 .nudge.new .art { box-shadow:0 0 0 2px #ff5ca8; } .nudge.preview .art { background:var(--card); }
 .empty { display:flex; gap:16px; align-items:center; margin:0 0 12px; } .empty .art { width:88px; height:88px; padding:6px; } .empty p { margin:0; }
+/* Insights: your month in moments. Phone: a row that scrolls sideways; wider: side by side, at most 220 px each */
+.stack { display:flex; flex-direction:column; gap:16px; min-width:0; }
+[data-moments] > p { margin:0; }
+.moments { display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; margin:14px -4px 0; padding:2px 4px 6px; }
+.moment { flex:1 1 0; min-width:0; max-width:220px; scroll-snap-align:start; display:flex; flex-direction:column; gap:2px; margin:0; padding:0; border:0; border-radius:16px; background:none; text-align:left; font-weight:500; }
+.moment img { width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:16px; display:block; margin-bottom:6px; outline:3px solid transparent; outline-offset:-3px; transition:transform .12s; }
+.moment:hover:not(:disabled) img { transform:translateY(-2px); } .moment.on img { outline-color:var(--accent); }
+.moment b { font-size:14px; } .moment span { color:var(--muted); font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums; }
 .verdict { font-weight:800; font-size:17px; } .verdict.yes { color:var(--good); }
 .rule-form label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:10px; } .rule-form label.inline { flex-direction:row; align-items:center; margin:0; gap:8px; } .rule-form label.inline input { width:90px; }
 .rule-form textarea { font:inherit; color:var(--text); background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:9px 12px; resize:vertical; }
@@ -139,6 +147,7 @@ tr.click { cursor:pointer; } tr.click:hover td { background:var(--card2); } a.pl
   .tabbar { display:flex; position:fixed; left:10px; right:10px; bottom:10px; z-index:30; background:color-mix(in srgb,var(--card) 92%,transparent); backdrop-filter:blur(14px); border:1px solid var(--line); border-radius:24px; padding:6px; justify-content:space-between; box-shadow:var(--shadow); }
   .tabbar .long { font-size:0; } .tabbar .long::after { content:"Calc"; font-size:9.5px; } .tabbar .long.tx::after { content:"Activity"; }
   .tabbar { overflow-x:auto; } .tabbar a { display:flex; flex-direction:column; align-items:center; gap:1px; padding:6px 2px; font-size:9.5px; flex:1; min-width:50px; border-radius:18px; position:relative; } .tabbar .badge { position:absolute; top:2px; right:6px; margin:0; } .tabbar .nav-icon { font-size:19px; }
+  .moment { flex:0 0 150px; }
   .rank { grid-template-columns:minmax(110px,1.2fr) 1fr 74px 54px; } .tx th:nth-child(3), .tx td:nth-child(3) { display:none; }
   .editor { flex-direction:column; height:auto; } .palette { width:auto; flex-direction:row; overflow-x:auto; } .palette > div { min-width:150px; } .canvas { height:70vh; }
 }

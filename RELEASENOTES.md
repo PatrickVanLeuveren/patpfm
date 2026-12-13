@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your month in moments
+- Insights now shows, under *Where the money went*, up to three things you spent on with a photo:
+  groceries, restaurants, takeaway, coffee, going out, hobbies and sport or public transport,
+  whichever were largest in the period you chose. Each shows the amount and the number of payments.
+- Tap one to see the payments behind it. It follows the period and the accounts you chose, and
+  shows when you look at spending on the top level.
+
 ### Pictures for nudges and empty screens
 - Each nudge now shows a picture for what it is about: your salary arriving, a payment due
   tomorrow, a bill that does not fit, a payment that did not go through, a savings milestone, a
