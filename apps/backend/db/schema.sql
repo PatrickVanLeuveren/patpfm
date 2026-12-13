@@ -765,9 +765,12 @@ CREATE TABLE outbox (                                  -- domain events, relayed
     historical   boolean NOT NULL DEFAULT false,
     created_at   timestamptz NOT NULL DEFAULT now(),
     published_at timestamptz,
-    topic        text                                  -- where the relay publishes it
+    topic        text,                                 -- where the relay publishes it
+    camunda_at   timestamptz                           -- forwarded to Camunda (or nothing to forward)
 );
 CREATE INDEX ON outbox (id) WHERE published_at IS NULL;
+CREATE INDEX outbox_camunda_waiting ON outbox (id) WHERE camunda_at IS NULL
+    AND event_type IN ('transfer.requested','transfer.status_changed','bill_cover.checked','scheduled_payment.created','scheduled_payment.ended');
 
 CREATE TABLE transfer_request (          -- a transfer the app asked the bank to make
     id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),   -- also the idempotency key on the topic
@@ -791,6 +794,7 @@ CREATE TABLE transfer_request (          -- a transfer the app asked the bank to
     status_reason    text,
     confirmed_by     text,                             -- result event | booking | timeout
     bank_reference   text,
+    process_instance_key text,                         -- the instance in Camunda that follows it, once it reported back
     expires_on       date NOT NULL,                    -- no final outcome by then: given up and reported
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now()
@@ -821,6 +825,25 @@ CREATE TABLE transfer_event (            -- every outcome received, once
     received_at  timestamptz NOT NULL DEFAULT now(),
     payload      jsonb NOT NULL,
     PRIMARY KEY (request_id, event_id)
+);
+-- What the processes in Camunda reported back (job type pfm.report), once per job. Keys are text: they do not fit a JS number.
+CREATE TABLE process_trace (
+    job_key              text PRIMARY KEY,
+    process_instance_key text NOT NULL,
+    process_id           text NOT NULL,                  -- pfm-transfer-request | pfm-bill-cover | pfm-scheduled-payment
+    element_id           text NOT NULL,
+    outcome              text NOT NULL,
+    subject_id           uuid,                           -- the transfer request, bill cover or scheduled payment it is about
+    user_id              uuid,
+    variables            jsonb NOT NULL DEFAULT '{}',
+    reported_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX process_trace_subject ON process_trace (subject_id, reported_at);
+CREATE TABLE camunda_parked (                -- outbox events Camunda kept refusing; the relay went on without them
+    outbox_id   bigint PRIMARY KEY,
+    message     text NOT NULL,
+    error       text NOT NULL,
+    parked_at   timestamptz NOT NULL DEFAULT now()
 );
 
 -- ───────────────────────── Row-level security ─────────────────────────

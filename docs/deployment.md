@@ -104,6 +104,14 @@ docker compose -f docker-compose.traefik.yml down -v && docker compose -f docker
   15 minutes. PostgreSQL is only reachable from the app container. The app container runs as a normal user with a read-only file system and without Linux capabilities. Keeping the server patched
   and the backup file safe is up to you.
 
+## Camunda (optional)
+
+Set `CAMUNDA_URL` and a user (`CAMUNDA_USER`, `CAMUNDA_PASSWORD`) or an OAuth client in `deploy/vps/.env`
+to have Camunda 8 follow transfers, bill cover and scheduled payments as processes. The app deploys its
+BPMN models itself and needs to reach Camunda's REST API; Camunda needs no access to the app. If Camunda
+runs on the same VPS, put both on the `proxy` network and use the service name, e.g. `http://camunda:8080`.
+See [camunda.md](camunda.md).
+
 ## PostgreSQL major versions
 
 The database image is PostgreSQL 19. Each major version gets its own volume (`patpfm_pgdata19`), because a newer major version

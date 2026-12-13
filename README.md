@@ -33,7 +33,7 @@ each one and detects recurring payment patterns. On top of that it offers:
 | [docs/deployment.md](docs/deployment.md) | Deploying the first version to a VPS with Docker Compose |
 | [docs/api.md](docs/api.md) | The API the web app uses today, with sample responses and screenshots per feature |
 | [docs/transfer-requests.md](docs/transfer-requests.md) | How the app asks the bank for a transfer and follows the outcome, without moving money itself |
-| [docs/camunda.md](docs/camunda.md) | Study: the app's actions as BPMN processes in Camunda, and how a process reports back to the app ([BPMN model](docs/bpmn/transfer-request.bpmn)) |
+| [docs/camunda.md](docs/camunda.md) | Transfers, bill cover and scheduled payments followed as BPMN processes in Camunda 8, and how each process reports back to the app ([models](apps/backend/bpmn/)) |
 | [RELEASENOTES.md](RELEASENOTES.md) | What changed for the people using the app, per release |
 
 ## Repository layout

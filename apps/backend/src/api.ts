@@ -22,6 +22,7 @@ import { prototypeRoutes } from './prototypes.js';
 import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 import { careRoutes } from './care.js';
 import { coverRoutes } from './cover.js';
+import { camundaRoutes } from './camunda.js';
 import { pictureRoutes } from './picture.js';
 import { CONNECTION_COLUMNS, connectionRoutes, withConnection } from './connections.js';
 import { explainRoutes } from './explain.js';
@@ -126,6 +127,7 @@ export async function routes(app: FastifyInstance) {
     await pictureRoutes(api);
     await careRoutes(api);
     await coverRoutes(api);
+    await camundaRoutes(api);
     await connectionRoutes(api);
     await preferenceRoutes(api);
     await financialMonthRoutes(api);

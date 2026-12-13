@@ -10,4 +10,19 @@ export const config = {
   seedDemo: (process.env.SEED_DEMO ?? 'true') === 'true',
   webDir: process.env.WEB_DIR ?? new URL('../../web/dist', import.meta.url).pathname,
   schemaFile: process.env.SCHEMA_FILE ?? new URL('../db/schema.sql', import.meta.url).pathname,
+  // Camunda 8 follows the app's actions as processes (docs/camunda.md). Off when CAMUNDA_URL is empty.
+  camunda: {
+    url: (process.env.CAMUNDA_URL ?? '').replace(/\/+$/, ''),
+    operateUrl: (process.env.CAMUNDA_OPERATE_URL || `${(process.env.CAMUNDA_URL ?? '').replace(/\/+$/, '')}/operate`).replace(/\/+$/, ''),
+    // Either a user (basic authentication) …
+    user: process.env.CAMUNDA_USER ?? '',
+    password: process.env.CAMUNDA_PASSWORD ?? '',
+    // … or a client of Identity/Keycloak (OAuth client credentials).
+    clientId: process.env.CAMUNDA_CLIENT_ID ?? '',
+    clientSecret: process.env.CAMUNDA_CLIENT_SECRET ?? '',
+    tokenUrl: process.env.CAMUNDA_OAUTH_URL ?? '',
+    audience: process.env.CAMUNDA_TOKEN_AUDIENCE ?? 'orchestration-api',
+    relayMs: Math.max(500, Number(process.env.CAMUNDA_RELAY_MS ?? 2000) || 2000),
+    bpmnDir: process.env.BPMN_DIR ?? new URL('../bpmn', import.meta.url).pathname,
+  },
 };

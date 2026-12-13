@@ -46,4 +46,5 @@ Care explains what users want to know about their money, how the app answers it,
 
 - **Users**: who can sign in, their role, and whether the admin pages are shown to everyone or to administrators only.
 - **Transfer requests**: publish waiting requests and answer as the bank (accept, execute, reject) to try the whole flow.
+- **Processes in Camunda** (when the installation is connected to Camunda): which processes are deployed, how many events wait to be sent, what the processes reported back, with a link to each in Operate. In *Transfer requests* the *Process* column shows what Camunda concluded about each transfer; *≠ app* means Camunda and the app ended differently, a sign that an event got lost on the way.
 - **Data feeds**: enter the records by hand that will later arrive from other systems (transactions, balances, announced payments).

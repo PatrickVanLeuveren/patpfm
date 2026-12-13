@@ -7,7 +7,7 @@
   xmlns:modeler="http://camunda.org/schema/modeler/1.0"
   id="Definitions_transfer_request" targetNamespace="https://patpfm.vanleuveren.nl/bpmn"
   exporter="patpfm" exporterVersion="1"
-  modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.8.0">
+  modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
 
   <!-- Messages: the app publishes one per outbox event, with correlationKey = requestId. -->
   <bpmn:message id="Msg_requested" name="transfer.requested" />
