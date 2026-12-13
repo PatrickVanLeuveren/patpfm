@@ -448,7 +448,7 @@ export async function routes(app: FastifyInstance) {
            AND ((me.commitment_id IS NOT NULL AND o.commitment_id = me.commitment_id)
                 OR (me.type = 'transfer' AND o.type = 'transfer' AND o.cadence = me.cadence AND abs(o.amount_expected) = abs(me.amount_expected)))
          ORDER BY (o.commitment_id IS NOT DISTINCT FROM me.commitment_id) DESC LIMIT 1`, [req.userId, id])).rows[0] ?? null;
-      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, changes, otherSide, ...product };
+      return { ...s, category: categoryLabel(s.categoryId), categoryPath: categoryById(s.categoryId)?.path ?? null, icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, changes, otherSide, ...product };
     });
 
     api.patch('/api/recurring/:id', async (req, reply) => {

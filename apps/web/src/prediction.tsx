@@ -6,6 +6,7 @@ import { InvestmentPanel } from './investment';
 import { InsurancePanel } from './insurance';
 import { LoanPanel } from './loan';
 import { PatternDetails } from './details';
+import { ProductPhoto } from './art';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 const EVERY: Record<string, string> = { weekly: 'every week', four_weekly: 'every four weeks', monthly: 'every month', quarterly: 'every quarter', half_yearly: 'every half year', yearly: 'every year' };
@@ -36,6 +37,7 @@ export function Prediction({ id }: { id: string }) {
       <InvestmentPanel s={s} reload={reload} />
       <InsurancePanel s={s} reload={reload} />
       <LoanPanel s={s} reload={reload} />
+      <BikeCard s={s} />
       <div className="grid2">
         <section className="card">
           <h2>{out ? 'Next payment' : 'Next income'}</h2>
@@ -96,5 +98,23 @@ export function Prediction({ id }: { id: string }) {
         {s.occurrences > s.transactions.length && <p className="muted small">The latest {s.transactions.length} of {s.occurrences}.</p>}
       </section>
     </>
+  );
+}
+
+const PER_YEAR: Record<string, number> = { weekly: 52, four_weekly: 13, monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1 };
+
+/** A payment for a bike, such as a bike plan: what it costs in a year, and that it is already taken care of. */
+function BikeCard({ s }: { s: any }) {
+  const perYear = PER_YEAR[s.cadence];
+  if (s.direction !== 'out' || s.status !== 'active' || !perYear || !s.amount || !String(s.categoryPath ?? '').startsWith('transport.bike')) return null;
+  const year = Math.abs(s.amount) * perYear;
+  return (
+    <section className="card with-photo" data-bike>
+      <ProductPhoto name="bike" />
+      <div>
+        <h2>Your bike</h2>
+        <p>{money(Math.abs(s.amount))} {EVERY[s.cadence]} for {s.name}: <b>{money0(year)}</b> a year. It already counts in your outlook and in free to spend, so there is nothing to put aside for it yourself.</p>
+      </div>
+    </section>
   );
 }

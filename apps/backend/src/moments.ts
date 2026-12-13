@@ -7,7 +7,7 @@
 /** The categories with a photo, by path. A category counts with everything below it. */
 export const MOMENT_PATHS = [
   'living.groceries', 'leisure.eating_out.restaurants', 'leisure.eating_out.takeaway', 'leisure.eating_out.coffee',
-  'leisure.going_out', 'leisure.hobbies', 'transport.public',
+  'leisure.going_out', 'leisure.hobbies', 'transport.public', 'transport.bike',
 ];
 /** At most this many, the largest first. */
 export const MOMENTS_SHOWN = 3;

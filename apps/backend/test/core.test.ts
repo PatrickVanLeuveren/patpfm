@@ -1215,6 +1215,7 @@ test('month in moments: the largest three categories with a photo, each with eve
     { id: 'tak', path: 'leisure.eating_out.takeaway', level: 3, name: 'Takeaway' },
     { id: 'cof', path: 'leisure.eating_out.coffee', level: 3, name: 'Coffee' },
     { id: 'pub', path: 'transport.public', level: 2, name: 'Public transport' },
+    { id: 'bik', path: 'transport.bike', level: 2, name: 'Bike' },
   ];
   const rows = [
     { l2: 'gro', l3: null, amount: '50000', count: 6 }, { l2: 'gro', l3: 'gro-bakery', amount: '12856', count: 3 },
@@ -1225,4 +1226,6 @@ test('month in moments: the largest three categories with a photo, each with eve
   // Nothing spent: not shown, also when fewer than three are left.
   assert.deepEqual(pickMoments(cats, rows.filter((r) => r.l2 !== 'gro' && r.l2 !== 'eat')), []);
   assert.deepEqual(pickMoments(cats, [{ l2: 'pub', l3: null, amount: 4200, count: 2 }]).map((m) => m.name), ['Public transport']);
+  // A bike plan counts too, in its place by amount.
+  assert.deepEqual(pickMoments(cats, [{ l2: 'pub', l3: null, amount: 1200, count: 2 }, { l2: 'bik', l3: null, amount: 1690, count: 1 }]).map((m) => m.name), ['Bike', 'Public transport']);
 });

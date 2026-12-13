@@ -11,7 +11,7 @@ shared tokens from `packages/design-tokens` are planned.
 | `picture.tsx` | Picture: the financial situation over time |
 | `tx.tsx`, `merchant.tsx`, `prediction.tsx` | Details of a transaction, a merchant and a prediction |
 | `goals.tsx`, `budgets.tsx`, `nudges.tsx` | Goals, budgets per category, nudges and nudge rules |
-| `art.tsx` | Pictures: illustrations for nudges and empty screens (`public/images/illustrations`), the photos of *Your month in moments* in Insights (`public/images/moments`), and of the example households in Preferences (`public/images/profiles`) |
+| `art.tsx` | Pictures: illustrations for nudges and empty screens (`public/images/illustrations`), the photos of *Your month in moments* in Insights (`public/images/moments`), the example households in Preferences (`public/images/profiles`), and the bike on a recurring payment for a bike (`public/images/products`) |
 | `preferences.tsx`, `accounts.tsx` | Preferences, accounts and their bank connections, starting again with example data |
 | `calc.tsx`, `reporting.tsx`, `care.tsx`, `admin.tsx`, `adminmark.tsx` | The admin side: the visual calculation editor (React Flow), Reporting, Care, users, accounts and data feeds |
 

@@ -33,8 +33,9 @@ export function Empty({ art, children }: { art: ArtName; children: ReactNode }) 
 
 /** The photo for each category in "Your month in moments", by the category's path (see moments.ts in the backend). */
 const MOMENT_PHOTO: Record<string, string> = {
-  'living.groceries': 'groceries', 'leisure.eating_out.restaurants': 'restaurants', 'leisure.eating_out.takeaway': 'takeaway',
-  'leisure.eating_out.coffee': 'coffee', 'leisure.going_out': 'going-out', 'leisure.hobbies': 'sport', 'transport.public': 'train',
+  'living.groceries': 'moments/groceries', 'leisure.eating_out.restaurants': 'moments/restaurants', 'leisure.eating_out.takeaway': 'moments/takeaway',
+  'leisure.eating_out.coffee': 'moments/coffee', 'leisure.going_out': 'moments/going-out', 'leisure.hobbies': 'moments/sport', 'transport.public': 'moments/train',
+  'transport.bike': 'products/bike',
 };
 
 export interface Moment { id: string; path: string; name: string; amount: number; count: number }
@@ -53,7 +54,7 @@ export function Moments({ items, period, picked, money, onPick }: { items: Momen
       <div className="moments">
         {shown.map((m) => (
           <button key={m.id} className={`moment ${picked === m.id ? 'on' : ''}`} onClick={() => onPick(m)} title={`Show the ${m.name.toLowerCase()} payments`}>
-            <img src={`/images/moments/${MOMENT_PHOTO[m.path]}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />
+            <img src={`/images/${MOMENT_PHOTO[m.path]}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />
             <b>{m.name}</b>
             <span>{money(m.amount)} · {m.count} {m.count === 1 ? 'payment' : 'payments'}</span>
           </button>
@@ -66,3 +67,12 @@ export function Moments({ items, period, picked, money, onPick }: { items: Momen
 /** The photo for each example household, by the prototype's key (see prototypes.ts in the backend). Made-up people. */
 const HOUSEHOLD_PHOTO = new Set(['student_home', 'working_home', 'student_room', 'starter_shared', 'couple_renting', 'family_baby']);
 export const householdPhoto = (key: string) => (HOUSEHOLD_PHOTO.has(key) ? `/images/profiles/${key}.webp` : null);
+
+/**
+ * A photo beside a card about something in the user's own life, such as their bike. Photos of people
+ * and real moments, not of products: a still life of a house key or a calculator looks like a bank's
+ * brochure, so the questions about a mortgage or an investment plan keep their emoji.
+ */
+export function ProductPhoto({ name }: { name: 'bike' }) {
+  return <img className="ask-photo" src={`/images/products/${name}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />;
+}

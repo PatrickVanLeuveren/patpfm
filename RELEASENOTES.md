@@ -17,6 +17,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - Administrators get a task in Camunda Tasklist for every transfer the bank does not answer, and
   choose there whether the user hears about it. The task closes by itself when the bank answers.
   *Processes in Camunda* under Admin shows the open tasks, with a link to Tasklist.
+### Your bike, and the questions back to their icon
+- Open a payment for your bike, such as a bike plan, and a card with a photo shows what it costs in
+  a year, and that it already counts in your outlook, so you do not have to put money aside for it.
+- What you spend on your bike can now also be one of *Your month in moments* in Insights, with the
+  same photo.
+- The questions *Is this your mortgage?* and *Is this an investment plan?* show their icon again
+  instead of a photo: the photos looked like an advertisement and drew attention away from the question.
+
+### A photo when the app asks about your mortgage or investments
+- When the app asks *Is this your mortgage?* or *Is this an investment plan?* about a recurring
+  payment, the question now comes with a photo, so it stands out from the rest of the page. Once
+  you have filled in your own figures the photo is gone.
 
 ### A piggy bank for your round-ups
 - The round-ups suggestion on Goals now shows a piggy bank next to the amount.

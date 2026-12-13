@@ -131,7 +131,7 @@ how the screen drills down through the levels. Defaults: this month, `out`.
 ```
 
 `moments` is *Your month in moments*: at most three of the categories that have a photo in the
-app (groceries, restaurants, takeaway, coffee, going out, hobbies and sport, public transport),
+app (groceries, restaurants, takeaway, coffee, going out, hobbies and sport, public transport, bike),
 largest first, each with everything below it, with the booked amount and the number of payments in
 the period. Only for spending without `parent`; the accounts chosen still count. Otherwise empty.
 
@@ -232,7 +232,8 @@ fixed day, weekly ones and the ones a user added keep the earlier behaviour.
 `GET /api/recurring/:id/prediction` explains one pattern: its rhythm, `dayOfMonth` and `dayRule`,
 `amountFrom` (how many of the latest amounts set the expected amount), `upcoming` (the next four dates
 with `nominal` and `why`) and `transactions` (the latest 24 behind it, each with `nominal`, `moved`,
-`why`, `offDay` and `usedForAmount`). The web app opens it from every prediction on Home and Outlook
+`why`, `offDay` and `usedForAmount`), with `category` (its name), `categoryPath` (such as
+`transport.bike`) and `icon`. The web app opens it from every prediction on Home and Outlook
 and from Recurring.
 
 ![How a prediction is explained](app/prediction.png)

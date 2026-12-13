@@ -696,6 +696,10 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 
 /* Mortgage behind a recurring payment */
 .mortgage-ask { border:1px solid color-mix(in srgb,var(--accent) 35%,transparent); background:linear-gradient(135deg,var(--accent-soft),var(--card)); }
+.with-photo { display:flex; gap:20px; align-items:flex-start; }
+.with-photo > div { flex:1; min-width:0; } .with-photo h2 { margin-top:0; } .with-photo p { max-width:70ch; }
+.ask-photo { flex:none; width:136px; height:136px; border-radius:16px; object-fit:cover; background:var(--card2); }
+@media (max-width:420px) { .with-photo { gap:14px; } .ask-photo { width:76px; height:76px; border-radius:12px; } }
 .mortgage-ask p { max-width:70ch; } .mortgage .card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; } .mortgage .card-head h2 { margin:0; }
 .facts-table td { padding:10px 4px; } .facts-table td:first-child { color:var(--muted); white-space:nowrap; padding-right:16px; }
 .mortgage-warn { margin:14px 0 8px; padding:14px 16px; border-radius:14px; border:1px solid var(--warn-line); } .mortgage-warn p { margin:4px 0 0; }
