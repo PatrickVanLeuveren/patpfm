@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Example users added by an administrator are complete (administrators)
+- When you add a user with example data, they now also get the example's products and home: the
+  investment plan with its funds, the mortgage parts, insurance and loans, all with example figures,
+  and the notes on their payments. Before, these only appeared after *Start again*.
+- Users you added earlier get them by choosing *Start again* with their example.
+
 ### Friendlier example prices for investments
 - The example prices on the Investments page now grow over the years, with ups and downs along
   the way, as index funds tend to. The example couple's plan is now worth a little more than they put in.
