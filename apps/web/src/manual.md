@@ -86,7 +86,7 @@ Insights shows where your money went.
 
 - **Choose a period** at the top, whether you look at spending or income, and which accounts count. The line below says when your month starts; *Change* opens that setting on the spot.
 - **Categories** are listed with their share. Click a category to see what is in it.
-- **Your month in moments** shows, with a photo, up to three things you spent on in the period, such as groceries, restaurants or public transport: the amount and the number of payments. Tap one to see those payments.
+- **Your month in moments** shows, with a photo, up to three things you spent on in the period, such as groceries, restaurants, public transport or your bike: the amount and the number of payments. Tap one to see those payments.
 - **Pick a month**: click a bar in the chart of months to see the categories and merchants of that month only. A chip shows which month is chosen; click *Back to …* to return to the whole period. With the keyboard: tab to a bar and press Enter.
 - **Budgets** (when looking at spending): give a category an amount per month and see how fast it goes. See [Budgets](#help/budgets).
 - **Your tags** shows the spending per tag you gave to transactions, such as #holiday.
@@ -149,6 +149,8 @@ Recurring shows the patterns the app found in your transactions: rent, salary, s
 - **Subscriptions** lists what you pay for regularly, with the cost per month and per year, and marks **price rises**.
 - **Announced and scheduled** holds payments you know are coming, such as an invoice with a due date.
 - **Planned one-offs** are single payments or incomes you add yourself, such as a holiday booking or a tax refund. They count in the outlook and in free to spend.
+
+Open a payment for your bike, such as a bike plan, and it shows what it costs in a year. It already counts in your outlook and free to spend, so there is nothing to put aside for it yourself.
 
 When an expected payment does not arrive within a few days (you choose how many under Preferences), you get a heads-up.
 

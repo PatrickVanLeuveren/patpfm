@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your bike, and the questions back to their icon
+- Open a payment for your bike, such as a bike plan, and a card with a photo shows what it costs in
+  a year, and that it already counts in your outlook, so you do not have to put money aside for it.
+- What you spend on your bike can now also be one of *Your month in moments* in Insights, with the
+  same photo.
+- The questions *Is this your mortgage?* and *Is this an investment plan?* show their icon again
+  instead of a photo: the photos looked like an advertisement and drew attention away from the question.
+
 ### A photo when the app asks about your mortgage or investments
 - When the app asks *Is this your mortgage?* or *Is this an investment plan?* about a recurring
   payment, the question now comes with a photo, so it stands out from the rest of the page. Once
