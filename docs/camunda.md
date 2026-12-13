@@ -5,7 +5,8 @@ covered from another account** and **scheduled payments**. Each process reports 
 what happened. The app shows that under Admin, with a link to the instance in Operate.
 
 Built for and tested against **Camunda 8.10** (8.10.13, the orchestration cluster with its REST API
-v2). The models are checked with the `camunda-compat/camunda-cloud-8-10` rules of `bpmnlint`.
+v2). The models follow Camunda's own `camunda-bpmn` skill and pass `c8ctl bpmn lint` with no errors
+and no warnings (`bpmnlint:recommended` plus `camunda-compat/camunda-cloud-8-10`).
 
 ![A covered bill in Operate: the path it took and its variables](app/operate-bill-cover.png)
 
@@ -42,6 +43,17 @@ flowchart LR
 The BPMN files are in [`apps/backend/bpmn/`](../apps/backend/bpmn/). The app deploys them at start and
 again every ten minutes. Camunda makes a new version only when a file changed, so an installation that
 was set up afresh gets them back by itself. Open them in Camunda Modeler or Web Modeler to change them.
+
+To change a model by hand or with an AI assistant:
+
+- Keep the message names and the `pfm.report` task type: the app sends and listens for exactly those
+  (a test in `apps/backend/test/camunda.test.ts` checks it). Element ids are free to change.
+- Ids are PascalCase (`CatchExecuted`, `Flow_ToExecuted`), FEEL starts with `=` (the timer is `="P14D"`).
+- Before committing, run `c8ctl bpmn format -i <file>` and `c8ctl bpmn lint <file>` (install with
+  `npm install -g @camunda8/cli`); both must leave nothing to fix.
+- Claude Code in this repository loads Camunda's official skills (`camunda/skills`, a technical preview)
+  through `.claude/settings.json`. `camunda-bpmn` covers modelling and linting, `camunda-job-workers`
+  the worker, `camunda-process-mgmt` deploying and inspecting instances with `c8ctl`.
 
 ### Transfer request (`pfm-transfer-request`)
 
