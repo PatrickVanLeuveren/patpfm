@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, iso, money, money0 } from './api';
 import { useData } from './main';
 import { Measures } from './widgets';
+import { Empty } from './art';
 
 const STATE: Record<string, [string, string]> = {
   reached: ['Reached 🎉', 'good'], ahead: ['Ahead of schedule', 'good'], on_track: ['On track', 'good'],
@@ -185,7 +186,7 @@ export function Goals() {
       <Measures screen="goals" />
       {aside.data && <div className="grid2 goals"><Payday d={aside.data} reload={done} /><BillPot d={aside.data} reload={done} /></div>}
       {form === 'new' && <GoalForm categories={categories.data ?? []} onDone={done} />}
-      {!data.goals.length && form !== 'new' && <section className="card"><p className="muted">No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.</p></section>}
+      {!data.goals.length && form !== 'new' && <section className="card"><Empty art="savings-goals">No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.</Empty></section>}
       {data.goals.length > 1 && <p className="muted">{money(total)} saved across {data.goals.length} goals.</p>}
       <div className="grid2 goals">
         {data.goals.map((g: any) => form === g.id

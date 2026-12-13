@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useData } from './main';
 import { AdminNote } from './adminmark';
+import { Art, Empty, nudgeArt } from './art';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ago = (iso: string) => {
@@ -129,7 +130,7 @@ function RuleForm({ id }: { id: string }) {
               <p className={`verdict ${test.outcome ? 'yes' : 'no'}`}>{test.outcome ? '🔔 Would send a nudge right now' : '😴 Would stay quiet right now'}</p>
               {test.error && <p className="error">{test.error}</p>}
               {checks.map((k, i) => <p className="muted" key={i}>{calcOf(k.calculation)?.name} is <b>{test.values?.[i] ?? '—'}</b> today.</p>)}
-              <div className="nudge preview"><span className="ava">🔔</span><div><b>{test.title || 'Your title'}</b><p>{test.body}</p></div></div>
+              <div className="nudge preview"><Art name={nudgeArt(rule.trigger.type === 'event' ? rule.trigger.event : null)} /><div><b>{test.title || 'Your title'}</b><p>{test.body}</p></div></div>
               <p className="muted small">Missed-payment placeholders are filled with an example here.</p>
             </>
           )}
@@ -167,7 +168,7 @@ export function NudgeList({ items, onDismiss }: { items: any[]; onDismiss?: (id:
     <div className="nudges">
       {items.map((n) => (
         <div key={n.id} className={`nudge ${n.state === 'delivered' ? 'new' : ''}`}>
-          <span className="ava">{n.channel === 'push' ? '📲' : '🔔'}</span>
+          <Art name={nudgeArt(n.reason?.event)} />
           <div><b>{n.title}</b>{n.body && <p>{n.body}</p>}<span className="muted small">{ago(n.createdAt)} · {n.channel === 'push' && <><span className="status">Push message</span> · </>}rule: {n.reason.rule}</span></div>
           {onDismiss && <button className="block-x" title="Dismiss" onClick={() => onDismiss(n.id)}>×</button>}
         </div>
@@ -181,7 +182,7 @@ function Inbox() {
   // Opening the inbox marks everything as seen (the badge clears), but this view still shows what was new.
   useEffect(() => { if (data?.unread) api('/nudges/seen', { method: 'POST' }).then(() => window.dispatchEvent(new Event('nudges-seen'))); }, [data?.unread]);
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-  if (!data.items.length) return <section className="card"><p className="muted">All quiet ✌️ Nudges show up here when one of your rules has something to say.</p></section>;
+  if (!data.items.length) return <section className="card"><Empty art="nudges">All quiet ✌️ Nudges show up here when one of your rules has something to say.</Empty></section>;
   return <section className="card"><NudgeList items={data.items} onDismiss={(id) => api(`/nudges/${id}`, { method: 'DELETE' }).then(reload)} /></section>;
 }
 
