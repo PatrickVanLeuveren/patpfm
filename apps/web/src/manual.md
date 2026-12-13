@@ -3,7 +3,7 @@
 This app reads the transactions of your accounts and answers the questions that matter day to day: what can I spend, what is coming, where does my money go, and am I getting ahead. It never moves money by itself. Where a transfer helps, the app asks your bank and tells you what happened.
 
 - **Sign in** with your name and password. The owner of the app can leave the name empty.
-- **Find your way** with the bar at the top (on a phone: the bar at the bottom). The pages are Home, Insights, Outlook, Picture, Transactions, Recurring, Goals and Nudges.
+- **Find your way** with the bar at the top (on a phone: the bar at the bottom). The pages are Home, Pay, Insights, Outlook, Picture, Transactions (on a phone: Activity), Recurring, Goals and Nudges.
 - **Preferences** are behind 👤 at the top right. This manual is behind **?** next to it.
 - **Light or dark**: the ☀️ / 🌙 button switches. Colour themes are under Preferences → Look.
 - **Amounts** are in euros. A minus sign means money going out or a shortage.
@@ -21,6 +21,26 @@ Home is the page to open when you want to know where you stand today.
 - **Coming up** lists the payments and incomes expected in the next 30 days.
 - **Your spending** compares this month so far with the same day last month, and shows the last months as bars.
 - **Accounts** lists your accounts with their balance. The switch under each account decides whether its balance counts in free to spend. Below it, *Why your free-to-spend moved* shows what changed the number lately.
+
+## Pay
+
+Pay is where you send money: to someone else, or between your own accounts.
+
+1. **Fill in.** Choose the account to pay from. Under *To*, pick **Someone else** (one of your payees, or *Someone new* with a name and account number) or **My own account**. Fill in the amount and, if you like, a description of up to 140 characters. A savings account can only send money to your own accounts, and a credit card cannot send money at all.
+2. **Check.** The app checks the account number while you type it and, when you press **Check**, shows what will happen: who gets what, your balance before and after, and what is free to spend until payday afterwards. It warns when the amount is more than the balance, when free to spend would drop below zero, or when you sent the same amount to the same account in the last day.
+3. **Name check.** For someone else the bank compares the name you typed with the name on the account:
+   - ✓ *matches*: go ahead.
+   - ≈ *close*: the bank says which name it has. Use that name, or tick that you checked it.
+   - ✕ *does not match*: check name and account number with the person you pay. You can only go on after ticking that you checked it.
+   - ? *could not be checked*: the bank of that account does not take part. Make sure the number is right.
+4. **Confirm.** Money to someone else is confirmed with your password: your bank asks for this, or for your fingerprint, before money leaves your account. Between your own accounts no password is needed.
+5. **Sent.** The bar shows the steps at your bank: asked, accepted, money moved. It usually takes a few seconds. If the bank refuses, the reason is shown and nothing was moved; you also get a nudge.
+
+**Payees** lists the people and companies you pay, with their account number and the outcome of the last name check. Tick *Save as a payee* when you pay someone new, or add one with **+ Add**. **Pay** fills in the form for them; you can rename or remove a payee, and payments already made stay.
+
+**Sent lately** lists what you sent, including the transfers to your goals and for bill cover, with the status at the bank.
+
+The app asks your bank to carry out a payment; it never holds or moves money itself. With the example data a pretend bank answers, so you can try it safely.
 
 ## Free to spend
 

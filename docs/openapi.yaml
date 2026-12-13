@@ -49,6 +49,8 @@ tags:
   description: Patterns, planned and announced payments, subscriptions
 - name: Goals and saving
   description: Goals, pay yourself first, budgets, covering bills, transfers
+- name: Payments
+  description: Paying someone, moving money between your own accounts, payees
 - name: Preferences and accounts
   description: Settings, accounts, starting again
 - name: Nudges
@@ -3071,6 +3073,326 @@ paths:
                     type: array
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/payments:
+    get:
+      tags:
+      - Payments
+      summary: The accounts to pay from and to, your payees, recent transfers and example payees for the example data
+      operationId: get_payments
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        ref:
+                          type: string
+                        name:
+                          type: string
+                        type:
+                          type: string
+                        balance:
+                          type: number
+                          description: In cents
+                        inFreeToSpend:
+                          type: boolean
+                        canPayFrom:
+                          type: boolean
+                        canPayOthers:
+                          type: boolean
+                          description: False for savings accounts and credit cards
+                        emulated:
+                          type: boolean
+                  payees:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payee'
+                  transfers:
+                    type: array
+                  examples:
+                    type: array
+                    description: Made-up accounts of the emulated receiving banks, to try paying with; empty for real accounts
+                  maxAmount:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Payments
+      summary: Send an order to the bank as a transfer request (202); confirm with the password when paying someone else
+      description: The app does not move money. It writes a transfer request and its event in one transaction; the outbox relay publishes it on pfm.transfer-requests.v1 and the outcome comes back on pfm.transfer-results.v1. Sending the same key again answers with the first request.
+      operationId: post_payments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/PaymentOrder'
+              - type: object
+                properties:
+                  key:
+                    type: string
+                    format: uuid
+                    description: A fresh id per order, so that sending twice asks the bank once
+                  password:
+                    type: string
+                    description: Required when paying someone else
+                  acceptName:
+                    type: boolean
+                    description: Go ahead although the name check gave close_match or no_match
+                  savePayee:
+                    type: boolean
+                required:
+                - key
+      responses:
+        '200':
+          description: This key was sent before; the first request
+        '202':
+          description: Asked; the transfer with its status
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The password to confirm with is wrong (field password)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The name check did not match; send acceptName to go ahead. Carries the review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/payments/check:
+    post:
+      tags:
+      - Payments
+      summary: 'Check an order without sending it: the name check, balances and free to spend after, warnings'
+      operationId: post_payments_check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentOrder'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from:
+                    type: object
+                  to:
+                    type: object
+                    description: kind own (with balanceAfter) or other (name, iban, payeeId)
+                  amount:
+                    type: integer
+                  description:
+                    type: string
+                  nameCheck:
+                    type:
+                    - object
+                    - 'null'
+                    properties:
+                      result:
+                        type: string
+                        enum:
+                        - match
+                        - close_match
+                        - no_match
+                        - not_possible
+                      holder:
+                        type:
+                        - string
+                        - 'null'
+                        description: The name the bank knows, only on match or close_match
+                  freeToSpend:
+                    type:
+                    - object
+                    - 'null'
+                    properties:
+                      now:
+                        type: integer
+                      after:
+                        type: integer
+                      periodEnd:
+                        type: string
+                        format: date
+                  confirm:
+                    type: string
+                    enum:
+                    - password
+                    - none
+                  warnings:
+                    type: array
+                    items:
+                      type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/payees:
+    get:
+      tags:
+      - Payments
+      summary: Your payees, the ones paid most recently first
+      operationId: get_payees
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payee'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Payments
+      summary: Add a payee; the account number and the name are checked
+      operationId: post_payees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 70
+                iban:
+                  type: string
+              required:
+              - name
+              - iban
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/payees/check:
+    post:
+      tags:
+      - Payments
+      summary: Check a name and account number while typing, without saving anything
+      operationId: post_payees_check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                iban:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  iban:
+                    type: string
+                  formatted:
+                    type: string
+                  result:
+                    type: string
+                    enum:
+                    - match
+                    - close_match
+                    - no_match
+                    - not_possible
+                  holder:
+                    type:
+                    - string
+                    - 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/payees/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      tags:
+      - Payments
+      summary: Rename a payee; the name is checked again
+      operationId: patch_payees_id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 70
+              required:
+              - name
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Payments
+      summary: Remove a payee; payments made to them stay
+      operationId: delete_payees_id
+      responses:
+        '200':
+          description: Removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/preferences:
     get:
       tags:
@@ -6272,6 +6594,73 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    PaymentOrder:
+      type: object
+      description: Pay from one of your accounts to another of your accounts (toAccountId), to a payee (payeeId), or to a name and IBAN
+      properties:
+        fromId:
+          type: string
+          format: uuid
+        toAccountId:
+          type: string
+          format: uuid
+        payeeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 70
+        iban:
+          type: string
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 99999999
+          description: In cents
+        description:
+          type: string
+          maxLength: 140
+      required:
+      - fromId
+      - amount
+    Payee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        iban:
+          type: string
+        holderName:
+          type:
+          - string
+          - 'null'
+          description: The name the receiving bank knows, when it said so
+        nameCheck:
+          type:
+          - string
+          - 'null'
+          enum:
+          - match
+          - close_match
+          - no_match
+          - not_possible
+          - null
+        checkedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lastPaidAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
     Error:
       type: object
       properties:

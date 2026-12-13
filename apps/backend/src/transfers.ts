@@ -76,7 +76,7 @@ export async function requestTransfer(c: Client, userId: string, o: { purpose: s
 
 export const TRANSFER_FAILED_RULE: RuleInput = {
   name: "Transfer didn't go through", trigger: { type: 'event', event: 'transfer_failed' }, condition: null, firingMode: 'level', cooldownDays: 0,
-  message: { title: "Your transfer of {{amount}} didn't go through ⚠️", body: '{{reason}} Nothing was moved. Try again under Goals, or make the transfer yourself.' },
+  message: { title: "Your transfer of {{amount}} didn't go through ⚠️", body: '{{reason}} Nothing was moved. Try again, or make the transfer yourself.' },
 };
 
 /** Moves a request to a new status and does what follows from it. Returns false when nothing changed. */
@@ -115,12 +115,29 @@ export async function expireTransfers(c: Client, userId: string, today: Day): Pr
 }
 
 const REQUEST_COLS = `r.id, r.purpose, r.amount::float8 AS amount, r.currency, r.status, r.status_reason AS reason, r.confirmed_by AS "confirmedBy", r.description, r.created_at AS "requestedAt",
-  r.updated_at AS "updatedAt", r.expires_on AS "expiresOn", r.payday_id AS "paydayId", f.name AS "fromAccount", t.name AS "toAccount",
+  r.updated_at AS "updatedAt", r.expires_on AS "expiresOn", r.payday_id AS "paydayId", f.name AS "fromAccount", coalesce(t.name, r.creditor_name) AS "toAccount",
+  r.creditor_ref AS "toRef", (r.to_account_id IS NULL) AS "toSomeoneElse", r.name_check AS "nameCheck", r.bank_reference AS "bankReference",
   (SELECT o.published_at FROM outbox o WHERE o.topic = '${TRANSFER_TOPICS.requests}' AND o.payload->>'requestId' = r.id::text LIMIT 1) AS "publishedAt"`;
 export const loadTransfers = async (c: Pick<Client, 'query'>, userId: string, paydayId?: string) =>
   (await c.query(
-    `SELECT ${REQUEST_COLS} FROM transfer_request r JOIN account f ON f.id = r.from_account_id JOIN account t ON t.id = r.to_account_id
+    `SELECT ${REQUEST_COLS} FROM transfer_request r JOIN account f ON f.id = r.from_account_id LEFT JOIN account t ON t.id = r.to_account_id
      WHERE r.user_id = $1 ${paydayId ? 'AND r.payday_id = $2' : ''} ORDER BY r.created_at DESC LIMIT 50`, paydayId ? [userId, paydayId] : [userId])).rows;
+
+/** One outcome from the result topic, applied once. Shared by the feed and the emulated payment service. */
+export async function applyResult(c: Client, userId: string, rec: Record<string, unknown>, today: Day): Promise<'applied' | 'duplicate' | 'ignored' | { reason: string }> {
+  const status = RESULT_STATUS[String(rec?.status ?? '').toUpperCase()];
+  if (!rec || !isUuid(rec.requestId) || !status || typeof rec.eventId !== 'string' || !rec.eventId.trim() || rec.eventId.length > 100)
+    return { reason: 'needs requestId, eventId and status (ACCEPTED, EXECUTED, REJECTED or FAILED)' };
+  const known = (await c.query(`SELECT 1 FROM transfer_request WHERE id = $1 AND user_id = $2`, [rec.requestId, userId])).rowCount;
+  if (!known) return { reason: 'unknown requestId' };
+  // Every event is kept, once: the log shows what the bank said and when, whatever was done with it.
+  const fresh = (await c.query(
+    `INSERT INTO transfer_event (request_id, event_id, status, reason_code, reason_text, occurred_at, payload) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (request_id, event_id) DO NOTHING`,
+    [rec.requestId, rec.eventId.trim(), status, rec.reasonCode ?? null, rec.reasonText ?? null, typeof rec.occurredAt === 'string' && !Number.isNaN(Date.parse(rec.occurredAt)) ? rec.occurredAt : new Date().toISOString(), JSON.stringify(rec)])).rowCount;
+  if (!fresh) return 'duplicate';
+  const reason = typeof rec.reasonText === 'string' ? rec.reasonText.slice(0, 200) : typeof rec.reasonCode === 'string' ? `Reason: ${rec.reasonCode.slice(0, 60)}` : null;
+  return (await moveTo(c, userId, rec.requestId, status, today, { reason, by: 'result event', bankReference: typeof rec.bankReference === 'string' ? rec.bankReference.slice(0, 100) : null })) ? 'applied' : 'ignored';
+}
 
 export async function transferRoutes(api: FastifyInstance) {
   api.get('/api/transfers', async (req) => ({ topics: TRANSFER_TOPICS, transfers: await loadTransfers(pool, req.userId) }));
@@ -136,19 +153,10 @@ export async function transferRoutes(api: FastifyInstance) {
       const today = todayIs();
       const out = { topic: TRANSFER_TOPICS.results, received: recs.length, applied: 0, duplicates: 0, ignored: 0, rejected: [] as { index: number; reason: string }[] };
       for (const [index, rec] of (recs as Record<string, unknown>[]).entries()) {
-        const status = RESULT_STATUS[String(rec?.status ?? '').toUpperCase()];
-        if (!rec || !isUuid(rec.requestId) || !status || typeof rec.eventId !== 'string' || !rec.eventId.trim() || rec.eventId.length > 100) {
-          out.rejected.push({ index, reason: 'needs requestId, eventId and status (ACCEPTED, EXECUTED, REJECTED or FAILED)' }); continue;
-        }
-        const known = (await c.query(`SELECT 1 FROM transfer_request WHERE id = $1 AND user_id = $2`, [rec.requestId, req.userId])).rowCount;
-        if (!known) { out.rejected.push({ index, reason: 'unknown requestId' }); continue; }
-        // Every event is kept, once: the log shows what the bank said and when, whatever was done with it.
-        const fresh = (await c.query(
-          `INSERT INTO transfer_event (request_id, event_id, status, reason_code, reason_text, occurred_at, payload) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (request_id, event_id) DO NOTHING`,
-          [rec.requestId, rec.eventId.trim(), status, rec.reasonCode ?? null, rec.reasonText ?? null, typeof rec.occurredAt === 'string' && !Number.isNaN(Date.parse(rec.occurredAt)) ? rec.occurredAt : new Date().toISOString(), JSON.stringify(rec)])).rowCount;
-        if (!fresh) { out.duplicates++; continue; }
-        const reason = typeof rec.reasonText === 'string' ? rec.reasonText.slice(0, 200) : typeof rec.reasonCode === 'string' ? `Reason: ${rec.reasonCode.slice(0, 60)}` : null;
-        if (await moveTo(c, req.userId, rec.requestId, status, today, { reason, by: 'result event', bankReference: typeof rec.bankReference === 'string' ? rec.bankReference.slice(0, 100) : null })) out.applied++;
+        const r = await applyResult(c, req.userId, rec, today);
+        if (typeof r === 'object') out.rejected.push({ index, reason: r.reason });
+        else if (r === 'applied') out.applied++;
+        else if (r === 'duplicate') out.duplicates++;
         else out.ignored++;
       }
       const fts = out.applied ? await recompute(c, req.userId, today, { type: 'settings', detail: { transferResults: out.applied } }) : null;

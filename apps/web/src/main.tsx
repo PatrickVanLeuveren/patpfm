@@ -16,6 +16,7 @@ import { Logo } from './logo';
 import { adoptLook, changeLook, useLook } from './look';
 import { PushToasts } from './cover';
 import { Picture } from './picture';
+import { Pay } from './pay';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
@@ -23,6 +24,7 @@ import './style.css';
 
 const PAGES = [
   ['home', 'Home', '🏠'],
+  ['pay', 'Pay', '💸'],
   ['insights', 'Insights', '📊'],
   ['outlook', 'Outlook', '🔮'],
   ['picture', 'Picture', '🧭'],
@@ -112,7 +114,7 @@ function App() {
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
-        {page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
+        {page === 'pay' ? <Pay /> : page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
           : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'care' ? <Care sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'help' ? <Manual sub={sub} admin={showAdmin} /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
       <PushToasts items={inbox} />

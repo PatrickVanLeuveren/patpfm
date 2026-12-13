@@ -56,7 +56,7 @@ export function Steps({ lines, result }: { lines: [string, number][]; result: nu
   const pos = (v: number) => ((v - lo) / (hi - lo)) * 100;
   const bar = (a: number, b: number) => ({ left: `${pos(a)}%`, width: `${Math.max(0.8, pos(b) - pos(a))}%` });
   return (
-    <div className="steps" role="list" aria-label="Free to spend, step by step">
+    <div className="fts-steps" role="list" aria-label="Free to spend, step by step">
       {rows.map((r) => (
         <div className="step-row" role="listitem" key={r.name}>
           <div className="step-head"><span>{r.name}</span><b className="num">{r.v < 0 ? '− ' : '+ '}{money(Math.abs(r.v))}</b></div>
@@ -67,7 +67,7 @@ export function Steps({ lines, result }: { lines: [string, number][]; result: nu
         <div className="step-head"><span>Free to spend</span><b className="num">{money(result)}</b></div>
         <div className="step-track"><i className={result < 0 ? 'short' : 'left'} style={bar(Math.min(0, result), Math.max(0, result))} />{lo < 0 && <u style={{ left: `${pos(0)}%` }} />}</div>
       </div>
-      <p className="steps-key small"><span><i className="plus" />there or coming in</span><span><i className="minus" />taken off</span><span><i className={result < 0 ? 'short' : 'left'} />{result < 0 ? 'what you are short' : 'left for you'}</span></p>
+      <p className="fts-steps-key small"><span><i className="plus" />there or coming in</span><span><i className="minus" />taken off</span><span><i className={result < 0 ? 'short' : 'left'} />{result < 0 ? 'what you are short' : 'left for you'}</span></p>
     </div>
   );
 }
