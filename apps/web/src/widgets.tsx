@@ -3,6 +3,7 @@ import { api, day, iso, money, money0, monthYear } from './api';
 import { InlineMoney } from './inline';
 import { useData } from './main';
 import { BudgetBar } from './budgets';
+import { payLink } from './pay';
 
 /**
  * Measure widgets: each belongs to a nudge rule and shows on a screen for as long as that rule's
@@ -158,6 +159,22 @@ function Windfall({ d }: { d: any }) {
     </div>
   );
 }
+/** How long sooner, in words: 7 months, 2 years and 3 months. */
+const sooner = (n: number) => n >= 12 ? `${Math.floor(n / 12)} year${n >= 24 ? 's' : ''}${n % 12 ? ` and ${n % 12} month${n % 12 > 1 ? 's' : ''}` : ''}` : `${n} month${n > 1 ? 's' : ''}`;
+/**
+ * The other way to use money that is offered to savings: repay it extra on the debt that costs the most
+ * interest, with what that saves. The app works it out; the user pays it.
+ */
+function RepayChoice({ r, onRepay }: { r: any; onRepay: () => void }) {
+  const what = [r.interestSaved ? `${money0(r.interestSaved)} less interest` : `${money0(r.monthlyLess)} less interest a month`, r.paymentsSooner ? `paid off ${sooner(r.paymentsSooner)} sooner` : null].filter(Boolean).join(', ');
+  return (
+    <div className="repay-choice" data-repay>
+      <p className="small"><b>Or repay {money0(r.amount)} extra on {r.name}.</b> It costs {String(r.ratePct).replace(/\.0+$/, '')}% interest, while savings earn about {r.savingsPct}%: {what}{r.product === 'loan' && r.interestSaved && r.paymentsSooner ? ', with the same payment' : ''}.</p>
+      <p className="muted small" data-repay-note>{r.note}</p>
+      <div className="row"><button className="small" onClick={onRepay} data-repay-go>Repay {money0(r.amount)} extra</button></div>
+    </div>
+  );
+}
 const SUGGEST: Record<string, (s: any) => string> = {
   income: () => 'Follow my income', fixed_day: (s) => `Start on day ${s.financialMonthDay}`, calendar: () => 'Use calendar months',
 };
@@ -226,6 +243,10 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
   // Moving money is asked from the bank; the widget goes away once the offer is answered.
   const move = (key: string, action: 'transfer' | 'skip') => api(`/measures/${key}/answer`, { method: 'POST', body: { action } })
     .then(() => { reload(); onChange?.(); }).catch((e) => setNote((n) => ({ ...n, [key]: e.message })));
+  // An extra repayment is noted, then paid through Pay, filled in with the lender's account when the bank data shows it.
+  const repay = (key: string) => api(`/measures/${key}/answer`, { method: 'POST', body: { action: 'repay' } })
+    .then((r: any) => { if (r.pay.iban) location.hash = payLink({ iban: r.pay.iban, name: r.pay.name, amount: r.pay.amount, desc: r.pay.desc }); else { setNote((n) => ({ ...n, [key]: `Noted. Pay ${money0(r.amount)} to ${r.pay.name} at your lender: the bank data does not show their account.` })); reload(); onChange?.(); } })
+    .catch((e) => setNote((n) => ({ ...n, [key]: e.message })));
   const today = iso(new Date());
   const draw = (w: any) => (w.custom ? CUSTOM[w.visual]?.(w.data) : VISUAL[w.key]?.(w));
   const show = (data ?? []).filter((w) => (w.custom ? CUSTOM[w.visual] : VISUAL[w.key]) && localStorage.getItem(hiddenKey(w.key)) !== today);
@@ -253,6 +274,7 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
               </div>
             )}
             {w.movable && !w.data.to && <p className="small">Add a savings account under <a href="#preferences">Preferences</a> first: that is where it goes.</p>}
+            {w.data?.repay && <RepayChoice r={w.data.repay} onRepay={() => repay(w.key)} />}
             {note[w.key] && <p className="error small" role="alert">{note[w.key]}</p>}
             <div className="row">
               {w.custom

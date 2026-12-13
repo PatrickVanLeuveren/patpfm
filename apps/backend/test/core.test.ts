@@ -590,7 +590,7 @@ test('prototypes: six example households, repeatable, and the current account ne
     assert.ok(p.savings - saved >= 0, `${p.key}: savings start below zero`);
     assert.ok(p.goals.reduce((s, g) => s + g[3], 0) <= p.savings, `${p.key}: goals hold more than the savings account`);
     // Both legs of every move between the two accounts are there.
-    assert.equal(items.filter((i) => i.counterpartyAccount).reduce((s, i) => s + i.amount, 0), 0, p.key);
+    assert.equal(items.filter((i) => i.counterpartyAccount && /^(CUR|SAV)$/.test(i.counterpartyAccount)).reduce((s, i) => s + i.amount, 0), 0, p.key);
   }
 });
 
@@ -1100,4 +1100,45 @@ test('an extra bill from the same counterparty stays out of the rhythm', () => {
   assert.equal(s.cadence, 'monthly');
   assert.equal(s.transactionIds.includes('3'), false, 'the deductible bill is not part of the premium');
   assert.equal(s.amountMin, 15280);
+});
+
+test('Extra repayment: which debt, and what it saves', async () => {
+  const { rankDebts, extraEffect, linearInterest, SAVINGS_EARN_PCT } = await import('../src/extra.js');
+  const { payoff, rollBalance } = await import('../src/loans.js');
+  const loan = (o: object = {}) => ({ seriesId: 'l', name: 'KredietBank', product: 'loan' as const, kind: 'personal' as const, ratePct: 7.9, balance: 10_000_00, payment: 300_00, cadence: 'monthly', paymentsLeft: 38, ...o });
+  const mortgage = (o: object = {}) => ({ seriesId: 'm', name: 'Hypotheekbank', product: 'mortgage' as const, kind: 'annuity' as const, ratePct: 3.9, balance: 200_000_00, payment: 1_000_00, cadence: 'monthly', paymentsLeft: 300, freeLeft: 20_000_00, ...o });
+  // Consumer loans before a mortgage, the highest rate first; not study debt, interest-free, a savings mortgage or a rate close to savings.
+  const ranked = rankDebts([mortgage(), loan(), loan({ seriesId: 'r', kind: 'revolving', ratePct: 9.9 }), loan({ seriesId: 's', kind: 'study', ratePct: 2.6 }), loan({ seriesId: 'f', kind: 'family', ratePct: 0 }),
+    mortgage({ seriesId: 'x', kind: 'savings' }), loan({ seriesId: 'e', kind: 'energy', ratePct: SAVINGS_EARN_PCT + 0.5 })]);
+  assert.deepEqual(ranked.map((d) => d.seriesId), ['r', 'l', 'm']);
+  assert.deepEqual(rankDebts([mortgage({ freeLeft: 0 })]), [], 'nothing left to repay without a fee this year');
+  // A personal loan: same payment, fewer payments, less interest; at most 1% fee.
+  const e = extraEffect(loan(), 1_000_00)!;
+  const before = payoff(10_000_00, 7.9, 300_00, 12), after = payoff(9_000_00, 7.9, 300_00, 12);
+  assert.deepEqual([e.amount, e.interestSaved, e.paymentsSooner, e.monthlyLess, e.maxFee], [1_000_00, before.interest - after.interest, before.payments! - after.payments!, 658, 10_00]);
+  assert.ok(e.paymentsSooner! >= 3 && e.interestSaved! > 0);
+  assert.equal(extraEffect(loan({ paymentsLeft: 10 }), 1_000_00)!.maxFee, 5_00, '0.5% in the last year');
+  assert.equal(extraEffect(loan({ balance: 400_00 }), 1_000_00)!.amount, 400_00, 'never more than the debt');
+  assert.equal(extraEffect(loan(), 10_00), null, 'too small to bother');
+  // A mortgage: capped at what is left without a fee; interest only saves its interest until the end date.
+  assert.equal(extraEffect(mortgage({ freeLeft: 500_00 }), 1_000_00)!.amount, 500_00);
+  const io = extraEffect(mortgage({ kind: 'interest_only', ratePct: 4.2, monthsToEnd: 120 }), 1_000_00)!;
+  assert.deepEqual([io.monthlyLess, io.interestSaved, io.paymentsSooner], [350, 42_000, null]);
+  assert.equal(extraEffect(mortgage({ kind: 'interest_only', monthsToEnd: null }), 1_000_00)!.interestSaved, null);
+  // Linear: 1,200 a month on 120,000 at 3% is 100 months; 1,200 extra makes it 99.
+  assert.equal(linearInterest(120_000_00, 1_200_00, 3).months, 100);
+  const lin = extraEffect(mortgage({ kind: 'linear', ratePct: 3, balance: 120_000_00, linearRepayment: 1_200_00 }), 1_200_00)!;
+  assert.equal(lin.paymentsSooner, 1); assert.ok(lin.interestSaved! > 0);
+  // An extra repayment comes off the balance in full; a regular one pays the interest first.
+  const f = { kind: 'personal' as const, balance: 10_000_00, balanceOn: '2026-01-01' as never, ratePct: 12, limit: null };
+  assert.equal(rollBalance(f, [{ date: '2026-02-01' as never, amount: 1_000_00, extra: true }], 12), 9_000_00);
+  assert.equal(rollBalance(f, [{ date: '2026-02-01' as never, amount: 1_000_00 }], 12), 9_100_00);
+  assert.equal(rollBalance(f, [{ date: '2026-01-01' as never, amount: 1_000_00, extra: true, afterFacts: true }], 12), 9_000_00, 'paid extra on the day the balance was filled in, after it');
+  assert.equal(rollBalance(f, [{ date: '2026-01-01' as never, amount: 1_000_00, extra: true, afterFacts: false }], 12), 10_000_00, 'already in the balance filled in');
+});
+
+test('Example lenders have a valid made-up IBAN', async () => {
+  const { lenderIban } = await import('../src/prototypes.js');
+  const { checkIban } = await import('../src/payments.js');
+  for (const n of [4471000, 4472013, 1]) { const i = lenderIban(n); assert.equal(checkIban(i).ok, true, i); assert.match(i, /^NL\d\dLEND\d{10}$/); }
 });

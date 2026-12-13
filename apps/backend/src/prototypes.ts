@@ -311,6 +311,17 @@ export const PROTOTYPES: Prototype[] = [
 export const prototype = (key: unknown) => PROTOTYPES.find((p) => p.key === key);
 export const prototypeList = () => PROTOTYPES.map(({ key, name, age, home, summary }) => ({ key, name, age, home, summary }));
 
+/** A valid Dutch IBAN at a made-up bank (code LEND), for the example data: the check digits are real, the account is not. */
+export function lenderIban(n: number): string {
+  const bban = `LEND${String(n).padStart(10, '0')}`;
+  const digits = `${bban}NL00`.replace(/[A-Z]/g, (ch) => String(ch.charCodeAt(0) - 55));
+  const check = 98 - Number(BigInt(digits) % 97n);
+  return `NL${String(check).padStart(2, '0')}${bban}`;
+}
+/** Lenders in the example data collect by direct debit; like a real one, the booking shows their account. */
+const LENDER_ACCOUNTS: Record<string, string> = Object.fromEntries(
+  ['KREDIETBANK', 'FLEXKREDIET NOORD', 'DUO TERUGBETALING', 'WARMTEFONDS', 'HYPOTHEEKBANK NEDERLAND', 'WONINGFONDS HYPOTHEKEN', 'SPAARHYPOTHEEK DIRECT'].map((name, i) => [name, lenderIban(4471000 + i * 1013)]));
+
 /** Two years of transactions ending today. The same prototype on the same day gives the same data. */
 export function generate(p: Prototype, day: Day, current: string, savings: string, idPrefix: string): IncomingTransaction[] {
   const r = rng(PROTOTYPES.indexOf(p) * 7919 + 20261210);
@@ -327,7 +338,7 @@ export function generate(p: Prototype, day: Day, current: string, savings: strin
     inn: (date, euros, description, counterparty) => add(date, euros, description, counterparty),
     out: (date, euros, description, counterparty) => add(date, -euros, description, counterparty),
     card: (date, euros, name) => add(date, -euros, `BEA NR:${Math.floor(between(10000, 99999))} ${date.slice(8)}.${date.slice(5, 7)} ${name} PAS012`, name),
-    debit: (date, euros, name, ref) => add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name),
+    debit: (date, euros, name, ref) => add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name, current, LENDER_ACCOUNTS[name] ?? null),
     ideal: (date, euros, name) => add(date, -euros, `IDEAL ${name} ${Math.floor(between(100000, 999999))}`, name),
     save: (date, euros) => {
       const [from, to] = euros > 0 ? [current, savings] : [savings, current];

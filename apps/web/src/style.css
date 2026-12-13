@@ -719,3 +719,5 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 @media (max-width:640px) { .deductible-bar { margin-left:0; } }
 
 .kew-conditions { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; } .kew-conditions li { display:flex; gap:8px; } .kew-conditions li span { width:1.2em; flex:none; font-weight:700; } .kew-conditions li[data-ok=true] span { color:var(--good, #1a8f4a); } .kew-conditions li[data-ok=false] span { color:var(--bad, #d13a3a); } .kew-conditions li[data-ok=null] span { color:var(--muted); }
+
+.repay-choice { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; } .repay-choice p { margin-bottom:6px; }

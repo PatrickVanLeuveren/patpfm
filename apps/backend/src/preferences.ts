@@ -35,6 +35,8 @@ export const PREFERENCES: PreferenceDef[] = [
     hint: 'The share of your income you want to keep. Calculations and nudges can compare your real savings rate with it.' },
   { key: 'windfallShare', column: 'windfall_share', group: 'Saving', label: 'Share of extra money to set aside', kind: 'percentage', min: 0, max: 100,
     hint: 'When clearly more than usual comes in, such as a bonus or a tax refund, the app offers to move this share to savings.' },
+  { key: 'offerExtraRepay', column: 'offer_extra_repay', group: 'Saving', label: 'Offer extra repayments on debts', kind: 'boolean',
+    hint: 'When extra money comes in or is left over before payday, also offer to repay it on the debt that costs the most interest, when that costs clearly more than savings earn.' },
   { key: 'financialMonth', column: 'fin_month_mode', group: 'Your financial month', label: 'When your month starts', kind: 'choice',
     options: { income: 'The day my income arrives', fixed_day: 'A fixed day of the month', calendar: 'The 1st (calendar month)' },
     hint: 'Your financial month runs from money in to the next money in. Insights and free to spend follow it. By income needs one clear monthly income; otherwise the fixed day below is used.' },

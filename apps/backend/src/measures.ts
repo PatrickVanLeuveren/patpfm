@@ -13,6 +13,7 @@ import { projectBalance, recompute } from './budget.js';
 import { requestTransfer, transferAccounts } from './transfers.js';
 import { loadBudgets } from './budgets.js';
 import { windfallOffer } from './subscriptions.js';
+import { extraRepayOffer } from './extra.js';
 import { tx, type Client } from './db.js';
 import { patternWidget } from './finmonth.js';
 import { customWidgets } from './customwidgets.js';
@@ -146,6 +147,8 @@ export const MEASURES: Measure[] = [
 
 /** Measures that offer to move money: the amount comes from the numbers behind the widget, never from the browser. */
 const MOVABLE: Record<string, string> = { sweep_spare: 'Left over before payday', round_ups: 'Round-ups' };
+/** Measures whose money can also be repaid extra on a debt, and the number in their data that is the amount. */
+const REPAYABLE: Record<string, string> = { sweep_spare: 'spare' };
 
 export interface Fix { kind: 'spend_less' | 'savings' | 'move_payment'; amount: number; perDay?: number; days?: number; name?: string; date?: Day; covers: boolean; seriesId?: string | null }
 /**
@@ -254,8 +257,9 @@ export async function measureRoutes(api: FastifyInstance) {
     // Extra money that came in: shown for a week, until it is answered.
     const wf = ['home', 'goals'].includes(screen) ? await tx((c) => windfallOffer(c, req.userId)) : null;
     const to = wf ? (await tx((c) => transferAccounts(c, req.userId))).to : null;
+    const wfRepay = wf ? await tx((c) => extraRepayOffer(c, req.userId, todayIs(), wf.move)) : null;
     const windfall = wf && { key: 'windfall', ruleId: wf.ruleId, rule: wf.rule, movable: true, title: wf.title, body: wf.body, threshold: null,
-      data: { amount: wf.amount, name: wf.name, date: wf.date, share: wf.share, move: wf.move, to: to?.name ?? null } };
+      data: { amount: wf.amount, name: wf.name, date: wf.date, share: wf.share, move: wf.move, to: to?.name ?? null, repay: wfRepay } };
     return tx(async (c) => {
       const today = todayIs();
       // The widgets the user made from their own calculations come after the measures.
@@ -273,7 +277,10 @@ export async function measureRoutes(api: FastifyInstance) {
         if (!cond.outcome) continue;
         const threshold = normaliseCondition(r.condition_graph.spec)?.checks[0]?.value;
         const vars = { ...valueVars(cond.values), threshold: threshold !== undefined ? String(threshold) : '' };
-        out.push({ key, ruleId: r.id, rule: r.name, movable: key in MOVABLE, title: render(r.message.en.title, vars).trim(), body: render(r.message.en.body, vars).trim(), threshold: threshold ?? null, data: await visual(c, req.userId, today, key) });
+        const data = await visual(c, req.userId, today, key) as Record<string, unknown>;
+        // Money left over can also go to the debt that costs the most interest.
+        if (key in REPAYABLE) data.repay = await extraRepayOffer(c, req.userId, today, Math.round(Number(data[REPAYABLE[key]] ?? 0)));
+        out.push({ key, ruleId: r.id, rule: r.name, movable: key in MOVABLE, title: render(r.message.en.title, vars).trim(), body: render(r.message.en.body, vars).trim(), threshold: threshold ?? null, data });
       }
       // Below zero is the stronger message: it replaces "below your buffer" instead of standing next to it.
       const shown = out.some((w) => w.key === 'short_ahead') ? out.filter((w) => w.key !== 'low_balance_ahead') : out;
@@ -289,7 +296,8 @@ export async function measureRoutes(api: FastifyInstance) {
     const { key } = req.params as { key: string };
     const action = (req.body as { action?: unknown } | null)?.action;
     if (!(key in MOVABLE) && key !== 'windfall') return reply.code(404).send({ error: 'This measure has nothing to move' });
-    if (action !== 'transfer' && action !== 'skip') return reply.code(400).send({ error: 'Choose transfer or skip' });
+    if (action !== 'transfer' && action !== 'skip' && action !== 'repay') return reply.code(400).send({ error: 'Choose transfer, repay or skip' });
+    if (action === 'repay' && key !== 'windfall' && !(key in REPAYABLE)) return reply.code(400).send({ error: 'This offer can only go to savings' });
     return tx(async (c) => {
       const today = todayIs();
       const wf = key === 'windfall' ? await windfallOffer(c, req.userId) : null;
@@ -299,6 +307,13 @@ export async function measureRoutes(api: FastifyInstance) {
       const d = wf ? {} : ((await visual(c, req.userId, today, key)) as { spare?: number; amount?: number | null });
       const amount = wf ? wf.move : Math.round((key === 'sweep_spare' ? (d as { spare?: number }).spare : (d as { amount?: number | null }).amount) ?? 0);
       let transferId: string | null = null;
+      if (action === 'repay') {
+        // The debt and the amount are worked out here again, from the same numbers as the offer; the user pays it.
+        const repay = await extraRepayOffer(c, req.userId, today, amount);
+        if (!repay) return reply.code(409).send({ error: 'There is no debt to repay extra on now' });
+        await c.query(`INSERT INTO measure_action (user_id, key, period, action, amount, series_id) VALUES ($1,$2,$3,'repay',$4,$5)`, [req.userId, key, period, repay.amount, repay.seriesId]);
+        return reply.send({ ok: true, amount: repay.amount, repay, pay: { iban: repay.iban, name: repay.name, amount: repay.amount, desc: `Extra repayment ${repay.name}` } });
+      }
       if (action === 'transfer') {
         const r = await requestTransfer(c, req.userId, { purpose: key, paydayId: null, amount, description: `${MOVABLE[key] ?? 'Part of extra money'} to savings` }, today);
         if ('error' in r) return reply.code(409).send(r);

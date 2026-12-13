@@ -151,6 +151,8 @@ const UPGRADES = `
       UNIQUE (user_id, key, period)
   );
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS measures_keys text[] NOT NULL DEFAULT '{}';
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS offer_extra_repay boolean NOT NULL DEFAULT true;
+  ALTER TABLE measure_action ADD COLUMN IF NOT EXISTS series_id uuid;
   UPDATE budget_settings SET measures_keys = ARRAY['low_balance_ahead','spending_pace','savings_rate_low','goals_underfunded'] WHERE measures_added AND measures_keys = '{}';
   CREATE TABLE IF NOT EXISTS refresh_batch (            -- one round over all users: at start and when the day changes
       id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

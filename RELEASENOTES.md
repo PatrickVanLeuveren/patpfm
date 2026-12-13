@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Repay a debt extra, from the suggestions
+- When extra money comes in or money is left over before payday, the offer to move it to savings
+  now also offers to repay it on the debt that costs you the most interest, when that is clearly
+  more than savings earn. It shows how much interest that saves and how much sooner the debt is
+  gone.
+- Consumer loans come first. A mortgage comes after them, only up to the part most lenders let you
+  repay without a fee each year. Study debt, interest-free loans and savings mortgages are left out.
+- *Repay extra* opens Pay with the lender, the amount and a description filled in; you check it and
+  confirm. The app never pays by itself.
+- Once the bank shows the payment, the loan takes it off what is left and shows *Repaid extra*.
+- Switch these offers off under Preferences → Saving.
+
 ### The tax at the payout of a savings mortgage
 - A savings mortgage taken out before 2013 is usually a KEW, SEW or BEW, and its payout can be free
   of income tax. Add a few facts under the savings account (the kind, the day it started, your

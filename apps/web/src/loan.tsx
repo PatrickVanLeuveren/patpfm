@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, money, money0 } from './api';
+import { api, day, money, money0 } from './api';
 import { useData } from './main';
 import { euros } from './mortgage';
 
@@ -59,6 +59,7 @@ function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForge
         {v.lastPayment && <tr data-loan-last><td>Last payment</td><td className="right"><b>{monthYear(v.lastPayment)}</b>
           <div className="muted small">{v.paymentsLeft} to go{v.lastAmount !== null && v.lastAmount !== v.payment ? `, the last one ${money(v.lastAmount)}` : ''} · {v.lastSource === 'end_date' ? 'by the end date of the pattern' : 'worked out from what is left; your outlook stops it after that'}</div></td></tr>}
         {v.interestLeft !== null && v.ratePct > 0 && <tr data-loan-interest><td>Interest still to pay</td><td className="right">{money0(v.interestLeft)}<div className="muted small">if you keep paying {money(v.payment)} {per}</div></td></tr>}
+        {v.extra?.count > 0 && <tr data-loan-extra><td>Repaid extra</td><td className="right">{money0(v.extra.amount)}<div className="muted small">in {v.extra.count} payment{v.extra.count === 1 ? '' : 's'} to the same account, the last on {day(v.extra.last)}; taken off what is left</div></td></tr>}
         {v.paid.count > 0 && <tr data-loan-paid><td>Paid so far</td><td className="right">{money0(v.paid.amount)}<div className="muted small">in {v.paid.count} payment{v.paid.count === 1 ? '' : 's'} since {monthYear(v.paid.since)}, from your bank</div></td></tr>}
       </tbody></table>
       {v.note && <div className="notice" data-loan-note><p>{v.note}</p></div>}
