@@ -11,7 +11,7 @@ import { today } from './dates.js';
 import { pool, tx, txAnswer } from './db.js';
 import { formatValue } from './nudges.js';
 import { link } from './merchants.js';
-import { loadPrototype, prototype } from './prototypes.js';
+import { finishPrototype, loadPrototype, prototype } from './prototypes.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const ACCOUNT_TYPES = ['current', 'savings', 'credit_card', 'cash', 'other'];
@@ -93,6 +93,7 @@ export async function adminRoutes(api: FastifyInstance) {
       await c.query(`INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, 0) ON CONFLICT DO NOTHING`, [id]);
       const loaded = proto ? await loadPrototype(c, id, proto, today()) : null;
       await recompute(c, id, today(), { type: 'initial' });
+      if (proto) await finishPrototype(c, id, proto, today());
       return reply.code(201).send({ id, ...(loaded ? { prototype: proto!.key, ...loaded } : {}) });
     });
   });
