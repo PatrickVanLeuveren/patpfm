@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from './api';
 import { useData } from './main';
+import { householdPhoto } from './art';
 import { Measures } from './widgets';
 import { Accounts } from './admin';
 import { CoverSettings } from './cover';
@@ -65,16 +66,24 @@ function StartAgain() {
   return (
     <section className="card" data-start-again>
       <h2>Start again</h2>
-      <p className="muted small">Replace what is in the app by the made-up data of an example household, or remove your transactions. Your preferences, rules, calculations and sign-in stay.</p>
+      <p className="muted small">Replace what is in the app by the made-up data of an example household, or remove your transactions. The people in the photos are made up too. Your preferences, rules, calculations and sign-in stay.</p>
+      <div className="households" role="radiogroup" aria-label="Example household">
+        {protos.map((p) => {
+          const photo = householdPhoto(p.key);
+          return (
+            <button key={p.key} type="button" role="radio" aria-checked={p.key === key} className={`household ${p.key === key ? 'on' : ''}`} disabled={busy} onClick={() => setKey(p.key === key ? '' : p.key)}>
+              {photo && <img src={photo} alt="" width={512} height={512} loading="lazy" decoding="async" />}
+              <b>{p.name}</b>
+              <span>{p.age} · {p.home}</span>
+            </button>
+          );
+        })}
+      </div>
+      {chosen && <p className="small" data-household-summary><b>{chosen.home}.</b> {chosen.summary}</p>}
       <div className="row form-row">
-        <select aria-label="Example household" value={key} onChange={(e) => setKey(e.target.value)}>
-          <option value="">Choose an example…</option>
-          {protos.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.age})</option>)}
-        </select>
-        <button className="primary" disabled={!chosen || busy} onClick={() => run(key, `Replace your accounts, transactions, goals and budgets by the example "${chosen.name}"? This cannot be undone.`)}>{busy ? 'Working…' : 'Load this example'}</button>
+        <button className="primary" disabled={!chosen || busy} onClick={() => run(key, `Replace your accounts, transactions, goals and budgets by the example "${chosen.name}"? This cannot be undone.`)}>{busy ? 'Working…' : chosen ? `Load “${chosen.name}”` : 'Choose an example above'}</button>
         <button disabled={busy} onClick={() => run(null, 'Remove all your transactions and what was worked out from them? Your accounts, goals and budgets stay. This cannot be undone.')}>Empty my transactions</button>
       </div>
-      {chosen && <p className="small"><b>{chosen.home}.</b> {chosen.summary}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );

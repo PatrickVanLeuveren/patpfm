@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Choose an example household by its photo
+- Under Preferences → Start again, the six example households are now cards with a photo, the age
+  and where they live, instead of a list. Tap one to read what it is like; the button then says
+  which one it loads. The people in the photos are made up, like the data.
+
 ### Your month in moments
 - Insights now shows, under *Where the money went*, up to three things you spent on with a photo:
   groceries, restaurants, takeaway, coffee, going out, hobbies and sport or public transport,
