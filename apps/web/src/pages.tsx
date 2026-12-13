@@ -35,7 +35,7 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
           <tr key={i.id} className={i.source === 'recurring' || i.origin === 'app' ? 'click' : ''} title={i.source === 'recurring' ? 'Show how this is predicted' : i.origin === 'app' ? 'Scheduled by you: pause, change or cancel it under Pay' : undefined}
             onClick={() => { if (i.source === 'recurring') location.hash = `#recurring/${i.seriesId}`; else if (i.origin === 'app') location.hash = '#pay'; }}>
             <td className="ava-cell"><span className="ava">{i.icon}</span></td>
-            <td>{i.source === 'recurring' ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{i.origin === 'app' ? <span className="tag">scheduled by you</span> : SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}</div></td>
+            <td>{i.source === 'recurring' ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{i.origin === 'app' ? <span className="tag">scheduled by you</span> : SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}{i.note ? ` · ${i.note}` : ''}</div></td>
             <td className="right"><Amount v={i.amount} /></td>
           </tr>
         ))}
@@ -275,7 +275,7 @@ export function Outlook() {
   const { data, error, reload } = useData<any>(`/outlook?days=${days}`);
   const [rev, setRev] = useState(0);
   if (!data) return <Loading error={error} />;
-  const incomes = data.items.filter((i: any) => i.amount > 0 && i.amount > 100000).map((i: any) => ({ x: i.date, text: i.name }));
+  const incomes = [...data.items.filter((i: any) => i.amount > 0 && i.amount > 100000).map((i: any) => ({ x: i.date, text: i.name })), ...(data.events ?? []).map((e: any) => ({ x: e.date, text: e.text, tone: 'warn' as const }))];
   return (
     <>
       <div className="toolbar"><div className="seg">{[30, 60, 90].map((d) => <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>{d} days</button>)}</div></div>
@@ -448,7 +448,7 @@ export function Recurring() {
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
-              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`} title="Show how this is predicted and its transactions"><b>{s.name}</b></a>
+              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`} title="Show how this is predicted and its transactions"><b>{s.name}</b></a>{s.product === 'mortgage' && <span className="tag" data-product-tag>mortgage</span>}
                 <div className="muted small">{s.manual ? 'Added by you' : `${s.category} · seen ${s.occurrences}× · last on ${day(s.lastSeen)}`}</div></td>
               <td><span className={`status ${STATUS[s.status]?.[1]}`}>{STATUS[s.status]?.[0] ?? s.status}</span>
                 <div className="muted small">{s.manual ? 'your own' : s.confirmed ? 'confirmed by you' : `${Math.round(s.confidence * 100)}% sure`}</div></td>

@@ -95,7 +95,7 @@ export function Bars({ data, format, height = 200, partialLast, selected = null,
 }
 
 /** Line with a crosshair. Used for the projected balance; a zero line appears when the balance dips below it. */
-export function Line({ data, format, label, markers = [], reference, height = 220 }: { data: { x: string; y: number }[]; format: (v: number) => string; label: (x: string) => string; markers?: { x: string; text: string }[]; reference?: { y: number; text: string }; height?: number }) {
+export function Line({ data, format, label, markers = [], reference, height = 220 }: { data: { x: string; y: number }[]; format: (v: number) => string; label: (x: string) => string; markers?: { x: string; text: string; tone?: 'warn' }[]; reference?: { y: number; text: string }; height?: number }) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
   const { ref: box, width: W } = useWidth();
@@ -113,6 +113,16 @@ export function Line({ data, format, label, markers = [], reference, height = 22
     setHover(Math.max(0, Math.min(data.length - 1, i)));
   };
   const days = data.map((d, i) => ({ d, i })).filter(({ i }) => i % Math.ceil(data.length / Math.max(2, Math.floor((W - pad.l) / 90))) === 0);
+  // Marker labels take two rows; one that still does not fit keeps its line, and its text shows in the tooltip.
+  // Warnings get their place first.
+  const taken: [number, number][][] = [[], []];
+  const placed = markers.map((m) => ({ m, i: data.findIndex((d) => d.x === m.x) })).filter((p) => p.i >= 0).sort((a, b) => Number(!!b.m.tone) - Number(!!a.m.tone) || a.i - b.i).map((p) => {
+    const width = p.m.text.length * 6.2, x = Math.max(pad.l, Math.min(X(p.i) + 4, W - pad.r - width));
+    const row = taken.findIndex((r) => r.every(([a, b]) => x + width + 6 < a || x > b + 6));
+    if (row >= 0) taken[row].push([x, x + width]);
+    return { ...p, x, row };
+  });
+  const tipMarks = hover === null ? [] : markers.filter((m) => m.x === data[hover].x);
   return (
     <div className="chart" ref={box}>
       <svg ref={ref} viewBox={`0 0 ${W} ${height}`} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label="Line chart">
@@ -120,14 +130,13 @@ export function Line({ data, format, label, markers = [], reference, height = 22
         <path d={`${path} L${X(data.length - 1)},${Y(0)} L${X(0)},${Y(0)} Z`} fill={BLUE} opacity={0.08} />
         <path d={path} fill="none" stroke={BLUE} strokeWidth={2} strokeLinejoin="round" />
         {reference && <g data-reference><line x1={pad.l} x2={W - pad.r} y1={Y(reference.y)} y2={Y(reference.y)} className="reference" /><text x={W - pad.r} y={Y(reference.y) - 5} textAnchor="end" className="tick reference-text">{reference.text}</text></g>}
-        {markers.map((m) => {
-          const i = data.findIndex((d) => d.x === m.x);
-          return i < 0 ? null : <g key={m.x}><line x1={X(i)} x2={X(i)} y1={pad.t} y2={Y(0)} className="marker" /><text x={Math.min(X(i) + 4, W - 70)} y={pad.t + 2} className="tick">{m.text}</text></g>;
-        })}
+        {placed.map(({ m, i, x, row }) => (
+          <g key={`${m.x}${m.text}`} className={m.tone ? `marker-${m.tone}` : undefined}><line x1={X(i)} x2={X(i)} y1={pad.t} y2={Y(0)} className="marker" />{row >= 0 && <text x={x} y={pad.t + 2 + row * 13} className="tick">{m.text}</text>}</g>
+        ))}
         {days.map(({ d, i }) => <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? 'start' : 'middle'} className="tick">{label(d.x)}</text>)}
         {hover !== null && <g><line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={Y(0)} className="cross" /><circle cx={X(hover)} cy={Y(data[hover].y)} r={4.5} fill={BLUE} stroke="#fff" strokeWidth={2} /></g>}
       </svg>
-      {hover !== null && <Tip x={Math.min(100 - 7000 / W, Math.max(7000 / W, (X(hover) / W) * 100))} y={0}><b>{format(data[hover].y)}</b><span>{label(data[hover].x)}</span></Tip>}
+      {hover !== null && <Tip x={Math.min(100 - 7000 / W, Math.max(7000 / W, (X(hover) / W) * 100))} y={0}><b>{format(data[hover].y)}</b><span>{label(data[hover].x)}</span>{tipMarks.map((m) => <span key={m.text}>{m.text}</span>)}</Tip>}
     </div>
   );
 }

@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mortgage design C: planner</title><link rel="stylesheet" href="proto.css"><script src="mortgage-data.js"></script>
+<style>.out b{font-size:26px;display:block}.out span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}.slider{margin:14px 0}.slider .row{justify-content:space-between}</style></head>
+<body>
+<div class="proto-note">Design C · Mortgage planner: try what-ifs (a new rate, paying extra, a shorter term) and see the effect on your month and on free to spend · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span class="on">Plan</span><span>Goals</span></div>
+<main>
+  <h1>Plan your mortgage</h1>
+  <p class="muted">Your loan: <span id="lead"></span>. Move the sliders: nothing changes until you act.</p>
+  <div class="seg" style="margin:6px 0 14px"><button class="on" data-mode="own">I have a mortgage</button><button data-mode="buy">I want to buy</button></div>
+  <div class="grid" id="own">
+    <section class="card">
+      <div class="slider"><div class="row"><label>Rate after 1 March 2027</label><b id="rv"></b></div><input id="rate" type="range" min="2" max="6" step="0.05" value="3.8"></div>
+      <div class="slider"><div class="row"><label>Pay extra once, before the new rate</label><b id="xv"></b></div><input id="extra" type="range" min="0" max="43000" step="500" value="0"><div class="muted small">Up to 10% of what you borrowed (€43,000) a year without a fee.</div></div>
+      <div class="slider"><div class="row"><label>Pay off by</label><b id="tv"></b></div><input id="term" type="range" min="2040" max="2052" step="1" value="2052"></div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="act">Schedule €0 extra repayment</button><button>Save this plan</button></div>
+    </section>
+    <section class="card">
+      <div class="grid" style="gap:12px">
+        <div class="out"><span>New payment</span><b class="num" id="np"></b><div class="small" id="npd"></div></div>
+        <div class="out"><span>Free to spend a month</span><b class="num" id="fts"></b><div class="small muted">now €1,379 left until payday</div></div>
+        <div class="out"><span>Interest until the end</span><b class="num" id="ti"></b><div class="small" id="tid"></div></div>
+        <div class="out"><span>Mortgage-free</span><b class="num" id="free"></b><div class="small muted">at the age of <span id="age"></span></div></div>
+      </div>
+      <p class="muted small" style="margin-top:14px">These are calculations with your figures, not advice. Your lender's offer and a mortgage adviser decide what fits you.</p>
+    </section>
+  </div>
+  <div class="grid" id="buy" hidden>
+    <section class="card"><h2>What would a home cost a month?</h2><div class="slider"><div class="row"><label>Price of the home</label><b>€ 420,000</b></div><input type="range" value="60"></div><div class="slider"><div class="row"><label>Of your own money</label><b>€ 30,000</b></div><input type="range" value="40"></div><p>About <b>€1,690 a month</b> gross at 3.8% for 30 years, against <b>€1,335</b> rent now.</p></section>
+    <section class="card"><h2>Your deposit goal</h2><p>€14,200 of €30,000 saved. At €650 a month you get there in <b>2 years</b>.</p></section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('lead').textContent = `${eur(debt)} left at 1.90% until 1 March 2027, ${eur(payment, 2)} a month`;
+function calc() {
+  const rate = +$('rate').value / 100, extra = +$('extra').value, end = +$('term').value;
+  const n = (end - 2027) * 12 - 2; const p = annuity(Math.max(0, debtAtReset - extra), rate, n);
+  const total = p * n - (debtAtReset - extra); const base = newPayment(rate) * (leftMonths - toFixedEnd) - debtAtReset;
+  $('rv').textContent = (rate * 100).toFixed(2) + '%'; $('xv').textContent = eur(extra); $('tv').textContent = end;
+  $('np').textContent = eur(p); $('npd').innerHTML = `<span class="${p > payment ? 'neg' : 'pos'}">${p > payment ? '+' : '−'}${eur(Math.abs(p - payment))}</span> against now`;
+  $('fts').textContent = eur(1379 - Math.max(0, p - payment)); $('ti').textContent = eur(total); $('tid').innerHTML = extra || end < 2052 ? `<span class="pos">${eur(base - total)} less</span>` : '&nbsp;';
+  $('free').textContent = end; $('age').textContent = 30 + (end - 2026); $('act').textContent = `Schedule ${eur(extra)} extra repayment`;
+}
+document.querySelectorAll('input[type=range]').forEach((i) => i.oninput = calc); calc();
+document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { document.querySelectorAll('[data-mode]').forEach((o) => o.classList.toggle('on', o === b)); $('own').hidden = b.dataset.mode !== 'own'; $('buy').hidden = b.dataset.mode !== 'buy'; });
+if (location.hash === '#extra') { $('extra').value = 20000; $('term').value = 2047; calc(); }
+</script></body></html>

@@ -5,6 +5,17 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your mortgage, recognised from your payments
+- The monthly payment to a mortgage lender asks **Is this your mortgage?** With three facts from
+  the yearly statement (still to repay, the rate and until when it is fixed) the pattern shows what
+  is left, interest and repayment of each payment, when you are mortgage-free and the loan to value.
+- **Fill in example figures** gives figures that fit your payment, for trying it out.
+- When the fixed rate ends, the outlook counts with the new payment (an estimate) from that day and
+  marks it on the chart; a nudge comes six, three and one month before.
+- Recurring tags the payment *mortgage*. Labels on the outlook chart no longer run over each other.
+- Three designs were made for this; why this one was kept is in
+  [docs/designs/mortgage.md](docs/designs/mortgage.md).
+
 ### Make up an example IBAN
 - Wherever an account number is asked for (*Someone new* on Pay, adding a payee, adding an
   account under Admin), a button fills in a made-up but valid IBAN. It has the bank code DEMO,

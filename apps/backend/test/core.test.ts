@@ -781,3 +781,46 @@ test('scheduled payments: a schedule is read with every refusal as a sentence', 
     assert.equal(r.field, field); assert.match(r.error, /^[A-Z].+[a-z,]/);
   }
 });
+
+test('mortgages: the facts give what is left, the split of a payment and the payment after the fixed rate', async () => {
+  const { annuity, monthsToRepay, mortgageView, mortgageChange, exampleMortgage, readMortgageFacts, looksLikeMortgage } = await import('../src/products.js');
+  const { applyChange } = await import('../src/forecast.js');
+  // €430,000 over 30 years at 1.90% costs €1,567.95 a month.
+  assert.equal(Math.round(annuity(43_000_000, 1.9, 360)), 156_795);
+  assert.equal(monthsToRepay(43_000_000, 1.9, 156_795), 360);
+  assert.equal(monthsToRepay(43_000_000, 5, 150_000), null, 'a payment below the interest never repays');
+  const f = { balance: 37_615_500, ratePct: 1.9, fixedUntil: '2027-03-01', homeValue: 46_500_000 };
+  const v = mortgageView(f, 156_795, '2027-01-01', '2026-12-13');
+  assert.equal(v.interest, 59_558);
+  assert.equal(v.repayment, 156_795 - 59_558);
+  assert.equal(v.ltv, 81);
+  assert.equal(v.equity, 46_500_000 - 37_615_500);
+  assert.ok(v.monthsLeft! > 300 && v.monthsLeft! < 310, String(v.monthsLeft));
+  assert.equal(v.newRateIsExample, true);
+  assert.ok(v.change! > 30_000 && v.change! < 40_000, `about €350 more: ${v.change}`);
+  // Two payments (January and February) are still at the old rate.
+  assert.ok(v.balanceAtRateEnd < f.balance && v.balanceAtRateEnd > f.balance - 2 * 100_000);
+  const ch = mortgageChange(f, 156_795, '2027-01-01', '2026-12-13')!;
+  assert.equal(ch.from, '2027-03-01');
+  const items = applyChange([
+    { seriesId: 's', accountId: 'a', date: '2027-02-01', amount: -156_795, min: 156_795, max: 156_795, certainty: 0.9, status: 'expected' },
+    { seriesId: 's', accountId: 'a', date: '2027-03-01', amount: -156_795, min: 156_795, max: 156_795, certainty: 0.9, status: 'expected' },
+  ], ch);
+  assert.equal(items[0].amount, -156_795);
+  assert.equal(items[1].amount, -v.newPayment!);
+  assert.equal(items[1].certainty, 0.5);
+  assert.match(items[1].note!, /estimate/);
+  // A fixed rate that has ended changes nothing until the user enters the new rate.
+  assert.equal(mortgageView({ ...f, fixedUntil: '2026-12-01' }, 156_795, '2027-01-01', '2026-12-13').newPayment, null);
+  // Example figures fit the payment: 1.9% with 306 months to go.
+  const ex = exampleMortgage(156_795, '2026-12-13');
+  assert.equal(ex.fixedUntil, '2027-03-01');
+  assert.equal(monthsToRepay(ex.balance, ex.ratePct, 156_795), 306);
+  assert.throws(() => readMortgageFacts({ balance: 0, ratePct: 2, fixedUntil: '2027-01-01' }, '2026-12-13'), /Still to repay/);
+  assert.throws(() => readMortgageFacts({ balance: 100, ratePct: 22, fixedUntil: '2027-01-01' }, '2026-12-13'), /between 0 and 15/);
+  assert.throws(() => readMortgageFacts({ balance: 100, ratePct: 2, fixedUntil: '2027-02-30' }, '2026-12-13'), /fixed until/);
+  assert.deepEqual(readMortgageFacts({ balance: 100, ratePct: 2.345, fixedUntil: '2027-01-01' }, '2026-12-13'), { balance: 100, ratePct: 2.35, fixedUntil: '2027-01-01', homeValue: null, newRatePct: null });
+  assert.equal(looksLikeMortgage({ direction: 'out', name: 'Hypotheekbank Nederland' }), true);
+  assert.equal(looksLikeMortgage({ direction: 'in', name: 'Hypotheekbank Nederland' }), false);
+  assert.equal(looksLikeMortgage({ direction: 'out', name: 'Woonstad Housing' }), false);
+});
