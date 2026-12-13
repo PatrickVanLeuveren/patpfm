@@ -125,9 +125,15 @@ how the screen drills down through the levels. Defaults: this month, `out`.
   "trail": [],
   "categories": [{ "id": "…", "name": "Living", "amount": 199200, "count": 21, "previous": 195300, "drill": true }],
   "merchants": [{ "id": "…", "name": "Woonstad Housing", "amount": 101250, "count": 1 }],
-  "trend": [{ "month": "2025-12-01", "amount": 318400 }]
+  "trend": [{ "month": "2025-12-01", "amount": 318400 }],
+  "moments": [{ "id": "…", "path": "living.groceries", "name": "Groceries", "amount": 62856, "count": 9 }]
 }
 ```
+
+`moments` is *Your month in moments*: at most three of the categories that have a photo in the
+app (groceries, restaurants, takeaway, coffee, going out, hobbies and sport, public transport),
+largest first, each with everything below it, with the booked amount and the number of payments in
+the period. Only for spending without `parent`; the accounts chosen still count. Otherwise empty.
 
 It reads only the rollup tables (`spend_daily`, `spend_monthly`), never the ledger. Transfers
 between own accounts are left out.

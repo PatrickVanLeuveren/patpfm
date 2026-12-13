@@ -753,6 +753,24 @@ paths:
                     type: integer
                   previousTotal:
                     type: integer
+                  moments:
+                    type: array
+                    description: Your month in moments. At most three categories that have a photo in the app, largest first, each with everything below it. Only for spending (out) without parent; otherwise empty.
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        path:
+                          type: string
+                          example: living.groceries
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                        count:
+                          type: integer
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/outlook:
