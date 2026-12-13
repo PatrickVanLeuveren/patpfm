@@ -57,7 +57,7 @@ function MortgageCard({ s, onEdit, onForget, reload }: { s: any; onEdit: () => v
   const soon = v.newPayment != null && v.monthsToRateEnd <= 12;
   return (
     <section className="card mortgage" data-mortgage="card" data-mortgage-type={type}>
-      <div className="card-head"><h2>Your mortgage <span className="muted small">· {TYPE_NAME[type]}</span></h2><span><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span>{simOn && <span className="tag sim-tag" data-sim-tag>simulated</span>}</span></div>
+      <div className="card-head"><h2>Your mortgage <span className="muted small">· {TYPE_NAME[type]}</span></h2><span><a className="small all-parts" href="#mortgage">All loan parts ›</a><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span>{simOn && <span className="tag sim-tag" data-sim-tag>simulated</span>}</span></div>
       <table className="facts-table"><tbody>
         <tr><td>{io ? 'The loan' : 'Still to repay'}</td><td className="right"><b>{money0(balance)}</b>{simOn && <div className="muted small">{money0(f.balance)} as you filled it in, minus {money0(sim.total)} paid extra</div>}</td></tr>
         <tr><td>Of each payment</td><td className="right">{io ? <>{money0(v.interest)} interest, nothing is repaid</> : <>{money0(v.interest)} interest, {money0(v.repayment)} repayment</>}
@@ -158,7 +158,7 @@ function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onFo
   const soon = v.newPayment != null && v.monthsToRateEnd <= 12;
   return (
     <section className="card mortgage" data-mortgage="card" data-mortgage-type="savings">
-      <div className="card-head"><h2>Your savings mortgage</h2><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span></div>
+      <div className="card-head"><h2>Your savings mortgage</h2><span><a className="small all-parts" href="#mortgage">All loan parts ›</a><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span></span></div>
       <table className="facts-table"><tbody>
         <tr><td>Loan, interest only</td><td className="right"><b>{money0(f.balance)}</b> <span className="muted small">at {pct(f.ratePct)}, {v.rateEnded ? 'fixed period ended' : `fixed until ${dateYear(f.fixedUntil)}`}</span></td></tr>
         <tr><td>Of each payment</td><td className="right">{money0(v.interest)} interest, {money0(sv.deposit)} into the savings</td></tr>

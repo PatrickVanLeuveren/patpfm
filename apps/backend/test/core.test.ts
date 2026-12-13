@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
+import { byYear, schedule } from '../src/mortgagebook.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
@@ -1276,4 +1277,35 @@ test('Money days: bills and incomes until the next income, late ones on today, l
     { date: '2026-12-12', total: 2995, items: [{ name: 'FitPoint', amount: 2995 }] },
     { date: '2026-12-15', total: 96399, items: [{ name: 'Rent', amount: 95000 }, { name: 'StreamMax', amount: 1399 }] },
   ]);
+});
+
+test('Mortgage schedule: each way of repaying comes down to what its card says', () => {
+  const t = '2026-12-13';
+  // An annuity of €200,000 at 2% for 25 years: the same payment, then the rate after the fixed period.
+  const pay = 200_000_00 * (2 / 1200) / (1 - (1 + 2 / 1200) ** -300);
+  const a = schedule({ balance: 200_000_00, ratePct: 2, fixedUntil: '2036-12-01', newRatePct: 4 }, pay, '2027-01-01', t);
+  assert.equal(a.length, 300);
+  assert.equal(a.at(-1)!.balance, 0);
+  assert.ok(Math.abs(a[0].payment - pay) <= 1);
+  assert.ok(a[119].payment > a[118].payment + 1000, 'a higher payment from the day the fixed period ends'); assert.equal(a[118].date, '2036-11-01');
+  // Linear: the same repayment every month.
+  const l = schedule({ type: 'linear', balance: 120_000_00, ratePct: 3, fixedUntil: '2040-01-01' }, 400_00 + 300_00, '2027-01-01', t);
+  assert.equal(l[0].repayment, 400_00);
+  assert.equal(l.length, 300);
+  // Interest only with an end date: repaid at once in its last month.
+  const io = schedule({ type: 'interest_only', balance: 75_000_00, ratePct: 3.2, fixedUntil: '2031-12-01', endDate: '2046-12-01' }, 200_00, '2027-01-04', t);
+  assert.equal(io.at(-1)!.date, '2046-12-04');
+  assert.equal(io.at(-1)!.repayment, 75_000_00);
+  assert.ok(io.slice(0, -1).every((m) => m.repayment === 0));
+  // A savings mortgage: the loan stays until the savings pay it off.
+  const sv = schedule({ type: 'savings', balance: 100_000_00, ratePct: 3, fixedUntil: '2040-01-01', savings: { balance: 50_000_00, ratePct: 3, target: 100_000_00, targetDate: '2036-12-01' } }, 700_00, '2027-01-01', t);
+  assert.ok(sv.slice(0, -1).every((m) => m.balance === 100_000_00));
+  assert.equal(sv.at(-1)!.date, '2036-12-01');
+  // Per year: today first, then every year end, the interest of that year.
+  const ys = byYear([{ id: 'a', balance: 200_000_00, savings: 0, months: a }], t);
+  assert.equal(ys[0].year, null);
+  assert.equal(ys[0].total, 200_000_00);
+  assert.equal(ys[1].year, 2026);
+  assert.equal(ys.at(-1)!.total, 0);
+  assert.equal(ys[2].interest, a.slice(0, 12).reduce((x, m) => x + m.interest, 0));
 });

@@ -14,6 +14,7 @@ import { loanChanges, loansOf, looksLikeLoan } from './loans.js';
 import { applyChange } from './forecast.js';
 import { shareRoutes } from './shares.js';
 import { requestLinkRoutes, requestPageRoutes } from './requestlinks.js';
+import { mortgageBookRoutes } from './mortgagebook.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
 import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
@@ -122,6 +123,7 @@ export async function routes(app: FastifyInstance) {
     productRoutes(api);
     shareRoutes(api);
     requestLinkRoutes(api);
+    mortgageBookRoutes(api);
     await measureRoutes(api);
     await customWidgetRoutes(api);
     await explainRoutes(api);

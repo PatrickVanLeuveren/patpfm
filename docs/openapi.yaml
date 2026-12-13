@@ -3113,6 +3113,143 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/mortgage:
+    get:
+      tags:
+      - Recurring and expected
+      summary: 'The Mortgage page: every loan part, the totals and how it comes down per year'
+      description: Each mortgage filled in on a pattern is a loan part. With the simulate switch on, a part counts as
+        processed by the lender. After a fixed period a part counts with the rate expected then (an example rate when
+        none is given).
+      operationId: get_mortgage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  today:
+                    type: string
+                    format: date
+                  parts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          description: The pattern of the part's payment
+                        name:
+                          type: string
+                        type:
+                          type: string
+                          enum:
+                          - annuity
+                          - linear
+                          - interest_only
+                          - savings
+                        balance:
+                          type: integer
+                        payment:
+                          type: integer
+                        ratePct:
+                          type: number
+                        fixedUntil:
+                          type: string
+                          format: date
+                        newRatePct:
+                          type:
+                          - number
+                          - 'null'
+                        endDate:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                        savings:
+                          type:
+                          - object
+                          - 'null'
+                        repaidOn:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                          description: The month of the last payment in the schedule
+                        leftAtEnd:
+                          type: integer
+                          description: What is still to repay after that payment (0 when repaid)
+                        interestYear:
+                          type: integer
+                          description: The interest of the next twelve payments
+                        example:
+                          type: boolean
+                        simulated:
+                          type: boolean
+                        view:
+                          type:
+                          - object
+                          - 'null'
+                          description: The same figures as the card on the pattern
+                  totals:
+                    type: object
+                    properties:
+                      balance:
+                        type: integer
+                      savings:
+                        type: integer
+                      net:
+                        type: integer
+                      payment:
+                        type: integer
+                      interest:
+                        type: integer
+                      repayment:
+                        type: integer
+                      freeOn:
+                        type:
+                        - string
+                        - 'null'
+                        format: date
+                  years:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        year:
+                          type:
+                          - integer
+                          - 'null'
+                          description: null for today; otherwise the end of that year
+                        balances:
+                          type: object
+                          additionalProperties:
+                            type: integer
+                          description: What is left of each part, by its id
+                        total:
+                          type: integer
+                        savings:
+                          type: integer
+                        interest:
+                          type: integer
+                        repaid:
+                          type: integer
+                  candidates:
+                    type: array
+                    description: Monthly payments that look like a mortgage and are not filled in yet
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        amount:
+                          type: integer
   /api/recurring/{id}/simulate:
     put:
       tags:

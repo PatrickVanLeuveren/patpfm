@@ -174,6 +174,8 @@ In the month before the last payment you get a nudge, such as *Your last payment
 
 ### Your mortgage
 
+**Mortgage** in the menu puts all your loan parts together: what is still to repay, what you pay each month (interest and repayment), when you are mortgage-free and the interest over the next twelve months. Below that each part with its rate and how long it is fixed, and **How it comes down**: a column per year with what is left of each part. Point at a year, or use the arrow keys, to read it; **Show as a table** lists every year with the interest and repayments in it. **Details ›** opens the part to change its figures. No mortgage filled in yet? The page says which payments look like one.
+
 Your bank shows the monthly payment to your lender, not the mortgage itself. Open the pattern of that payment and the app asks **Is this your mortgage?**
 
 - **Yes, add the facts** asks for three facts from your lender's yearly statement: what is still to repay, the interest rate and the date it is fixed until. The home value and the rate you expect afterwards are optional. No papers at hand? **Fill in example figures** gives figures that fit your payment.

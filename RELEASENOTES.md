@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your mortgage on one page
+- **Mortgage** in the menu now shows all your loan parts together: what is still to repay, what
+  you pay each month, when you are mortgage-free and the interest over the next year.
+- *How it comes down* shows per year what is left of each part, in a chart and a table.
+- From a mortgage on a recurring payment, *All loan parts* takes you there.
+
 ### Incomes in the per-day view too
 - In *Free to spend → Per day* on Home, a plus under a day now means money comes in then, such as
   child benefit, next to the dot for bills. Tap the day to see what.
