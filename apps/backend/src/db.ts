@@ -337,7 +337,45 @@ const UPGRADES = `
       updated_at              timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS payment_share_user_status ON payment_share (user_id, status);
-  CREATE INDEX IF NOT EXISTS payment_share_transaction ON payment_share (transaction_id);
+  CREATE INDEX IF NOT EXISTS payment_share_transaction ON payment_share (transaction_id);  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS process_instance_key text;
+  ALTER TABLE outbox ADD COLUMN IF NOT EXISTS camunda_at timestamptz;     -- forwarded to Camunda (or nothing to forward)
+  CREATE INDEX IF NOT EXISTS outbox_camunda_waiting ON outbox (id) WHERE camunda_at IS NULL
+      AND event_type IN ('transfer.requested','transfer.status_changed','bill_cover.checked','scheduled_payment.created','scheduled_payment.ended');
+  -- What the processes in Camunda reported back (job type pfm.report), once per job. Keys are text: they do not fit a JS number.
+  CREATE TABLE IF NOT EXISTS process_trace (
+      job_key              text PRIMARY KEY,
+      process_instance_key text NOT NULL,
+      process_id           text NOT NULL,                  -- pfm-transfer-request | pfm-bill-cover | pfm-scheduled-payment
+      element_id           text NOT NULL,
+      outcome              text NOT NULL,
+      subject_id           uuid,                           -- the transfer request, bill cover or scheduled payment it is about
+      user_id              uuid,
+      variables            jsonb NOT NULL DEFAULT '{}',
+      reported_at          timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS process_trace_subject ON process_trace (subject_id, reported_at);
+  CREATE TABLE IF NOT EXISTS camunda_parked (                -- outbox events Camunda kept refusing; the relay went on without them
+      outbox_id   bigint PRIMARY KEY,
+      message     text NOT NULL,
+      error       text NOT NULL,
+      parked_at   timestamptz NOT NULL DEFAULT now()
+  );
+  -- A scheduled payment of the app starts and ends as an event, whichever code path changes it.
+  CREATE OR REPLACE FUNCTION scheduled_payment_event() RETURNS trigger LANGUAGE plpgsql AS $f$
+  BEGIN
+    IF NEW.origin <> 'app' OR NEW.kind <> 'payment_order' THEN RETURN NULL; END IF;
+    IF TG_OP = 'INSERT' THEN
+      INSERT INTO outbox (user_id, topic, event_type, payload) VALUES (NEW.user_id, 'pfm.events.v1', 'scheduled_payment.created',
+        jsonb_build_object('scheduledId', NEW.id, 'amount', -NEW.amount, 'currency', NEW.currency, 'firstDate', NEW.due_date, 'cadence', coalesce(NEW.cadence, 'once'),
+                           'endDate', NEW.end_date, 'toOwnAccount', NEW.to_account_id IS NOT NULL, 'historical', false));
+    ELSIF OLD.status = 'open' AND NEW.status <> 'open' THEN
+      INSERT INTO outbox (user_id, topic, event_type, payload) VALUES (NEW.user_id, 'pfm.events.v1', 'scheduled_payment.ended',
+        jsonb_build_object('scheduledId', NEW.id, 'status', NEW.status, 'historical', false));
+    END IF;
+    RETURN NULL;
+  END $f$;
+  DROP TRIGGER IF EXISTS scheduled_payment_event ON payment_commitment;
+  CREATE TRIGGER scheduled_payment_event AFTER INSERT OR UPDATE OF status ON payment_commitment FOR EACH ROW EXECUTE FUNCTION scheduled_payment_event();
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

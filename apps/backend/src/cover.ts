@@ -5,6 +5,7 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
 import { requestTransfer } from './transfers.js';
 import { recompute } from './budget.js';
+import { publish } from './runlog.js';
 
 /**
  * Covering bills. When an expected payment does not fit the balance of the account it is taken
@@ -138,6 +139,8 @@ export async function checkBillCover(c: Client, userId: string, today: Day): Pro
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        ON CONFLICT (user_id, item_key, due_date) DO UPDATE SET outcome = EXCLUDED.outcome, reason = EXCLUDED.reason, transfer_id = EXCLUDED.transfer_id, from_account_id = EXCLUDED.from_account_id, short = EXCLUDED.short, created_at = now()
        RETURNING id`, [userId, s.key, s.date, s.name, s.amount, s.short, s.accountId, transferId ? source!.id : null, outcome, transferId ? null : why, transferId])).rows[0].id as string;
+    // The process in Camunda starts here; it follows the transfer by its requestId.
+    await publish(c, userId, 'bill_cover.checked', { coverId: id, outcome, reason: transferId ? null : why ?? null, requestId: transferId, amount: s.amount, short: s.short, dueDate: s.date });
     const vars = { amount: money(s.amount), short: money(s.short), date: longDay(s.date), account: account.name, from_account: source?.name ?? '', why: why ? WHY[why] : '' };
     if (transferId) {
       await ensureRule(c, userId, 'bill_covered', COVERED_RULE);

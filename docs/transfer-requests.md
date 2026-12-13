@@ -253,6 +253,10 @@ chose to the account the payment is taken from, for the missing amount. A cover 
 fails or expires leads to a push message instead of the general nudge. See
 [the API notes](api.md#bills-that-dont-fit-cover-from-another-account).
 
+**Followed in Camunda.** When the installation is connected to Camunda 8, every request is also
+followed as a BPMN process, fed from the same outbox; see [camunda.md](camunda.md). Every change of
+status is written to the outbox as `transfer.status_changed` for that, in the same transaction.
+
 Under **Admin → Transfer requests** an administrator can publish waiting requests and answer as the
 bank (accept, execute, reject) to try the whole flow. The stand-in result endpoint accepts outcomes
 for the signed-in user's requests only; the Kafka consumer will find the user through the `requestId`.

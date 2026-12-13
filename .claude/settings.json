@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "camunda-skills": {
+      "source": { "source": "github", "repo": "camunda/skills" }
+    }
+  },
+  "enabledPlugins": {
+    "camunda-skills@camunda-skills": true
+  }
+}

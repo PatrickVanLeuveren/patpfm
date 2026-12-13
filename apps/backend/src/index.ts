@@ -11,6 +11,7 @@ import { seedReference } from './reference.js';
 import { seedDemo } from './seed.js';
 import { seedDemoGoals } from './goals.js';
 import { refreshAll } from './reporting.js';
+import { startCamunda } from './camunda.js';
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
 
@@ -44,6 +45,8 @@ async function main() {
   }
   if (passwordWasGenerated) app.log.warn(`APP_PASSWORD is not set; generated one for this run: ${password}`);
   await app.listen({ port: config.port, host: '0.0.0.0' });
+  // Camunda follows the app's actions as processes; nothing in the app waits for it.
+  startCamunda(app.log);
 }
 
 main().catch((e) => {

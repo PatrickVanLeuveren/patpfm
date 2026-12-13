@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Follow transfers as processes in Camunda (administrators)
+- When the installation is connected to Camunda 8, every transfer, every bill that is covered from
+  another account and every scheduled payment is followed as a business process. In Operate you
+  see where each one is and how it ended.
+- Under Admin, *Processes in Camunda* shows what was sent and what the processes reported back.
+  *Transfer requests* gets a *Process* column with what Camunda concluded and a link to Operate.
+- Nothing changes for the people using the app: the app keeps deciding and paying as before, and
+  goes on as normal when Camunda is away.
+
 ### Your month in moments
 - Insights now shows, under *Where the money went*, up to three things you spent on with a photo:
   groceries, restaurants, takeaway, coffee, going out, hobbies and sport or public transport,
