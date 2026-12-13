@@ -1,5 +1,5 @@
 import { api } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 
 /** Pages that manage the app rather than serve the customer. */
 export function isAdminPage(page: string, sub?: string) {

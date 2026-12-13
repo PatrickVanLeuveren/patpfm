@@ -7,8 +7,9 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 
 | Files in `src/` | Screens |
 |---|---|
-| `main.tsx`, `api.ts`, `style.css` | Shell, navigation, sign-in, theme; the fetch helper; all styling |
-| `pages.tsx`, `widgets.tsx`, `charts.tsx`, `explain.tsx` | Home, Insights, Outlook, Transactions, Recurring; widgets; charts; free to spend explained |
+| `main.tsx`, `api.ts`, `style.css` | Shell, navigation, sign-in, theme; the fetch helper, dates and amounts; all styling |
+| `usedata.ts`, `paylink.ts` | `useData` (load from the API, reload, sign out on a 401) and `useAction` (a button that calls the API); the link that opens Pay filled in |
+| `pages.tsx`, `widgets.tsx`, `charts.tsx`, `explain.tsx` | Home, Insights, Outlook, Transactions, Recurring; widgets and the tiles of pinned calculations; charts; free to spend explained |
 | `picture.tsx` | Picture: the financial situation over time |
 | `mortgagepage.tsx` | Mortgage: every loan part, the totals and how it comes down per year |
 | `investmentspage.tsx` | Investments: the index funds behind the plans, the split of each deposit, worth against put in, the spread by fund, asset class and region, and the value over time against what was put in |
@@ -17,6 +18,10 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `art.tsx` | Pictures: illustrations for nudges and empty screens (`public/images/illustrations`), the photos of *Your month in moments* in Insights (`public/images/moments`), the example households in Preferences (`public/images/profiles`), and the bike on a recurring payment for a bike (`public/images/products`) |
 | `preferences.tsx`, `accounts.tsx` | Preferences, accounts and their bank connections, starting again with example data |
 | `calc.tsx`, `reporting.tsx`, `care.tsx`, `admin.tsx`, `adminmark.tsx` | The admin side: the visual calculation editor (React Flow), Reporting, Care, users, accounts and data feeds |
+
+The admin side is loaded when it is opened (`lazy` in `main.tsx`), so a customer's first load does
+not carry it. A customer screen therefore never imports from `calc.tsx`, `reporting.tsx`, `care.tsx`
+or `admin.tsx`: what both sides use goes into a file of its own, as `usedata.ts` and `paylink.ts`.
 
 `pnpm dev` starts Vite with `/api` proxied to `http://localhost:3000` (override with `API_URL`);
 `pnpm build` writes `dist/`, which the backend serves.

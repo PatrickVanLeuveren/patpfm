@@ -9,6 +9,7 @@
  * fill in a tax return or give tax advice.
  */
 import { addMonths, diffDays, type Day } from './dates.js';
+import { isDay, money0 } from './values.js';
 
 export const KEW_PRODUCTS = ['kew', 'sew', 'bew'] as const;
 export type KewProduct = typeof KEW_PRODUCTS[number];
@@ -33,7 +34,6 @@ export interface SavingsTax {
 }
 
 export class TaxError extends Error { constructor(message: string, public field: string) { super(message); } }
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 /** Reads the tax facts of the savings part; null when left out. Each wrong one gives an error naming its field. */
 export function readSavingsTax(v: unknown, t: Day): SavingsTax | null {
@@ -45,10 +45,9 @@ export function readSavingsTax(v: unknown, t: Day): SavingsTax | null {
   if (paid !== null && (!Number.isInteger(paid) || (paid as number) < 0 || (paid as number) > 5_000_000_000)) throw new TaxError('Premiums paid is an amount in whole cents', 'savings.tax.premiumsPaid');
   const used = f.exemptionUsed == null || f.exemptionUsed === '' ? 0 : f.exemptionUsed;
   const most = exemptionFor(Number(t.slice(0, 4))) * (f.partner ? 2 : 1);
-  if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > most) throw new TaxError(`Exemption used before is an amount in whole cents, up to the exemption of ${eur(most)}`, 'savings.tax.exemptionUsed');
+  if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > most) throw new TaxError(`Exemption used before is an amount in whole cents, up to the exemption of ${money0(most)}`, 'savings.tax.exemptionUsed');
   return { product: f.product as KewProduct, startedOn: f.startedOn, partner: !!f.partner, premiumsPaid: paid as number | null, exemptionUsed: used as number };
 }
-const eur = (cents: number) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(cents / 100));
 
 export interface TaxCondition { key: 'started' | 'yearly' | 'band' | 'repays'; ok: boolean | null; text: string }
 export interface KewView {
@@ -74,7 +73,7 @@ export interface KewView {
  */
 const ROUNDING = 1000_00;
 
-export function kewView(tax: SavingsTax, sv: { projected: number; paysOff: number; deposit: number; monthsToTarget: number; targetDate: Day }, t: Day): KewView {
+export function kewView(tax: SavingsTax, sv: { projected: number; paysOff: number; deposit: number; monthsToTarget: number; targetDate: Day }): KewView {
   const year = Number(sv.targetDate.slice(0, 4));
   const eligible = tax.startedOn < '2013-01-01';
   const exemption = Math.max(0, exemptionFor(year) * (tax.partner ? 2 : 1) - tax.exemptionUsed);
@@ -91,9 +90,9 @@ export function kewView(tax: SavingsTax, sv: { projected: number; paysOff: numbe
   const conditions: TaxCondition[] = [
     { key: 'started', ok: eligible, text: eligible ? `Started on ${long(tax.startedOn)}, before 2013` : `Started on ${long(tax.startedOn)}: since 2013 no new ${tax.product.toUpperCase()} can be taken out, so this savings counts in box 3` },
     { key: 'yearly', ok: null, text: `Premiums paid every year until the payout: ${Math.round(years)} years in all. Your bank shows ${sv.deposit > 0 ? 'the deposit every month' : 'no deposit now'}; the years before are on your yearly statement` },
-    { key: 'band', ok: null, text: `The highest premium in a policy year at most 10 times the lowest. Now ${eur(sv.deposit * 12)} a year; your yearly statement shows the highest and the lowest` },
-    { key: 'repays', ok: payout <= repays, text: payout <= repays ? `The whole payout repays the mortgage${rounding ? ` (the projection is ${eur(surplus)} over the loan: the rounding of the deposit)` : ''}`
-      : `The payout is ${eur(payout - repays)} more than the loan it repays: that part is paid out to you and the exemption does not cover it` },
+    { key: 'band', ok: null, text: `The highest premium in a policy year at most 10 times the lowest. Now ${money0(sv.deposit * 12)} a year; your yearly statement shows the highest and the lowest` },
+    { key: 'repays', ok: payout <= repays, text: payout <= repays ? `The whole payout repays the mortgage${rounding ? ` (the projection is ${money0(surplus)} over the loan: the rounding of the deposit)` : ''}`
+      : `The payout is ${money0(payout - repays)} more than the loan it repays: that part is paid out to you and the exemption does not cover it` },
   ];
   return { product: tax.product, startedOn: tax.startedOn, partner: tax.partner, eligible, year, exemptionKnown: year <= KNOWN, exemption, available, payout, repays, premiums, interest, taxable,
     taxFree: eligible && above === 0, conditions };

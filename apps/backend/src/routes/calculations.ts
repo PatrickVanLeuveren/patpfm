@@ -7,8 +7,8 @@ import { pool, tx, type Client } from '../db.js';
 import { loadGoals } from '../goals.js';
 import { PREFERENCE_BLOCKS } from '../preferences.js';
 import { UNKNOWN_MERCHANT } from '../reference.js';
+import { isUuid } from '../values.js';
 
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** Calculations: the graphs behind every number, and the editor that builds them. */
 export async function calculationRoutes(api: FastifyInstance) {

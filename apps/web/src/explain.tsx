@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AccountLine } from './accounts';
 import { day, dayLong, money, money0, monthYear } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { Amount, Loading } from './pages';
 
 interface Step { key: string; label: string; delta: number; how: ReactNode; detail: ReactNode }

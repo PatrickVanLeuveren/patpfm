@@ -4,9 +4,10 @@ import { today } from '../dates.js';
 import { pool, tx } from '../db.js';
 import { cleanDescriptor } from '../enrich.js';
 import { recategorise } from '../ledger.js';
-import { isUuid, CADENCES, isDay, UNKNOWN_MERCHANT, cleanTags } from '../plans.js';
+import { CADENCES, UNKNOWN_MERCHANT, cleanTags } from '../plans.js';
 import { categoryById, categoryLabel, categoryIcon } from '../reference.js';
 import { sharesOf } from '../shares.js';
+import { isUuid, isDay } from '../values.js';
 
 export async function planRoutes(api: FastifyInstance) {
   const ownAccount = async (userId: string, id: unknown) =>

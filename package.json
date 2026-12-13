@@ -3,5 +3,22 @@
   "private": true,
   "description": "Personal Finance Management monorepo: iOS app, web app and backend",
   "packageManager": "pnpm@12.28.0",
-  "engines": { "node": ">=24" }
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "eslint-import-resolver-typescript": "4.4.6",
+    "eslint-plugin-import-x": "4.20.1",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.2",
+    "typescript": "6.0.2",
+    "typescript-eslint": "8.75.0"
+  }
 }

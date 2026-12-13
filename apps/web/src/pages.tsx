@@ -5,15 +5,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, categoryChoices, change, day, dayLong, iso, money, money0, month, monthYear, todayIs } from './api';
 const dayYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 import { Bars, Line, Ranked, TrendLine } from './charts';
-import { useData } from './main';
+import { useData } from './usedata';
 import { NudgeList } from './nudges';
 import { Empty, Moments } from './art';
-import { Tiles } from './admin';
 import { CoverHome } from './cover';
 import { InlineMoney } from './inline';
 import { MonthStart } from './monthstart';
 import { PerDay, Steps, Swipe } from './ftsviews';
-import { Measures } from './widgets';
+import { Measures, Tiles } from './widgets';
 import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
 import { Logo, Seasonal } from './merchant';
@@ -219,7 +218,7 @@ export function Insights() {
               <div className="hero small">{money(data.total)}</div>
               <p className="muted">{day(data.from)} – {day(data.to)} · previous period {money0(data.previousTotal)} <Delta now={data.total} before={data.previousTotal} moreIsBad={direction === 'out'} /></p>
               <Ranked rows={data.categories.map((c: any) => ({ id: c.id, name: `${c.icon} ${c.name}`, value: c.amount, pick: true, note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} /> }))} format={money0}
-                onPick={(id) => { const c = data.categories.find((x: any) => x.id === id); c.drill ? drill(id) : setPick({ kind: 'category', id, name: c.name }); }} />
+                onPick={(id) => { const c = data.categories.find((x: any) => x.id === id); if (c.drill) drill(id); else setPick({ kind: 'category', id, name: c.name }); }} />
             </section>
             <Moments items={data.moments ?? []} period={`${sel ? sel.name.split(' (')[0] : period.name} · ${day(data.from)} – ${day(data.to)}`} money={money}
               picked={pick?.kind === 'category' ? pick.id : undefined}

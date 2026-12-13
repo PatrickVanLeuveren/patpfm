@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, day, money, money0, monthYear, todayIs } from './api';
 import { Band, Bars } from './charts';
-import { useData } from './main';
+import { useData } from './usedata';
 
 /** A merchant's logo; the category emoji when there is none or it does not load. */
 export function Logo({ src, icon, big }: { src?: string | null; icon: string; big?: boolean }) {

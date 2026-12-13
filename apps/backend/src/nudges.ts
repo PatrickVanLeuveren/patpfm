@@ -6,6 +6,7 @@ import { CalcError, OPS, evaluateGraph, type Graph, type SourceResolver, type Va
 import { toDate, today, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { logged, noteRule, publish } from './runlog.js';
+import { isUuid, money } from './values.js';
 
 export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive",
   income_received: 'Your main income comes in (payday)', transfer_failed: "A transfer you asked for doesn't go through", transfer_delayed: 'The bank takes longer than usual to carry out a transfer (an administrator chose to tell you)', bill_covered: 'A bill that did not fit is covered from another account', bill_not_covered: 'A bill does not fit and cannot be covered', preference_changed: 'You change a preference', income_pattern_changed: 'Your income pattern changes (your financial month can or can no longer follow it)',
@@ -53,7 +54,6 @@ export function normaliseCondition(c: any): Condition | null {
   return { match: 'all', checks: [{ calculation: c.calculation, op: c.op, value: c.value }] };
 }
 
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const NO_SUBJECT = '00000000-0000-0000-0000-000000000000';
 
 /** Checks a rule as sent by the editor. Returns a message for the user, or null when it is fine. */
@@ -113,11 +113,10 @@ export function conditionGraph(cond: Condition | null, valueTypes: (Value['type'
   return { ...g, output: joined, spec: cond };
 }
 
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 export function formatValue(v: Value | undefined): string {
   if (!v || v.value === null) return '—';
   if (v.type === 'boolean') return v.value ? 'yes' : 'no';
-  if (v.type === 'money') return eur.format((v.value as number) / 100);
+  if (v.type === 'money') return money((v.value as number));
   const n = Math.round((v.value as number) * 10) / 10;
   return v.type === 'percentage' ? `${n}%` : String(n);
 }
@@ -207,8 +206,8 @@ async function evaluateRulesNow(c: Client, userId: string, today: Day, event: Nu
       if (fire) {
         const vars: Record<string, string> = {
           ...valueVars(cond.values), threshold: spec?.checks[0]?.value !== undefined ? String(spec.checks[0].value) : '',
-          free_to_spend: fts ? eur.format(fts.amount / 100) : '', per_day: fts ? eur.format(fts.perDay / 100) : '',
-          name: s?.name ?? '', amount: s ? eur.format(Math.abs(s.amount) / 100) : '', date: s ? toDate(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '',
+          free_to_spend: fts ? money(fts.amount) : '', per_day: fts ? money(fts.perDay) : '',
+          name: s?.name ?? '', amount: s ? money(Math.abs(s.amount)) : '', date: s ? toDate(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '',
           ...s?.vars,
         };
         const msg = r.message.en;

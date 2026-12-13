@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api, day, money, money0 } from './api';
 import { euros } from './mortgage';
-import { payLink } from './pay';
+import { payLink } from './paylink';
 import { axisMoney, ticks, useWidth } from './charts';
-import { useData } from './main';
+import { useData } from './usedata';
 import { Loading } from './pages';
 
 const TYPE: Record<string, string> = { annuity: 'annuity', linear: 'linear', interest_only: 'interest only', savings: 'savings mortgage' };

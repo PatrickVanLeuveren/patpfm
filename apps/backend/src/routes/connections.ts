@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
-import { isUuid, CONNECTION_COLUMNS, consentState, isMadeUp, madeUpTransactions, withConnection, CONSENT_DAYS } from '../connections.js';
+import { CONNECTION_COLUMNS, consentState, isMadeUp, madeUpTransactions, withConnection, CONSENT_DAYS } from '../connections.js';
 import { today, dayIn, diffDays, addDays } from '../dates.js';
 import { type Client, tx } from '../db.js';
 import { ingest } from '../ledger.js';
 import { publish } from '../runlog.js';
+import { isUuid } from '../values.js';
 
 export async function connectionRoutes(api: FastifyInstance) {
   const find = async (c: Client, userId: string, id: string) =>

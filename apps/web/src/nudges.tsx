@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { AdminNote } from './adminmark';
 import { Art, Empty, nudgeArt } from './art';
 

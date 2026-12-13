@@ -12,7 +12,7 @@
  * The app keeps an eye on the income pattern. When a financial month by income becomes possible, or
  * stops being possible, rules on "your income pattern changes" run and a widget explains what changed.
  */
-import { addDays, addMonths, diffDays, monthStart, nextBankingDay, previousBankingDay, toDate, type Day } from './dates.js';
+import { addDays, addMonths, diffDays, monthStart, previousBankingDay, toDate, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { loadPreferences } from './preferences.js';

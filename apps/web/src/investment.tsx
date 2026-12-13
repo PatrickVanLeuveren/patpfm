@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, iso, money0, todayIs } from './api';
+import { api, money0, todayIs } from './api';
 import { euros } from './mortgage';
 
 /** A date with its year: values are read months apart. */

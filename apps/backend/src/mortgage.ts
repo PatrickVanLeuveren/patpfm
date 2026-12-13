@@ -1,5 +1,6 @@
 import { addMonths, diffDays, monthStart, type Day } from './dates.js';
 import { exampleSavingsTax, kewView, readSavingsTax, TaxError, type KewView, type SavingsTax } from './kew.js';
+import { isDay } from './values.js';
 
 /**
  * The arithmetic of a mortgage: the facts from the user's own papers (or example figures), checked,
@@ -54,7 +55,6 @@ export interface SavingsPart {
 /** What a new 10-year fixed rate costs in the example: used when the user does not say what to expect. */
 export const EXAMPLE_NEW_RATE = 3.8;
 /** A real calendar day: 2027-02-30 is not one. */
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 export class FactsError extends Error { constructor(message: string, public field: string) { super(message); } }
 
 /** Reads the facts of a mortgage from a request; throws a FactsError naming the field that is wrong. */
@@ -177,7 +177,7 @@ export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: 
     savings: { ...sv, deposit, earned, netCost: interest - earned, monthsToTarget: n, projected, shortfall: sv.target - projected, depositNeeded,
       paysOff, loanLeft, paymentAfter, interestBefore, paymentBefore: interestBefore + deposit, depositStops: deposit, interestStops: interestBefore - paymentAfter,
       payoutFrom: addMonths(monthStart(sv.targetDate), 1),
-      taxView: sv.tax ? kewView(sv.tax, { projected, paysOff, deposit, monthsToTarget: n, targetDate: sv.targetDate }, t) : null },
+      taxView: sv.tax ? kewView(sv.tax, { projected, paysOff, deposit, monthsToTarget: n, targetDate: sv.targetDate }) : null },
   };
 }
 /** Payments before the fixed rate ends, counted from nextDue. */

@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { api, day, iso, money, money0, monthYear, todayIs } from './api';
+import { api, day, money, money0, monthYear, todayIs } from './api';
 import { Art } from './art';
 import { InlineMoney } from './inline';
-import { useData } from './main';
+import { useData } from './usedata';
 import { BudgetBar } from './budgets';
-import { payLink } from './pay';
+import { payLink } from './paylink';
 
 /**
  * Measure widgets: each belongs to a nudge rule and shows on a screen for as long as that rule's
@@ -290,6 +290,22 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
             </div>
           </div>
         </section>
+      ))}
+    </div>
+  );
+}
+
+/** Calculation results pinned to a screen. Shows nothing when none are pinned. */
+export function Tiles({ slot }: { slot: string }) {
+  const { data } = useData<any[]>(`/placements?slot=${slot}`);
+  if (!data?.length) return null;
+  return (
+    <div className="tiles">
+      {data.map((p) => (
+        <a key={p.id} className="card tile" href={`#calculations/${p.calculationId}`} title={p.description ?? 'Open the calculation'}>
+          <span className="muted small">{p.name}</span>
+          <b className={p.error ? 'error' : ''}>{p.error ? 'Needs fixing' : p.text}</b>
+        </a>
       ))}
     </div>
   );

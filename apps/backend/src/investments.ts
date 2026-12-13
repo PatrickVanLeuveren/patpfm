@@ -10,6 +10,7 @@ import { addDays, diffDays, monthStart, type Day } from './dates.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
+import { isDay, money0 } from './values.js';
 
 export interface InvestmentFacts {
   /** What it was worth, in cents, as the user read it in the provider's app; null when not given. */
@@ -22,9 +23,6 @@ export interface InvestmentFacts {
 }
 export class InvestmentError extends Error { constructor(message: string, public field: string) { super(message); } }
 
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-const money0 = (cents: number) => eur.format(Math.round(cents / 100));
 const MAX = 100_000_000_00;
 /** A value older than this asks to be looked up again. */
 export const STALE_DAYS = 92;

@@ -3,8 +3,9 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { type Day, today as todayIs } from '../dates.js';
 import { pool, tx } from '../db.js';
-import { checkMilestones, COLS, ensureGoalExamples, goalStatus, isUuid, loadGoals, MILESTONES, money, ON_TRACK_FROM, type Goal } from '../goals.js';
+import { checkMilestones, COLS, ensureGoalExamples, goalStatus, loadGoals, MILESTONES, ON_TRACK_FROM, type Goal } from '../goals.js';
 import { categoryById, categoryLabel, categoryIcon } from '../reference.js';
+import { isUuid, money } from '../values.js';
 
 /** The schema checks the fields; a category must also exist. */
 const unknownCategory = (categoryId: string | null | undefined) => (categoryId && !categoryById(categoryId) ? { error: 'Unknown category', field: 'categoryId' } : null);

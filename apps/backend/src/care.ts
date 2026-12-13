@@ -162,7 +162,7 @@ const one = async (c: Db, sql: string, args: unknown[]) => (await c.query(sql, a
 
 /** Reads what the score needs for one user. Nothing here is new data: it is what the screens already show. */
 export async function loadFacts(c: Db, userId: string, day: Day): Promise<Facts> {
-  const from90 = addDays(day, -89), m0 = monthStart(day), m3 = addMonths(m0, -3);
+  const from90 = addDays(day, -89), m0 = monthStart(day);
   const first = (await one(c, `SELECT min(booking_date) AS d FROM transaction WHERE user_id = $1`, [userId])).d as Day | null;
   const months = Math.max(1, Math.min(3, first ? Math.floor(diffDays(m0, first) / 30) : 0));
   const flow = await one(c,

@@ -13,9 +13,8 @@ import { insuranceChanges, looksLikeMortgage, mortgageChangesFor, productFor } f
 import { recompute } from '../recompute.js';
 import { SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
 import { categoryById, categoryIcon, categoryLabel } from '../reference.js';
+import { isUuid, isDay } from '../values.js';
 
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** Transactions, recurring patterns and accounts. */
 export async function transactionRoutes(api: FastifyInstance) {
@@ -68,7 +67,7 @@ export async function transactionRoutes(api: FastifyInstance) {
 
   /** The debts paid off from outside, together: what is still to repay, the repayments a month and when the last one is paid. */
   api.get('/api/loans', async (req) => {
-    const t = today(), items = await loansOf(pool, req.userId, t);
+    const items = await loansOf(pool, req.userId);
     const monthly = (v: { payment: number; cadence: string }) => Math.round(v.payment * ({ weekly: 52, four_weekly: 13, monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1 }[v.cadence] ?? 12) / 12);
     const last = items.map((l) => l.view.lastPayment).filter((d): d is Day => !!d).sort();
     return {
@@ -108,7 +107,7 @@ export async function transactionRoutes(api: FastifyInstance) {
     const product = await productFor(pool, req.userId, s, t);
     const change = product.product?.kind === 'mortgage' && s.nextExpected ? await mortgageChangesFor(pool, req.userId, s.id, product.product.facts, s.amount, s.nextExpected, t, product.product.simulation)
       : product.product?.kind === 'insurance' ? insuranceChanges(product.product.facts)
-      : product.product?.kind === 'loan' ? (await loanChanges(pool, req.userId, t)).get(s.id) : undefined;
+      : product.product?.kind === 'loan' ? (await loanChanges(pool, req.userId)).get(s.id) : undefined;
     // A payment order at the bank comes before the detection: its own dates and amount.
     const order = s.bankOrder?.kind === 'payment_order' ? s.bankOrder : null;
     const upcoming = order ? (order.status === 'open' && order.cadence

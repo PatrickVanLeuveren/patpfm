@@ -4,8 +4,9 @@ import { CADENCES, settleByReference, upsertCommitments, type CommitmentInput, t
 import { today } from '../dates.js';
 import { pool, tx, type Client } from '../db.js';
 import { applyExternalCategory, type IncomingTransaction, ingest } from '../ledger.js';
-import { categoryByCode, cleanMerchant, isDay, isUuid, MERCHANT_COLS, merchantOut, text, TOPICS, upsertMerchant, type MerchantRecord } from '../merchants.js';
+import { categoryByCode, cleanMerchant, MERCHANT_COLS, merchantOut, text, TOPICS, upsertMerchant, type MerchantRecord } from '../merchants.js';
 import { UNKNOWN_MERCHANT, categoryLabel, categoryIcon } from '../reference.js';
+import { isUuid, isDay } from '../values.js';
 
 export async function merchantRoutes(api: FastifyInstance) {
   const adminOnly = (req: { role: string }) => req.role === 'administrator';

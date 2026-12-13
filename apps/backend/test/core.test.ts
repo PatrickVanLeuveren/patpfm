@@ -738,7 +738,7 @@ test('openapi: every route of the backend is described in docs/openapi.yaml, and
   for (const line of readFileSync(new URL('../../../docs/openapi.yaml', import.meta.url), 'utf8').split('\n')) {
     if (/^\S/.test(line)) inPaths = line.startsWith('paths:');
     if (!inPaths) continue;
-    const p = /^  (\/\S*):$/.exec(line), m = /^    (get|post|put|patch|delete):$/.exec(line);
+    const p = /^ {2}(\/\S*):$/.exec(line), m = /^ {4}(get|post|put|patch|delete):$/.exec(line);
     if (p) path = p[1]; else if (m) described.add(`${m[1]} ${path}`);
   }
   assert.deepEqual([...inCode].filter((r) => !described.has(r)).sort(), [], 'routes missing from docs/openapi.yaml');
@@ -1067,7 +1067,7 @@ test('KEW: the exemption at the payout, and the accrued interest above it', asyn
   assert.equal(exemptionFor(2040), 207_500_00, 'a later year gets the latest amount known');
   const tax = (o: object = {}) => ({ product: 'kew' as const, startedOn: '1998-07-01' as never, partner: false, premiumsPaid: 0, exemptionUsed: 0, ...o });
   const at = (payout: number, premiums: number, o: object = {}, repays = payout) =>
-    kewView(tax({ premiumsPaid: premiums, ...o }), { projected: payout, paysOff: repays, deposit: 0, monthsToTarget: 0, targetDate: '2026-07-01' as never }, t);
+    kewView(tax({ premiumsPaid: premiums, ...o }), { projected: payout, paysOff: repays, deposit: 0, monthsToTarget: 0, targetDate: '2026-07-01' as never });
   // The Belastingdienst's examples: €160,000 with €79,500 premiums is within the exemption;
   // €500,000 with €100,000 accrued interest and a partner: (500,000 − 415,000) / 500,000 × 100,000 = €17,000.
   assert.deepEqual([at(160_000_00, 79_500_00).taxFree, at(160_000_00, 79_500_00).taxable], [true, 0]);

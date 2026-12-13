@@ -5,9 +5,10 @@ import { pool, tx } from '../db.js';
 import { type InsuranceFacts, readInsuranceFacts, InsuranceError, warnInsurance } from '../insurance.js';
 import { type InvestmentFacts, readInvestmentFacts, InvestmentError, warnInvestments } from '../investments.js';
 import { type LoanFacts, readLoanFacts, LoanError, warnLoans } from '../loans.js';
-import { isUuid, warnMortgages } from '../products.js';
+import { warnMortgages } from '../products.js';
 import { FactsError, readMortgageFacts, type MortgageFacts } from '../mortgage.js';
 import { SIM_MODES, type SimMode, readSimulate } from '../simulate.js';
+import { isUuid } from '../values.js';
 
 export function productRoutes(app: FastifyInstance) {
   /** Says what product is behind a pattern, with its facts; or that it is not one, so the app stops asking. */

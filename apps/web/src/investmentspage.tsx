@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { api, day, money, money0 } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { ticks, Tip, useWidth, ValueAxis } from './charts';
 import { Loading } from './pages';
 

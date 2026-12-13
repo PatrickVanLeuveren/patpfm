@@ -12,9 +12,8 @@ import { type Client } from './db.js';
 import { cleanDescriptor } from './enrich.js';
 import { assignMerchant } from './ledger.js';
 import { UNKNOWN_MERCHANT, allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
+import { isUuid } from './values.js';
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 export const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 /** A web address we are willing to show or load: https, or a path on this site (the built-in logos). */
 export const link = (v: unknown) => (typeof v === 'string' && v.length <= 500 && (/^https:\/\/[^\s<>"']+$/.test(v) || /^\/[\w./-]+$/.test(v)) ? v : null);

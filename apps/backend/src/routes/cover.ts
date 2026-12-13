@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
-import { overview, coverSettings, isUuid, LEAD_DAYS } from '../cover.js';
+import { overview, coverSettings, LEAD_DAYS } from '../cover.js';
 import { today as todayNow } from '../dates.js';
 import { pool, tx } from '../db.js';
+import { isUuid } from '../values.js';
 
 export async function coverRoutes(api: FastifyInstance) {
   api.get('/api/bill-cover', async (req) => overview(pool, req.userId, todayNow()));

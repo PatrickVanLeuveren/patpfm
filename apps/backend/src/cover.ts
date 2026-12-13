@@ -4,6 +4,7 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
 import { requestTransfer, type TransferFollower } from './transfers.js';
 import { publish } from './runlog.js';
+import { money } from './values.js';
 
 /**
  * Covering bills. When an expected payment does not fit the balance of the account it is taken
@@ -68,10 +69,7 @@ export const NOT_COVERED_RULE: RuleInput = {
 };
 
 type Db = Pick<Client, 'query'>;
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-const money = (cents: number) => eur.format(cents / 100);
 const longDay = (d: Day) => toDate(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 export interface CoverSettings { enabled: boolean; accountId: string | null; leadDays: number }
 export async function coverSettings(c: Db, userId: string): Promise<CoverSettings> {

@@ -12,6 +12,7 @@ import { addDays, addMonths, diffDays, type Day } from './dates.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById } from './reference.js';
+import { money } from './values.js';
 
 export const LOAN_KINDS = ['personal', 'revolving', 'energy', 'study', 'family', 'other'] as const;
 export type LoanKind = typeof LOAN_KINDS[number];
@@ -29,8 +30,6 @@ export interface LoanFacts {
 }
 export class LoanError extends Error { constructor(message: string, public field: string) { super(message); } }
 
-const eur2 = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-const money = (cents: number) => eur2.format(cents / 100);
 const longDate = (d: Day) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const MAX = 500_000_00;
 /** Payments a year for each rhythm. */
@@ -136,7 +135,7 @@ export interface LoanView {
 }
 
 /** What is left now, the split of a payment, the last payment and the interest still to pay, of a loan on a pattern. */
-export async function loanView(c: Pick<Client, 'query'>, userId: string, s: { id: string; amount: number; cadence: string; nextExpected: Day | null; endDate?: Day | null }, f: LoanFacts, t: Day): Promise<LoanView> {
+export async function loanView(c: Pick<Client, 'query'>, userId: string, s: { id: string; amount: number; cadence: string; nextExpected: Day | null; endDate?: Day | null }, f: LoanFacts): Promise<LoanView> {
   const pay = Number(s.amount), perYear = PER_YEAR[s.cadence] ?? 12;
   // The repayments of the pattern, and extra repayments: other payments to the same account of the lender.
   const all = (await c.query(
@@ -204,19 +203,19 @@ export const LOAN_LAST_RULE: RuleInput = {
 };
 
 /** The loans of a user with their view, for the summary and the nudges. */
-export async function loansOf(c: Pick<Client, 'query'>, userId: string, t: Day) {
+export async function loansOf(c: Pick<Client, 'query'>, userId: string) {
   const rows = (await c.query(
     `SELECT p.series_id AS id, p.facts, s.amount_expected::float8 AS amount, s.cadence, s.next_expected AS "nextExpected", s.end_date AS "endDate", s.purpose,
             coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your loan') AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'loan' AND p.status = 'active' AND s.status = 'active' ORDER BY s.amount_expected DESC`, [userId])).rows;
-  return Promise.all(rows.map(async (r) => ({ id: r.id as string, name: r.name as string, purpose: r.purpose as string | null, facts: r.facts as LoanFacts, view: await loanView(c, userId, r, r.facts as LoanFacts, t) })));
+  return Promise.all(rows.map(async (r) => ({ id: r.id as string, name: r.name as string, purpose: r.purpose as string | null, facts: r.facts as LoanFacts, view: await loanView(c, userId, r, r.facts as LoanFacts) })));
 }
 
 /** The forecast stops a loan's payments after its last one, when that is worked out from the balance (an end date already stops them). */
-export async function loanChanges(c: Pick<Client, 'query'>, userId: string, t: Day) {
+export async function loanChanges(c: Pick<Client, 'query'>, userId: string) {
   const out = new Map<string, { from: Day; amount: number; kind: 'payoff' | 'step'; note: string }[]>();
-  for (const l of await loansOf(c, userId, t)) {
+  for (const l of await loansOf(c, userId)) {
     const v = l.view;
     if (v.lastSource !== 'computed' || !v.lastPayment) continue;
     // Halfway to the payment after the last one, so a payment moved by a weekend still counts.
@@ -229,7 +228,7 @@ export async function loanChanges(c: Pick<Client, 'query'>, userId: string, t: D
 
 /** A nudge within a month of the last payment of a loan whose last payment is worked out from the balance, once. */
 export async function warnLoans(c: Client, userId: string, t: Day) {
-  const subjects = (await loansOf(c, userId, t)).flatMap((l) => {
+  const subjects = (await loansOf(c, userId)).flatMap((l) => {
     const v = l.view;
     if (v.lastSource !== 'computed' || !v.lastPayment) return [];
     const days = diffDays(v.lastPayment, t);

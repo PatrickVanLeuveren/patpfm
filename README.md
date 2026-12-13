@@ -67,6 +67,30 @@ pnpm install && pnpm --filter @patpfm/web build
 DATABASE_URL=postgres://postgres@localhost:5432/patpfm APP_PASSWORD=demo pnpm --filter @patpfm/backend dev
 ```
 
+### Lint and format
+
+Before a commit, from the repository root:
+
+```bash
+pnpm format
+```
+
+```bash
+pnpm lint
+```
+
+`pnpm format` gives the code the layout of [.prettierrc.json](.prettierrc.json) (Prettier, lines up to
+120 characters). `pnpm lint` runs the rules of [eslint.config.mjs](eslint.config.mjs) (ESLint): no
+`any`, no import cycles (also through `import type`), no unused code, and the rules of React hooks.
+CI runs `pnpm format:check` and `pnpm lint`.
+
+Code from before these rules still has `any`s, and a few hook dependencies that are left out on
+purpose. [eslint-suppressions.json](eslint-suppressions.json) counts them per file. A file may have
+fewer, never more, and a new file has none. When you have taken some out, `pnpm lint` asks you to run
+`pnpm lint --prune-suppressions`, which lowers the counts; commit that file with your change.
+ESLint reads TypeScript with the TypeScript 6 of the repository root, because typescript-eslint does
+not read TypeScript 7 yet; the apps are built with TypeScript 7.
+
 | In this version | Not yet (specified, see the roadmap in [docs/capabilities.md](docs/capabilities.md)) |
 |---|---|
 | Ingestion with duplicate detection, through an upload endpoint and through manual entry of the feed records (transactions as reservations and bookings, announced direct debits, scheduled payment orders, categories, merchants) | Kafka consumers that read the same records from the topics |

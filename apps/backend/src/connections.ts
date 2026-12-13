@@ -13,13 +13,13 @@ import { type IncomingTransaction } from './ledger.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { rng } from './seed.js';
 import { ensureRule } from './subscriptions.js';
+import { isUuid } from './values.js';
 
 /** A consent to read an account is valid for 180 days, then the user has to give it again. */
 export const CONSENT_DAYS = 180;
 /** From this many days before the end the app says so. */
 export const WARN_DAYS = 14;
 const DAY_MS = 86_400_000;
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 export type ConnectionState = 'ok' | 'expiring' | 'expired' | 'unknown';
 export interface Connection { refreshedAt: string | null; consentExpiresAt: string | null; daysLeft: number | null; state: ConnectionState; emulated: boolean }

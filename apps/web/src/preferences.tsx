@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { api } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { householdPhoto } from './art';
 import { Measures } from './widgets';
-import { Accounts } from './admin';
+import { Accounts } from './accounts';
 import { CoverSettings } from './cover';
 import { MODES, THEMES, changeLook, useLook } from './look';
 

@@ -1,10 +1,11 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { OPEN_JOIN, linkOf, isUuid, followAskers, closedBy, requestOf, isOpen, money, longDay, esc, COOKIE } from '../requestlinks.js';
+import { OPEN_JOIN, linkOf, followAskers, closedBy, requestOf, isOpen, longDay, esc, COOKIE } from '../requestlinks.js';
 import { recompute } from '../recompute.js';
 import { today, diffDays } from '../dates.js';
 import { pool, tx } from '../db.js';
 import { checkIban, formatIban } from '../payments.js';
 import { readLinkToken, readSession } from '../auth.js';
+import { isUuid, money } from '../values.js';
 
 /** The public page and the add action: outside the signed-in API, so the person asked needs no account. */
 export function requestPageRoutes(app: FastifyInstance) {
@@ -153,7 +154,7 @@ export async function requestPage(req: FastifyRequest, reply: FastifyReply, noti
   if (!isOpen(r)) return send(reply, 410, CLOSED());
   const me = await visitor(req);
   const desc = `Share of ${r.what}`;
-  let action = '';
+  let action: string;
   if (me === r.fromUser) action = `<p class="muted">This is your own request. Send the link to the person you asked; they see this page without your notes or anything else from your app.</p>`;
   else if (me) {
     const had = (await pool.query(`SELECT id FROM incoming_request WHERE user_id = $1 AND link_id = $2`, [me, r.id])).rows[0];

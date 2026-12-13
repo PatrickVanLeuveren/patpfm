@@ -6,8 +6,8 @@ import { pool, tx } from '../db.js';
 import { goalSubject, loadGoals } from '../goals.js';
 import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, inbox, normaliseCondition, render, saveRule, validateRule, valueVars, type RuleInput } from '../nudges.js';
 import { storedFreeToSpend } from '../recompute.js';
+import { isUuid } from '../values.js';
 
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** The nudge inbox and the rules that fill it. */
 export async function nudgeRoutes(api: FastifyInstance) {

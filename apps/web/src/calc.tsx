@@ -3,7 +3,7 @@ import '@xyflow/react/style.css';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, money } from './api';
 import { AdminNote } from './adminmark';
-import { useData } from './main';
+import { useData } from './usedata';
 
 type Val = { type: string; value: number | boolean | null };
 type Res = { value?: Val; error?: string };
@@ -101,7 +101,7 @@ function Block({ id, data }: { id: string; data: BlockData }) {
         <span>{calc ? calc.name : def.label}</span>
         {!x.readOnly && <button className="nodrag block-x" title="Remove" onClick={() => x.remove(id)}>×</button>}
       </div>
-      {def.inputs.map((i: any, n: number) => (
+      {def.inputs.map((i: any) => (
         <div className="block-in" key={i.port}>
           <Handle type="target" position={Position.Left} id={i.port} style={{ top: 'auto' }} />
           {i.label}

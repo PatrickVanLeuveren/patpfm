@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { WIDGET_VISUALS, WIDGET_SCREENS, COLS, isUuid, outputsOf, checkAgainst, cleanWidget } from '../customwidgets.js';
+import { WIDGET_VISUALS, WIDGET_SCREENS, COLS, outputsOf, checkAgainst, cleanWidget } from '../customwidgets.js';
 import { today as todayIs } from '../dates.js';
 import { tx, pool } from '../db.js';
+import { isUuid } from '../values.js';
 
 export async function customWidgetRoutes(api: FastifyInstance) {
   /** What a widget can be made of: the pictures with their slots, and the screens. */

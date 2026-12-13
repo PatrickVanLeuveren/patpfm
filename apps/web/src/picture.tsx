@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { axisMoney, ticks, useWidth } from './charts';
 import { day, money0, month, monthYear } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { InlineMoney } from './inline';
 
 /**

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { api, categoryChoices, day, dayLong, money } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { Logo, MerchantCard } from './merchant';
-import { payLink } from './pay';
+import { payLink } from './paylink';
 import { SplitCard } from './split';
 
 const who = (t: any) => (t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant);

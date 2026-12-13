@@ -13,11 +13,9 @@ import { type Client } from './db.js';
 import { checkMilestones, goalStatus, loadGoals } from './goals.js';
 import { ensureDefaultRules, saveRule, type RuleInput, type Subject } from './nudges.js';
 import { confirmByBooking, type TransferFollower } from './transfers.js';
+import { money } from './values.js';
 
 type Db = Pick<Client, 'query'>;
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-const money = (cents: number) => eur.format(cents / 100);
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 // ---- Bill smoothing ------------------------------------------------------------------------------
 

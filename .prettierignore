@@ -1,0 +1,13 @@
+# Prettier formats the code (TypeScript, JavaScript, CSS). The documents, the configuration files
+# and what is generated keep the layout they have.
+**/dist
+pnpm-lock.yaml
+*.md
+*.yml
+*.yaml
+*.json
+*.html
+docs
+deploy
+apps/ios
+apps/web/public

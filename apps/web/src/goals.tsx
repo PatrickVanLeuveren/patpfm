@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AnswerOf, CategoryView, Goals as GoalRoutes, GoalList, GoalView, PaydayAnswer, SetAsideView } from '@patpfm/api-contract';
-import { addMonthsTo, api, iso, money, money0, todayIs } from './api';
-import { useData } from './main';
+import { addMonthsTo, api, money, money0, todayIs } from './api';
+import { useData } from './usedata';
 import { Measures } from './widgets';
 import { Empty } from './art';
 
@@ -98,7 +98,7 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
   const p = d.payday;
   const [error, setError] = useState('');
   const answer = (id: string, action: PaydayAnswer['action']) => api(`/set-aside/payday/${id}`, { method: 'POST', body: { action } }).then(reload).catch((e) => setError(e.message));
-  const useNeeded = (x: SetAsideView['goals'][number]) => api(`/goals/${x.id}`, { method: 'PATCH', body: { monthlyReservation: x.neededPerMonth } }).then(reload).catch((e) => setError(e.message));
+  const takeNeeded = (x: SetAsideView['goals'][number]) => api(`/goals/${x.id}`, { method: 'PATCH', body: { monthlyReservation: x.neededPerMonth } }).then(reload).catch((e) => setError(e.message));
   const open = p?.status === 'open';
   const t = d.transfer;
   const busy = open && (t?.status === 'requested' || t?.status === 'accepted');
@@ -138,7 +138,7 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
             {p && p.status !== 'open' && <> Last payday ({dayYear(p.payDate)}): {p.status === 'done' ? `${money(p.total)} moved${p.decidedBy === 'transfer' ? (t?.status === 'executed' && t.confirmedBy === 'result event' ? ', confirmed by your bank' : ', seen in your transactions') : ''}` : 'skipped'}.</>}</p>
           {d.goals.filter((x) => x.monthly !== x.neededPerMonth).map((x) => (
             <div className="row between suggest" key={x.id}><span>🎯 {x.name}: {x.monthly ? `${money0(x.monthly)} a month now` : 'no monthly amount yet'}; {money0(x.neededPerMonth)} gets you there in time</span>
-              <button onClick={() => useNeeded(x)}>Use {money0(x.neededPerMonth)}</button></div>
+              <button onClick={() => takeNeeded(x)}>Use {money0(x.neededPerMonth)}</button></div>
           ))}
         </>
       )}

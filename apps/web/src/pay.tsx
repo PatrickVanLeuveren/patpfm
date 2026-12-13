@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { addDaysTo, api, day, dayLong, dayOf, money, todayIs } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { sampleIban } from './iban';
 import { AskedCard, OwedCard } from './split';
 
@@ -398,9 +398,6 @@ function Recent({ transfers }: { transfers: any[] }) {
   );
 }
 
-/** A link from elsewhere (#pay?from=…&iban=…&name=…&amount=…&desc=…) fills in the form. */
-export const payLink = (p: { from?: string; iban?: string | null; name?: string | null; amount?: number; desc?: string | null }) =>
-  `#pay?${new URLSearchParams(Object.entries({ from: p.from, iban: p.iban, name: p.name, amount: p.amount ? String(p.amount) : undefined, desc: p.desc }).filter(([, v]) => v) as [string, string][]).toString()}`;
 function fromLink(data: any) {
   const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
   if (![...q.keys()].length) return undefined;

@@ -22,9 +22,8 @@ import { pool, tx, type Client } from './db.js';
 import { ingest } from './ledger.js';
 import { applyResult, EXPIRES_AFTER_DAYS, TRANSFER_TOPICS } from './transfers.js';
 import { dueDates, settleByReference, type Schedule } from './commitments.js';
+import { isUuid, money } from './values.js';
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 /** The most one transfer may be, in cents: a guard against a typing error, not a bank limit. */
 export const MAX_AMOUNT = 99_999_999;
 
@@ -124,7 +123,7 @@ export async function readOrder(c: Pick<Client, 'query'>, userId: string, body: 
   if (!from) return { error: 'Choose the account to pay from', field: 'from' };
   if (from.type === 'credit_card') return { error: 'A credit card cannot be used to transfer money', field: 'from' };
   if (!Number.isInteger(b.amount) || (b.amount as number) <= 0) return { error: 'Fill in an amount above zero', field: 'amount' };
-  if ((b.amount as number) > MAX_AMOUNT) return { error: `One transfer can be at most ${eur.format(MAX_AMOUNT / 100)}`, field: 'amount' };
+  if ((b.amount as number) > MAX_AMOUNT) return { error: `One transfer can be at most ${money(MAX_AMOUNT)}`, field: 'amount' };
   const description = typeof b.description === 'string' ? b.description.trim().replace(/\s+/g, ' ') : '';
   if (description.length > 140) return { error: 'The description can be 140 characters at most', field: 'description' };
   let to: Order['to'];
@@ -164,13 +163,13 @@ export async function review(c: Pick<Client, 'query'>, userId: string, o: Order,
   const ftsDelta = (o.from.inFreeToSpend === intoSpending ? 0 : o.from.inFreeToSpend ? -o.amount : o.amount) * times;
   const check = o.to.kind === 'other' ? await verifyPayee(c, userId, o.to.name, o.to.iban) : null;
   const warnings: string[] = [];
-  if (o.amount > o.from.balance && !when) warnings.push(`That is more than the ${eur.format(o.from.balance / 100)} in ${o.from.name}. The bank will probably refuse it.`);
+  if (o.amount > o.from.balance && !when) warnings.push(`That is more than the ${money(o.from.balance)} in ${o.from.name}. The bank will probably refuse it.`);
   if (fts && ftsDelta < 0 && fts.amount + ftsDelta < 0 && o.amount <= o.from.balance)
-    warnings.push(`After this your free to spend is ${eur.format((fts.amount + ftsDelta) / 100)} until ${new Date(`${fts.periodEnd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}: less than you need for what is still coming.`);
+    warnings.push(`After this your free to spend is ${money((fts.amount + ftsDelta))} until ${new Date(`${fts.periodEnd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}: less than you need for what is still coming.`);
   if (o.to.kind === 'other' && !when) {
     const same = (await c.query(
       `SELECT 1 FROM transfer_request WHERE user_id = $1 AND creditor_ref = $2 AND amount = $3 AND created_at > now() - interval '1 day' AND status IN ('requested','accepted','executed') LIMIT 1`, [userId, o.to.iban, o.amount])).rowCount;
-    if (same) warnings.push(`You sent ${eur.format(o.amount / 100)} to this account in the last 24 hours as well. Is this a second payment?`);
+    if (same) warnings.push(`You sent ${money(o.amount)} to this account in the last 24 hours as well. Is this a second payment?`);
   }
   return {
     from: { id: o.from.id, name: o.from.name, ref: o.from.ref, balance: o.from.balance, balanceAfter: o.from.balance - o.amount },

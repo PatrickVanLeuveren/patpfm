@@ -15,9 +15,6 @@ import { EXPECTED_FOR_DAYS, SECOND_REMINDER_DAYS } from './shares.js';
  */
 
 export const COOKIE = 'pfm_session';
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-export const money = (cents: number) => eur.format(cents / 100);
 export const longDay = (d: Day) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 const WHAT = `coalesce(p.note, nullif(m.display_name, 'Unknown'), initcap(x.counterparty_name), x.description)`;

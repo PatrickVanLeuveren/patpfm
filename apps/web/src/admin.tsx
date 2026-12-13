@@ -1,75 +1,10 @@
 import { useState } from 'react';
 import { api, day, money } from './api';
-import { useData } from './main';
+import { useAction, useData } from './usedata';
 import { AdminNote } from './adminmark';
-import { Feeds, Logo } from './merchant';
-import { ConnectionInfo, iban } from './accounts';
-import { sampleIban } from './iban';
+import { Feeds } from './merchant';
 
-const TYPES: Record<string, string> = { current: 'Current account', savings: 'Savings', credit_card: 'Credit card', cash: 'Cash', other: 'Other' };
-const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
 
-/** Runs a change, shows what went wrong, reloads the list. */
-function useAction(reload: () => void) {
-  const [error, setError] = useState('');
-  const run = (p: Promise<unknown>) => p.then(() => { setError(''); reload(); return true; }).catch((e) => { setError(e.message); return false; });
-  return { error, run };
-}
-
-export function Accounts() {
-  const { data, error, reload } = useData<any[]>('/accounts');
-  const [note, setNote] = useState('');
-  const act = useAction(reload);
-  const [form, setForm] = useState<any>(null);
-  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-  const patch = (id: string, body: any) => act.run(api(`/accounts/${id}`, { method: 'PATCH', body }));
-  const connect = (a: any, path: 'refresh' | 'consent') => { setNote(''); act.run(api(`/accounts/${a.id}/${path}`, { method: 'POST' }).then((r: any) =>
-    setNote(path === 'consent' ? `Permission for ${a.brandName ?? a.name} renewed for 180 days.` : `${a.brandName ?? a.name} refreshed: ${r.transactions ? `${r.transactions} new transaction${r.transactions === 1 ? '' : 's'}` : 'nothing new'}.${r.emulated ? '' : ' New transactions follow through the feed.'}`))); };
-  const add = async () => { if (await act.run(api('/accounts', { method: 'POST', body: { name: form.name, ref: form.ref, type: form.type, balance: euros(form.balance || '0'), source: form.source, brandName: form.brand, logoUrl: form.logo } }))) setForm(null); };
-  return (
-    <section className="card">
-      <div className="row between"><h2>Accounts</h2>{!form && <button onClick={() => setForm({ name: '', ref: '', type: 'current', balance: '', source: 'internal', brand: '', logo: '' })}>+ Add account</button>}</div>
-      <p className="muted small">Payment accounts, savings accounts and credit cards, held here or at another bank (PSD2). An account at another bank is shown under its brand name, your own under the name you give it. For those you see when it was last refreshed and until when the permission to read it runs (180 days at a time). Uploads find an account by its number. "Counts for free to spend" decides whether its balance and payments are part of your free-to-spend amount.</p>
-      {form && (
-        <div className="row form-row">
-          <input placeholder="Name (your alias)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input placeholder="Account number (IBAN)" value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })} />
-          <button type="button" className="link small" data-sample-iban title="A made-up but valid account number (bank code DEMO); payments from it are answered by the stand-in bank" onClick={() => setForm({ ...form, ref: sampleIban().replace(/\s/g, '') })}>Example IBAN</button>
-          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} aria-label="Held at"><option value="internal">Held here</option><option value="psd2">Other bank (PSD2)</option></select>
-          <input placeholder="Brand name, e.g. the bank" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
-          <input placeholder="Logo address (https), optional" value={form.logo} onChange={(e) => setForm({ ...form, logo: e.target.value })} />
-          <input placeholder="Balance in €" inputMode="decimal" value={form.balance} onChange={(e) => setForm({ ...form, balance: e.target.value })} />
-          <button className="primary" disabled={!form.name.trim() || !form.ref.trim() || Number.isNaN(euros(form.balance || '0'))} onClick={add}>Add</button>
-          <button onClick={() => setForm(null)}>Cancel</button>
-        </div>
-      )}
-      {act.error && <p className="error">{act.error}</p>}
-      {note && !act.error && <p className="muted small" role="status">{note}</p>}
-      <table className="tx admin labelled">
-        <thead><tr><th>Name</th><th>Brand and logo</th><th>Kind</th><th>Held at</th><th className="num">Balance</th><th>Counts for free to spend</th><th className="num">Transactions</th><th /></tr></thead>
-        <tbody>
-          {data.map((a) => (
-            <tr key={a.id} className={a.status === 'archived' ? 'off' : ''}>
-              <td><div className="row nowrap"><Logo src={a.logoUrl} icon={a.type === 'savings' ? '🐖' : a.type === 'credit_card' ? '💳' : '🏦'} /><div className="grow"><input className="bare" aria-label="Name" defaultValue={a.name} onBlur={(e) => e.target.value.trim() && e.target.value !== a.name && patch(a.id, { name: e.target.value })} /><div className="muted small nowrap">{iban(a.ref)}</div></div></div></td>
-              <td data-label="Brand and logo"><div className="stack"><input className="bare" aria-label="Brand name" placeholder="Brand name" key={`b${a.brandName}`} defaultValue={a.brandName ?? ''} onBlur={(e) => e.target.value.trim() !== (a.brandName ?? '') && patch(a.id, { brandName: e.target.value })} />
-                <input className="bare small" aria-label="Logo address" placeholder="Logo address (https)" key={`l${a.logoUrl}`} defaultValue={a.logoUrl ?? ''} onBlur={(e) => e.target.value.trim() !== (a.logoUrl ?? '') && patch(a.id, { logoUrl: e.target.value.trim() })} /></div></td>
-              <td data-label="Kind"><select value={a.type} onChange={(e) => patch(a.id, { type: e.target.value })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
-              <td data-label="Held at"><select value={a.source} onChange={(e) => patch(a.id, { source: e.target.value })}><option value="internal">Here</option><option value="psd2">Other bank (PSD2)</option></select>
-                {a.connection && <ConnectionInfo a={a} act={(p) => connect(a, p)} />}</td>
-              <td data-label="Balance in €" className="num"><input className="bare num" key={a.balance} defaultValue={(a.balance / 100).toFixed(2)} title={money(a.balance)}
-                onBlur={(e) => !Number.isNaN(euros(e.target.value)) && euros(e.target.value) !== Number(a.balance) && patch(a.id, { balance: euros(e.target.value) })} /></td>
-              <td data-label="Counts for free to spend"><button className={`switch ${a.inFreeToSpend ? 'on' : ''}`} role="switch" aria-checked={a.inFreeToSpend} onClick={() => patch(a.id, { inFreeToSpend: !a.inFreeToSpend })}><i /></button></td>
-              <td data-label="Transactions" className="num"><a href="#transactions">{a.transactions}</a></td>
-              <td className="num"><button className="link" onClick={() => patch(a.id, { status: a.status === 'active' ? 'archived' : 'active' })}>{a.status === 'active' ? 'Archive' : 'Restore'}</button></td>
-            </tr>
-          ))}
-          {!data.length && <tr><td colSpan={8} className="muted">No accounts yet. Add one, or upload transactions: unknown account numbers are added by themselves.</td></tr>}
-        </tbody>
-      </table>
-    </section>
-  );
-}
 
 function Users() {
   const { data, error, reload } = useData<any[]>('/admin/users');
@@ -251,21 +186,5 @@ export function Admin({ role }: { role: string }) {
       {role === 'administrator' && <Camunda />}
       <Feeds />
     </>
-  );
-}
-
-/** Calculation results pinned to a screen. Shows nothing when none are pinned. */
-export function Tiles({ slot }: { slot: string }) {
-  const { data } = useData<any[]>(`/placements?slot=${slot}`);
-  if (!data?.length) return null;
-  return (
-    <div className="tiles">
-      {data.map((p) => (
-        <a key={p.id} className="card tile" href={`#calculations/${p.calculationId}`} title={p.description ?? 'Open the calculation'}>
-          <span className="muted small">{p.name}</span>
-          <b className={p.error ? 'error' : ''}>{p.error ? 'Needs fixing' : p.text}</b>
-        </a>
-      ))}
-    </div>
   );
 }

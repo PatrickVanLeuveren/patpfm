@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, day, money0 } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { Empty } from './art';
 
 const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);

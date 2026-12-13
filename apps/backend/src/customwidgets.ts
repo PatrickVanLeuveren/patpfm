@@ -10,6 +10,7 @@ import { dataResolver, loadGraph } from './calcdata.js';
 import { type Day } from './dates.js';
 import { type Client } from './db.js';
 import { formatValue, render } from './nudges.js';
+import { isUuid } from './values.js';
 
 /** The pictures and the slots each one needs. */
 export const WIDGET_VISUALS: Record<string, { label: string; hint: string; slots: { slot: string; label: string }[] }> = {
@@ -24,7 +25,6 @@ export const RESULT = 'result';
 
 export interface WidgetInput { calculationId: string; screen: string; title: string; body: string; visual: string; fields: Record<string, string>; showWhen: string | null }
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const humanise = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ');
 
 /** Checks the shape of a widget. Whether the outputs exist is checked against the calculation. */

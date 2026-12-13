@@ -8,13 +8,13 @@
 import { tx, type Client } from '../../db.js';
 import { at, state } from '../client.js';
 import { SUBJECT } from '../messages.js';
+import { isUuid } from '../../values.js';
 
 export interface ReportJob {
   jobKey: string; processInstanceKey: string; processDefinitionId: string; elementId: string;
   customHeaders?: Record<string, unknown>; variables?: Record<string, unknown>;
 }
 
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** Stores one report. Returns the outcome. */
 export async function storeReport(c: Client, job: ReportJob): Promise<string> {

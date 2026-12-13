@@ -4,11 +4,12 @@ import { CADENCES } from '../commitments.js';
 import { isMadeUp } from '../connections.js';
 import { today as todayIs } from '../dates.js';
 import { pool, tx } from '../db.js';
-import { ownAccounts, listPayees, EXAMPLE_PAYEES, MAX_AMOUNT, readOrder, review, isUuid, passwordOk, keepPayee, insertRequest, emulatePaymentService, checkIban, formatIban, verifyPayee, payeeColumns } from '../payments.js';
+import { ownAccounts, listPayees, EXAMPLE_PAYEES, MAX_AMOUNT, readOrder, review, passwordOk, keepPayee, insertRequest, emulatePaymentService, checkIban, formatIban, verifyPayee, payeeColumns } from '../payments.js';
 import { listScheduled, readSchedule, schedulePayment } from '../scheduled.js';
 import { runScheduledNow } from './scheduled.js';
 import { loadTransfers } from '../transfers.js';
 import { recompute } from '../recompute.js';
+import { isUuid } from '../values.js';
 
 // ---- Routes ----------------------------------------------------------------------------------------
 

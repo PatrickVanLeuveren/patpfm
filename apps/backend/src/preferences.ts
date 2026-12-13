@@ -10,6 +10,7 @@ import type { Value } from './calc.js';
 import { type Day } from './dates.js';
 import { type Client } from './db.js';
 import { evaluateRules } from './nudges.js';
+import { money } from './values.js';
 
 export interface PreferenceDef {
   key: string;
@@ -54,12 +55,11 @@ export const PREFERENCES: PreferenceDef[] = [
 const subjectId = (key: string) => createHash('md5').update(`preference:${key}`).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 
 export const preferenceByKey = (key: unknown) => PREFERENCES.find((p) => p.key === key);
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 
 /** A value as the user reads it. */
 export function showPreference(d: PreferenceDef, v: unknown): string {
   if (v === null || v === undefined) return '—';
-  if (d.kind === 'money') return eur.format(Number(v) / 100);
+  if (d.kind === 'money') return money(Number(v));
   if (d.kind === 'percentage' || d.kind === 'rate') return `${Number(v)}%`;
   if (d.kind === 'boolean') return v ? 'on' : 'off';
   if (d.kind === 'choice') return d.options?.[String(v)] ?? String(v);

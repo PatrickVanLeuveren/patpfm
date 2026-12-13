@@ -12,9 +12,8 @@ import { SERIES_NAME } from '../recurring.js';
 import { allCategories, categoryById, categoryIcon, categoryLabel } from '../reference.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from '../seasonal.js';
 import { TREND_WINDOW, balanceHistory, buildTrend } from '../trend.js';
+import { isUuid, isDay } from '../values.js';
 
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** The home page, insights and the outlook: what the numbers say now and what is coming. */
 export async function homeRoutes(api: FastifyInstance) {

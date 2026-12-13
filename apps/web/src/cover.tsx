@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, day, money } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { Logo } from './logo';
 
 /**

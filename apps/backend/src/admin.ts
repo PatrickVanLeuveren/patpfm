@@ -4,7 +4,6 @@
  */
 import { link } from './merchants.js';
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 export const ACCOUNT_TYPES = ['current', 'savings', 'credit_card', 'cash', 'other'];
 /** Screens a calculation result can be pinned to. */
 export const SLOTS: Record<string, string> = { 'home.tiles': 'Home', 'insights.tiles': 'Insights', 'outlook.tiles': 'Outlook' };

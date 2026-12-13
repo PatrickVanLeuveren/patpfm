@@ -20,4 +20,16 @@ describe('the day in Dutch time', { skip }, () => {
     assert.equal(me.today, t.src.dates.today());
     assert.equal(me.timeZone, 'Europe/Amsterdam');
   });
+
+  test('a day that is not on the calendar is refused with a sentence, before the database sees it', async () => {
+    const owner = await signIn(t);
+    const nextYear = Number(t.src.dates.today().slice(0, 4)) + 1;
+    await owner.ok('POST', '/api/accounts', { name: 'Current', ref: 'NL91TEST0000000021', type: 'current' }, 201);
+    const [account] = (await owner.get('/api/accounts')) as { id: string }[];
+    const r = await owner.call('POST', '/api/recurring', {
+      name: 'Gym', direction: 'out', cadence: 'monthly', amount: 2995, nextDate: `${nextYear}-02-30`, accountId: account.id,
+    });
+    assert.equal(r.statusCode, 400, r.body);
+    assert.equal(r.json().error, 'Choose the next date, today or later');
+  });
 });

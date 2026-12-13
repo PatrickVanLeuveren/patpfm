@@ -6,6 +6,7 @@ import { addDays, diffDays, toDate, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput, type Subject } from './nudges.js';
 import type { Graph } from './calc.js';
+import { money } from './values.js';
 
 export const MILESTONES = [25, 50, 75, 100];
 /** Within 10% of the straight line counts as on track. */
@@ -51,8 +52,6 @@ export async function loadGoals(c: Pick<Client, 'query'>, userId: string, id?: s
   return (await c.query(`SELECT ${COLS} FROM goal WHERE user_id = $1 AND status = 'active' ${id ? 'AND id = $2' : ''} ORDER BY target_date, name`, id ? [userId, id] : [userId])).rows;
 }
 
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-export const money = (cents: number) => eur.format(cents / 100);
 const longDay = (d: Day) => toDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** A goal as the subject of a nudge, with everything a message may want to mention. */
@@ -111,7 +110,6 @@ export async function ensureGoalExamples(c: Client, userId: string) {
   for (const r of exampleRules(calc)) await saveRule(c, userId, null, r);
 }
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** Two demo goals: one comfortably on schedule, one that fell behind. */
 export async function seedDemoGoals(c: Client, userId: string, today: Day) {

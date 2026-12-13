@@ -1,6 +1,6 @@
 import { Amount, CADENCE, Loading } from './pages';
 import { day, dayLong, money, money0 } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { MortgagePanel } from './mortgage';
 import { InvestmentPanel } from './investment';
 import { InsurancePanel } from './insurance';

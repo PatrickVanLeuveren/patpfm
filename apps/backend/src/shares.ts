@@ -5,6 +5,7 @@ import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryByPath, UNCATEGORISED } from './reference.js';
 import { checkIban, compareNames, formatIban, MAX_AMOUNT } from './payments.js';
+import { isDay, money } from './values.js';
 
 /**
  * Payment requests: a payment split over people. The user's own share is what counts in categories;
@@ -20,10 +21,6 @@ export const EXPECTED_FOR_DAYS = 14;
 export const SECOND_REMINDER_DAYS = 7;
 const MAX_SHARES = 20;
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-export const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-const money = (cents: number) => eur.format(cents / 100);
 
 export class SplitError extends Error { constructor(message: string, public field: string) { super(message); } }
 export interface ShareInput { name: string; amount: number; iban: string | null }

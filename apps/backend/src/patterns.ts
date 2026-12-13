@@ -2,6 +2,7 @@ import type { Client } from './db.js';
 import { addMonths, diffDays, type Day } from './dates.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
+import { isDay, money } from './values.js';
 
 /**
  * What the user adds to a recurring pattern: what it is for, in their own words, and the last
@@ -11,7 +12,6 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 export interface PatternDetails { purpose?: string | null; endDate?: Day | null }
 export class DetailsError extends Error { constructor(message: string, public field: string) { super(message); } }
 
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 /** Reads the details from a request: only the fields that are sent; null clears one. */
 export function readDetails(b: Record<string, unknown>, t: Day): PatternDetails {
@@ -50,13 +50,12 @@ export async function warnEndingPatterns(c: Client, userId: string, t: Day) {
      FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE s.user_id = $1 AND s.status = 'active' AND s.end_date IS NOT NULL AND s.end_date >= $2 AND s.end_date <= $2::date + 31`, [userId, t])).rows;
   if (!rows.length) return 0;
-  const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
   const subjects = rows.map((r) => {
-    const who = r.purpose ? `${r.purpose} (${r.name})` : r.name, money = eur.format(r.amount / 100), days = diffDays(r.end_date, t);
+    const who = r.purpose ? `${r.purpose} (${r.name})` : r.name, amount = money(r.amount), days = diffDays(r.end_date, t);
     const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
     return { id: r.id, name: who, amount: r.amount, date: r.end_date as Day, key: 'last', vars: r.direction === 'out'
-      ? { headline: `Your last payment for ${who} is ${when}`, what: `${money}${r.end_source === 'bank' ? ', the last date of the payment order at your bank' : ''}.`, after: `After that ${money} ${PER[r.cadence] ?? ''} stays with you; your outlook already counts with it.` }
-      : { headline: `${who} comes for the last time ${when}`, what: `${money}.`, after: `After that it no longer comes in; your outlook already counts with it.` } };
+      ? { headline: `Your last payment for ${who} is ${when}`, what: `${amount}${r.end_source === 'bank' ? ', the last date of the payment order at your bank' : ''}.`, after: `After that ${amount} ${PER[r.cadence] ?? ''} stays with you; your outlook already counts with it.` }
+      : { headline: `${who} comes for the last time ${when}`, what: `${amount}.`, after: `After that it no longer comes in; your outlook already counts with it.` } };
   });
   await ensureRule(c, userId, 'pattern_ending', PATTERN_ENDING_RULE);
   return evaluateRules(c, userId, t, 'pattern_ending', subjects);

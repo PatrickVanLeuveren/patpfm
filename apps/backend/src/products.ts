@@ -9,6 +9,7 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById } from './reference.js';
 import { basePayment, effectiveMortgage, mortgageExtras, readSimulate, simulation } from './simulate.js';
 import { EXAMPLE_NEW_RATE, examplesFor, paymentsBefore, viewOf, type MortgageFacts, type SavingsView } from './mortgage.js';
+import { money0 } from './values.js';
 
 /**
  * Financial products behind a recurring payment. Bank data shows the payment, not the product: the
@@ -16,9 +17,6 @@ import { EXAMPLE_NEW_RATE, examplesFor, paymentsBefore, viewOf, type MortgageFac
  * (its arithmetic is in mortgage.ts); loans, insurance, investments and savings tax followed.
  */
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-const money0 = (cents: number) => eur.format(Math.round(cents / 100));
 const pct = (p: number) => `${p.toFixed(2).replace(/0$/, '')}%`;
 
 /** A payment that looks like a mortgage: in the Mortgage category, or to a lender with mortgage in its name. */
@@ -97,7 +95,7 @@ export async function amountChanges(c: Pick<Client, 'query'>, userId: string, t:
   for (const r of (await c.query(`SELECT series_id, facts FROM financial_product WHERE user_id = $1 AND kind = 'insurance' AND status = 'active'`, [userId])).rows) {
     const ch = insuranceChanges(r.facts); if (ch.length) out.set(r.series_id, ch);
   }
-  for (const [id, ch] of await loanChanges(c, userId, t)) out.set(id, ch);
+  for (const [id, ch] of await loanChanges(c, userId)) out.set(id, ch);
   return out;
 }
 
@@ -225,7 +223,7 @@ export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { 
     const exampleL = exampleLoan(s, t), exampleLoans = Object.fromEntries(LOAN_KINDS.map((k) => [k, exampleLoan(s, t, k)]));
     if (!p) return { product: null, dismissed: false, dismissedKind: null, suggest: 'loan', exampleLoan: exampleL, exampleLoans };
     if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'loan', suggest: null };
-    const view = await loanView(c, userId, s, p.facts as LoanFacts, t);
+    const view = await loanView(c, userId, s, p.facts as LoanFacts);
     return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, exampleLoan: exampleL, exampleLoans };
   }
   const suggest = !p && monthly && looksLikeMortgage(s) ? 'mortgage' : null;

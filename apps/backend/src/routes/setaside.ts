@@ -6,8 +6,9 @@ import { today as todayIs } from '../dates.js';
 import { pool, tx } from '../db.js';
 import { loadGoals, goalStatus, checkMilestones } from '../goals.js';
 import { changePreferences } from '../preferences.js';
-import { isUuid, latestPayday, loadBills, paydayPlan, settle, smoothingOn, type PlanLine } from '../setaside.js';
+import { latestPayday, loadBills, paydayPlan, settle, smoothingOn, type PlanLine } from '../setaside.js';
 import { transferAccounts, loadTransfers, requestTransfer } from '../transfers.js';
+import { isUuid } from '../values.js';
 
 // ---- API -----------------------------------------------------------------------------------------
 

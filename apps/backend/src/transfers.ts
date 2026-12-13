@@ -14,6 +14,7 @@ import { addDays, today as todayIs, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { publish } from './runlog.js';
+import { isUuid, money } from './values.js';
 
 export const TRANSFER_TOPICS = { requests: 'pfm.transfer-requests.v1', results: 'pfm.transfer-results.v1' };
 /** Days a request may stay without a final outcome before it is given up on. */
@@ -36,8 +37,6 @@ export function nextStatus(current: TransferStatus, incoming: TransferStatus): T
   return incoming; // requested → accepted | rejected | failed | expired, accepted → rejected | failed | expired
 }
 
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** Where the money comes from and goes to: the account the income arrives on, and the first savings account. */
 export async function transferAccounts(c: Pick<Client, 'query'>, userId: string) {
@@ -94,7 +93,7 @@ export async function tellTransferDelayed(c: Client, requestId: string): Promise
   const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_delayed' LIMIT 1`, [r.userId])).rowCount;
   if (!has) { await ensureDefaultRules(c, r.userId); await saveRule(c, r.userId, null, TRANSFER_DELAYED_RULE); }
   const day = todayIs();
-  const sent = await evaluateRules(c, r.userId, day, 'transfer_delayed', [{ id: requestId, name: 'Transfer', amount: r.amount, date: day, key: 'delayed', vars: { amount: eur.format(r.amount / 100) } }]);
+  const sent = await evaluateRules(c, r.userId, day, 'transfer_delayed', [{ id: requestId, name: 'Transfer', amount: r.amount, date: day, key: 'delayed', vars: { amount: money(r.amount) } }]);
   return { nudged: sent > 0, why: sent ? 'sent' : 'sent before, or the rule is off or muted' };
 }
 
@@ -142,7 +141,7 @@ async function moveTo(c: Client, userId: string, requestId: string, incoming: Tr
   const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_failed' LIMIT 1`, [userId])).rowCount;
   if (!has) { await ensureDefaultRules(c, userId); await saveRule(c, userId, null, TRANSFER_FAILED_RULE); }
   const reason = outcome.reason || (next === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : next === 'rejected' ? 'The bank refused it.' : 'Something went wrong at the bank.');
-  await evaluateRules(c, userId, today, 'transfer_failed', [{ id: requestId, name: 'Transfer', amount: r.amount, date: today, key: next, vars: { amount: eur.format(r.amount / 100), reason: /[.!?]$/.test(reason) ? reason : reason + '.', outcome: next } }]);
+  await evaluateRules(c, userId, today, 'transfer_failed', [{ id: requestId, name: 'Transfer', amount: r.amount, date: today, key: next, vars: { amount: money(r.amount), reason: /[.!?]$/.test(reason) ? reason : reason + '.', outcome: next } }]);
   return true;
 }
 

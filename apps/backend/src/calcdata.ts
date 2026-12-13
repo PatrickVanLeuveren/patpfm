@@ -10,8 +10,8 @@ import { categoryById } from './reference.js';
 import { goalStatus, loadGoals } from './goals.js';
 import { billReserve, latestPayday, loadBills, paydayPlan } from './setaside.js';
 import { loadBudgets } from './budgets.js';
+import { isUuid } from './values.js';
 
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 /** The categories a block is limited to: none (all), one id, or a list of ids. */
 export function chosenCategories(n: GraphNode) {

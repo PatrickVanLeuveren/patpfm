@@ -10,6 +10,7 @@ import { addMonths, diffDays, monthStart, type Day } from './dates.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
+import { isDay, money } from './values.js';
 
 export const COVERS = ['health', 'liability', 'contents', 'home', 'car', 'travel', 'legal', 'life', 'funeral', 'other'] as const;
 export type Cover = typeof COVERS[number];
@@ -27,9 +28,6 @@ export interface InsuranceFacts {
 }
 export class InsuranceError extends Error { constructor(message: string, public field: string) { super(message); } }
 
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
-const eur2 = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-const money = (cents: number) => eur2.format(cents / 100);
 const longDate = (d: Day) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const MAX = 10_000_00;
 const PER_YEAR: Record<string, number> = { weekly: 52, four_weekly: 13, monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1 };

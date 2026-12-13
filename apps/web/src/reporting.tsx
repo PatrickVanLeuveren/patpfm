@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { api, money } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 import { AdminNote } from './adminmark';
 
 const TABS = [['runs', 'Runs'], ['predictions', 'Predictions'], ['calculations', 'Calculations'], ['nudges', 'Nudges'], ['messages', 'Messages']] as const;

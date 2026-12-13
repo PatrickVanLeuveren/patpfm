@@ -15,6 +15,7 @@ import { diffDays, type Day } from './dates.js';
 import { loansOf, payoff, PER_YEAR, type LoanKind } from './loans.js';
 import { viewOf, type MortgageFacts, type MortgageType } from './mortgage.js';
 import { effectiveMortgage } from './simulate.js';
+import { money0 } from './values.js';
 
 /** About what an instant-access savings account in the Netherlands earns now, in percent a year: used only when the user's own rate is unknown. */
 export const SAVINGS_EARN_PCT = 1.5;
@@ -84,8 +85,6 @@ export interface ExtraRepay {
   note: string;
 }
 
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-const money0 = (c: number) => eur.format(c / 100);
 
 /** Interest on a linear loan until it is repaid: the same repayment each month, interest on what is left. */
 export function linearInterest(balance: number, repayment: number, ratePct: number): { months: number; interest: number } {
@@ -110,7 +109,7 @@ export function extraEffect(d: Debt, offer: number, savings: SavingsRate = { pct
   const amount = Math.min(offer, d.balance, d.product === 'mortgage' ? d.freeLeft ?? 0 : Infinity);
   if (amount < MIN_EXTRA) return null;
   const monthlyLess = Math.round(amount * d.ratePct / 1200);
-  let interestSaved: number | null = null, paymentsSooner: number | null = null, maxFee = 0, note = '';
+  let interestSaved: number | null = null, paymentsSooner: number | null = null, maxFee = 0, note: string;
   if (d.product === 'loan' || d.kind === 'annuity') {
     const per = PER_YEAR[d.cadence] ?? 12, before = payoff(d.balance, d.ratePct, d.payment, per), after = payoff(d.balance - amount, d.ratePct, d.payment, per);
     if (before.payments !== null && after.payments !== null) { interestSaved = before.interest - after.interest; paymentsSooner = before.payments - after.payments; }
@@ -140,7 +139,7 @@ export function extraEffect(d: Debt, offer: number, savings: SavingsRate = { pct
 
 /** The debts of a user that an extra repayment can go to: loans and mortgages with their facts filled in. */
 export async function debtsOf(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<Debt[]> {
-  const loans: Debt[] = (await loansOf(c, userId, t)).map((l) => ({
+  const loans: Debt[] = (await loansOf(c, userId)).map((l) => ({
     seriesId: l.id, name: l.name, product: 'loan', kind: l.facts.kind, ratePct: l.view.ratePct, balance: l.view.balance, payment: l.view.payment, cadence: l.view.cadence, paymentsLeft: l.view.paymentsLeft,
   }));
   const rows = (await c.query(

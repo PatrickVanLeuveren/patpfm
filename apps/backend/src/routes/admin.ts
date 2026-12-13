@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { ACCOUNT_TYPES, accountExtras, isUuid, SLOTS } from '../admin.js';
+import { ACCOUNT_TYPES, accountExtras, SLOTS } from '../admin.js';
 import { hashPassword } from '../auth.js';
 import { recompute } from '../recompute.js';
 import { evaluateGraph } from '../calc.js';
@@ -8,6 +8,7 @@ import { today } from '../dates.js';
 import { tx, pool } from '../db.js';
 import { formatValue } from '../nudges.js';
 import { prototype, loadPrototype } from '../prototypes.js';
+import { isUuid } from '../values.js';
 
 export async function adminRoutes(api: FastifyInstance) {
   // ---- Accounts (your own) ----

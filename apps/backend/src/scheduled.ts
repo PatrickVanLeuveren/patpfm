@@ -25,6 +25,7 @@ import { EXPIRES_AFTER_DAYS, type TransferFollower } from './transfers.js';
 import { nextDate, type Cadence } from './recurring.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
+import { isDay, money } from './values.js';
 
 export const SCHEDULED_SOON_RULE: RuleInput = {
   name: "A scheduled payment won't fit", trigger: { type: 'event', event: 'scheduled_payment_soon' }, condition: null, firingMode: 'level', cooldownDays: 0,
@@ -38,12 +39,8 @@ export const SCHEDULED_FAILED_RULE: RuleInput = {
   name: "A scheduled payment didn't go through", trigger: { type: 'event', event: 'scheduled_payment_failed' }, condition: null, firingMode: 'level', cooldownDays: 0,
   message: { title: 'Scheduled {{amount}} to {{name}} did not go through ⚠️', body: '{{reason}} Nothing was moved and this date is skipped. {{next}} Make this one yourself under Pay if it is still needed.' },
 };
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
-const money = (cents: number) => eur.format(cents / 100);
 const longDay = (d: Day) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-export const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 /** How far ahead a first date may be. */
 export const MAX_AHEAD_DAYS = 366;
 const FINAL_FAILED = ['rejected', 'failed', 'expired'];

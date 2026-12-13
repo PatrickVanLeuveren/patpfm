@@ -5,7 +5,8 @@ import { pool, tx } from '../db.js';
 import { formatIban, checkIban } from '../payments.js';
 import { categoryIcon, categoryLabel } from '../reference.js';
 import { linkOf } from '../requestlinks.js';
-import { isDay, isUuid, markPaidBack, readSplit, setShared, SHARE_COLS, sharesOf, SplitError, WHAT, type Split } from '../shares.js';
+import { markPaidBack, readSplit, setShared, SHARE_COLS, sharesOf, SplitError, WHAT, type Split } from '../shares.js';
+import { isUuid, isDay } from '../values.js';
 
 export function shareRoutes(api: FastifyInstance) {
   /** Everything owed to you: open shares (with incoming payments that could be theirs) and the ones settled lately. */

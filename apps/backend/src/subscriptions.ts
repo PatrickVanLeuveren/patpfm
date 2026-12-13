@@ -11,8 +11,8 @@ import { addDays, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, render, saveRule, type RuleInput } from './nudges.js';
 import { categoryById, categoryIcon, categoryLabel } from './reference.js';
+import { money } from './values.js';
 
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 const PER_YEAR: Record<string, number> = { weekly: 52, biweekly: 26, four_weekly: 13, monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1 };
 /** Categories that count as a subscription even though they are not under Leisure. */
 const ALSO = ['living.phone', 'living.housing.internet_tv', 'leisure.subscriptions'];
@@ -80,7 +80,7 @@ export async function trackPrices(c: Client, userId: string, today: Day): Promis
   await ensureRule(c, userId, 'price_increased', PRICE_RULE);
   return evaluateRules(c, userId, today, 'price_increased', risen.map((s) => ({
     id: s.id, name: s.name, amount: s.price!.to, date: s.price!.date,
-    vars: { old: eur.format(s.price!.from / 100), increase: eur.format((s.price!.to - s.price!.from) / 100), per_year: eur.format(((s.price!.to - s.price!.from) * (PER_YEAR[s.cadence] ?? 12)) / 100), percent: `${s.price!.pct}%` },
+    vars: { old: money(s.price!.from), increase: money((s.price!.to - s.price!.from)), per_year: money(((s.price!.to - s.price!.from) * (PER_YEAR[s.cadence] ?? 12))), percent: `${s.price!.pct}%` },
   })));
 }
 
@@ -98,7 +98,7 @@ export async function trackWindfall(c: Client, userId: string, today: Day): Prom
   await ensureRule(c, userId, 'windfall_received', WINDFALL_RULE);
   const share = await windfallShare(c, userId);
   return evaluateRules(c, userId, today, 'windfall_received', rows.map((r) => ({
-    id: r.id, name: r.name, amount: r.amount, date: r.date, vars: { share: `${share}%`, part: eur.format(Math.round((r.amount * share) / 100) / 100) },
+    id: r.id, name: r.name, amount: r.amount, date: r.date, vars: { share: `${share}%`, part: money(Math.round((r.amount * share) / 100)) },
   })));
 }
 
@@ -117,7 +117,7 @@ export async function windfallOffer(c: Pick<Client, 'query'>, userId: string) {
   const share = await windfallShare(c, userId);
   const move = Math.round((r.amount * share) / 100);
   // The nudge was written with the share of that moment; the offer follows the share as it is now.
-  const vars: Record<string, string> = { name: r.name, amount: eur.format(r.amount / 100), share: `${share}%`, part: eur.format(move / 100),
+  const vars: Record<string, string> = { name: r.name, amount: money(r.amount), share: `${share}%`, part: money(move),
     date: new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) };
   const now = (text: unknown, sent: string) => (typeof text === 'string' && [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].every((m) => m[1] in vars) ? render(text, vars).trim() : sent);
   const { message, ...rest } = r;

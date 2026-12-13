@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { addDaysTo, api, day, iso, money, todayIs } from './api';
-import { useData } from './main';
-import { payLink } from './pay';
+import { addDaysTo, api, day, money, todayIs } from './api';
+import { useData } from './usedata';
+import { payLink } from './paylink';
 
 const euros = (s: string) => {
   const v = s.replace(/[\s€]/g, ''), cents = /[.,]\d{1,2}$/.test(v) ? v.split(/[.,]/).pop()!.padEnd(2, '0') : '';

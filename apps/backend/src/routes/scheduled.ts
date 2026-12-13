@@ -6,7 +6,8 @@ import { today as todayIs, type Day, addDays } from '../dates.js';
 import { pool, tx } from '../db.js';
 import { MAX_AMOUNT, passwordOk } from '../payments.js';
 import { nextDate } from '../recurring.js';
-import { isUuid, isDay, MAX_AHEAD_DAYS, dom, listScheduled, runScheduled, askBank } from '../scheduled.js';
+import { MAX_AHEAD_DAYS, dom, listScheduled, runScheduled, askBank } from '../scheduled.js';
+import { isUuid, isDay } from '../values.js';
 
 export async function scheduledRoutes(api: FastifyInstance) {
   /**
