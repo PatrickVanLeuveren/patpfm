@@ -1,13 +1,14 @@
 import { Amount, CADENCE, Loading } from './pages';
 import { day, dayLong, money, money0 } from './api';
 import { useData } from './main';
+import { MortgagePanel } from './mortgage';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 const EVERY: Record<string, string> = { weekly: 'every week', four_weekly: 'every four weeks', monthly: 'every month', quarterly: 'every quarter', half_yearly: 'every half year', yearly: 'every year' };
 
 /** How one pattern is predicted: the rule that was found, the next dates, and the transactions behind it. */
 export function Prediction({ id }: { id: string }) {
-  const { data: s, error } = useData<any>(`/recurring/${id}/prediction`);
+  const { data: s, error, reload } = useData<any>(`/recurring/${id}/prediction`);
   if (!s) return <Loading error={error} />;
   const out = s.direction === 'out';
   const next = s.upcoming[0];
@@ -21,6 +22,7 @@ export function Prediction({ id }: { id: string }) {
           <p className="muted">{s.category} · {s.account} · {s.manual ? 'a pattern you added yourself' : `found in ${s.occurrences} transactions`}</p></div>
         <a className="button" href={`#transactions?series=${s.id}`}>All its transactions</a>
       </div>
+      <MortgagePanel s={s} reload={reload} />
       <div className="grid2">
         <section className="card">
           <h2>{out ? 'Next payment' : 'Next income'}</h2>
@@ -30,7 +32,7 @@ export function Prediction({ id }: { id: string }) {
             {next.nominal && <p className="muted">It is meant for {dayLong(next.nominal)}, but that is {next.why}, so it is expected on {moves}.</p>}
             <h3>After that</h3>
             <table><tbody>{s.upcoming.slice(1).map((u: any) => (
-              <tr key={u.date}><td>{dayLong(u.date)}{u.nominal && <div className="muted small">moved from {day(u.nominal)}: {u.why}</div>}</td><td className="right"><Amount v={u.amount} /></td></tr>
+              <tr key={u.date}><td>{dayLong(u.date)}{u.nominal && <div className="muted small">moved from {day(u.nominal)}: {u.why}</div>}{u.note && <div className="muted small">{u.note}</div>}</td><td className="right"><Amount v={u.amount} /></td></tr>
             ))}</tbody></table>
           </> : <p className="muted">Nothing is expected: this pattern is {s.status}.</p>}
         </section>

@@ -792,6 +792,25 @@ paths:
                   periodEnd:
                     type: string
                     format: date
+                  events:
+                    type: array
+                    description: Days a payment changes, such as the end of a fixed mortgage rate; marked on the chart
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        text:
+                          type: string
+                        name:
+                          type: string
+                        seriesId:
+                          type: string
+                          format: uuid
+                        change:
+                          type: integer
+                          description: New payment minus the current one, in cents
                   items:
                     type: array
                     items:
@@ -1971,6 +1990,11 @@ paths:
                       type: integer
                     max:
                       type: integer
+                    product:
+                      type:
+                      - 'null'
+                      - string
+                      description: The product behind the pattern, such as mortgage
                     nextExpected:
                       type: string
                       format: date
@@ -2175,6 +2199,114 @@ paths:
                           type: integer
                         overdue:
                           type: boolean
+                        note:
+                          type:
+                          - 'null'
+                          - string
+                          description: Why the amount differs from the pattern, such as a new mortgage rate (an estimate)
+                  suggest:
+                    type:
+                    - 'null'
+                    - string
+                    enum:
+                    - mortgage
+                    - null
+                    description: What the payment looks like, when the user has not said yet
+                  dismissed:
+                    type: boolean
+                    description: The user said it is not a mortgage
+                  example:
+                    oneOf:
+                    - $ref: '#/components/schemas/MortgageFacts'
+                    - type: 'null'
+                    description: Example figures that fit the payment
+                  exampleNewRate:
+                    type: number
+                    description: The rate after the fixed period used when the user gives none, in percent
+                  product:
+                    oneOf:
+                    - $ref: '#/components/schemas/FinancialProduct'
+                    - type: 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/recurring/{id}/product:
+    put:
+      tags:
+      - Recurring and expected
+      summary: Say what product is behind a pattern (a mortgage) with its facts, or that it is not one
+      operationId: put_recurring_id_product
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - mortgage
+                facts:
+                  $ref: '#/components/schemas/MortgageFacts'
+                example:
+                  type: boolean
+                  description: The facts are example figures, not the user's own
+                dismissed:
+                  type: boolean
+                  description: It is not a mortgage; the app stops asking
+              required:
+              - kind
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Recurring and expected
+      summary: Forget the product behind a pattern, or the answer that it is not one
+      operationId: delete_recurring_id_product
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -6723,6 +6855,97 @@ components:
       required:
       - fromId
       - amount
+    MortgageFacts:
+      type: object
+      description: The facts of a mortgage from the user's papers; amounts in cents, rates in percent a year
+      properties:
+        balance:
+          type: integer
+          description: Still to repay
+        ratePct:
+          type: number
+          minimum: 0
+          maximum: 15
+        fixedUntil:
+          type: string
+          format: date
+        homeValue:
+          type:
+          - integer
+          - 'null'
+        newRatePct:
+          type:
+          - number
+          - 'null'
+          description: The rate expected after the fixed period; the example rate when null
+      required:
+      - balance
+      - ratePct
+      - fixedUntil
+    FinancialProduct:
+      type: object
+      description: The product behind a recurring pattern with what follows from its facts
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - mortgage
+        example:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+        facts:
+          $ref: '#/components/schemas/MortgageFacts'
+        view:
+          type:
+          - object
+          - 'null'
+          properties:
+            payment:
+              type: integer
+            interest:
+              type: integer
+            repayment:
+              type: integer
+            monthsLeft:
+              type:
+              - integer
+              - 'null'
+            payoffDate:
+              type:
+              - string
+              - 'null'
+              format: date
+            rateEnded:
+              type: boolean
+            monthsToRateEnd:
+              type: integer
+            newRatePct:
+              type: number
+            newRateIsExample:
+              type: boolean
+            balanceAtRateEnd:
+              type: integer
+            newPayment:
+              type:
+              - integer
+              - 'null'
+            change:
+              type:
+              - integer
+              - 'null'
+            ltv:
+              type:
+              - integer
+              - 'null'
+            equity:
+              type:
+              - integer
+              - 'null'
     ScheduledPayment:
       type: object
       description: A payment for a later date, once or repeating; made in the app (origin app) or a payment order your bank told about (origin bank)

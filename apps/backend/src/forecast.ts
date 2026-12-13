@@ -2,6 +2,7 @@ import type { Client } from './db.js';
 import { addDays, addMonths, diffDays, median, monthStart, type Day } from './dates.js';
 import { applyDayRule, nextDate, type Cadence, type DayRule } from './recurring.js';
 import { stat } from './runlog.js';
+import { amountChanges, type AmountChange } from './products.js';
 
 export const HORIZON_DAYS = 92;
 
@@ -17,6 +18,8 @@ export interface ForecastItem {
   max: number;
   certainty: number;
   status: 'expected' | 'missed';
+  /** Why the amount differs from the pattern, such as a new mortgage rate. */
+  note?: string | null;
 }
 
 export interface SeriesForForecast {
@@ -55,6 +58,12 @@ export function projectSeries(s: SeriesForForecast, today: Day, graceDays: numbe
     });
   }
   return out;
+}
+
+/** Payments from the day an amount changes (a fixed mortgage rate ending) at the new amount, which is an estimate. */
+export function applyChange(items: ForecastItem[], ch: AmountChange | undefined): ForecastItem[] {
+  if (!ch) return items;
+  return items.map((i) => (i.date < ch.from ? i : { ...i, amount: Math.sign(i.amount) * ch.amount, min: ch.amount, max: ch.amount, certainty: Math.min(i.certainty, 0.5), note: ch.note }));
 }
 
 /** Typical day-to-day spending: the median of the daily average of the last six full months. */
@@ -96,20 +105,21 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
     [userId],
   );
   stat('activePatterns', rows.length);
+  const changes = await amountChanges(c, userId, today);
   const newlyMissed: { seriesId: string; date: Day; amount: number }[] = [];
   for (const r of rows) {
-    const items = projectSeries(
+    const items = applyChange(projectSeries(
       { id: r.id, accountId: r.account_id, cadence: r.cadence, direction: r.direction, amountExpected: r.amount_expected,
         amountMin: r.amount_min, amountMax: r.amount_max, nextExpected: r.next_expected, confidence: r.confidence, dayRule: r.day_rule, nextNominal: r.next_nominal },
       today, graceDays,
-    );
+    ), changes.get(r.id));
     stat('predictionsWritten', items.length);
     for (const it of items) {
       await c.query(
         `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source,
-                                    recurring_series_id, category_id, certainty, status, nominal_date)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'recurring',$8,$9,$10,$11,$12)`,
-        [userId, it.accountId, it.date, it.amount, it.min, it.max, r.currency, it.seriesId, r.category_id, it.certainty, it.status, it.nominal ?? null],
+                                    recurring_series_id, category_id, certainty, status, nominal_date, note)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'recurring',$8,$9,$10,$11,$12,$13)`,
+        [userId, it.accountId, it.date, it.amount, it.min, it.max, r.currency, it.seriesId, r.category_id, it.certainty, it.status, it.nominal ?? null, it.note ?? null],
       );
       if (it.status === 'missed' && !known.has(`${it.seriesId}|${it.date}`)) newlyMissed.push({ seriesId: it.seriesId, date: it.date, amount: it.amount });
     }

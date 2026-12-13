@@ -351,9 +351,25 @@ CREATE TABLE forecast_item (
     matched_transaction_id uuid,                       -- set when the real transaction arrives
     commitment_id        uuid,                         -- the announced direct debit or payment order behind it
     nominal_date         date,                         -- the date it is meant for, when moved because that is not a banking day
-    status               text NOT NULL DEFAULT 'expected' CHECK (status IN ('expected','matched','missed','cancelled'))
+    status               text NOT NULL DEFAULT 'expected' CHECK (status IN ('expected','matched','missed','cancelled')),
+    note                 text                          -- why the amount differs from the pattern, e.g. a new mortgage rate
 );
 CREATE INDEX ON forecast_item (user_id, expected_date);
+
+-- A financial product behind a recurring payment (a mortgage now; loans, insurance and investing follow).
+-- The facts come from the user (or from example figures): bank data does not carry them.
+CREATE TABLE financial_product (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    series_id   uuid REFERENCES recurring_series ON DELETE CASCADE,
+    kind        text NOT NULL CHECK (kind IN ('mortgage','loan','insurance','investment')),
+    status      text NOT NULL DEFAULT 'active' CHECK (status IN ('active','dismissed')),  -- dismissed: "it is not", so the app stops asking
+    facts       jsonb NOT NULL DEFAULT '{}',
+    example     boolean NOT NULL DEFAULT false,   -- filled with example figures, not the user's own papers
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX financial_product_series ON financial_product (user_id, series_id);
 
 CREATE TABLE payment_commitment (      -- announced direct debits and scheduled payment orders
     id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),

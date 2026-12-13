@@ -139,6 +139,17 @@ Recurring shows the patterns the app found in your transactions: rent, salary, s
 
 When an expected payment does not arrive within a few days (you choose how many under Preferences), you get a heads-up.
 
+### Your mortgage
+
+Your bank shows the monthly payment to your lender, not the mortgage itself. Open the pattern of that payment and the app asks **Is this your mortgage?**
+
+- **Yes, add the facts** asks for three facts from your lender's yearly statement: what is still to repay, the interest rate and the date it is fixed until. The home value and the rate you expect afterwards are optional. No papers at hand? **Fill in example figures** gives figures that fit your payment.
+- The pattern then shows what is still to repay, how much of each payment is interest and how much repayment, when you are mortgage-free at this payment and, with a home value, the loan to value.
+- **When the fixed rate ends** your payment changes. From that day the outlook counts with the new payment, an estimate at the rate you expect (or 3.8% when you leave it empty), and the chart marks the day. Six, three and one month before, a nudge tells you the new amount.
+- **It is not** stops the question; **Not a mortgage** forgets the facts. Is your mortgage payment not recognised? Give it the category *Mortgage* and open its pattern.
+
+These are calculations with your figures, not advice: your lender's offer decides. The example family (*Married, a baby, own house*, under Preferences → Start again) has a mortgage to try it with.
+
 ## Goals
 
 Goals helps you save towards something.

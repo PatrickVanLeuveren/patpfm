@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mortgage design A: statement</title><link rel="stylesheet" href="proto.css"><script src="mortgage-data.js"></script></head>
+<body>
+<div class="proto-note">Design A · Mortgage statement: a page of its own with everything the lender knows · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span class="on">Mortgage</span><span>Goals</span></div>
+<main>
+  <h1>Your mortgage</h1>
+  <p class="muted" id="lead"></p>
+  <div class="grid3" style="margin:16px 0">
+    <div class="card stat"><span>Still to repay</span><b class="num" id="debt"></b><div class="muted small" id="orig"></div></div>
+    <div class="card stat"><span>Per month</span><b class="num" id="pmt"></b><div class="bar-track" style="margin-top:8px"><i id="bi" style="background:#ff8fb8"></i><i id="br" style="background:var(--accent)"></i></div><div class="legend" style="margin-top:6px"><span><i style="background:#ff8fb8"></i><span id="li"></span></span><span><i style="background:var(--accent)"></i><span id="lr"></span></span></div></div>
+    <div class="card stat"><span>Interest</span><b class="num" id="rate"></b><div class="muted small" id="fixed"></div></div>
+  </div>
+  <div class="seg" style="margin-bottom:12px"><button class="on" data-tab="over">Overview</button><button data-tab="parts">Loan parts</button><button data-tab="sched">Payment schedule</button></div>
+  <section id="over" class="grid">
+    <div class="card"><h2>What is left, year by year</h2><svg id="chart" viewBox="0 0 520 220" width="100%"></svg><p class="muted small">From 2022 to 2052, as an annuity: each payment has more repayment and less interest.</p></div>
+    <div class="card"><h2>Your home</h2>
+      <table><tr><td>Home value (WOZ 2026)</td><td class="r num" id="home"></td></tr><tr><td>Still to repay</td><td class="r num" id="debt2"></td></tr><tr><td>Loan to value</td><td class="r num" id="ltv"></td></tr><tr><td>Equity</td><td class="r num" id="eq"></td></tr></table>
+      <p class="muted small" style="margin-top:10px">Figures from your lender, last updated 1 December 2026.</p></div>
+  </section>
+  <section id="parts" class="card" hidden><h2>Loan parts</h2><table><thead><tr><th>Part</th><th>Type</th><th class="r">Started with</th><th class="r">Left</th><th class="r">Rate</th><th>Fixed until</th></tr></thead><tbody id="partrows"></tbody></table></section>
+  <section id="sched" class="card" hidden><h2>The next 12 payments</h2><table><thead><tr><th>Month</th><th class="r">Interest</th><th class="r">Repayment</th><th class="r">Payment</th><th class="r">Left after</th></tr></thead><tbody id="rows"></tbody></table></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('lead').textContent = `${M.lender}, number ${M.number}. Since March 2022, for 30 years.`;
+$('debt').textContent = eur(debt); $('orig').textContent = `of ${eur(M.original)} borrowed`;
+$('pmt').textContent = eur(payment, 2); const ip = interestNow / payment * 100; $('bi').style.width = ip + '%'; $('br').style.width = (100 - ip) + '%';
+$('li').textContent = `interest ${eur(interestNow)}`; $('lr').textContent = `repayment ${eur(payment - interestNow)}`;
+$('rate').textContent = (M.rate * 100).toFixed(2) + '%'; $('fixed').textContent = 'fixed until 1 March 2027';
+$('home').textContent = eur(M.home); $('debt2').textContent = eur(debt); $('ltv').textContent = Math.round(debt / M.home * 100) + '%'; $('eq').textContent = eur(M.home - debt);
+$('partrows').innerHTML = `<tr><td>1</td><td>Annuity</td><td class="r num">${eur(M.original)}</td><td class="r num">${eur(debt)}</td><td class="r">1.90%</td><td>1 Mar 2027</td></tr>`;
+let b = debt, rows = '';
+for (let i = 1; i <= 12; i++) { const rate = i >= 3 ? M.marketRate : M.rate; const p = i >= 3 ? newPayment(M.marketRate) : payment; const int = b * rate / 12; b -= p - int; const d = new Date(2027, i - 1, 1); rows += `<tr><td>${d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}${i === 3 ? ' <span class="tag">new rate?</span>' : ''}</td><td class="r">${eur(int)}</td><td class="r">${eur(p - int)}</td><td class="r num">${eur(p)}</td><td class="r">${eur(b)}</td></tr>`; }
+$('rows').innerHTML = rows;
+// chart
+let pts = [], bb = M.original; for (let y = 0; y <= 30; y++) { pts.push([y, bb]); for (let m = 0; m < 12; m++) bb -= payment - bb * M.rate / 12; }
+const x = (y) => 30 + y * 16, yv = (v) => 200 - v / M.original * 180;
+const now = paid / 12;
+$('chart').innerHTML = `<path d="M${pts.map(([a, v]) => `${x(a)},${yv(Math.max(0, v))}`).join(' L')} L${x(30)},200 L${x(0)},200Z" fill="rgba(106,76,245,.12)"/><polyline points="${pts.map(([a, v]) => `${x(a)},${yv(Math.max(0, v))}`).join(' ')}" fill="none" stroke="#6a4cf5" stroke-width="2.5"/>
+<line x1="${x(now)}" x2="${x(now)}" y1="18" y2="200" stroke="#ff4fa3" stroke-dasharray="4 3"/><text x="${x(now) + 6}" y="30" font-size="12" fill="#ff4fa3">now ${eur(debt)}</text>
+${[0, 10, 20, 30].map((y) => `<text x="${x(y)}" y="216" font-size="11" fill="#6b6880" text-anchor="middle">${2022 + y}</text>`).join('')}`;
+document.querySelectorAll('[data-tab]').forEach((bt) => bt.onclick = () => { document.querySelectorAll('[data-tab]').forEach((o) => o.classList.toggle('on', o === bt)); ['over', 'parts', 'sched'].forEach((id) => $(id).hidden = id !== bt.dataset.tab); });
+</script></body></html>

@@ -297,6 +297,19 @@ const UPGRADES = `
   ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS commitment_id uuid;
   ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS due_on date;
   CREATE UNIQUE INDEX IF NOT EXISTS transfer_request_due ON transfer_request (commitment_id, due_on) WHERE commitment_id IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS financial_product (
+      id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      series_id   uuid REFERENCES recurring_series ON DELETE CASCADE,
+      kind        text NOT NULL CHECK (kind IN ('mortgage','loan','insurance','investment')),
+      status      text NOT NULL DEFAULT 'active' CHECK (status IN ('active','dismissed')),
+      facts       jsonb NOT NULL DEFAULT '{}',
+      example     boolean NOT NULL DEFAULT false,
+      created_at  timestamptz NOT NULL DEFAULT now(),
+      updated_at  timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS financial_product_series ON financial_product (user_id, series_id);
+  ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

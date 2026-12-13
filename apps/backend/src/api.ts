@@ -7,6 +7,8 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { paymentRoutes } from './payments.js';
 import { scheduledRoutes } from './scheduled.js';
+import { mortgageChange, outlookEvents, productFor, productRoutes } from './products.js';
+import { applyChange } from './forecast.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
 import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
@@ -107,6 +109,7 @@ export async function routes(app: FastifyInstance) {
     await transferRoutes(api);
     await paymentRoutes(api);
     await scheduledRoutes(api);
+    productRoutes(api);
     await measureRoutes(api);
     await customWidgetRoutes(api);
     await explainRoutes(api);
@@ -147,7 +150,7 @@ export async function routes(app: FastifyInstance) {
     const forecastItems = async (userId: string, until: Day) =>
       (await pool.query(
         `SELECT f.id, f.expected_date AS date, f.amount_expected AS amount, f.amount_min AS min, f.amount_max AS max, f.certainty, f.status,
-                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal,
+                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal, f.note,
                 (SELECT k.origin FROM payment_commitment k WHERE k.id = f.commitment_id) AS origin
          FROM forecast_item f LEFT JOIN recurring_series s ON s.id = f.recurring_series_id
          JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
@@ -268,7 +271,7 @@ export async function routes(app: FastifyInstance) {
       const open = items.filter((i) => i.status === 'expected');
       return {
         today: t, days, balance, buffer: fts?.breakdown.buffer ?? 0, dayToDayPerDay: perDay, periodEnd: fts?.periodEnd, items: open, missed: items.filter((i) => i.status === 'missed'),
-        projection, lowPoint: low, trend,
+        projection, lowPoint: low, trend, events: await outlookEvents(pool, req.userId, t, addDays(t, days)),
         totals: { income: open.filter((i) => i.amount > 0).reduce((s, i) => s + i.amount, 0), payments: -open.filter((i) => i.amount < 0).reduce((s, i) => s + i.amount, 0) },
       };
     });
@@ -334,7 +337,8 @@ export async function routes(app: FastifyInstance) {
       (await pool.query(
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
                 s.next_expected AS "nextExpected", s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status,
-                s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account
+                s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account,
+                (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active') AS product
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
       ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })));
@@ -360,12 +364,14 @@ export async function routes(app: FastifyInstance) {
         return { ...r, nominal, moved: !!nominal && nominal !== r.date, why: nominal && nominal !== r.date ? whyNoBanking(nominal) : null,
           offDay: !!s.dayOfMonth && !nominal, usedForAmount: !s.manual && i < forAmount };
       });
+      const product = await productFor(pool, req.userId, s, t);
+      const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChange(product.product.facts, s.amount, s.nextExpected, t) ?? undefined : undefined;
       const upcoming = s.status === 'active' && s.nextExpected
-        ? projectSeries({ id: s.id, accountId: '', cadence: s.cadence, direction: s.direction, amountExpected: s.amount, amountMin: s.min, amountMax: s.max,
-            nextExpected: s.nextExpected, confidence: s.confidence, dayRule: rule, nextNominal: s.nextNominal }, t, 9999, 400).slice(0, 4)
-            .map((i) => ({ date: i.date, nominal: i.nominal ?? null, why: i.nominal ? whyNoBanking(i.nominal) : null, amount: i.amount, overdue: i.date < t }))
+        ? applyChange(projectSeries({ id: s.id, accountId: '', cadence: s.cadence, direction: s.direction, amountExpected: s.amount, amountMin: s.min, amountMax: s.max,
+            nextExpected: s.nextExpected, confidence: s.confidence, dayRule: rule, nextNominal: s.nextNominal }, t, 9999, 400).slice(0, 4), change)
+            .map((i) => ({ date: i.date, nominal: i.nominal ?? null, why: i.nominal ? whyNoBanking(i.nominal) : null, amount: i.amount, overdue: i.date < t, note: i.note ?? null }))
         : [];
-      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming };
+      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, ...product };
     });
 
     api.patch('/api/recurring/:id', async (req, reply) => {

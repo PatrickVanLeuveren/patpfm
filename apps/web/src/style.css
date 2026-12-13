@@ -671,3 +671,15 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .quick-pay { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); flex-wrap:wrap; } .quick-pay .button { margin:0; } .quick-pay .muted { flex:1; min-width:180px; }
 .account-row .right a.small { font-weight:600; }
 .sample-iban { margin:0; } .form-row button.link { flex:none; white-space:nowrap; }
+
+/* Mortgage behind a recurring payment */
+.mortgage-ask { border:1px solid color-mix(in srgb,var(--accent) 35%,transparent); background:linear-gradient(135deg,var(--accent-soft),var(--card)); }
+.mortgage-ask p { max-width:70ch; } .mortgage .card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; } .mortgage .card-head h2 { margin:0; }
+.facts-table td { padding:10px 4px; } .facts-table td:first-child { color:var(--muted); white-space:nowrap; padding-right:16px; }
+.mortgage-warn { margin:14px 0 8px; padding:14px 16px; border-radius:14px; border:1px solid var(--warn-line); } .mortgage-warn p { margin:4px 0 0; }
+.mortgage-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:12px 0; }
+.mortgage-fields label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; } .mortgage-fields input { min-width:0; }
+.mortgage-fields input.bad { border-color:var(--bad); }
+@media (max-width:640px) { .facts-table td:first-child { white-space:normal; } .facts-table td.right { text-align:left; } }
+.chart .marker-warn .marker { stroke:var(--bad); stroke-dasharray:5 3; } .chart .marker-warn text { fill:var(--bad); font-weight:700; }
+.mortgage-fields label { justify-content:flex-end; }

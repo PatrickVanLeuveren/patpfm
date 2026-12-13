@@ -167,9 +167,12 @@ are while the categories, merchants and tags are those of the chosen month.
   "missed": [],
   "projection": [{ "date": "2026-12-09", "balance": 184250 }, { "date": "2026-12-10", "balance": 178856 }],
   "lowPoint": { "date": "2027-01-23", "balance": 95970 },
-  "totals": { "income": 685150, "payments": 381404 }
+  "totals": { "income": 685150, "payments": 381404 },
+  "events": [{ "date": "2027-03-01", "text": "Rate ends +€371/mo", "name": "Hypotheekbank Nederland", "seriesId": "…", "change": 37083 }]
 }
 ```
+
+`events` are days a payment changes, such as the end of a fixed mortgage rate ([mortgages](#mortgages-and-other-products-behind-a-pattern)).
 
 ### `GET /api/transactions?q=&category=&merchant=&series=&from=&to=&limit=50&offset=0`
 
@@ -826,6 +829,49 @@ reserve of all bills that are not due before the next income (block `bill_reserv
 "Set aside for yearly bills"); a bill that is due before then is already counted in full as an expected
 payment. So free to spend drops a little every day and does not fall off a cliff in the month the
 bill lands. Switching it on lowers free to spend at once by what should have been put by so far.
+
+### Mortgages and other products behind a pattern
+
+Bank data shows the payment to a lender, not the mortgage. A product (`financial_product`) hangs on
+a recurring pattern and holds the facts the user enters; the design and why it was chosen are in
+[designs/mortgage.md](designs/mortgage.md). A mortgage is the first kind; consumer loans, insurance
+and investing follow on the same model.
+
+`GET /api/recurring/{id}/prediction` adds:
+
+```json
+{
+  "suggest": "mortgage", "dismissed": false, "exampleNewRate": 3.8,
+  "example": { "balance": 38004200, "ratePct": 1.9, "fixedUntil": "2027-03-01", "homeValue": 47100000, "newRatePct": null },
+  "product": {
+    "id": "…", "kind": "mortgage", "example": true, "updatedAt": "…",
+    "facts": { "balance": 38003300, "ratePct": 1.9, "fixedUntil": "2027-03-01", "homeValue": 47100000, "newRatePct": null },
+    "view": { "payment": 156800, "interest": 60172, "repayment": 96628, "monthsLeft": 306, "payoffDate": "2052-06-04",
+              "rateEnded": false, "monthsToRateEnd": 3, "newRatePct": 3.8, "newRateIsExample": true, "balanceAtRateEnd": 37809891,
+              "newPayment": 193883, "change": 37083, "ltv": 81, "equity": 9096700 }
+  }
+}
+```
+
+`suggest` is `mortgage` for a monthly payment in the Mortgage category or to a lender with
+*mortgage* or *hypotheek* in its name, as long as the user has not answered. `example` holds figures
+that fit the payment (1.9% fixed until the first of the month three months ahead, 306 months left).
+`upcoming` items after the end of the fixed rate carry the new amount and a `note`.
+
+| Call | What it does |
+|---|---|
+| `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "facts": {…}, "example": false }` | Stores the facts (cents and percent a year): `balance`, `ratePct` (0–15), `fixedUntil`, optional `homeValue` and `newRatePct`. A wrong fact gives 400 with `field`. Only for a monthly payment going out (409 otherwise). A pattern that was *Not sure* becomes active |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "dismissed": true }` | *It is not*: the app stops asking |
+| `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer: an ordinary pattern again |
+
+The payment is taken as an annuity: interest is the balance times the monthly rate, the rest is
+repayment, and the months left follow from the payment. From `fixedUntil` the forecast uses the
+payment that repays what is left then over the remaining months at `newRatePct` (3.8% when left
+out), with certainty 0.5 and a `note`; Outlook, Coming up and `/api/outlook` → `items` show it.
+`/api/outlook` returns `events` (`date`, `text`, `name`, `seriesId`, `change`) for the chart marker,
+and `/api/recurring` rows carry `product` (`mortgage` or `null`). The nudge rule
+`mortgage_rate_ending` is added the first time it applies and fires six, three and one month before
+the fixed rate ends, once each (the pattern is the subject).
 
 ### Measures to save more and avoid running short
 

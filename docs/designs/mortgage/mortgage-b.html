@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mortgage design B: where you already look</title><link rel="stylesheet" href="proto.css"><script src="mortgage-data.js"></script>
+<style>.step{display:none}.step.on{display:block}.mark{position:relative;height:150px;border-left:2px dashed #ff4fa3;margin-left:62%}.mark span{position:absolute;left:8px;top:0;font-size:12px;color:#ff4fa3;font-weight:700;width:160px}.fact{display:flex;flex-direction:column;gap:4px}.fact input{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}</style></head>
+<body>
+<div class="proto-note">Design B · Recognised from your payments, shown where it matters: no new page, the mortgage shows up in Recurring, Outlook, Home and nudges · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span>Transactions</span><span class="on">Recurring</span></div>
+<main>
+  <h1>Hypotheekbank Nederland</h1>
+  <p class="muted">Every month on the 1st · <span class="num" id="pmt"></span> · since March 2022 · Recurring › Housing</p>
+  <div class="grid">
+    <div>
+      <section class="card step on" id="s1">
+        <div class="row"><span class="ava">🏠</span><div class="grow"><h2 style="margin:0">Is this your mortgage?</h2><p class="muted small" style="margin:0">A monthly payment to a mortgage lender, the same amount for 4 years.</p></div></div>
+        <p style="margin-top:12px">With three facts from your mortgage papers the app can warn you before your payment changes, and show what is still left to repay.</p>
+        <div class="row"><button class="primary" onclick="go('s2')">Yes, add the facts</button><button onclick="go('s0')">It is not</button></div>
+      </section>
+      <section class="card step" id="s0"><p class="muted">Fine: it stays an ordinary recurring payment. You can still say it is your mortgage later.</p><button onclick="go('s1')">Undo</button></section>
+      <section class="card step" id="s2">
+        <h2>Three facts from your mortgage papers</h2>
+        <div class="grid" style="gap:12px">
+          <label class="fact">Still to repay<input value="€ 376,150"></label>
+          <label class="fact">Interest rate<input value="1.90 %"></label>
+          <label class="fact">Rate fixed until<input value="1 March 2027"></label>
+          <label class="fact">Home value (optional)<input value="€ 465,000"></label>
+        </div>
+        <p class="muted small" style="margin-top:10px">Only you see these. Change them whenever your lender sends new figures.</p>
+        <div class="row"><button class="primary" onclick="go('s3')">Save</button><button onclick="go('s1')">Back</button></div>
+      </section>
+      <section class="card step" id="s3">
+        <div class="row between"><h2 style="margin:0">Your mortgage</h2><span class="tag">from your own figures</span></div>
+        <table style="margin-top:8px"><tr><td>Still to repay</td><td class="r num" id="debt"></td></tr><tr><td>Of each payment</td><td class="r" id="split"></td></tr><tr><td>Rate</td><td class="r">1.90%, fixed until 1 Mar 2027</td></tr><tr><td>Loan to value</td><td class="r num" id="ltv"></td></tr></table>
+        <div class="notice" style="margin-top:12px"><b>Your fixed rate ends in <span id="mo"></span> months.</b><br><span class="small">At a rate of 3.8% (what 10 years fixed costs now) your payment would be about <b id="np"></b>: <b id="diff"></b> more a month. Your Outlook and free to spend use the new amount from March.</span></div>
+      </section>
+    </div>
+    <div>
+      <section class="card"><h2>Outlook</h2><div style="position:relative;height:160px;background:linear-gradient(180deg,rgba(106,76,245,.12),transparent);border-radius:14px"><svg viewBox="0 0 500 160" width="100%" height="160"><polyline points="0,60 60,70 120,55 180,75 240,62 300,80 310,98 370,110 430,104 500,120" fill="none" stroke="#6a4cf5" stroke-width="2.5"/><line x1="305" x2="305" y1="10" y2="160" stroke="#ff4fa3" stroke-dasharray="4 3"/><text x="312" y="22" font-size="12" fill="#ff4fa3" font-weight="700">1 Mar: rate ends, about +€357 a month</text></svg></div><p class="muted small">The mortgage payment is a recurring payment like any other; the change at the end of the fixed period is a marked step in the line.</p></section>
+      <section class="card" style="margin-top:16px"><h2>Nudges</h2>
+        <div class="nudge"><span class="ava">🏠</span><div><b>Your fixed rate ends on 1 March</b><span class="small muted">Your lender will offer a new rate. At today's rates your payment rises by about €357 a month. Compare offers before you sign; free to spend already counts with the higher amount.</span></div></div>
+        <div class="nudge" style="margin-top:8px"><span class="ava">📈</span><div><b>Housing takes 41% of your income</b><span class="small muted">Mortgage, energy and local taxes together. It was 36% a year ago, when two full salaries came in.</span></div></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const go = (id) => document.querySelectorAll('.step').forEach((s) => s.classList.toggle('on', s.id === id));
+$('pmt').textContent = eur(payment, 2); $('debt').textContent = eur(debt); $('split').textContent = `${eur(interestNow)} interest, ${eur(payment - interestNow)} repayment`;
+$('ltv').textContent = Math.round(debt / M.home * 100) + '%'; $('mo').textContent = toFixedEnd; $('np').textContent = eur(newPayment(M.marketRate)); $('diff').textContent = eur(newPayment(M.marketRate) - payment);
+if (location.hash) go(location.hash.slice(1));
+</script></body></html>
