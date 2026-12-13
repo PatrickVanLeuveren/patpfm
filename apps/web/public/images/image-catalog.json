@@ -1,0 +1,911 @@
+[
+  {
+    "src": "/images/illustrations/cappuccino.webp",
+    "screens": [
+      "transactions",
+      "insights"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Lila koffiekop met melkhart",
+    "gaze": "detail",
+    "mood": "luchtig",
+    "context": "leisure.eating_out.coffee",
+    "copy": "Coffee",
+    "avoid": "Geef een bekend winkellogo voorrang",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/free-to-spend.webp",
+    "screens": [
+      "home",
+      "free-to-spend"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Portemonnee met munt",
+    "gaze": "detail",
+    "mood": "rustig",
+    "context": "bestedingsruimte",
+    "copy": "How we got there",
+    "avoid": "Houd het bedrag vrij",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/nudge-bill-due.webp",
+    "screens": [
+      "nudges",
+      "outlook"
+    ],
+    "usage": "Melding naast status, bedrag en actie",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Kalender met klok en rekening",
+    "gaze": "detail",
+    "mood": "attent",
+    "context": "aankomende rekening",
+    "copy": "Check tomorrow’s payment",
+    "avoid": "Alleen bij betaling voor morgen",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/nudge-buffer.webp",
+    "screens": [
+      "nudges",
+      "outlook"
+    ],
+    "usage": "Melding naast status, bedrag en actie",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Munt op kussen met uitroepteken",
+    "gaze": "detail",
+    "mood": "alert",
+    "context": "bufferprognose",
+    "copy": "Your balance may dip below your buffer",
+    "avoid": "Vermeld verwachte datum en onzekerheid",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/nudge-goal-milestone.webp",
+    "screens": [
+      "nudges",
+      "goals"
+    ],
+    "usage": "Melding naast status, bedrag en actie",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Spaarpot met vlag en medaille",
+    "gaze": "detail",
+    "mood": "feestelijk",
+    "context": "spaarmijlpaal",
+    "copy": "You reached a milestone",
+    "avoid": "Pas na bereiken van de grens",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/nudge-payday.webp",
+    "screens": [
+      "nudges",
+      "home"
+    ],
+    "usage": "Melding naast status, bedrag en actie",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Portemonnee met munt en spaarpot",
+    "gaze": "detail",
+    "mood": "positief",
+    "context": "income.salary",
+    "copy": "Your salary has arrived",
+    "avoid": "Pas na boeking",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/nudge-payment-issue.webp",
+    "screens": [
+      "nudges",
+      "pay"
+    ],
+    "usage": "Melding naast status, bedrag en actie",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Betaalkaart met waarschuwingsdriehoek",
+    "gaze": "detail",
+    "mood": "serieus",
+    "context": "geweigerde betaling",
+    "copy": "Check your payment",
+    "avoid": "Geen mislukking melden bij verwerking",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/nudge-subscription-change.webp",
+    "screens": [
+      "nudges",
+      "recurring"
+    ],
+    "usage": "Melding naast status, bedrag en actie",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Bon met stijgende pijl",
+    "gaze": "detail",
+    "mood": "attent",
+    "context": "leisure.subscriptions",
+    "copy": "Your subscription price went up",
+    "avoid": "Alleen bij vastgestelde verhoging",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/nudges.webp",
+    "screens": [
+      "nudges"
+    ],
+    "usage": "Melding naast status, bedrag en actie",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Bel met glinstering",
+    "gaze": "detail",
+    "mood": "vriendelijk",
+    "context": "algemene melding",
+    "copy": "Your nudges",
+    "avoid": "Gebruik specifieke waarschuwingen bij risico",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/outlook.webp",
+    "screens": [
+      "outlook",
+      "home"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Kalender met gebogen lijn",
+    "gaze": "detail",
+    "mood": "neutraal",
+    "context": "verwachte betalingen",
+    "copy": "Full outlook",
+    "avoid": "Geen saldogroei beloven",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/policy.webp",
+    "screens": [
+      "recurring"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Schild met vinkje",
+    "gaze": "detail",
+    "mood": "rustig",
+    "context": "finance.insurance",
+    "copy": "Review your policies",
+    "avoid": "Geen bewijs van dekking of acceptatie",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/recurring-bills.webp",
+    "screens": [
+      "recurring",
+      "transactions"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Bon met twee ronde pijlen",
+    "gaze": "detail",
+    "mood": "neutraal",
+    "context": "terugkerende betalingen",
+    "copy": "Review recurring payments",
+    "avoid": "Geen eenmalige betalingen",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/round-ups.webp",
+    "screens": [
+      "goals"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Munt valt in spaarvarken",
+    "gaze": "detail",
+    "mood": "speels",
+    "context": "round-ups",
+    "copy": "Your round-ups last month",
+    "avoid": "Vermeld apart of geld is overgemaakt",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/savings-goals.webp",
+    "screens": [
+      "goals",
+      "picture"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Spaarpot met munten",
+    "gaze": "detail",
+    "mood": "motiverend",
+    "context": "spaardoelen",
+    "copy": "Create a goal",
+    "avoid": "Geen bereikt doel suggereren",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/sneaker.webp",
+    "screens": [
+      "transactions",
+      "insights"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Paarse sportschoen",
+    "gaze": "detail",
+    "mood": "actief",
+    "context": "leisure.hobbies",
+    "copy": "Hobbies and sport",
+    "avoid": "Alleen bij sportgerelateerde winkels",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/illustrations/spending-insights.webp",
+    "screens": [
+      "insights",
+      "picture"
+    ],
+    "usage": "Compact beeld naast het label",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Loep voor ringdiagram",
+    "gaze": "detail",
+    "mood": "nieuwsgierig",
+    "context": "uitgavenanalyse",
+    "copy": "Where the money went",
+    "avoid": "Geen grafiekwaarden uit het beeld afleiden",
+    "placement": "Bijschrift onder beeld",
+    "size": "256 × 256",
+    "display": "48–96 px, volledig tonen",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/moments/coffee.webp",
+    "screens": [
+      "insights"
+    ],
+    "usage": "Your month in moments · categorietegel met geboekte betalingen",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Cappuccino naast croissant",
+    "gaze": "detail",
+    "mood": "rustig",
+    "context": "leisure.eating_out.coffee",
+    "copy": "Coffee payments",
+    "avoid": "Geen aantal consumpties suggereren",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/moments/going-out.webp",
+    "screens": [
+      "insights"
+    ],
+    "usage": "Your month in moments · categorietegel met geboekte betalingen",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Twee vrienden op een terras",
+    "gaze": "onderling",
+    "mood": "gezellig",
+    "context": "leisure.going_out",
+    "copy": "Going out this month",
+    "avoid": "Geen alcoholgebruik afleiden",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/moments/groceries.webp",
+    "screens": [
+      "insights"
+    ],
+    "usage": "Your month in moments · categorietegel met geboekte betalingen",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Twee mensen vullen hun markttas",
+    "gaze": "omlaag",
+    "mood": "alledaags",
+    "context": "living.groceries",
+    "copy": "Compare grocery spending",
+    "avoid": "Vergelijk gelijke periodes",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/moments/restaurants.webp",
+    "screens": [
+      "insights"
+    ],
+    "usage": "Your month in moments · categorietegel met geboekte betalingen",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Twee borden pasta op tafel",
+    "gaze": "detail",
+    "mood": "ontspannen",
+    "context": "leisure.eating_out.restaurants",
+    "copy": "Restaurant payments",
+    "avoid": "Geen aantal gasten afleiden",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/moments/sport.webp",
+    "screens": [
+      "insights"
+    ],
+    "usage": "Your month in moments · categorietegel met geboekte betalingen",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Twee hardlopers langs het water",
+    "gaze": "onderling",
+    "mood": "energiek",
+    "context": "leisure.hobbies",
+    "copy": "Hobbies and sport",
+    "avoid": "Gebruik bij sport, overige hobby’s krijgen een neutraal beeld",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/moments/takeaway.webp",
+    "screens": [
+      "pay",
+      "insights"
+    ],
+    "usage": "Your month in moments · categorietegel met geboekte betalingen",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Pizza en telefoon op de bank",
+    "gaze": "detail",
+    "mood": "informeel",
+    "context": "leisure.eating_out.takeaway",
+    "copy": "Split a payment",
+    "avoid": "Splitsen alleen bij een geschikte betaling",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/moments/train.webp",
+    "screens": [
+      "insights",
+      "outlook"
+    ],
+    "usage": "Your month in moments · categorietegel met geboekte betalingen",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Reizigers op een perron",
+    "gaze": "rechts",
+    "mood": "enthousiast",
+    "context": "transport.public",
+    "copy": "Public transport spending",
+    "avoid": "Geen reisbestemming afleiden",
+    "placement": "Beeld links, tekst rechts",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/portraits/nu.webp",
+    "screens": [
+      "home",
+      "pay"
+    ],
+    "usage": "Halve mobiele kaart",
+    "profiles": [
+      "working_home",
+      "starter_shared"
+    ],
+    "alt": "Man kijkt naar telefoon",
+    "gaze": "omlaag",
+    "mood": "rustig",
+    "context": "actuele keuze",
+    "copy": "Review your balance",
+    "avoid": "Vermijd bij urgente problemen",
+    "placement": "Bijschrift onder beeld",
+    "size": "176 × 220",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/portraits/nu@2x.webp",
+    "screens": [
+      "home",
+      "pay"
+    ],
+    "usage": "Halve mobiele kaart",
+    "profiles": [
+      "working_home",
+      "starter_shared"
+    ],
+    "alt": "Man kijkt naar telefoon",
+    "gaze": "omlaag",
+    "mood": "rustig",
+    "context": "actuele keuze",
+    "copy": "Review your balance",
+    "avoid": "Vermijd bij urgente problemen",
+    "placement": "Bijschrift onder beeld",
+    "size": "352 × 440",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/portraits/terugblik.webp",
+    "screens": [
+      "insights"
+    ],
+    "usage": "Halve mobiele kaart",
+    "profiles": [
+      "student_room"
+    ],
+    "alt": "Vrouw kijkt bedachtzaam opzij",
+    "gaze": "links",
+    "mood": "reflectief",
+    "context": "maandvergelijking",
+    "copy": "Compare your spending",
+    "avoid": "Gebruik dezelfde periodegrenzen",
+    "placement": "Beeld rechts, tekst links",
+    "size": "176 × 220",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/portraits/terugblik@2x.webp",
+    "screens": [
+      "insights"
+    ],
+    "usage": "Halve mobiele kaart",
+    "profiles": [
+      "student_room"
+    ],
+    "alt": "Vrouw kijkt bedachtzaam opzij",
+    "gaze": "links",
+    "mood": "reflectief",
+    "context": "maandvergelijking",
+    "copy": "Compare your spending",
+    "avoid": "Gebruik dezelfde periodegrenzen",
+    "placement": "Beeld rechts, tekst links",
+    "size": "352 × 440",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/portraits/vooruitblik.webp",
+    "screens": [
+      "outlook",
+      "goals"
+    ],
+    "usage": "Halve mobiele kaart",
+    "profiles": [
+      "starter_shared"
+    ],
+    "alt": "Vrouw in groene trui kijkt opzij",
+    "gaze": "rechts",
+    "mood": "optimistisch",
+    "context": "vooruitplannen",
+    "copy": "Explore your plan",
+    "avoid": "Vermijd bij dreigend tekort",
+    "placement": "Beeld links, tekst rechts",
+    "size": "176 × 220",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/portraits/vooruitblik@2x.webp",
+    "screens": [
+      "outlook",
+      "goals"
+    ],
+    "usage": "Halve mobiele kaart",
+    "profiles": [
+      "starter_shared"
+    ],
+    "alt": "Vrouw in groene trui kijkt opzij",
+    "gaze": "rechts",
+    "mood": "optimistisch",
+    "context": "vooruitplannen",
+    "copy": "Explore your plan",
+    "avoid": "Vermijd bij dreigend tekort",
+    "placement": "Beeld links, tekst rechts",
+    "size": "352 × 440",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/products/bike.webp",
+    "screens": [
+      "insights",
+      "recurring"
+    ],
+    "usage": "Detailkaart bij gekozen onderwerp",
+    "profiles": [
+      "student_home",
+      "working_home",
+      "student_room",
+      "starter_shared",
+      "couple_renting",
+      "family_baby"
+    ],
+    "alt": "Fietser zet haar fiets op slot",
+    "gaze": "omlaag",
+    "mood": "zorgvuldig",
+    "context": "transport.bike",
+    "copy": "Review your bike costs",
+    "avoid": "Bij verzekeringen alleen bij een bekende fietspolis",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/products/investing.webp",
+    "screens": [
+      "recurring",
+      "picture"
+    ],
+    "usage": "Detailkaart bij gekozen onderwerp",
+    "profiles": [
+      "couple_renting"
+    ],
+    "alt": "Hand met pen naast rekenmachine",
+    "gaze": "detail",
+    "mood": "aandachtig",
+    "context": "investing",
+    "copy": "Review your contributions",
+    "avoid": "Inleg en actuele waarde apart houden",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/products/mortgage.webp",
+    "screens": [
+      "recurring"
+    ],
+    "usage": "Detailkaart bij gekozen onderwerp",
+    "profiles": [
+      "family_baby"
+    ],
+    "alt": "Huissleutel op plattegrond met modelwoning",
+    "gaze": "detail",
+    "mood": "rustig",
+    "context": "living.housing.mortgage",
+    "copy": "Explore your loan parts",
+    "avoid": "Alleen bij hypotheekdetails, simulatie labelen",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/profiles/couple_renting.webp",
+    "screens": [
+      "picture",
+      "goals"
+    ],
+    "usage": "Halve hero naast profielgebonden doel",
+    "profiles": [
+      "couple_renting"
+    ],
+    "alt": "Stel bekijkt samen een telefoon",
+    "gaze": "omlaag",
+    "mood": "verbonden",
+    "context": "Deposit for a house",
+    "copy": "Check your house deposit goal",
+    "avoid": "Geen gezamenlijke rekening veronderstellen",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/profiles/family_baby.webp",
+    "screens": [
+      "picture",
+      "goals"
+    ],
+    "usage": "Halve hero naast profielgebonden doel",
+    "profiles": [
+      "family_baby"
+    ],
+    "alt": "Ouders met baby en verhuisdozen",
+    "gaze": "camera",
+    "mood": "warm",
+    "context": "House maintenance fund",
+    "copy": "Review your maintenance fund",
+    "avoid": "Vermijd bij betalingsproblemen",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/profiles/starter_shared.webp",
+    "screens": [
+      "outlook",
+      "goals"
+    ],
+    "usage": "Halve hero naast profielgebonden doel",
+    "profiles": [
+      "starter_shared"
+    ],
+    "alt": "Starter in gedeelde keuken",
+    "gaze": "rechts",
+    "mood": "hoopvol",
+    "context": "Trip to Japan",
+    "copy": "Plan your next contribution",
+    "avoid": "Geen haalbaarheid beloven",
+    "placement": "Beeld links, tekst rechts",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/profiles/student_home.webp",
+    "screens": [
+      "insights",
+      "goals"
+    ],
+    "usage": "Halve hero naast profielgebonden doel",
+    "profiles": [
+      "student_home"
+    ],
+    "alt": "Student aan bureau met studieboeken",
+    "gaze": "links",
+    "mood": "bedachtzaam",
+    "context": "Driving licence",
+    "copy": "Check your driving licence goal",
+    "avoid": "Geen examenresultaat suggereren",
+    "placement": "Beeld rechts, tekst links",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/profiles/student_room.webp",
+    "screens": [
+      "insights",
+      "goals"
+    ],
+    "usage": "Halve hero naast profielgebonden doel",
+    "profiles": [
+      "student_room"
+    ],
+    "alt": "Student met bril op zijn kamer",
+    "gaze": "links",
+    "mood": "reflectief",
+    "context": "Laptop for my thesis",
+    "copy": "Review your laptop savings",
+    "avoid": "Geen oordeel over uitgaven",
+    "placement": "Beeld rechts, tekst links",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  },
+  {
+    "src": "/images/profiles/working_home.webp",
+    "screens": [
+      "home",
+      "goals"
+    ],
+    "usage": "Halve hero naast profielgebonden doel",
+    "profiles": [
+      "working_home"
+    ],
+    "alt": "Monteur bekijkt zijn telefoon",
+    "gaze": "omlaag",
+    "mood": "tevreden",
+    "context": "A place of my own",
+    "copy": "See what you’ve saved for your own place",
+    "avoid": "Vermijd bij betalingsachterstand",
+    "placement": "Bijschrift onder beeld",
+    "size": "512 × 512",
+    "display": "circa 173 px breed, stapel bij lange tekst",
+    "theme": "Alle zes paletten, lichte en donkere kaart. Gebruik de themakleur voor de actie. Behoud originele beeldkleuren."
+  }
+]
