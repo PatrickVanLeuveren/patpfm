@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### The bank's answer reaches an open transfer task directly (administrators)
+- When the bank answers a transfer while its *Check the transfer with the bank* task is open, the app
+  now tells Camunda in a way that only reaches a task open at that moment, and hears back whether it
+  did. Nothing changes in what you see: the task still closes by itself.
+
 ### How your investments developed
 - The Investments page now shows a chart of what your investments were worth each week against
   what you put in, for the last year or since you started.
