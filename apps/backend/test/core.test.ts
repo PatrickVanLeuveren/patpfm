@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
 import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
+import { FundsError, holdingsOn, priceOn, readFunds, shares } from '../src/portfolio.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
@@ -991,6 +992,7 @@ test('an investment value is checked, and the earlier one goes into the history'
   assert.deepEqual(first, { value: 742_000, valueOn: '2026-12-01', history: [] });
   const next = readInvestmentFacts({ value: 760_000, valueOn: '2026-12-13' }, t, first);
   assert.deepEqual(next.history, [{ on: '2026-12-01', value: 742_000 }], 'the earlier value is kept');
+  assert.deepEqual(readInvestmentFacts({ value: 1, valueOn: '2026-12-13' }, t, { ...first, funds: [{ fund: 'world', weight: 100 }] }).funds, [{ fund: 'world', weight: 100 }], 'the split of the Investments page stays');
   assert.deepEqual(readInvestmentFacts({ value: 750_000, valueOn: '2026-12-01' }, t, first).history, [], 'a new figure for the same day replaces it');
   for (const [facts, field] of [[{ value: -1, valueOn: '2026-12-01' }, 'value'], [{ value: 12.5, valueOn: '2026-12-01' }, 'value'], [{ value: 100 }, 'valueOn'],
     [{ value: 100, valueOn: '2026-12-14' }, 'valueOn'], [{ value: 100, valueOn: '2020-01-01' }, 'valueOn']] as const)
@@ -1374,4 +1376,29 @@ test('Breaking the fixed rate: penalty by present value, pay at once or averaged
   assert.equal(comparePeriod(83), 6);
   assert.equal(comparePeriod(5), 1);
   assert.equal(exampleRate(8, 60, false), exampleRate(7, 60, false));
+});
+
+test('Index funds: a split that adds up, units bought at each day\'s emulated price, and the spread', () => {
+  assert.equal(readFunds([]), null);
+  assert.deepEqual(readFunds([{ fund: 'world', weight: 80 }, { fund: 'globalbond', weight: 20 }]), [{ fund: 'world', weight: 80 }, { fund: 'globalbond', weight: 20 }]);
+  assert.throws(() => readFunds([{ fund: 'world', weight: 80 }]), FundsError);
+  assert.throws(() => readFunds([{ fund: 'nope', weight: 100 }]), FundsError);
+  assert.throws(() => readFunds([{ fund: 'world', weight: 50 }, { fund: 'world', weight: 50 }]), FundsError);
+  // The same price on every run, above zero, and different per fund.
+  assert.equal(priceOn('world', '2025-06-02'), priceOn('world', '2025-06-02'));
+  assert.ok(priceOn('world', '2025-06-02') > 0 && priceOn('world', '2025-06-02') !== priceOn('europe', '2025-06-02'));
+  // Two deposits of €100 at 70/30, then €50 back: a fifth or so sold of each, put in the same share down.
+  const deps = [{ date: '2025-01-02', amount: -100_00 }, { date: '2025-02-03', amount: -100_00 }, { date: '2025-03-03', amount: 50_00 }];
+  const before = holdingsOn(deps, [{ fund: 'world', weight: 70 }, { fund: 'globalbond', weight: 30 }], '2025-02-28');
+  const w = before.find((h) => h.fund === 'world')!;
+  assert.ok(Math.abs(w.units - (70_00 / priceOn('world', '2025-01-02') + 70_00 / priceOn('world', '2025-02-03'))) < 1e-9);
+  assert.equal(Math.round(w.putIn), 140_00);
+  const after = holdingsOn(deps, [{ fund: 'world', weight: 70 }, { fund: 'globalbond', weight: 30 }], '2025-12-31');
+  const valueAt = before.reduce((s, h) => s + h.units * priceOn(h.fund, '2025-03-03'), 0);
+  assert.ok(Math.abs(after[0].units / before[0].units - (1 - 50_00 / valueAt)) < 1e-9);
+  // Past four parts the rest folds into Other.
+  const s = shares([1, 2, 3, 4, 5].map((v) => ({ key: `k${v}`, label: `K${v}`, value: v * 100 })));
+  assert.deepEqual(s.map((x) => x.key), ['k5', 'k4', 'k3', 'other']);
+  assert.equal(s.at(-1)!.value, 300);
+  assert.equal(s.reduce((x, r) => x + r.pct, 0), 100);
 });

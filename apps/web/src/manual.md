@@ -217,6 +217,16 @@ Your bank shows what you transfer to your investment provider, not what it is wo
 
 These are your own numbers, not advice: the app does not say what to invest in or how much. Investing carries risk: the value can go down as well as up. The example couple (*Living together, renting*, under Preferences → Start again) has an index fund plan with example values; the shared starters have just started one, so the app asks.
 
+### Your investments
+
+**Investments** in the menu shows the index funds behind your investment plans.
+- **Set the split** once per plan: which funds it buys and what share of each deposit, as in your provider's app (up to six funds, together 100%). Each deposit the bank shows then buys those funds at that day's price; money that came back sells the same share of each.
+- At the top: what it is **worth now**, what you **put in**, the **result** in euros and as a percentage, and the **fund costs a year** (the ongoing charges, which the fund takes from its price).
+- **How it is spread**: a bar each for your funds, shares against bonds (and property), and the regions, with the share and the amount of each part.
+- Per plan, each fund with its share of a deposit, the units, the price, what it is worth, what you put in and the result. **Change the split** when your plan changes.
+
+The funds are those of a made-up fund house and the prices come from an **emulated price feed**, not from the market: the page shows how it works, not what your funds are really worth. Your provider's app has the real value; the page shows the last one you noted. These are your own numbers, not advice. The example couple's plan buys a world fund, an emerging markets fund and a bond fund.
+
 ### Your insurance
 
 Your bank shows the premiums you pay, not your policies. Open the pattern of a premium and the app asks **Is this an insurance?** Under Recurring, **Insurance** adds up all the premiums it found, a month and a year, and shows which ones you have not told it about yet.

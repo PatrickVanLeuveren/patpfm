@@ -17,6 +17,7 @@ import { adoptLook, changeLook, useLook } from './look';
 import { PushToasts } from './cover';
 import { Picture } from './picture';
 import { MortgagePage } from './mortgagepage';
+import { InvestmentsPage } from './investmentspage';
 import { Pay } from './pay';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
@@ -30,6 +31,7 @@ const PAGES = [
   ['outlook', 'Outlook', '🔮'],
   ['picture', 'Picture', '🧭'],
   ['mortgage', 'Mortgage', '🏡'],
+  ['investments', 'Investments', '📈'],
   ['transactions', 'Transactions', '🧾'],
   ['recurring', 'Recurring', '🔁'],
   ['goals', 'Goals', '🎯'],
@@ -111,7 +113,7 @@ function App() {
   if (backToRequest()) return null;
   const showAdmin = !!me?.adminParts;
   const adminArea = isAdminPage(page, sub);
-  const link = ([id, name, icon]: readonly [string, string, string], adm = false) => <a key={id} href={`#${id}`} className={`${id === page && (adm || id !== 'nudges' || !sub) ? 'on' : ''} ${adm ? 'adm' : ''}`} title={adm ? `${name} (admin)` : undefined}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>;
+  const link = ([id, name, icon]: readonly [string, string, string], adm = false) => <a key={id} href={`#${id}`} className={`${id === page && (adm || id !== 'nudges' || !sub) ? 'on' : ''} ${adm ? 'adm' : ''}`} title={adm ? `${name} (admin)` : undefined}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : id === 'investments' ? 'long inv' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>;
   const links = <>{PAGES.map((p) => link(p))}{showAdmin && <><span className="nav-sep" aria-hidden="true" />{ADMIN_PAGES.map((p) => link(p, true))}</>}</>;
   return (
     <>
@@ -125,7 +127,7 @@ function App() {
         <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
-        {page === 'pay' ? <Pay /> : page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'mortgage' ? <MortgagePage /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
+        {page === 'pay' ? <Pay /> : page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'mortgage' ? <MortgagePage /> : page === 'investments' ? <InvestmentsPage /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
           : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'care' ? <Care sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'help' ? <Manual sub={sub} admin={showAdmin} /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
       <PushToasts items={inbox} />
