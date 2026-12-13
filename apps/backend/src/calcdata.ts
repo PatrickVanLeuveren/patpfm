@@ -1,6 +1,6 @@
 import { CALENDAR, COVER_OUTCOMES, CalcError, INCOME_FACTS, NECESSITY, PERIODS, ROUND_STEPS, WINDOWS, WINDOW_DAYS, evaluateGraph, referencedCalculations, type Graph, type GraphNode, type SourceResolver, type Value } from './calc.js';
 import { preferenceValue } from './preferences.js';
-import { incomePattern, loadFinancialMonths, loadIncomeSeries, type FinancialMonths } from './finmonth.js';
+import { incomePattern, loadFinancialMonths, loadIncomeSeries, periodEnd, type FinancialMonths } from './finmonth.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
@@ -65,22 +65,6 @@ export function financialRange(period: string, f: Pick<FinancialMonths, 'current
     case 'same_days_last_financial_month': { const to = addDays(prev.start, diffDays(today, f.current.start)); return { from: prev.start, to: to > prev.end ? prev.end : to, divide: 1 }; }
   }
   return null;
-}
-
-/**
- * The first day of the next period: where free to spend looks until. By income (the default) that is the
- * day the next main income is expected; with a fixed day or the calendar month, the start of the next financial month.
- */
-export async function periodEnd(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<Day> {
-  const mode = (await c.query(`SELECT fin_month_mode AS m FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.m;
-  if (mode === 'fixed_day' || mode === 'calendar') return addDays((await loadFinancialMonths(c, userId, today, 1)).current.end, 1);
-  const r = await c.query(
-    `SELECT f.expected_date FROM forecast_item f JOIN recurring_series s ON s.id = f.recurring_series_id
-     JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
-     WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date > $2 AND s.direction = 'in'
-       AND s.amount_expected = (SELECT max(amount_expected) FROM recurring_series WHERE user_id = $1 AND direction = 'in' AND status = 'active')
-     ORDER BY f.expected_date LIMIT 1`, [userId, today]);
-  return r.rows[0]?.expected_date ?? addMonths(monthStart(today), 1);
 }
 
 /** Reads the data blocks from the database. Calculation blocks evaluate the referenced graph. */

@@ -134,7 +134,7 @@ the data as it is at that moment.
 
 | Occasion | What runs | Is the value kept? |
 |---|---|---|
-| A user is brought up to date (`recompute` in `budget.ts`): a transaction came in, a day passed, a setting changed | Free to spend | **Yes**: the latest value in `calculation_result`, and a row in `calculation_history` with the cause whenever it changed |
+| A user is brought up to date (`recompute` in `recompute.ts`): a transaction came in, a day passed, a setting changed | Free to spend | **Yes**: the latest value in `calculation_result`, and a row in `calculation_history` with the cause whenever it changed |
 | The same moment, after free to spend | The conditions of nudge rules that are due, and through them their calculations | No. The rule keeps its last outcome in `nudge_rule_user_state`, and a nudge is written when it fires |
 | The Calculations page opens (`GET /api/calculations`) | Every calculation the user can see | No |
 | One calculation opens, or the editor previews (`GET /api/calculations/:id`, `POST /api/calculations/preview`) | That graph, with the value of every block | No |

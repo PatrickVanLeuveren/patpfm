@@ -11,12 +11,10 @@
  * - workers/    report.ts (pfm.report) stores how a process ended; nudge.ts (pfm.nudge) sends a reminder
  * - client.ts   the official Camunda SDK client, built from the CAMUNDA_* settings
  */
-import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
-import { pool } from '../db.js';
-import { camunda, messageOf, operateLink, state } from './client.js';
+import { camunda, messageOf, state } from './client.js';
 import { deploy } from './deploy.js';
-import { EVENT_LIST, FROM_KEY, relayOnce } from './relay.js';
+import { relayOnce } from './relay.js';
 import { startWorkers } from './workers/index.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -67,7 +65,7 @@ export function startCamunda(log: { info: (m: string) => void; warn: (m: string)
 }
 
 /** Tasks waiting for an administrator in Tasklist; null when Camunda cannot be asked now. */
-async function openTasks(): Promise<number | null> {
+export async function openTasks(): Promise<number | null> {
   try {
     const r = await camunda().searchUserTasks({ filter: { state: 'CREATED' }, page: { limit: 1 } }, { consistency: { waitUpToMs: 0 } });
     return Number((r as { page?: { totalItems?: number } }).page?.totalItems ?? 0);
@@ -76,30 +74,3 @@ async function openTasks(): Promise<number | null> {
   }
 }
 
-export async function camundaRoutes(api: FastifyInstance) {
-  /** How the connection with Camunda is doing. Administrators only. */
-  api.get('/api/admin/camunda', async (req, reply) => {
-    if (req.role !== 'administrator') return reply.code(403).send({ error: 'Only an administrator can see the connection with Camunda' });
-    const k = config.camunda;
-    if (!k.url) return { enabled: false };
-    const waiting = (await pool.query(
-      `SELECT count(*)::int AS n, min(created_at) AS oldest FROM outbox
-       WHERE camunda_at IS NULL AND event_type IN (${EVENT_LIST}) AND id > coalesce((SELECT (value->>'id')::bigint FROM app_setting WHERE key = $1), 0)`, [FROM_KEY])).rows[0];
-    const parked = (await pool.query(
-      `SELECT p.outbox_id AS "outboxId", p.message, p.error, p.parked_at AS "parkedAt", o.event_type AS "eventType" FROM camunda_parked p LEFT JOIN outbox o ON o.id = p.outbox_id ORDER BY p.parked_at DESC LIMIT 20`)).rows;
-    const recent = (await pool.query(
-      `SELECT process_id AS "processId", process_instance_key AS "instanceKey", element_id AS "elementId", outcome, subject_id AS "subjectId", reported_at AS "reportedAt"
-       FROM process_trace ORDER BY reported_at DESC LIMIT 20`)).rows.map((r) => ({ ...r, link: operateLink(r.instanceKey) }));
-    return {
-      enabled: true, url: k.url, operateUrl: k.operateUrl, tasklistUrl: k.tasklistUrl, auth: k.clientId ? 'oauth' : k.user ? 'basic' : 'none',
-      escalateAfter: k.escalateAfter, ...state, openTasks: await openTasks(), waiting: waiting.n, oldestWaiting: waiting.oldest, parked, recent,
-    };
-  });
-
-  /** Sends what is waiting now, instead of at the next round. Administrators only. */
-  api.post('/api/admin/camunda/relay', async (req, reply) => {
-    if (req.role !== 'administrator') return reply.code(403).send({ error: 'Only an administrator can run the relay' });
-    if (!config.camunda.url) return reply.code(409).send({ error: 'Camunda is not set up: set CAMUNDA_URL' });
-    return relayOnce();
-  });
-}

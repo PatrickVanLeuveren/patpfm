@@ -5,11 +5,10 @@
  * "you change a preference" can react to it.
  */
 import { createHash } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
-import { recompute } from './budget.js';
+import type { Recompute } from './recompute-types.js';
 import type { Value } from './calc.js';
-import { today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import { type Day } from './dates.js';
+import { type Client } from './db.js';
 import { evaluateRules } from './nudges.js';
 
 export interface PreferenceDef {
@@ -108,7 +107,7 @@ export const PREFERENCE_BLOCKS = () => Object.fromEntries(PREFERENCES.filter((p)
  * Applies changes. Each one is written to the history and offered to rules on "you change a preference".
  * `by` says who did it: the user, or the app itself (for example after a suggestion the user accepted).
  */
-export async function changePreferences(c: Client, userId: string, changes: Record<string, unknown>, today: Day, by = 'you'): Promise<{ changed: string[] } | { error: string }> {
+export async function changePreferences(c: Client, userId: string, changes: Record<string, unknown>, today: Day, recompute: Recompute, by = 'you'): Promise<{ changed: string[] } | { error: string }> {
   const before = await loadPreferences(c, userId);
   const done: { d: PreferenceDef; from: unknown; to: unknown }[] = [];
   for (const [key, raw] of Object.entries(changes)) {
@@ -131,23 +130,3 @@ export async function changePreferences(c: Client, userId: string, changes: Reco
   return { changed: done.map((x) => x.d.key) };
 }
 
-export async function preferenceRoutes(api: FastifyInstance) {
-  api.get('/api/preferences', async (req) => {
-    const values = await loadPreferences(pool, req.userId);
-    const history = (await pool.query(`SELECT key, old_value AS "from", new_value AS "to", changed_by AS "by", changed_at AS at FROM preference_change WHERE user_id = $1 ORDER BY changed_at DESC, id DESC LIMIT 30`, [req.userId])).rows;
-    return {
-      fields: PREFERENCES.map((d) => ({ ...d, column: undefined, value: values[d.key], shown: showPreference(d, values[d.key]) })),
-      history: history.map((h) => { const d = preferenceByKey(h.key); return { ...h, label: d?.label ?? h.key, from: d ? showPreference(d, h.from) : String(h.from), to: d ? showPreference(d, h.to) : String(h.to) }; }),
-    };
-  });
-
-  /** Body: any of the preference keys with their new value. Amounts in cents. */
-  api.patch('/api/preferences', async (req, reply) => {
-    const b = req.body;
-    if (!b || typeof b !== 'object' || Array.isArray(b) || !Object.keys(b).length) return reply.code(400).send({ error: 'Send the preferences to change, for example {"safetyBuffer": 25000}' });
-    return tx(async (c) => {
-      const r = await changePreferences(c, req.userId, b as Record<string, unknown>, todayIs());
-      return 'error' in r ? reply.code(400).send(r) : { ok: true, ...r };
-    });
-  });
-}

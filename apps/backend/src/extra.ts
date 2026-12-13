@@ -13,7 +13,7 @@
 import type { Client } from './db.js';
 import { diffDays, type Day } from './dates.js';
 import { loansOf, payoff, PER_YEAR, type LoanKind } from './loans.js';
-import { viewOf, type MortgageFacts, type MortgageType } from './products.js';
+import { viewOf, type MortgageFacts, type MortgageType } from './mortgage.js';
 import { effectiveMortgage } from './simulate.js';
 
 /** About what an instant-access savings account in the Netherlands earns now, in percent a year: used only when the user's own rate is unknown. */

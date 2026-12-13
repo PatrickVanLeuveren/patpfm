@@ -9,15 +9,18 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 
 | Files in `src/` | Role |
 |---|---|
-| `index.ts`, `app.ts`, `config.ts`, `db.ts` | Start-up (`index.ts`); the server with its routes and the database preparation, without side effects (`app.ts`, also used by the tests); settings from the environment; the database pool, the schema and its upgrades |
+| `index.ts`, `app.ts`, `config.ts`, `db.ts` | Start-up (`index.ts`); the server with its routes and the database preparation, without side effects (`app.ts`, also used by the tests), and `connectParts`, which connects what cannot be imported (see below); settings from the environment; the database pool, the schema and its upgrades |
 | `auth.ts`, `admin.ts` | Sign-in and sessions; users, accounts and the feeds by hand for an administrator |
-| `api.ts` | The endpoints for Home, Insights, Outlook, Transactions and accounts; registers the routes of the other files |
+| `api.ts` | Sign-in, the session check in front of every `/api/` route, and the registration of the route files |
+| `routes/*.ts` | The HTTP layer, one file per area (`routes/home.ts` for Home, Insights and Outlook, `routes/transactions.ts`, `routes/goals.ts`, …): reads the request, calls the logic, shapes the answer |
 | `ledger.ts`, `commitments.ts` | Ingestion: duplicate check, enrichment, ledger insert, rollup update, re-categorisation; announced direct debits and scheduled orders |
 | `enrich.ts`, `merchants.ts`, `reference.ts` | Descriptor cleaning, merchant recognition, categorisation; the merchant register; categories and merchants that are seeded |
 | `recurring.ts`, `subscriptions.ts` | Recurring pattern detection; subscriptions, price rises, extra money |
 | `forecast.ts`, `dates.ts`, `seasonal.ts`, `plans.ts` | Predicted payments and incomes on banking days, seasonal and weekly rhythm, planned one-off items |
-| `budget.ts`, `explain.ts`, `finmonth.ts` | `recompute`: free to spend (`sys.free_to_spend`), its history and explanation; the financial month |
+| `recompute.ts`, `recompute-types.ts`, `projection.ts`, `explain.ts`, `finmonth.ts` | `recompute`: the steps that bring a user up to date (`STEPS`), ending with free to spend (`sys.free_to_spend`) and its history; its types; the projected balance per day; the explanation; the financial month and where the period ends (`periodEnd`) |
 | `goals.ts`, `budgets.ts`, `setaside.ts`, `transfers.ts`, `preferences.ts` | Savings goals, budgets per category, pay yourself first and bill smoothing, transfer requests, tracked preferences |
+| `payments.ts`, `scheduled.ts`, `cover.ts` | Paying and transferring from the app; scheduled payments; covering a bill from another account |
+| `products.ts`, `mortgage.ts`, `simulate.ts` | Products behind a recurring payment (mortgage, loan, insurance, investment); the mortgage arithmetic; extra repayments |
 | `calc.ts`, `calcdata.ts`, `customwidgets.ts` | Calculation engine: block catalogue, type rules, graph evaluation; the data behind the blocks; widgets on named outputs |
 | `nudges.ts`, `measures.ts` | Nudge rules: validation, condition, firing, message; the ready-made measures |
 | `picture.ts` | The financial picture over time |
@@ -26,6 +29,25 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `care.ts` | The questions users have, how they are answered, and the score per user and group |
 | `trend.ts` | The balance without its payday spike: the average over a month and its change |
 | `prototypes.ts`, `seed.ts` | Example households and demo data |
+
+## Where code goes
+
+- **Routes** are in `src/routes/`, in the file of their area. A route reads and checks the request,
+  calls the logic and shapes the answer. Only `api.ts` imports a route file, and only `app.ts`,
+  `api.ts` and `src/routes/` import Fastify.
+- **The logic** is in the other files. It takes plain values and a database client, never a request.
+  What two route files both need goes into the logic, not into one of them.
+- **No import cycles**, also not through a type or a dynamic `import()`. When two modules need each
+  other, move what both use to a module below them, or pass the function in.
+- **Recalculating** happens through `recompute` in `recompute.ts`. A logic function that has to
+  recalculate takes `recompute: Recompute` (from `recompute-types.ts`) as a parameter; the route
+  passes it in. A new step goes into `STEPS`, in its place, with `when` if it does not always run.
+- **Two parts are connected at start-up** by `connectParts` in `app.ts`, because the modules they
+  call use them: rules read their data through the calculations (`connectRuleData` in
+  `nudges.ts`), and the outcome of a transfer goes to the part that asked for it (`followTransfers`
+  in `transfers.ts`: the payday, a scheduled payment, a bill to cover).
+
+`test/structure.test.ts` checks these rules on every test run.
 
 The endpoints are in [docs/api.md](../../docs/api.md). The schema is `db/schema.sql`; a change goes
 there and in `UPGRADES` in `src/db.ts`.

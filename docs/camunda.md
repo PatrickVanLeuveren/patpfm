@@ -203,7 +203,7 @@ The code is in [`apps/backend/src/camunda/`](../apps/backend/src/camunda/):
 
 | File | What it does |
 |---|---|
-| `index.ts` | starts it all when `CAMUNDA_URL` is set; the admin routes |
+| `index.ts` | starts it all when `CAMUNDA_URL` is set (the admin routes are in `src/routes/camunda.ts`) |
 | `client.ts` | the client of the official SDK, `@camunda8/orchestration-cluster-api`, built from the `CAMUNDA_*` settings |
 | `messages.ts` | which outbox event becomes which message (pure, tested) |
 | `deploy.ts` | deploys the BPMN files and the form |

@@ -1,11 +1,10 @@
-import type { FastifyInstance } from 'fastify';
 import { pool, tx, type Client } from './db.js';
 import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { incomePattern, loadIncomeSeries } from './finmonth.js';
 import { goalStatus, loadGoals } from './goals.js';
 import { loadBudgets } from './budgets.js';
 import { dayToDayPerDay } from './forecast.js';
-import { projectBalance } from './budget.js';
+import { projectBalance } from './projection.js';
 import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 
 /**
@@ -251,7 +250,7 @@ export function buckets(users: { total: number; parts: { key: string; score: num
   return { average, all, well: contrast.filter((b) => b.difference >= 3).sort((a, b) => b.difference - a.difference), improve: contrast.filter((b) => b.difference <= -3).sort((a, b) => a.difference - b.difference) };
 }
 
-async function overview(refresh: boolean) {
+export async function overview(refresh: boolean) {
   const day = today();
   const users = (await pool.query(`SELECT id, display_name AS name FROM app_user WHERE status = 'active' ORDER BY created_at`)).rows as { id: string; name: string }[];
   const stored = new Map<string, Care>((await pool.query(`SELECT user_id, total, parts, traits FROM care_score WHERE day = $1`, [day])).rows
@@ -268,7 +267,3 @@ async function overview(refresh: boolean) {
   return { today: day, users: rows, questions: perQuestion, calm: CALM, average: b.average, label: careLabel(b.average), bands, well: b.well, improve: b.improve, buckets: b.all, history, traits: TRAITS };
 }
 
-export async function careRoutes(api: FastifyInstance) {
-  api.get('/api/care', async () => overview(false));
-  api.post('/api/care/refresh', async () => overview(true));
-}

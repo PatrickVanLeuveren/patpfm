@@ -5,7 +5,7 @@ import { today } from './dates.js';
 import { pool, tx } from './db.js';
 import { seedDemo } from './seed.js';
 import { seedDemoGoals } from './goals.js';
-import { refreshAll } from './reporting.js';
+import { refreshAll } from './recompute.js';
 import { startCamunda } from './camunda/index.js';
 
 const { app } = await buildApp();

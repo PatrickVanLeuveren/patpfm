@@ -37,6 +37,13 @@ Without "ship it", stop after step 3 and ask whether to merge.
   lookup on an account number (`account.external_ref`) or a feed's transaction id
   (`transaction_key`) includes `user_id`. Two users can hold the same account (a joint account),
   so never look one up across users or make it unique for the whole app.
+- In the backend, routes go in `apps/backend/src/routes/` and the logic in the other files of
+  `src/`: the logic never imports a route file, Fastify or `recompute.ts` (a function that has to
+  recalculate gets `recompute` passed in), and no module imports one that imports it back, not even
+  through a type or `import()`. A new step of bringing a user up to date goes into `STEPS` in
+  `recompute.ts`. The details are under *Where code goes* in `apps/backend/README.md`;
+  `test/structure.test.ts` checks them. Break a cycle by moving what both modules use to a module
+  below them or by passing the function in, never with a dynamic `import()`.
 - The security headers are set by the proxy: Traefik in `deploy/vps/docker-compose.traefik.yml`
   and Caddy in `deploy/Caddyfile`, kept equal by `apps/backend/test/headers.test.ts`. When the web
   app needs something from another address (a script, a frame, a font, an API it calls), widen the

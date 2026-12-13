@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { moneyDays, projectBalance } from '../src/budget.js';
+import { moneyDays, projectBalance } from '../src/projection.js';
 import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
 import { FundsError, holdingsOn, moneyWeighted, priceOn, readFunds, shares, valueHistory } from '../src/portfolio.js';
@@ -789,7 +789,8 @@ test('scheduled payments: a schedule is read with every refusal as a sentence', 
 });
 
 test('mortgages: the facts give what is left, the split of a payment and the payment after the fixed rate', async () => {
-  const { annuity, monthsToRepay, mortgageView, mortgageChanges, exampleMortgage, readMortgageFacts, looksLikeMortgage } = await import('../src/products.js');
+  const { annuity, monthsToRepay, mortgageView, exampleMortgage, readMortgageFacts } = await import('../src/mortgage.js');
+  const { mortgageChanges, looksLikeMortgage } = await import('../src/products.js');
   const { applyChange } = await import('../src/forecast.js');
   // €430,000 over 30 years at 1.90% costs €1,567.95 a month.
   assert.equal(Math.round(annuity(43_000_000, 1.9, 360)), 156_795);
@@ -835,7 +836,8 @@ test('mortgages: the facts give what is left, the split of a payment and the pay
 });
 
 test('savings mortgage: interest only on the loan, the rest grows in the blocked savings that pay it off at the target date', async () => {
-  const { savingsMortgageView, mortgageChanges, exampleSavingsMortgage, readMortgageFacts, grow, viewOf } = await import('../src/products.js');
+  const { savingsMortgageView, exampleSavingsMortgage, readMortgageFacts, grow, viewOf } = await import('../src/mortgage.js');
+  const { mortgageChanges } = await import('../src/products.js');
   const { applyChange } = await import('../src/forecast.js');
   const t = '2026-12-13';
   // €200,000 loan at 4% (€666.67 interest) and a payment of €1,000: €333.33 a month into savings at 4%.
@@ -898,7 +900,8 @@ test('savings mortgage: interest only on the loan, the rest grows in the blocked
 });
 
 test('linear and interest-only mortgages: a payment that falls every month, and a loan due at once', async () => {
-  const { linearMortgageView, interestOnlyView, mortgageChanges, examplesFor, readMortgageFacts, viewOf } = await import('../src/products.js');
+  const { linearMortgageView, interestOnlyView, examplesFor, readMortgageFacts, viewOf } = await import('../src/mortgage.js');
+  const { mortgageChanges } = await import('../src/products.js');
   const { applyChange } = await import('../src/forecast.js');
   const t = '2026-12-13';
   // Linear: €240,000 at 3%, €1,000 repayment a month plus €600 interest makes €1,600 now.
@@ -1170,7 +1173,7 @@ test('Extra repayment: the savings rate is the user\'s own, else from the intere
 
 test('Simulated extra mortgage repayment: lower payment or shorter term, and the interest saved', async () => {
   const { processed, simulation, interestLeft } = await import('../src/simulate.js');
-  const { annuity, monthsToRepay } = await import('../src/products.js');
+  const { annuity, monthsToRepay } = await import('../src/mortgage.js');
   const t = '2026-12-13', next = '2027-01-01', far = '2056-12-01';
   // An annuity: €200,000 at 3% over 25 years; €10,000 paid extra.
   const a = { type: 'annuity' as const, balance: 20_000_000, ratePct: 3, fixedUntil: far, newRatePct: null };
