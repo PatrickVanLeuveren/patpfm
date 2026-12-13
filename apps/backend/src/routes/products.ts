@@ -16,35 +16,84 @@ export function productRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const b = (req.body ?? {}) as { kind?: string; facts?: unknown; dismissed?: boolean; example?: boolean };
     if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
-    if (b.kind !== 'mortgage' && b.kind !== 'investment' && b.kind !== 'insurance' && b.kind !== 'loan') return reply.code(400).send({ error: 'kind must be mortgage, investment, insurance or loan', field: 'kind' });
+    if (b.kind !== 'mortgage' && b.kind !== 'investment' && b.kind !== 'insurance' && b.kind !== 'loan')
+      return reply.code(400).send({ error: 'kind must be mortgage, investment, insurance or loan', field: 'kind' });
     const t = today();
-    const s = (await pool.query(
-      `SELECT s.id, s.direction, s.cadence, (SELECT p.facts FROM financial_product p WHERE p.series_id = s.id AND p.kind = 'investment' AND p.status = 'active') AS before
-       FROM recurring_series s WHERE s.user_id = $1 AND s.id = $2`, [req.userId, id])).rows[0];
+    const s = (
+      await pool.query(
+        `SELECT s.id, s.direction, s.cadence, (SELECT p.facts FROM financial_product p WHERE p.series_id = s.id AND p.kind = 'investment' AND p.status = 'active') AS before
+       FROM recurring_series s WHERE s.user_id = $1 AND s.id = $2`,
+        [req.userId, id],
+      )
+    ).rows[0];
     if (!s) return reply.code(404).send({ error: 'Not found' });
     let facts: MortgageFacts | InvestmentFacts | InsuranceFacts | LoanFacts | Record<string, never> = {};
     if (!b.dismissed && b.kind === 'loan') {
       if (s.direction !== 'out') return reply.code(409).send({ error: 'A repayment is money going out' });
-      try { facts = readLoanFacts(b.facts, t); } catch (e) { if (e instanceof LoanError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+      try {
+        facts = readLoanFacts(b.facts, t);
+      } catch (e) {
+        if (e instanceof LoanError) return reply.code(400).send({ error: e.message, field: e.field });
+        throw e;
+      }
     } else if (!b.dismissed && b.kind === 'insurance') {
       if (s.direction !== 'out') return reply.code(409).send({ error: 'An insurance premium is money going out' });
-      try { facts = readInsuranceFacts(b.facts, t); } catch (e) { if (e instanceof InsuranceError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+      try {
+        facts = readInsuranceFacts(b.facts, t);
+      } catch (e) {
+        if (e instanceof InsuranceError) return reply.code(400).send({ error: e.message, field: e.field });
+        throw e;
+      }
     } else if (!b.dismissed && b.kind === 'investment') {
-      if (s.direction !== 'out') return reply.code(409).send({ error: 'An investment plan is money going out to the provider' });
-      try { facts = readInvestmentFacts(b.facts, t, s.before); } catch (e) { if (e instanceof InvestmentError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+      if (s.direction !== 'out')
+        return reply.code(409).send({ error: 'An investment plan is money going out to the provider' });
+      try {
+        facts = readInvestmentFacts(b.facts, t, s.before);
+      } catch (e) {
+        if (e instanceof InvestmentError) return reply.code(400).send({ error: e.message, field: e.field });
+        throw e;
+      }
     } else if (!b.dismissed) {
-      if (s.direction !== 'out' || s.cadence !== 'monthly') return reply.code(409).send({ error: 'A mortgage is a monthly payment going out' });
-      try { facts = readMortgageFacts(b.facts, t); } catch (e) { if (e instanceof FactsError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+      if (s.direction !== 'out' || s.cadence !== 'monthly')
+        return reply.code(409).send({ error: 'A mortgage is a monthly payment going out' });
+      try {
+        facts = readMortgageFacts(b.facts, t);
+      } catch (e) {
+        if (e instanceof FactsError) return reply.code(400).send({ error: e.message, field: e.field });
+        throw e;
+      }
     }
     await tx(async (c) => {
       await c.query(
         `INSERT INTO financial_product (user_id, series_id, kind, status, facts, example) VALUES ($1,$2,$3,$4,$5,$6)
          ON CONFLICT (user_id, series_id) DO UPDATE SET kind = EXCLUDED.kind, status = EXCLUDED.status, facts = EXCLUDED.facts, example = EXCLUDED.example, updated_at = now()`,
-        [req.userId, id, b.kind, b.dismissed ? 'dismissed' : 'active', JSON.stringify(facts), !b.dismissed && !!b.example]);
+        [
+          req.userId,
+          id,
+          b.kind,
+          b.dismissed ? 'dismissed' : 'active',
+          JSON.stringify(facts),
+          !b.dismissed && !!b.example,
+        ],
+      );
       // The forecast picks up the new amount after the fixed rate; the pattern is then clearly the user's own.
-      if (!b.dismissed) await c.query(`UPDATE recurring_series SET status = 'active', confirmed_by_user = true, updated_at = now() WHERE id = $1 AND status = 'candidate'`, [id]);
-      await recompute(c, req.userId, t, { type: 'settings', detail: { series: id, product: b.dismissed ? 'dismissed' : b.kind } });
-      if (!b.dismissed) await (b.kind === 'investment' ? warnInvestments(c, req.userId, t) : b.kind === 'insurance' ? warnInsurance(c, req.userId, t) : b.kind === 'loan' ? warnLoans(c, req.userId, t) : warnMortgages(c, req.userId, t));
+      if (!b.dismissed)
+        await c.query(
+          `UPDATE recurring_series SET status = 'active', confirmed_by_user = true, updated_at = now() WHERE id = $1 AND status = 'candidate'`,
+          [id],
+        );
+      await recompute(c, req.userId, t, {
+        type: 'settings',
+        detail: { series: id, product: b.dismissed ? 'dismissed' : b.kind },
+      });
+      if (!b.dismissed)
+        await (b.kind === 'investment'
+          ? warnInvestments(c, req.userId, t)
+          : b.kind === 'insurance'
+            ? warnInsurance(c, req.userId, t)
+            : b.kind === 'loan'
+              ? warnLoans(c, req.userId, t)
+              : warnMortgages(c, req.userId, t));
     });
     return { ok: true };
   });
@@ -58,13 +107,23 @@ export function productRoutes(app: FastifyInstance) {
     const b = (req.body ?? {}) as { on?: unknown; mode?: unknown };
     if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
     if (typeof b.on !== 'boolean') return reply.code(400).send({ error: 'on must be true or false', field: 'on' });
-    if (b.mode !== undefined && !SIM_MODES.includes(b.mode as SimMode)) return reply.code(400).send({ error: 'mode must be payment or term', field: 'mode' });
+    if (b.mode !== undefined && !SIM_MODES.includes(b.mode as SimMode))
+      return reply.code(400).send({ error: 'mode must be payment or term', field: 'mode' });
     const n = await tx(async (c) => {
-      const cur = (await c.query(`SELECT simulate FROM financial_product WHERE user_id = $1 AND series_id = $2 AND kind = 'mortgage' AND status = 'active'`, [req.userId, id])).rows[0];
+      const cur = (
+        await c.query(
+          `SELECT simulate FROM financial_product WHERE user_id = $1 AND series_id = $2 AND kind = 'mortgage' AND status = 'active'`,
+          [req.userId, id],
+        )
+      ).rows[0];
       if (!cur) return 0;
       const next = { on: b.on as boolean, mode: (b.mode as SimMode | undefined) ?? readSimulate(cur.simulate).mode };
       // Not updated_at: that is when the facts were filled in, and extra repayments count from then.
-      await c.query(`UPDATE financial_product SET simulate = $3 WHERE user_id = $1 AND series_id = $2`, [req.userId, id, JSON.stringify(next)]);
+      await c.query(`UPDATE financial_product SET simulate = $3 WHERE user_id = $1 AND series_id = $2`, [
+        req.userId,
+        id,
+        JSON.stringify(next),
+      ]);
       await recompute(c, req.userId, today(), { type: 'settings', detail: { series: id, simulate: next } });
       return 1;
     });
@@ -77,7 +136,8 @@ export function productRoutes(app: FastifyInstance) {
     if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
     const n = await tx(async (c) => {
       const r = await c.query(`DELETE FROM financial_product WHERE user_id = $1 AND series_id = $2`, [req.userId, id]);
-      if (r.rowCount) await recompute(c, req.userId, today(), { type: 'settings', detail: { series: id, product: null } });
+      if (r.rowCount)
+        await recompute(c, req.userId, today(), { type: 'settings', detail: { series: id, product: null } });
       return r.rowCount;
     });
     return n ? { ok: true } : reply.code(404).send({ error: 'Not found' });

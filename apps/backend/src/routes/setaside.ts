@@ -21,17 +21,29 @@ export async function setAsideRoutes(base: FastifyInstance) {
     const smoothing = await smoothingOn(pool, req.userId);
     const last = await latestPayday(pool, req.userId);
     const plan = await paydayPlan(pool, req.userId, today);
-    const goals = (await loadGoals(pool, req.userId)).map((g) => ({ g, s: goalStatus(g, today) })).filter((x) => x.s.remaining > 0)
+    const goals = (await loadGoals(pool, req.userId))
+      .map((g) => ({ g, s: goalStatus(g, today) }))
+      .filter((x) => x.s.remaining > 0)
       .map(({ g, s }) => ({ id: g.id, name: g.name, monthly: g.monthlyReservation, neededPerMonth: s.neededPerMonth }));
     const { from, to } = await transferAccounts(pool, req.userId);
     return {
       payday: last ?? null,
-      transfer: last ? ((await loadTransfers(pool, req.userId, last.id))[0] as TransferView | undefined) ?? null : null,
-      transferFrom: from?.name ?? null, transferTo: to?.name ?? null,
+      transfer: last
+        ? (((await loadTransfers(pool, req.userId, last.id))[0] as TransferView | undefined) ?? null)
+        : null,
+      transferFrom: from?.name ?? null,
+      transferTo: to?.name ?? null,
       nextIncome: await periodEnd(pool, req.userId, today),
-      plan, planTotal: plan.reduce((t, l) => t + l.amount, 0), goals,
-      bills: { smoothing, items: bills, monthly: bills.reduce((t, b) => t + b.monthly, 0), shouldHold: bills.reduce((t, b) => t + b.reserve, 0),
-        reserved: smoothing ? bills.filter((b) => !b.dueThisPeriod).reduce((t, b) => t + b.reserve, 0) : 0 },
+      plan,
+      planTotal: plan.reduce((t, l) => t + l.amount, 0),
+      goals,
+      bills: {
+        smoothing,
+        items: bills,
+        monthly: bills.reduce((t, b) => t + b.monthly, 0),
+        shouldHold: bills.reduce((t, b) => t + b.reserve, 0),
+        reserved: smoothing ? bills.filter((b) => !b.dueThisPeriod).reduce((t, b) => t + b.reserve, 0) : 0,
+      },
     };
   });
 
@@ -50,7 +62,14 @@ export async function setAsideRoutes(base: FastifyInstance) {
     const { id } = req.params;
     const b = req.body;
     return tx(async (c) => {
-      const p = isUuid(id) ? (await c.query(`SELECT id, plan FROM payday WHERE user_id = $1 AND id = $2 AND status = 'open' FOR UPDATE`, [req.userId, id])).rows[0] : null;
+      const p = isUuid(id)
+        ? (
+            await c.query(`SELECT id, plan FROM payday WHERE user_id = $1 AND id = $2 AND status = 'open' FOR UPDATE`, [
+              req.userId,
+              id,
+            ])
+          ).rows[0]
+        : null;
       if (!p) return reply.code(404).send({ error: 'This payday is already answered' });
       let plan = p.plan as PlanLine[];
       const amounts = b.amounts;
@@ -59,11 +78,28 @@ export async function setAsideRoutes(base: FastifyInstance) {
       if (b.action === 'transfer') {
         // Ask the bank to move it. The payday stays open until the outcome is known.
         const total = plan.reduce((t, l) => t + l.amount, 0);
-        const r = await requestTransfer(c, req.userId, { purpose: 'pay_yourself_first', paydayId: id, amount: total, description: `Savings goals: ${plan.map((l) => l.name).join(', ')}`.slice(0, 140) }, today);
-        return r.error !== undefined ? reply.code(409).send({ error: r.error }) : reply.code(202).send({ ok: true as const, transferId: r.id, status: 'requested' as const });
+        const r = await requestTransfer(
+          c,
+          req.userId,
+          {
+            purpose: 'pay_yourself_first',
+            paydayId: id,
+            amount: total,
+            description: `Savings goals: ${plan.map((l) => l.name).join(', ')}`.slice(0, 140),
+          },
+          today,
+        );
+        return r.error !== undefined
+          ? reply.code(409).send({ error: r.error })
+          : reply.code(202).send({ ok: true as const, transferId: r.id, status: 'requested' as const });
       }
-      const busy = (await c.query(`SELECT 1 FROM transfer_request WHERE payday_id = $1 AND status IN ('requested','accepted')`, [id])).rowCount;
-      if (busy) return reply.code(409).send({ error: 'A transfer for this payday is under way. Wait for its outcome.' });
+      const busy = (
+        await c.query(`SELECT 1 FROM transfer_request WHERE payday_id = $1 AND status IN ('requested','accepted')`, [
+          id,
+        ])
+      ).rowCount;
+      if (busy)
+        return reply.code(409).send({ error: 'A transfer for this payday is under way. Wait for its outcome.' });
       await settle(c, req.userId, id, plan, b.action === 'done' ? 'done' : 'skipped', 'you');
       const nudges = b.action === 'done' ? await checkMilestones(c, req.userId, today) : 0;
       const fts = await recompute(c, req.userId, today, { type: 'settings', detail: { payday: id, action: b.action } });

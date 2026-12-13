@@ -49,7 +49,10 @@ const Reporting = lazy(() => import('./reporting').then((m) => ({ default: m.Rep
 const Care = lazy(() => import('./care').then((m) => ({ default: m.Care })));
 const Admin = lazy(() => import('./admin').then((m) => ({ default: m.Admin })));
 
-const route = () => { const [page, sub] = location.hash.slice(1).split('?')[0].split('/'); return { page: page || 'home', sub }; };
+const route = () => {
+  const [page, sub] = location.hash.slice(1).split('?')[0].split('/');
+  return { page: page || 'home', sub };
+};
 
 /** Signed in from a payment request link (/?r=token): back to the request, to add it. */
 const backToRequest = () => {
@@ -65,16 +68,35 @@ function Login({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState('');
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    api('/login', { method: 'POST', body: { password, name } }).then(onDone).catch((x) => setError(x.message));
+    api('/login', { method: 'POST', body: { password, name } })
+      .then(onDone)
+      .catch((x) => setError(x.message));
   };
   return (
     <form className="login card" onSubmit={submit} data-login>
-      <h1 className="logo"><Logo size={56} />pfm<i>.</i></h1>
+      <h1 className="logo">
+        <Logo size={56} />
+        pfm<i>.</i>
+      </h1>
       <p className="muted">Your money, minus the stress. Sign in to pick up where you left off.</p>
-      <label>Name <span className="muted small">(leave empty if you are the owner)</span><input autoCapitalize="none" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label>Password<input type="password" autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <label>
+        Name <span className="muted small">(leave empty if you are the owner)</span>
+        <input autoCapitalize="none" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label>
+        Password
+        <input
+          type="password"
+          autoFocus
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
       {error && <p className="error">{error}</p>}
-      <button className="primary" disabled={!password}>Sign in</button>
+      <button className="primary" disabled={!password}>
+        Sign in
+      </button>
     </form>
   );
 }
@@ -85,45 +107,170 @@ function App() {
   const [{ page, sub }, setRoute] = useState(route());
   const { dark } = useLook();
   useEffect(() => {
-    api<Me>('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); }).catch(() => setSignedIn(false));
+    api<Me>('/me')
+      .then((m) => {
+        setMe(m);
+        setTimeZone(m.timeZone);
+        adoptLook(m.look);
+        setSignedIn(true);
+      })
+      .catch(() => setSignedIn(false));
     const out = () => setSignedIn(false);
     const hash = () => setRoute(route());
     window.addEventListener('signed-out', out);
     window.addEventListener('hashchange', hash);
-    return () => { window.removeEventListener('signed-out', out); window.removeEventListener('hashchange', hash); };
+    return () => {
+      window.removeEventListener('signed-out', out);
+      window.removeEventListener('hashchange', hash);
+    };
   }, []);
   // Unread count for the badge: refreshed on navigation and when the inbox is opened.
   const [unread, setUnread] = useState(0);
   const [inbox, setInbox] = useState<any[]>([]);
   useEffect(() => {
     if (!signedIn) return;
-    const load = () => api('/nudges').then((d) => { setUnread(d.unread); setInbox(d.items); }).catch(() => {});
+    const load = () =>
+      api('/nudges')
+        .then((d) => {
+          setUnread(d.unread);
+          setInbox(d.items);
+        })
+        .catch(() => {});
     load();
     window.addEventListener('nudges-seen', load);
     return () => window.removeEventListener('nudges-seen', load);
   }, [signedIn, page]);
   if (signedIn === null) return null;
-  if (!signedIn) return <Login onDone={() => backToRequest() || api<Me>('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); })} />;
+  if (!signedIn)
+    return (
+      <Login
+        onDone={() =>
+          backToRequest() ||
+          api<Me>('/me').then((m) => {
+            setMe(m);
+            setTimeZone(m.timeZone);
+            adoptLook(m.look);
+            setSignedIn(true);
+          })
+        }
+      />
+    );
   if (backToRequest()) return null;
   const showAdmin = !!me?.adminParts;
   const adminArea = isAdminPage(page, sub);
-  const link = ([id, name, icon]: readonly [string, string, string], adm = false) => <a key={id} href={`#${id}`} className={`${id === page && (adm || id !== 'nudges' || !sub) ? 'on' : ''} ${adm ? 'adm' : ''}`} title={adm ? `${name} (admin)` : undefined}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : id === 'investments' ? 'long inv' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>;
-  const links = <>{PAGES.map((p) => link(p))}{showAdmin && <><span className="nav-sep" aria-hidden="true" />{ADMIN_PAGES.map((p) => link(p, true))}</>}</>;
+  const link = ([id, name, icon]: readonly [string, string, string], adm = false) => (
+    <a
+      key={id}
+      href={`#${id}`}
+      className={`${id === page && (adm || id !== 'nudges' || !sub) ? 'on' : ''} ${adm ? 'adm' : ''}`}
+      title={adm ? `${name} (admin)` : undefined}
+    >
+      <span className="nav-icon">{icon}</span>
+      <span
+        className={
+          id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : id === 'investments' ? 'long inv' : ''
+        }
+      >
+        {name}
+      </span>
+      {id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}
+    </a>
+  );
+  const links = (
+    <>
+      {PAGES.map((p) => link(p))}
+      {showAdmin && (
+        <>
+          <span className="nav-sep" aria-hidden="true" />
+          {ADMIN_PAGES.map((p) => link(p, true))}
+        </>
+      )}
+    </>
+  );
   return (
     <>
       <header className={adminArea ? 'admin-area' : ''}>
-        <a href="#home" className="logo" aria-label="PFM, to Home"><Logo />pfm<i>.</i></a>
+        <a href="#home" className="logo" aria-label="PFM, to Home">
+          <Logo />
+          pfm<i>.</i>
+        </a>
         <nav>{links}</nav>
         <span className="who muted small">{me?.name}</span>
-        <a className={`icon ${page === 'preferences' ? 'on' : ''}`} href="#preferences" title={`${me?.name ? `Signed in as ${me.name}. ` : ''}Preferences: your safety buffer and other settings`}>👤</a>
-        <a className={`icon help ${page === 'help' ? 'on' : ''}`} href="#help" title="Manual: how the app works" aria-label="Manual">?</a>
-        <button className="icon" title={dark ? 'Switch to light' : 'Switch to dark'} onClick={() => { changeLook({ mode: dark ? 'light' : 'dark' }).catch(() => {}); }}>{dark ? '☀️' : '🌙'}</button>
-        <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>Sign out</button>
+        <a
+          className={`icon ${page === 'preferences' ? 'on' : ''}`}
+          href="#preferences"
+          title={`${me?.name ? `Signed in as ${me.name}. ` : ''}Preferences: your safety buffer and other settings`}
+        >
+          👤
+        </a>
+        <a
+          className={`icon help ${page === 'help' ? 'on' : ''}`}
+          href="#help"
+          title="Manual: how the app works"
+          aria-label="Manual"
+        >
+          ?
+        </a>
+        <button
+          className="icon"
+          title={dark ? 'Switch to light' : 'Switch to dark'}
+          onClick={() => {
+            changeLook({ mode: dark ? 'light' : 'dark' }).catch(() => {});
+          }}
+        >
+          {dark ? '☀️' : '🌙'}
+        </button>
+        <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>
+          Sign out
+        </button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         <Suspense fallback={<p className="muted">Loading…</p>}>
-        {page === 'pay' ? <Pay /> : page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'mortgage' ? <MortgagePage /> : page === 'investments' ? <InvestmentsPage /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'care' ? <Care sub={sub} /> : page === 'admin' ? <Admin role={me?.role ?? 'user'} /> : page === 'preferences' ? <Preferences /> : page === 'help' ? <Manual sub={sub} admin={showAdmin} /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
+          {page === 'pay' ? (
+            <Pay />
+          ) : page === 'insights' ? (
+            <Insights />
+          ) : page === 'outlook' ? (
+            <Outlook />
+          ) : page === 'picture' ? (
+            <Picture />
+          ) : page === 'mortgage' ? (
+            <MortgagePage />
+          ) : page === 'investments' ? (
+            <InvestmentsPage />
+          ) : page === 'transactions' ? (
+            sub ? (
+              <TransactionDetail key={sub} id={sub} />
+            ) : (
+              <Transactions key={location.hash} />
+            )
+          ) : page === 'recurring' ? (
+            sub ? (
+              <Prediction key={sub} id={sub} />
+            ) : (
+              <Recurring />
+            )
+          ) : page === 'goals' ? (
+            <Goals />
+          ) : page === 'calculations' ? (
+            <Calculations sub={sub} dark={dark} />
+          ) : page === 'nudges' ? (
+            <Nudges sub={sub} admin={showAdmin} />
+          ) : page === 'reporting' ? (
+            <Reporting sub={sub} />
+          ) : page === 'care' ? (
+            <Care sub={sub} />
+          ) : page === 'admin' ? (
+            <Admin role={me?.role ?? 'user'} />
+          ) : page === 'preferences' ? (
+            <Preferences />
+          ) : page === 'help' ? (
+            <Manual sub={sub} admin={showAdmin} />
+          ) : page === 'free-to-spend' ? (
+            <FreeToSpendExplain />
+          ) : (
+            <Home />
+          )}
         </Suspense>
       </main>
       <PushToasts items={inbox} />
@@ -132,4 +279,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

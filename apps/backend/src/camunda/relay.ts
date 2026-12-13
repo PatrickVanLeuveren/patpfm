@@ -26,7 +26,10 @@ export async function relayOnce(batch = 100): Promise<{ sent: number; parked: nu
   relaying = true;
   try {
     // The first time: start after what is in the outbox now. Old transfers would only start processes that never end.
-    await pool.query(`INSERT INTO app_setting (key, value) SELECT $1, jsonb_build_object('id', coalesce(max(id), 0)) FROM outbox ON CONFLICT (key) DO NOTHING`, [FROM_KEY]);
+    await pool.query(
+      `INSERT INTO app_setting (key, value) SELECT $1, jsonb_build_object('id', coalesce(max(id), 0)) FROM outbox ON CONFLICT (key) DO NOTHING`,
+      [FROM_KEY],
+    );
     // Permissions to read an account at another bank run for months: the ones running now get their
     // process once, as if they had just started. Only for Camunda (published_at set: Kafka skips them).
     await pool.query(
@@ -35,7 +38,9 @@ export async function relayOnce(batch = 100): Promise<{ sent: number; parked: nu
        SELECT a.user_id, 'pfm.events.v1', 'account.consent_period',
               jsonb_build_object('accountId', a.id, 'expiresAt', to_char(a.consent_expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'historical', false), now()
        FROM account a, first WHERE a.source = 'psd2' AND a.status = 'active' AND a.consent_expires_at > now()
-       ORDER BY a.consent_expires_at`, [CONSENTS_KEY]);
+       ORDER BY a.consent_expires_at`,
+      [CONSENTS_KEY],
+    );
     return await relayRows(batch);
   } finally {
     relaying = false;
@@ -48,12 +53,18 @@ export async function relayOnce(batch = 100): Promise<{ sent: number; parked: nu
  * (the emulated bank marks them published) never waits for Camunda.
  */
 async function relayRows(batch: number) {
-  const rows = (await pool.query(
-    `SELECT id, event_type AS "eventType", payload FROM outbox
+  const rows = (
+    await pool.query(
+      `SELECT id, event_type AS "eventType", payload FROM outbox
      WHERE camunda_at IS NULL AND event_type IN (${EVENT_LIST}) AND id > (SELECT (value->>'id')::bigint FROM app_setting WHERE key = $1)
-     ORDER BY id LIMIT $2`, [FROM_KEY, batch])).rows as { id: number; eventType: string; payload: Record<string, unknown> }[];
+     ORDER BY id LIMIT $2`,
+      [FROM_KEY, batch],
+    )
+  ).rows as { id: number; eventType: string; payload: Record<string, unknown> }[];
   const settings = { escalateAfter: config.camunda.escalateAfter };
-  let sent = 0, parked = 0, waiting = false;
+  let sent = 0,
+    parked = 0,
+    waiting = false;
   for (const row of rows) {
     let failed: string | null = null;
     for (const [i, m] of messagesFor(row.eventType, row.payload, settings).entries()) {
@@ -67,8 +78,10 @@ async function relayRows(batch: number) {
         failed = messageOf(e);
         // A refusal for good is parked after three attempts; anything else waits for the next round.
         if (isPermanent(status) && (refusals.get(row.id) ?? 0) + 1 >= 3) {
-          await pool.query(`INSERT INTO camunda_parked (outbox_id, message, error) VALUES ($1,$2,$3) ON CONFLICT (outbox_id) DO UPDATE SET error = EXCLUDED.error, parked_at = now()`,
-            [row.id, m.name, failed]);
+          await pool.query(
+            `INSERT INTO camunda_parked (outbox_id, message, error) VALUES ($1,$2,$3) ON CONFLICT (outbox_id) DO UPDATE SET error = EXCLUDED.error, parked_at = now()`,
+            [row.id, m.name, failed],
+          );
           refusals.delete(row.id);
           parked++;
           failed = null;
@@ -78,7 +91,11 @@ async function relayRows(batch: number) {
         break;
       }
     }
-    if (failed) { state.relay.error = failed; waiting = true; break; }
+    if (failed) {
+      state.relay.error = failed;
+      waiting = true;
+      break;
+    }
     await pool.query(`UPDATE outbox SET camunda_at = now() WHERE id = $1`, [row.id]);
   }
   state.relay.at = at();

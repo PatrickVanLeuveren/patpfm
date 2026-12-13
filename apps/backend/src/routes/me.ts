@@ -10,9 +10,23 @@ import { adminAccess } from '../reporting.js';
 export async function meRoutes(base: FastifyInstance) {
   const api = base.withTypeProvider<ContractTypes>();
   api.get('/api/me', { schema: Session.me.schema }, async (req) => {
-    const u = (await pool.query(`SELECT display_name, base_currency, role, login, color_theme, color_mode FROM app_user WHERE id = $1`, [req.userId])).rows[0];
-    return { name: u.display_name, login: u.login, role: u.role, currency: u.base_currency, today: today(), timeZone: config.timeZone, adminParts: req.adminParts, adminAccess: await adminAccess(),
-      look: { theme: u.color_theme, mode: u.color_mode } };
+    const u = (
+      await pool.query(
+        `SELECT display_name, base_currency, role, login, color_theme, color_mode FROM app_user WHERE id = $1`,
+        [req.userId],
+      )
+    ).rows[0];
+    return {
+      name: u.display_name,
+      login: u.login,
+      role: u.role,
+      currency: u.base_currency,
+      today: today(),
+      timeZone: config.timeZone,
+      adminParts: req.adminParts,
+      adminAccess: await adminAccess(),
+      look: { theme: u.color_theme, mode: u.color_mode },
+    };
   });
   /** How the app looks for this user: a colour theme, and light, dark or as the device has it. */
   api.put('/api/look', { schema: Session.look.schema }, async (req) => {
@@ -22,5 +36,15 @@ export async function meRoutes(base: FastifyInstance) {
   });
 
   api.get('/api/categories', { schema: Reference.categories.schema }, async () =>
-    allCategories().map((c) => ({ id: c.id, path: c.path, level: c.level, name: c.name, label: categoryLabel(c.id), icon: categoryIcon(c.id), kind: c.kind, parentId: c.parentId })));
+    allCategories().map((c) => ({
+      id: c.id,
+      path: c.path,
+      level: c.level,
+      name: c.name,
+      label: categoryLabel(c.id),
+      icon: categoryIcon(c.id),
+      kind: c.kind,
+      parentId: c.parentId,
+    })),
+  );
 }

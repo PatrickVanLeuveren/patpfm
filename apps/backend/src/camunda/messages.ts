@@ -20,8 +20,13 @@ export const MESSAGE_TTL_MS = 7 * 86_400_000;
 
 /** The outbox events that become messages. Everything else is not a process (recalculations, nudges). */
 export const PROCESS_EVENTS = [
-  'transfer.requested', 'transfer.status_changed', 'bill_cover.checked', 'scheduled_payment.created', 'scheduled_payment.ended',
-  'account.consent_period', 'account.consent_stopped',
+  'transfer.requested',
+  'transfer.status_changed',
+  'bill_cover.checked',
+  'scheduled_payment.created',
+  'scheduled_payment.ended',
+  'account.consent_period',
+  'account.consent_stopped',
 ];
 
 /** The variable that names what a process is about, and the table it lives in. */
@@ -33,12 +38,16 @@ export const SUBJECT: Record<string, { variable: string; table: string }> = {
 };
 
 export interface Message {
-  name: string; correlationKey: string; variables: Record<string, unknown>;
+  name: string;
+  correlationKey: string;
+  variables: Record<string, unknown>;
   /** How long Camunda keeps it when nothing waits for it yet; MESSAGE_TTL_MS when left out. 0: only for what waits now. */
   timeToLive?: number;
 }
 /** Settings the processes get from the app's configuration. */
-export interface MessageSettings { escalateAfter: string }
+export interface MessageSettings {
+  escalateAfter: string;
+}
 
 const STATUSES = new Set(['accepted', 'executed', 'rejected', 'failed', 'expired']);
 /** The statuses that end a transfer: the bank, or time, has answered. */
@@ -53,60 +62,129 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : n
 export const consentKey = (accountId: string, expiresAt: string) => `${accountId}/${expiresAt}`;
 
 /** The messages one outbox event becomes. */
-export function messagesFor(eventType: string, p: Record<string, unknown>, settings: MessageSettings = DEFAULTS): Message[] {
+export function messagesFor(
+  eventType: string,
+  p: Record<string, unknown>,
+  settings: MessageSettings = DEFAULTS,
+): Message[] {
   if (!p || p.historical === true) return [];
   switch (eventType) {
     case 'transfer.requested': {
       const requestId = str(p.requestId);
       if (!requestId) return [];
       const escalateAfter = isDuration(settings.escalateAfter) ? settings.escalateAfter : DEFAULTS.escalateAfter;
-      const out: Message[] = [{ name: 'transfer.requested', correlationKey: requestId, variables: {
-        requestId, purpose: str(p.purpose), amount: num(p.amount), currency: str(p.currency), expiresOn: str(p.expiresOn), scheduled: !!p.scheduledPaymentId, escalateAfter } }];
+      const out: Message[] = [
+        {
+          name: 'transfer.requested',
+          correlationKey: requestId,
+          variables: {
+            requestId,
+            purpose: str(p.purpose),
+            amount: num(p.amount),
+            currency: str(p.currency),
+            expiresOn: str(p.expiresOn),
+            scheduled: !!p.scheduledPaymentId,
+            escalateAfter,
+          },
+        },
+      ];
       // A date of a scheduled payment: its own process hears about it too, and follows this request.
       const scheduledId = str(p.scheduledPaymentId);
-      if (scheduledId) out.push({ name: 'scheduled_payment.date_requested', correlationKey: scheduledId, variables: { requestId, dueOn: str(p.dueOn) } });
+      if (scheduledId)
+        out.push({
+          name: 'scheduled_payment.date_requested',
+          correlationKey: scheduledId,
+          variables: { requestId, dueOn: str(p.dueOn) },
+        });
       return out;
     }
     case 'transfer.status_changed': {
-      const requestId = str(p.requestId), status = str(p.status);
+      const requestId = str(p.requestId),
+        status = str(p.status);
       if (!requestId || !status || !STATUSES.has(status)) return [];
-      const out: Message[] = [{ name: `transfer.${status}`, correlationKey: requestId, variables: { status, confirmedBy: str(p.confirmedBy), reasonCode: str(p.reasonCode) } }];
+      const out: Message[] = [
+        {
+          name: `transfer.${status}`,
+          correlationKey: requestId,
+          variables: { status, confirmedBy: str(p.confirmedBy), reasonCode: str(p.reasonCode) },
+        },
+      ];
       // An open "check with the bank" task in Tasklist is no longer needed: this closes it, and the
       // process goes back to waiting, where it takes the status message above. Kept for no one: when no
       // task is open, nothing waits for it, and a later task must not be closed by an old answer.
-      if (FINAL.has(status)) out.push({ name: 'transfer.answered', correlationKey: requestId, variables: {}, timeToLive: 0 });
+      if (FINAL.has(status))
+        out.push({ name: 'transfer.answered', correlationKey: requestId, variables: {}, timeToLive: 0 });
       return out;
     }
     case 'bill_cover.checked': {
       const coverId = str(p.coverId);
       if (!coverId) return [];
-      return [{ name: 'bill_cover.checked', correlationKey: coverId, variables: {
-        coverId, outcome: str(p.outcome), reason: str(p.reason), requestId: str(p.requestId), amount: num(p.amount), short: num(p.short), dueDate: str(p.dueDate) } }];
+      return [
+        {
+          name: 'bill_cover.checked',
+          correlationKey: coverId,
+          variables: {
+            coverId,
+            outcome: str(p.outcome),
+            reason: str(p.reason),
+            requestId: str(p.requestId),
+            amount: num(p.amount),
+            short: num(p.short),
+            dueDate: str(p.dueDate),
+          },
+        },
+      ];
     }
     case 'scheduled_payment.created': {
       const scheduledId = str(p.scheduledId);
       if (!scheduledId) return [];
-      return [{ name: 'scheduled_payment.created', correlationKey: scheduledId, variables: {
-        scheduledId, amount: num(p.amount), currency: str(p.currency), firstDate: str(p.firstDate), cadence: str(p.cadence), endDate: str(p.endDate), toOwnAccount: p.toOwnAccount === true } }];
+      return [
+        {
+          name: 'scheduled_payment.created',
+          correlationKey: scheduledId,
+          variables: {
+            scheduledId,
+            amount: num(p.amount),
+            currency: str(p.currency),
+            firstDate: str(p.firstDate),
+            cadence: str(p.cadence),
+            endDate: str(p.endDate),
+            toOwnAccount: p.toOwnAccount === true,
+          },
+        },
+      ];
     }
     case 'scheduled_payment.ended': {
       const scheduledId = str(p.scheduledId);
       if (!scheduledId) return [];
-      return [{ name: 'scheduled_payment.ended', correlationKey: scheduledId, variables: { endStatus: str(p.status) } }];
+      return [
+        { name: 'scheduled_payment.ended', correlationKey: scheduledId, variables: { endStatus: str(p.status) } },
+      ];
     }
     case 'account.consent_period': {
       // A new period of permission to read an account at another bank. A renewal ends the previous
       // period's process (its key) and starts one for the new period: two keys, so they never meet.
-      const accountId = str(p.accountId), expiresAt = str(p.expiresAt);
+      const accountId = str(p.accountId),
+        expiresAt = str(p.expiresAt);
       if (!accountId || !expiresAt) return [];
       const out: Message[] = [];
       const previous = str(p.previousExpiresAt);
-      if (previous && previous !== expiresAt) out.push({ name: 'account.consent_renewed', correlationKey: consentKey(accountId, previous), variables: { renewedUntil: expiresAt } });
-      out.push({ name: 'account.consent_period', correlationKey: consentKey(accountId, expiresAt), variables: { accountId, expiresAt, consentKey: consentKey(accountId, expiresAt) } });
+      if (previous && previous !== expiresAt)
+        out.push({
+          name: 'account.consent_renewed',
+          correlationKey: consentKey(accountId, previous),
+          variables: { renewedUntil: expiresAt },
+        });
+      out.push({
+        name: 'account.consent_period',
+        correlationKey: consentKey(accountId, expiresAt),
+        variables: { accountId, expiresAt, consentKey: consentKey(accountId, expiresAt) },
+      });
       return out;
     }
     case 'account.consent_stopped': {
-      const accountId = str(p.accountId), expiresAt = str(p.expiresAt);
+      const accountId = str(p.accountId),
+        expiresAt = str(p.expiresAt);
       if (!accountId || !expiresAt) return [];
       return [{ name: 'account.consent_stopped', correlationKey: consentKey(accountId, expiresAt), variables: {} }];
     }

@@ -16,11 +16,25 @@ describe('the payment-request page', { skip }, () => {
     const owner = await signIn(t);
     const iban = 'NL91ABNA0417164300';
     await owner.ok('POST', '/api/accounts', { name: 'Current', ref: iban, type: 'current' }, 201);
-    await owner.ok('POST', '/api/transactions/batch', { source: 'test', transactions: [
-      { externalId: 'pizza', accountRef: iban, bookingDate: t.src.dates.today(), amount: -4000, description: 'PIZZERIA <script>alert(1)</script>', counterpartyName: 'Pizzeria' },
-    ] });
+    await owner.ok('POST', '/api/transactions/batch', {
+      source: 'test',
+      transactions: [
+        {
+          externalId: 'pizza',
+          accountRef: iban,
+          bookingDate: t.src.dates.today(),
+          amount: -4000,
+          description: 'PIZZERIA <script>alert(1)</script>',
+          counterpartyName: 'Pizzeria',
+        },
+      ],
+    });
     const tx = (await owner.get('/api/transactions?q=PIZZERIA')).items[0];
-    const split = await owner.ok('PUT', `/api/transactions/${tx.id}/split`, { shares: [{ name: 'Sam', amount: 2000, iban: null }], expectedOn: t.src.dates.addDays(t.src.dates.today(), 7), note: 'Pizza <b>night</b>' });
+    const split = await owner.ok('PUT', `/api/transactions/${tx.id}/split`, {
+      shares: [{ name: 'Sam', amount: 2000, iban: null }],
+      expectedOn: t.src.dates.addDays(t.src.dates.today(), 7),
+      note: 'Pizza <b>night</b>',
+    });
     const { link } = await owner.ok('POST', `/api/payment-requests/${split.shares[0].id}/link`, { fromName: 'Noor' });
     path = new URL(link.url).pathname;
   });

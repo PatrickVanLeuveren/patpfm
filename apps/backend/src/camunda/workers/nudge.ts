@@ -19,7 +19,10 @@ import { at, state } from '../client.js';
 export const NUDGES = ['consent_soon', 'consent_last', 'consent_ended', 'transfer_delayed'] as const;
 export type NudgeKind = (typeof NUDGES)[number];
 
-export interface NudgeJob { customHeaders?: Record<string, unknown>; variables?: Record<string, unknown> }
+export interface NudgeJob {
+  customHeaders?: Record<string, unknown>;
+  variables?: Record<string, unknown>;
+}
 
 /** Sends the reminder a job asks for, if it still applies. `why` ends up in the process as a variable. */
 export async function nudgeFor(job: NudgeJob): Promise<{ nudged: boolean; why: string }> {
@@ -39,7 +42,13 @@ export async function nudgeFor(job: NudgeJob): Promise<{ nudged: boolean; why: s
 }
 
 /** The handler the SDK's job worker calls. */
-export async function handleNudge<R>(job: NudgeJob & { retries: number; complete: (variables?: Record<string, unknown>) => Promise<R>; fail: (body: unknown) => Promise<R> }): Promise<R> {
+export async function handleNudge<R>(
+  job: NudgeJob & {
+    retries: number;
+    complete: (variables?: Record<string, unknown>) => Promise<R>;
+    fail: (body: unknown) => Promise<R>;
+  },
+): Promise<R> {
   try {
     const { nudged, why } = await nudgeFor(job);
     if (nudged) state.worker.nudged++;

@@ -12,9 +12,13 @@ export async function customWidgetRoutes(api: FastifyInstance) {
   api.get('/api/custom-widgets', async (req) => {
     const calc = (req.query as { calculation?: string }).calculation;
     return tx(async (c) => {
-      const rows = (await c.query(
-        `SELECT ${COLS}, k.name AS calculation FROM custom_widget w JOIN calculation k ON k.id = w.calculation_id
-         WHERE w.user_id = $1 AND ($2::uuid IS NULL OR w.calculation_id = $2) ORDER BY w.created_at`, [req.userId, isUuid(calc) ? calc : null])).rows;
+      const rows = (
+        await c.query(
+          `SELECT ${COLS}, k.name AS calculation FROM custom_widget w JOIN calculation k ON k.id = w.calculation_id
+         WHERE w.user_id = $1 AND ($2::uuid IS NULL OR w.calculation_id = $2) ORDER BY w.created_at`,
+          [req.userId, isUuid(calc) ? calc : null],
+        )
+      ).rows;
       const today = todayIs();
       const out = [];
       for (const w of rows) {
@@ -36,14 +40,16 @@ export async function customWidgetRoutes(api: FastifyInstance) {
       if (id) {
         const r = await c.query(
           `UPDATE custom_widget SET calculation_id = $3, screen = $4, title = $5, body = $6, visual = $7, fields = $8, show_when = $9 WHERE id = $1 AND user_id = $2`,
-          [id, userId, w.calculationId, w.screen, w.title, w.body, w.visual, JSON.stringify(w.fields), w.showWhen]);
+          [id, userId, w.calculationId, w.screen, w.title, w.body, w.visual, JSON.stringify(w.fields), w.showWhen],
+        );
         return r.rowCount ? { id } : { error: 'Not found', status: 404 };
       }
       const n = (await c.query(`SELECT count(*)::int AS n FROM custom_widget WHERE user_id = $1`, [userId])).rows[0].n;
       if (n >= 40) return { error: 'You have 40 widgets; remove one first' };
       const r = await c.query(
         `INSERT INTO custom_widget (user_id, calculation_id, screen, title, body, visual, fields, show_when) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-        [userId, w.calculationId, w.screen, w.title, w.body, w.visual, JSON.stringify(w.fields), w.showWhen]);
+        [userId, w.calculationId, w.screen, w.title, w.body, w.visual, JSON.stringify(w.fields), w.showWhen],
+      );
       return { id: r.rows[0].id as string };
     });
   };
@@ -59,7 +65,9 @@ export async function customWidgetRoutes(api: FastifyInstance) {
   });
   api.delete('/api/custom-widgets/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const r = isUuid(id) ? await pool.query(`DELETE FROM custom_widget WHERE id = $1 AND user_id = $2`, [id, req.userId]) : { rowCount: 0 };
+    const r = isUuid(id)
+      ? await pool.query(`DELETE FROM custom_widget WHERE id = $1 AND user_id = $2`, [id, req.userId])
+      : { rowCount: 0 };
     return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
   });
 }

@@ -13,12 +13,16 @@ const KINDS: Record<string, string> = { '.bpmn': 'application/xml', '.form': 'ap
 export async function deploy() {
   const dir = config.camunda.bpmnDir;
   const names = (await readdir(dir)).filter((f) => Object.keys(KINDS).some((ext) => f.endsWith(ext))).sort();
-  const resources = await Promise.all(names.map(async (f) =>
-    new File([await readFile(join(dir, f))], f, { type: KINDS[f.slice(f.lastIndexOf('.'))] })));
+  const resources = await Promise.all(
+    names.map(async (f) => new File([await readFile(join(dir, f))], f, { type: KINDS[f.slice(f.lastIndexOf('.'))] })),
+  );
   const r = await camunda().createDeployment({ resources });
   state.deployed = {
     at: at(),
-    processes: r.processes.map((p) => ({ id: String(p.processDefinitionId), version: Number(p.processDefinitionVersion) })),
+    processes: r.processes.map((p) => ({
+      id: String(p.processDefinitionId),
+      version: Number(p.processDefinitionVersion),
+    })),
     forms: r.forms.map((f) => `${f.formId} v${f.version}`),
   };
   state.deployError = null;

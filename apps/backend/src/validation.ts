@@ -21,7 +21,8 @@ const text = checker(true);
 const answers = checker(false);
 
 /** The check for one part of a request: `body`, or `params` and `querystring`, which are text. */
-export const compileRequest = (schema: object, part: string): ValidateFunction => (part === 'body' ? bodies : text).compile(schema);
+export const compileRequest = (schema: object, part: string): ValidateFunction =>
+  (part === 'body' ? bodies : text).compile(schema);
 
 const answerChecks = new WeakMap<object, ValidateFunction>();
 /** What is wrong with an answer as it goes out as JSON, or null when it follows its schema. */
@@ -45,7 +46,10 @@ export function problemOf(errors: ErrorObject[]): { error: string; field?: strin
   };
   for (const e of errors) {
     const schema = e.parentSchema as Schema;
-    const message = e.keyword === 'required' ? schema?.properties?.[String(e.params.missingProperty)]?.errorMessage : schema?.errorMessage;
+    const message =
+      e.keyword === 'required'
+        ? schema?.properties?.[String(e.params.missingProperty)]?.errorMessage
+        : schema?.errorMessage;
     if (message) return { error: message, field: fieldOf(e) };
   }
   const field = errors[0] ? fieldOf(errors[0]) : undefined;

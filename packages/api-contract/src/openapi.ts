@@ -8,14 +8,25 @@ import { contractRoutes } from './index.js';
 import type { Route } from './route.js';
 
 /** The shared answers in the file that a refusal (`Problem`) points to. */
-const SHARED: Record<number, string> = { 400: 'BadRequest', 401: 'Unauthorized', 403: 'Forbidden', 404: 'NotFound', 409: 'Conflict', 429: 'TooManyRequests' };
+const SHARED: Record<number, string> = {
+  400: 'BadRequest',
+  401: 'Unauthorized',
+  403: 'Forbidden',
+  404: 'NotFound',
+  409: 'Conflict',
+  429: 'TooManyRequests',
+};
 const STATUS_TEXT: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No content' };
 
 /** The schema as plain JSON Schema for the file: without the backend's `errorMessage`. */
 function plain(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(plain);
   if (schema === null || typeof schema !== 'object') return schema;
-  return Object.fromEntries(Object.entries(schema).filter(([k]) => k !== 'errorMessage').map(([k, v]) => [k, plain(v)]));
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([k]) => k !== 'errorMessage')
+      .map(([k, v]) => [k, plain(v)]),
+  );
 }
 
 const isProblem = (schema: unknown) => {
@@ -25,8 +36,15 @@ const isProblem = (schema: unknown) => {
 
 function overlay(doc: Document, r: Route) {
   const path = ['paths', r.url.replace(/:([A-Za-z]+)/g, '{$1}'), r.method.toLowerCase()];
-  if (!isMap(doc.getIn(path))) throw new Error(`${r.method} ${r.url} is in the contract but not in docs/openapi.yaml: describe it there first (summary, tags, operationId)`);
-  if (r.schema.body) doc.setIn([...path, 'requestBody'], doc.createNode({ required: true, content: { 'application/json': { schema: plain(r.schema.body) } } }));
+  if (!isMap(doc.getIn(path)))
+    throw new Error(
+      `${r.method} ${r.url} is in the contract but not in docs/openapi.yaml: describe it there first (summary, tags, operationId)`,
+    );
+  if (r.schema.body)
+    doc.setIn(
+      [...path, 'requestBody'],
+      doc.createNode({ required: true, content: { 'application/json': { schema: plain(r.schema.body) } } }),
+    );
   for (const [code, schema] of Object.entries(r.schema.response)) {
     const status = Number(code);
     const at = [...path, 'responses', code];
@@ -35,7 +53,9 @@ function overlay(doc: Document, r: Route) {
       continue;
     }
     const existing = doc.getIn([...at, 'description']);
-    const description = (schema as { description?: string }).description ?? (typeof existing === 'string' ? existing : STATUS_TEXT[status] ?? 'OK');
+    const description =
+      (schema as { description?: string }).description ??
+      (typeof existing === 'string' ? existing : (STATUS_TEXT[status] ?? 'OK'));
     const { description: _, ...body } = plain(schema) as Record<string, unknown>;
     doc.setIn(at, doc.createNode({ description, content: { 'application/json': { schema: body } } }));
   }

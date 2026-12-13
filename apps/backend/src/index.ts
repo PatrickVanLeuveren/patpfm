@@ -14,10 +14,15 @@ async function main() {
   if ((await prepareDatabase()).created) app.log.info('database schema created');
   if (config.seedDemo) {
     const user = await tx((c) => seedDemo(c, today()));
-    if (user) { await tx((c) => seedDemoGoals(c, user, today())); app.log.info('demo data loaded'); }
+    if (user) {
+      await tx((c) => seedDemoGoals(c, user, today()));
+      app.log.info('demo data loaded');
+    }
   }
   // Without demo data there is still one (empty) household to sign in to.
-  await pool.query(`INSERT INTO app_user (external_ref, display_name, role) SELECT 'owner', 'My household', 'administrator' WHERE NOT EXISTS (SELECT 1 FROM app_user)`);
+  await pool.query(
+    `INSERT INTO app_user (external_ref, display_name, role) SELECT 'owner', 'My household', 'administrator' WHERE NOT EXISTS (SELECT 1 FROM app_user)`,
+  );
   await refreshAll('initial', (e) => app.log.error(e));
   // The outlook moves with the calendar even when no transaction arrives.
   let last = today();

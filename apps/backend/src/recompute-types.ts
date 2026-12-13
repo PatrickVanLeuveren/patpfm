@@ -11,7 +11,16 @@ export interface FreeToSpend {
   perDay: number;
   periodEnd: Day;
   daysLeft: number;
-  breakdown: { balance: number; expectedIncome: number; expectedPayments: number; dayToDay: number; dayToDayPerDay: number; goals: number; bills: number; buffer: number };
+  breakdown: {
+    balance: number;
+    expectedIncome: number;
+    expectedPayments: number;
+    dayToDay: number;
+    dayToDayPerDay: number;
+    goals: number;
+    bills: number;
+    buffer: number;
+  };
 }
 
 export interface Cause {

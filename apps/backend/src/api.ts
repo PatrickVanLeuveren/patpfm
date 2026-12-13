@@ -35,21 +35,32 @@ import { homeRoutes } from './routes/home.js';
 import { transactionRoutes } from './routes/transactions.js';
 import { calculationRoutes } from './routes/calculations.js';
 import { nudgeRoutes } from './routes/nudges.js';
-import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
+import {
+  checkPassword,
+  checkToken,
+  issueSession,
+  verifyPassword,
+  readSession,
+  recordFailure,
+  tooManyAttempts,
+} from './auth.js';
 import { config } from './config.js';
 import { pool } from './db.js';
 
 const COOKIE = 'pfm_session';
 
 declare module 'fastify' {
-  interface FastifyRequest { userId: string; role: string; adminParts: boolean }
+  interface FastifyRequest {
+    userId: string;
+    role: string;
+    adminParts: boolean;
+  }
 }
 
 async function demoUserId() {
   const r = await pool.query(`SELECT id FROM app_user ORDER BY created_at LIMIT 1`);
   return r.rows[0]?.id as string | undefined;
 }
-
 
 export async function routes(app: FastifyInstance) {
   app.get('/healthz', async () => {
@@ -65,7 +76,9 @@ export async function routes(app: FastifyInstance) {
     // With a name: an added user with their own password. Without: the first user, with the password set on the server.
     let userId: string | undefined;
     if (name) {
-      const u = (await pool.query(`SELECT id, password_hash FROM app_user WHERE lower(login) = $1 AND status = 'active'`, [name])).rows[0];
+      const u = (
+        await pool.query(`SELECT id, password_hash FROM app_user WHERE lower(login) = $1 AND status = 'active'`, [name])
+      ).rows[0];
       if (u && verifyPassword(b.password, u.password_hash)) userId = u.id;
     } else if (checkPassword(b.password)) userId = await demoUserId();
     if (!userId) {
@@ -73,7 +86,13 @@ export async function routes(app: FastifyInstance) {
       return reply.code(401).send({ error: name ? 'Wrong name or password' : 'Wrong password' });
     }
     const s = issueSession(userId);
-    reply.setCookie(COOKIE, s.value, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.secureCookie, maxAge: s.maxAge });
+    reply.setCookie(COOKIE, s.value, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.secureCookie,
+      maxAge: s.maxAge,
+    });
     return { ok: true as const };
   });
   // A payment request link opens without signing in.
@@ -85,14 +104,17 @@ export async function routes(app: FastifyInstance) {
 
   const guard = async (req: FastifyRequest, reply: FastifyReply) => {
     let userId = readSession(req.cookies[COOKIE]);
-    if (!userId && checkToken(req.headers.authorization?.replace(/^Bearer /, ''))) userId = (await demoUserId()) ?? null;
-    const u = userId && (await pool.query(`SELECT role FROM app_user WHERE id = $1 AND status = 'active'`, [userId])).rows[0];
+    if (!userId && checkToken(req.headers.authorization?.replace(/^Bearer /, '')))
+      userId = (await demoUserId()) ?? null;
+    const u =
+      userId && (await pool.query(`SELECT role FROM app_user WHERE id = $1 AND status = 'active'`, [userId])).rows[0];
     if (!u) return reply.code(401).send({ error: 'Not signed in' });
     req.userId = userId!;
     req.role = u.role;
     // The admin parts are open to everyone unless the installation says administrators only.
     req.adminParts = u.role === 'administrator' || (await adminAccess()) === 'everyone';
-    if (!req.adminParts && isAdminPath(req.url)) return reply.code(403).send({ error: 'This part of the app is for administrators' });
+    if (!req.adminParts && isAdminPath(req.url))
+      return reply.code(403).send({ error: 'This part of the app is for administrators' });
   };
 
   app.register(async (api) => {

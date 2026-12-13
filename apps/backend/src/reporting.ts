@@ -15,5 +15,5 @@ export async function adminAccess(): Promise<AdminAccess> {
 }
 /** The parts of the API that belong to the admin side of the app. */
 const ADMIN_PATHS = ['/api/care', '/api/reporting', '/api/calculations', '/api/custom-widgets', '/api/nudge-rules'];
-export const isAdminPath = (url: string) => ADMIN_PATHS.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
-
+export const isAdminPath = (url: string) =>
+  ADMIN_PATHS.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));

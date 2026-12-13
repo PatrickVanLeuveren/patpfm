@@ -17,17 +17,29 @@ export const THEMES: { key: Look['theme']; name: string; hint: string; sample: [
   { key: 'rose', name: 'Rose', hint: 'Pink into purple', sample: ['#c22566', '#a45cf0'] },
   { key: 'slate', name: 'Slate', hint: 'Grey-blue, little colour', sample: ['#47577a', '#6f7f9f'] },
 ];
-export const MODES: [Look['mode'], string][] = [['system', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']];
+export const MODES: [Look['mode'], string][] = [
+  ['system', 'Same as my device'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
 
 const KEY = 'look';
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 /** A look from the server or this device, with what is not known replaced by the default. */
 const clean = (v: unknown): Look => {
   const x = (v ?? {}) as { theme?: unknown; mode?: unknown };
-  return { theme: THEMES.find((t) => t.key === x.theme)?.key ?? 'violet', mode: x.mode === 'light' || x.mode === 'dark' ? x.mode : 'system' };
+  return {
+    theme: THEMES.find((t) => t.key === x.theme)?.key ?? 'violet',
+    mode: x.mode === 'light' || x.mode === 'dark' ? x.mode : 'system',
+  };
 };
 function stored(): Look {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v) return clean(v); } catch { /* not readable: start fresh */ }
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (v) return clean(v);
+  } catch {
+    /* not readable: start fresh */
+  }
   // Before themes existed only light or dark was kept on the device.
   const old = localStorage.getItem('theme');
   return clean({ mode: old });
@@ -39,22 +51,50 @@ export const isDark = (l: Look = look) => l.mode === 'dark' || (l.mode === 'syst
 function paint() {
   const el = document.documentElement;
   el.dataset.theme = isDark() ? 'dark' : 'light';
-  if (look.theme === 'violet') delete el.dataset.accent; else el.dataset.accent = look.theme;
+  if (look.theme === 'violet') delete el.dataset.accent;
+  else el.dataset.accent = look.theme;
 }
-function set(next: Look) { look = next; localStorage.setItem(KEY, JSON.stringify(look)); paint(); listeners.forEach((f) => f()); }
+function set(next: Look) {
+  look = next;
+  localStorage.setItem(KEY, JSON.stringify(look));
+  paint();
+  listeners.forEach((f) => f());
+}
 paint();
-prefersDark.addEventListener('change', () => { paint(); listeners.forEach((f) => f()); });
+prefersDark.addEventListener('change', () => {
+  paint();
+  listeners.forEach((f) => f());
+});
 
 /** What the server has for this user wins over what this device remembered. */
-export const adoptLook = (v: unknown) => { const n = clean(v); if (n.theme !== look.theme || n.mode !== look.mode) set(n); };
+export const adoptLook = (v: unknown) => {
+  const n = clean(v);
+  if (n.theme !== look.theme || n.mode !== look.mode) set(n);
+};
 /** Applies a change at once and saves it with the user. */
 export function changeLook(change: Partial<Look>) {
   set(clean({ ...look, ...change }));
   return api('/look', { method: 'PUT', body: look });
 }
 export function useLook() {
-  const l = useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => look);
+  const l = useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => {
+        listeners.delete(f);
+      };
+    },
+    () => look,
+  );
   // The device switching between light and dark changes the outcome without changing the choice.
-  const dark = useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => isDark());
+  const dark = useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => {
+        listeners.delete(f);
+      };
+    },
+    () => isDark(),
+  );
   return { look: l, dark };
 }

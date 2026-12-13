@@ -7,7 +7,10 @@ export type Day = string;
 export const toDate = (d: Day) => new Date(d + 'T00:00:00Z');
 
 /** Why a date is not a banking day, in words. */
-export const whyNoBanking = (d: Day) => { const w = toDate(d).getUTCDay(); return w === 6 ? 'a Saturday' : w === 0 ? 'a Sunday' : 'a bank holiday'; };
+export const whyNoBanking = (d: Day) => {
+  const w = toDate(d).getUTCDay();
+  return w === 6 ? 'a Saturday' : w === 0 ? 'a Sunday' : 'a bank holiday';
+};
 /** Back from date arithmetic: a Date made by `toDate` (midnight UTC) to its day. Not for a moment in time: use `dayIn`. */
 export const toDay = (d: Date): Day => d.toISOString().slice(0, 10);
 
@@ -18,7 +21,11 @@ const formats = new Map<string, Intl.DateTimeFormat>();
  */
 export function dayIn(moment: Date, timeZone = config.timeZone): Day {
   let f = formats.get(timeZone);
-  if (!f) formats.set(timeZone, (f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })));
+  if (!f)
+    formats.set(
+      timeZone,
+      (f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })),
+    );
   const part = (type: string) => f.formatToParts(moment).find((p) => p.type === type)!.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
@@ -54,10 +61,20 @@ export const median = (xs: number[]) => {
 
 /** Easter Sunday (Gregorian), by the anonymous algorithm. */
 export function easter(year: number): Day {
-  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const a = year % 19,
+    b = Math.floor(year / 100),
+    c = year % 100,
+    d = Math.floor(b / 4),
+    e = b % 4,
+    f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4),
+    k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31),
+    day = ((h + l - 7 * m + 114) % 31) + 1;
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 const holidayCache = new Map<number, Set<Day>>();
@@ -70,8 +87,19 @@ export function bankHolidays(year: number): Set<Day> {
   }
   return s;
 }
-export const isBankingDay = (d: Day) => { const w = toDate(d).getUTCDay(); return w !== 0 && w !== 6 && !bankHolidays(Number(d.slice(0, 4))).has(d); };
+export const isBankingDay = (d: Day) => {
+  const w = toDate(d).getUTCDay();
+  return w !== 0 && w !== 6 && !bankHolidays(Number(d.slice(0, 4))).has(d);
+};
 /** The banking day on or before a date: when a salary is paid if its day is not a banking day. */
-export const previousBankingDay = (d: Day): Day => { let x = d; while (!isBankingDay(x)) x = addDays(x, -1); return x; };
+export const previousBankingDay = (d: Day): Day => {
+  let x = d;
+  while (!isBankingDay(x)) x = addDays(x, -1);
+  return x;
+};
 /** The banking day on or after a date: when a collection happens if its day is not a banking day. */
-export const nextBankingDay = (d: Day): Day => { let x = d; while (!isBankingDay(x)) x = addDays(x, 1); return x; };
+export const nextBankingDay = (d: Day): Day => {
+  let x = d;
+  while (!isBankingDay(x)) x = addDays(x, 1);
+  return x;
+};

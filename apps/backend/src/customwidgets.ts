@@ -13,17 +13,53 @@ import { formatValue, render } from './nudges.js';
 import { isUuid } from './values.js';
 
 /** The pictures and the slots each one needs. */
-export const WIDGET_VISUALS: Record<string, { label: string; hint: string; slots: { slot: string; label: string }[] }> = {
-  number: { label: 'One number', hint: 'A large value', slots: [{ slot: 'value', label: 'Value' }] },
-  progress: { label: 'Progress', hint: 'A bar that fills towards a target', slots: [{ slot: 'value', label: 'So far' }, { slot: 'target', label: 'Target' }] },
-  compare: { label: 'Two bars', hint: 'Two values next to each other', slots: [{ slot: 'a', label: 'First' }, { slot: 'b', label: 'Second' }] },
-  band: { label: 'Value in a range', hint: 'A value against what is normal, from low to high', slots: [{ slot: 'value', label: 'Value' }, { slot: 'low', label: 'Low' }, { slot: 'high', label: 'High' }] },
+export const WIDGET_VISUALS: Record<string, { label: string; hint: string; slots: { slot: string; label: string }[] }> =
+  {
+    number: { label: 'One number', hint: 'A large value', slots: [{ slot: 'value', label: 'Value' }] },
+    progress: {
+      label: 'Progress',
+      hint: 'A bar that fills towards a target',
+      slots: [
+        { slot: 'value', label: 'So far' },
+        { slot: 'target', label: 'Target' },
+      ],
+    },
+    compare: {
+      label: 'Two bars',
+      hint: 'Two values next to each other',
+      slots: [
+        { slot: 'a', label: 'First' },
+        { slot: 'b', label: 'Second' },
+      ],
+    },
+    band: {
+      label: 'Value in a range',
+      hint: 'A value against what is normal, from low to high',
+      slots: [
+        { slot: 'value', label: 'Value' },
+        { slot: 'low', label: 'Low' },
+        { slot: 'high', label: 'High' },
+      ],
+    },
+  };
+export const WIDGET_SCREENS: Record<string, string> = {
+  home: 'Home',
+  insights: 'Insights',
+  outlook: 'Outlook',
+  goals: 'Goals',
 };
-export const WIDGET_SCREENS: Record<string, string> = { home: 'Home', insights: 'Insights', outlook: 'Outlook', goals: 'Goals' };
 /** The name that stands for the calculation's result in a slot or a text. */
 export const RESULT = 'result';
 
-export interface WidgetInput { calculationId: string; screen: string; title: string; body: string; visual: string; fields: Record<string, string>; showWhen: string | null }
+export interface WidgetInput {
+  calculationId: string;
+  screen: string;
+  title: string;
+  body: string;
+  visual: string;
+  fields: Record<string, string>;
+  showWhen: string | null;
+}
 
 const humanise = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ');
 
@@ -47,11 +83,24 @@ export function cleanWidget(body: unknown): WidgetInput | string {
   }
   const showWhen = b.showWhen === undefined || b.showWhen === null || b.showWhen === '' ? null : String(b.showWhen);
   if (showWhen !== null && !(showWhen === RESULT || FIELD_NAME.test(showWhen))) return 'Unknown output for "show when"';
-  return { calculationId: b.calculationId, screen: b.screen, title, body: text, visual: String(b.visual), fields, showWhen };
+  return {
+    calculationId: b.calculationId,
+    screen: b.screen,
+    title,
+    body: text,
+    visual: String(b.visual),
+    fields,
+    showWhen,
+  };
 }
 
 /** All outputs of a calculation by name: its result and the named ones. */
-export async function outputsOf(c: Client, userId: string, calculationId: string, today: Day): Promise<Record<string, NodeResult> | null> {
+export async function outputsOf(
+  c: Client,
+  userId: string,
+  calculationId: string,
+  today: Day,
+): Promise<Record<string, NodeResult> | null> {
   const g = await loadGraph(c, userId, calculationId);
   if (!g) return null;
   const run = await evaluateGraph(g, dataResolver(c, userId, today, [calculationId]));
@@ -67,7 +116,8 @@ export function checkAgainst(w: WidgetInput, outputs: Record<string, NodeResult>
     if (v.type === 'boolean') return `"${slot}" needs a number or an amount, and "${f}" is yes / no`;
   }
   const kinds = new Set(Object.values(w.fields).map((f) => outputs[f].value!.type));
-  if (kinds.size > 1) return 'The outputs in one picture must be of the same kind (all amounts, all numbers or all percentages)';
+  if (kinds.size > 1)
+    return 'The outputs in one picture must be of the same kind (all amounts, all numbers or all percentages)';
   if (w.showWhen) {
     if (!outputs[w.showWhen]) return `The calculation has no output "${w.showWhen}"`;
     if (outputs[w.showWhen].value?.type !== 'boolean') return '"Show when" needs a yes / no output';
@@ -79,9 +129,13 @@ export const COLS = `w.id, w.calculation_id AS "calculationId", w.screen, w.titl
 
 /** The user's widgets for a screen, with the values to draw. Hidden while "show when" is not true or a value is missing. */
 export async function customWidgets(c: Client, userId: string, screen: string, today: Day) {
-  const rows = (await c.query(
-    `SELECT ${COLS}, k.name AS calculation FROM custom_widget w JOIN calculation k ON k.id = w.calculation_id AND k.status = 'active'
-     WHERE w.user_id = $1 AND w.screen = $2 ORDER BY w.created_at`, [userId, screen])).rows;
+  const rows = (
+    await c.query(
+      `SELECT ${COLS}, k.name AS calculation FROM custom_widget w JOIN calculation k ON k.id = w.calculation_id AND k.status = 'active'
+     WHERE w.user_id = $1 AND w.screen = $2 ORDER BY w.created_at`,
+      [userId, screen],
+    )
+  ).rows;
   const out: unknown[] = [];
   const cache = new Map<string, Record<string, NodeResult> | null>();
   for (const w of rows) {
@@ -92,14 +146,25 @@ export async function customWidgets(c: Client, userId: string, screen: string, t
     const data: Record<string, Value & { label: string }> = {};
     for (const [slot, f] of Object.entries(w.fields as Record<string, string>)) {
       const v = outputs[f].value!;
-      if (v.value === null) { data.missing = { ...v, label: f }; break; }
+      if (v.value === null) {
+        data.missing = { ...v, label: f };
+        break;
+      }
       data[slot] = { ...v, label: f === RESULT ? w.calculation : humanise(f) };
     }
     if (data.missing) continue;
     const vars = Object.fromEntries(Object.entries(outputs).map(([name, r]) => [name, formatValue(r.value)]));
-    out.push({ key: `custom:${w.id}`, custom: true, id: w.id, calculationId: w.calculationId, calculation: w.calculation, visual: w.visual,
-      title: render(w.title, vars).trim(), body: render(w.body, vars).trim(), data });
+    out.push({
+      key: `custom:${w.id}`,
+      custom: true,
+      id: w.id,
+      calculationId: w.calculationId,
+      calculation: w.calculation,
+      visual: w.visual,
+      title: render(w.title, vars).trim(),
+      body: render(w.body, vars).trim(),
+      data,
+    });
   }
   return out;
 }
-

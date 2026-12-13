@@ -15,9 +15,16 @@ export function camunda(): Camunda {
   if (client) return client;
   const k = config.camunda;
   const auth: Record<string, string> = k.clientId
-    ? { CAMUNDA_AUTH_STRATEGY: 'OAUTH', CAMUNDA_CLIENT_ID: k.clientId, CAMUNDA_CLIENT_SECRET: k.clientSecret, CAMUNDA_TOKEN_AUDIENCE: k.audience, ...(k.tokenUrl ? { CAMUNDA_OAUTH_URL: k.tokenUrl } : {}) }
-    : k.user ? { CAMUNDA_AUTH_STRATEGY: 'BASIC', CAMUNDA_BASIC_AUTH_USERNAME: k.user, CAMUNDA_BASIC_AUTH_PASSWORD: k.password }
-    : { CAMUNDA_AUTH_STRATEGY: 'NONE' };
+    ? {
+        CAMUNDA_AUTH_STRATEGY: 'OAUTH',
+        CAMUNDA_CLIENT_ID: k.clientId,
+        CAMUNDA_CLIENT_SECRET: k.clientSecret,
+        CAMUNDA_TOKEN_AUDIENCE: k.audience,
+        ...(k.tokenUrl ? { CAMUNDA_OAUTH_URL: k.tokenUrl } : {}),
+      }
+    : k.user
+      ? { CAMUNDA_AUTH_STRATEGY: 'BASIC', CAMUNDA_BASIC_AUTH_USERNAME: k.user, CAMUNDA_BASIC_AUTH_PASSWORD: k.password }
+      : { CAMUNDA_AUTH_STRATEGY: 'NONE' };
   client = createCamundaClient({ config: { CAMUNDA_REST_ADDRESS: k.url, ...auth } });
   return client;
 }
@@ -31,7 +38,7 @@ export function statusOf(e: unknown): number {
 /** What went wrong, in Camunda's own words when it gave any. */
 export function messageOf(e: unknown): string {
   const status = statusOf(e);
-  const detail = (e as { detail?: string; title?: string; message?: string } | null);
+  const detail = e as { detail?: string; title?: string; message?: string } | null;
   const text = detail?.detail ?? detail?.title ?? detail?.message ?? String(e);
   return (status ? `${status} ${text}` : `Camunda cannot be reached: ${text}`).slice(0, 500);
 }

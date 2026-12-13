@@ -10,98 +10,244 @@ const OTHER = 'var(--muted)';
 const ASSET_ORDER = ['shares', 'bonds', 'property'];
 const REGION_ORDER = ['north_america', 'europe', 'asia_pacific', 'emerging'];
 const signed = (c: number) => `${c >= 0 ? '+' : '−'}${money0(Math.abs(c))}`;
-const pctOf = (part: number, whole: number) => (whole ? `${part >= 0 ? '+' : '−'}${Math.abs(Math.round((part / whole) * 1000) / 10).toLocaleString('en-GB')}%` : '');
+const pctOf = (part: number, whole: number) =>
+  whole ? `${part >= 0 ? '+' : '−'}${Math.abs(Math.round((part / whole) * 1000) / 10).toLocaleString('en-GB')}%` : '';
 
-interface Share { key: string; label: string; value: number; pct: number }
-interface Fund { id: string; name: string; asset: string; ter: number; price: number }
+interface Share {
+  key: string;
+  label: string;
+  value: number;
+  pct: number;
+}
+interface Fund {
+  id: string;
+  name: string;
+  asset: string;
+  ter: number;
+  price: number;
+}
 
 /** The Investments page: what the index funds behind the plans are worth, and how the portfolio is spread. */
 export function InvestmentsPage() {
   const { data, error, reload } = useData<any>('/investments');
   if (!data) return <Loading error={error} />;
-  const t = data.totals, plans: any[] = data.plans;
+  const t = data.totals,
+    plans: any[] = data.plans;
   // The colour of a fund follows its place in the list of funds, so it stays the same when values move.
-  const fundOrder: string[] = data.funds.map((f: Fund) => f.id).filter((id: string) => data.composition?.byFund.some((s: Share) => s.key === id));
+  const fundOrder: string[] = data.funds
+    .map((f: Fund) => f.id)
+    .filter((id: string) => data.composition?.byFund.some((s: Share) => s.key === id));
   const yours = plans.filter((p) => p.yours);
   return (
     <>
-      <div className="page-head"><div><h1>Your investments</h1><p className="muted">The index funds behind your investment plans: what they are worth and how your money is spread, worked out from your deposits and the split you set.</p></div></div>
-      {!plans.length ? <NoPlan /> : (
+      <div className="page-head">
+        <div>
+          <h1>Your investments</h1>
+          <p className="muted">
+            The index funds behind your investment plans: what they are worth and how your money is spread, worked out
+            from your deposits and the split you set.
+          </p>
+        </div>
+      </div>
+      {!plans.length ? (
+        <NoPlan />
+      ) : (
         <>
           {t && (
             <div className="stats" data-invest-totals>
               <Tile label="Worth now" value={money0(t.value)} note={`at the prices of ${day(data.pricesOn)}`} />
               <Tile label="Put in" value={money0(t.putIn)} note="your deposits, minus what came back" />
               <Tile label="Result" value={signed(t.result)} note={`${pctOf(t.result, t.putIn)} on what you put in`} />
-              <Tile label="Fund costs a year" value={money0(t.costsYear)} note="ongoing charges, taken from the price" />
+              <Tile
+                label="Fund costs a year"
+                value={money0(t.costsYear)}
+                note="ongoing charges, taken from the price"
+              />
             </div>
           )}
-          <p className="card notice small" data-invest-emulated>Prices come from an <b>emulated price feed</b>, not from the market: the figures show how it works, not what your funds are really worth.{yours.length ? <> Your provider's app has the real value; you last noted {yours.map((p) => `${money0(p.yours.value)} on ${day(p.yours.on)}`).join(', ')}.</> : null}</p>
+          <p className="card notice small" data-invest-emulated>
+            Prices come from an <b>emulated price feed</b>, not from the market: the figures show how it works, not what
+            your funds are really worth.
+            {yours.length ? (
+              <>
+                {' '}
+                Your provider's app has the real value; you last noted{' '}
+                {yours.map((p) => `${money0(p.yours.value)} on ${day(p.yours.on)}`).join(', ')}.
+              </>
+            ) : null}
+          </p>
           {data.history?.length > 1 && <ValueCard history={data.history} returns={data.returns} />}
           {data.composition && (
             <section className="card" data-invest-composition>
               <h2>How it is spread</h2>
               <Spread title="By fund" rows={data.composition.byFund} color={(k) => colorFor(k, fundOrder)} />
-              <Spread title="Shares and bonds" rows={data.composition.byAsset} color={(k) => colorFor(k, ASSET_ORDER)} />
+              <Spread
+                title="Shares and bonds"
+                rows={data.composition.byAsset}
+                color={(k) => colorFor(k, ASSET_ORDER)}
+              />
               <Spread title="By region" rows={data.composition.byRegion} color={(k) => colorFor(k, REGION_ORDER)} />
-              <p className="muted small">A fund's region spread is the fund house's own, for the whole fund. Shares go up and down more than bonds.</p>
+              <p className="muted small">
+                A fund's region spread is the fund house's own, for the whole fund. Shares go up and down more than
+                bonds.
+              </p>
             </section>
           )}
-          {plans.map((p) => <PlanCard key={p.id} plan={p} funds={data.funds} fundOrder={fundOrder} reload={reload} />)}
-          <p className="muted small">These are your own numbers, not advice. Investing carries risk: the value can go down as well as up.</p>
+          {plans.map((p) => (
+            <PlanCard key={p.id} plan={p} funds={data.funds} fundOrder={fundOrder} reload={reload} />
+          ))}
+          <p className="muted small">
+            These are your own numbers, not advice. Investing carries risk: the value can go down as well as up.
+          </p>
         </>
       )}
     </>
   );
 }
 
-const colorFor = (key: string, order: string[]) => { const i = order.indexOf(key); return i >= 0 && i < COLORS.length ? COLORS[i] : OTHER; };
+const colorFor = (key: string, order: string[]) => {
+  const i = order.indexOf(key);
+  return i >= 0 && i < COLORS.length ? COLORS[i] : OTHER;
+};
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
-  return <div className="card stat pic-tile"><span>{label}</span><b>{value}</b><small className="muted">{note}</small></div>;
+  return (
+    <div className="card stat pic-tile">
+      <span>{label}</span>
+      <b>{value}</b>
+      <small className="muted">{note}</small>
+    </div>
+  );
 }
 
 /** One dimension as a single 100% bar, with every part named next to its share and value. */
 function Spread({ title, rows, color }: { title: string; rows: Share[]; color: (key: string) => string }) {
   return (
     <figure className="spread" data-spread={title}>
-      <figcaption><b>{title}</b></figcaption>
-      <div className="spread-bar" role="img" aria-label={`${title}: ${rows.map((r) => `${r.label} ${r.pct}%`).join(', ')}`}>
-        {rows.map((r) => <span key={r.key} style={{ flexGrow: r.value, background: color(r.key) }} title={`${r.label}: ${r.pct}%, ${money0(r.value)}`} />)}
+      <figcaption>
+        <b>{title}</b>
+      </figcaption>
+      <div
+        className="spread-bar"
+        role="img"
+        aria-label={`${title}: ${rows.map((r) => `${r.label} ${r.pct}%`).join(', ')}`}
+      >
+        {rows.map((r) => (
+          <span
+            key={r.key}
+            style={{ flexGrow: r.value, background: color(r.key) }}
+            title={`${r.label}: ${r.pct}%, ${money0(r.value)}`}
+          />
+        ))}
       </div>
       <ul className="spread-key">
-        {rows.map((r) => <li key={r.key}><i className="key-box" style={{ background: color(r.key) }} aria-hidden="true" /><span>{r.label}</span><b className="num">{r.pct.toLocaleString('en-GB')}%</b><span className="muted num">{money0(r.value)}</span></li>)}
+        {rows.map((r) => (
+          <li key={r.key}>
+            <i className="key-box" style={{ background: color(r.key) }} aria-hidden="true" />
+            <span>{r.label}</span>
+            <b className="num">{r.pct.toLocaleString('en-GB')}%</b>
+            <span className="muted num">{money0(r.value)}</span>
+          </li>
+        ))}
       </ul>
     </figure>
   );
 }
 
-function PlanCard({ plan, funds, fundOrder, reload }: { plan: any; funds: Fund[]; fundOrder: string[]; reload: () => void }) {
+function PlanCard({
+  plan,
+  funds,
+  fundOrder,
+  reload,
+}: {
+  plan: any;
+  funds: Fund[];
+  fundOrder: string[];
+  reload: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   return (
     <section className="card plan-card" data-plan={plan.id}>
-      <div className="card-head"><h2>{plan.name}{plan.example && <span className="tag">example figures</span>}</h2>
-        <a className="small" href={`#recurring/${plan.id}`}>The plan ›</a></div>
-      <p className="muted small">{money(plan.monthly)} a month{plan.firstOn ? ` since ${day(plan.firstOn)} ${plan.firstOn.slice(0, 4)}` : ''}; {money0(plan.putIn)} put in so far.</p>
+      <div className="card-head">
+        <h2>
+          {plan.name}
+          {plan.example && <span className="tag">example figures</span>}
+        </h2>
+        <a className="small" href={`#recurring/${plan.id}`}>
+          The plan ›
+        </a>
+      </div>
+      <p className="muted small">
+        {money(plan.monthly)} a month{plan.firstOn ? ` since ${day(plan.firstOn)} ${plan.firstOn.slice(0, 4)}` : ''};{' '}
+        {money0(plan.putIn)} put in so far.
+      </p>
       {editing || !plan.funds ? (
-        <SplitForm plan={plan} funds={funds} onDone={() => { setEditing(false); reload(); }} onCancel={plan.funds ? () => setEditing(false) : undefined} />
+        <SplitForm
+          plan={plan}
+          funds={funds}
+          onDone={() => {
+            setEditing(false);
+            reload();
+          }}
+          onCancel={plan.funds ? () => setEditing(false) : undefined}
+        />
       ) : (
         <>
-          <div className="table-wrap"><table className="mortgage-parts holdings">
-            <thead><tr><th>Fund</th><th className="right">Of each deposit</th><th className="right">Units</th><th className="right">Price</th><th className="right">Worth</th><th className="right">Put in</th><th className="right">Result</th></tr></thead>
-            <tbody>{plan.funds.map((f: any) => (
-              <tr key={f.fund} data-holding={f.fund}>
-                <td><i className="key-box" style={{ background: colorFor(f.fund, fundOrder) }} aria-hidden="true" /><b>{f.name}</b><div className="muted small">{f.asset === 'shares' ? 'shares' : f.asset === 'bonds' ? 'bonds' : 'property'} · {funds.find((x) => x.id === f.fund)?.ter.toLocaleString('en-GB')}% costs a year</div></td>
-                <td className="right num" data-label="Of each deposit">{f.weight}%</td>
-                <td className="right num" data-label="Units">{f.units.toLocaleString('en-GB', { maximumFractionDigits: 4 })}</td>
-                <td className="right num" data-label="Price">{money(f.price)}</td>
-                <td className="right num" data-label="Worth"><b>{money0(f.value)}</b></td>
-                <td className="right num" data-label="Put in">{money0(f.putIn)}</td>
-                <td className={`right num ${f.result >= 0 ? 'good-text' : ''}`} data-label="Result">{signed(f.result)}<div className="muted small">{pctOf(f.result, f.putIn)}</div></td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-          <p className="muted small">Each deposit buys the funds by this split at that day's price; money that came back sells the same share of each. <button type="button" className="link" onClick={() => setEditing(true)} data-split-change>Change the split</button></p>
+          <div className="table-wrap">
+            <table className="mortgage-parts holdings">
+              <thead>
+                <tr>
+                  <th>Fund</th>
+                  <th className="right">Of each deposit</th>
+                  <th className="right">Units</th>
+                  <th className="right">Price</th>
+                  <th className="right">Worth</th>
+                  <th className="right">Put in</th>
+                  <th className="right">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.funds.map((f: any) => (
+                  <tr key={f.fund} data-holding={f.fund}>
+                    <td>
+                      <i className="key-box" style={{ background: colorFor(f.fund, fundOrder) }} aria-hidden="true" />
+                      <b>{f.name}</b>
+                      <div className="muted small">
+                        {f.asset === 'shares' ? 'shares' : f.asset === 'bonds' ? 'bonds' : 'property'} ·{' '}
+                        {funds.find((x) => x.id === f.fund)?.ter.toLocaleString('en-GB')}% costs a year
+                      </div>
+                    </td>
+                    <td className="right num" data-label="Of each deposit">
+                      {f.weight}%
+                    </td>
+                    <td className="right num" data-label="Units">
+                      {f.units.toLocaleString('en-GB', { maximumFractionDigits: 4 })}
+                    </td>
+                    <td className="right num" data-label="Price">
+                      {money(f.price)}
+                    </td>
+                    <td className="right num" data-label="Worth">
+                      <b>{money0(f.value)}</b>
+                    </td>
+                    <td className="right num" data-label="Put in">
+                      {money0(f.putIn)}
+                    </td>
+                    <td className={`right num ${f.result >= 0 ? 'good-text' : ''}`} data-label="Result">
+                      {signed(f.result)}
+                      <div className="muted small">{pctOf(f.result, f.putIn)}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted small">
+            Each deposit buys the funds by this split at that day's price; money that came back sells the same share of
+            each.{' '}
+            <button type="button" className="link" onClick={() => setEditing(true)} data-split-change>
+              Change the split
+            </button>
+          </p>
         </>
       )}
     </section>
@@ -109,36 +255,107 @@ function PlanCard({ plan, funds, fundOrder, reload }: { plan: any; funds: Fund[]
 }
 
 /** Which funds a plan buys, and what share of each deposit. */
-function SplitForm({ plan, funds, onDone, onCancel }: { plan: any; funds: Fund[]; onDone: () => void; onCancel?: () => void }) {
-  const [rows, setRows] = useState<{ fund: string; weight: string }[]>(plan.funds?.map((f: any) => ({ fund: f.fund, weight: String(f.weight) })) ?? [{ fund: funds[0].id, weight: '100' }]);
+function SplitForm({
+  plan,
+  funds,
+  onDone,
+  onCancel,
+}: {
+  plan: any;
+  funds: Fund[];
+  onDone: () => void;
+  onCancel?: () => void;
+}) {
+  const [rows, setRows] = useState<{ fund: string; weight: string }[]>(
+    plan.funds?.map((f: any) => ({ fund: f.fund, weight: String(f.weight) })) ?? [{ fund: funds[0].id, weight: '100' }],
+  );
   const [error, setError] = useState<string | null>(null);
   const total = rows.reduce((s, r) => s + (Number(r.weight) || 0), 0);
-  const set = (i: number, k: 'fund' | 'weight', v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const set = (i: number, k: 'fund' | 'weight', v: string) =>
+    setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    api(`/investments/${plan.id}/funds`, { method: 'PUT', body: { funds: rows.map((r) => ({ fund: r.fund, weight: Number(r.weight) })) } }).then(onDone).catch((err) => setError(err.message));
+    api(`/investments/${plan.id}/funds`, {
+      method: 'PUT',
+      body: { funds: rows.map((r) => ({ fund: r.fund, weight: Number(r.weight) })) },
+    })
+      .then(onDone)
+      .catch((err) => setError(err.message));
   };
   const free = funds.filter((f) => !rows.some((r) => r.fund === f.id));
   return (
     <form onSubmit={save} className="split-form" data-split-form>
-      <p className="small">{plan.funds ? 'Change which funds your plan buys.' : <>Which index funds does this plan buy? Look it up in your provider's app and set the share of each deposit.</>}</p>
+      <p className="small">
+        {plan.funds ? (
+          'Change which funds your plan buys.'
+        ) : (
+          <>
+            Which index funds does this plan buy? Look it up in your provider's app and set the share of each deposit.
+          </>
+        )}
+      </p>
       {rows.map((r, i) => (
         <div className="row split-row" key={i}>
           <select aria-label="Fund" value={r.fund} onChange={(e) => set(i, 'fund', e.target.value)}>
-            {funds.filter((f) => f.id === r.fund || !rows.some((x) => x.fund === f.id)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            {funds
+              .filter((f) => f.id === r.fund || !rows.some((x) => x.fund === f.id))
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
           </select>
-          <label className="pct-in"><input inputMode="numeric" aria-label="Share of each deposit, in percent" value={r.weight} onChange={(e) => set(i, 'weight', e.target.value.replace(/[^0-9]/g, ''))} />%</label>
-          {rows.length > 1 && <button type="button" className="link" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`Remove ${funds.find((f) => f.id === r.fund)?.name}`}>Remove</button>}
+          <label className="pct-in">
+            <input
+              inputMode="numeric"
+              aria-label="Share of each deposit, in percent"
+              value={r.weight}
+              onChange={(e) => set(i, 'weight', e.target.value.replace(/[^0-9]/g, ''))}
+            />
+            %
+          </label>
+          {rows.length > 1 && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => setRows(rows.filter((_, j) => j !== i))}
+              aria-label={`Remove ${funds.find((f) => f.id === r.fund)?.name}`}
+            >
+              Remove
+            </button>
+          )}
         </div>
       ))}
-      <p className={`small ${total === 100 ? 'muted' : ''}`} data-split-total>Together {total}%{total !== 100 ? ': this must be 100%' : ''}</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      <p className={`small ${total === 100 ? 'muted' : ''}`} data-split-total>
+        Together {total}%{total !== 100 ? ': this must be 100%' : ''}
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="row split-actions">
-        {free.length > 0 && rows.length < 6 && <button type="button" onClick={() => setRows([...rows, { fund: free[0].id, weight: String(Math.max(0, 100 - total)) }])}>Add a fund</button>}
-        <button type="submit" className="primary" disabled={total !== 100}>Save the split</button>
-        {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}
+        {free.length > 0 && rows.length < 6 && (
+          <button
+            type="button"
+            onClick={() => setRows([...rows, { fund: free[0].id, weight: String(Math.max(0, 100 - total)) }])}
+          >
+            Add a fund
+          </button>
+        )}
+        <button type="submit" className="primary" disabled={total !== 100}>
+          Save the split
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
       </div>
-      <p className="muted small">The funds are those of a made-up fund house, with emulated prices. The app uses the split for your own overview only.</p>
+      <p className="muted small">
+        The funds are those of a made-up fund house, with emulated prices. The app uses the split for your own overview
+        only.
+      </p>
     </form>
   );
 }
@@ -147,35 +364,100 @@ function NoPlan() {
   return (
     <section className="card" data-no-plan>
       <h2>No investment plan yet</h2>
-      <p>Do you put money into an investment account every month? Open that payment under <a href="#recurring">Recurring</a> and answer <i>Is this an investment plan?</i> with yes. Then come back here to set which funds it buys.</p>
+      <p>
+        Do you put money into an investment account every month? Open that payment under{' '}
+        <a href="#recurring">Recurring</a> and answer <i>Is this an investment plan?</i> with yes. Then come back here
+        to set which funds it buys.
+      </p>
     </section>
   );
 }
 
-interface Point { date: string; value: number; putIn: number }
-const monthShort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
-const dayYear = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+interface Point {
+  date: string;
+  value: number;
+  putIn: number;
+}
+const monthShort = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+const dayYear = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 
 /** How the value developed against what was put in, with the returns. */
 function ValueCard({ history, returns }: { history: Point[]; returns: any }) {
   const long = history.length > 60;
   const [range, setRange] = useState<'year' | 'all'>('all');
-  const from = range === 'year' ? history[history.length - 1].date.replace(/^(\d{4})/, (y) => String(Number(y) - 1)) : '';
+  const from =
+    range === 'year' ? history[history.length - 1].date.replace(/^(\d{4})/, (y) => String(Number(y) - 1)) : '';
   const data = history.filter((p) => p.date >= from);
-  const last = data[data.length - 1], first = data[0];
+  const last = data[data.length - 1],
+    first = data[0];
   const gain = last.value - last.putIn;
   return (
     <section className="card" data-invest-history>
-      <div className="card-head row-between"><h2>How the value developed</h2>
-        {long && <div className="seg" role="group" aria-label="Period">{([['year', '1 year'], ['all', 'All']] as const).map(([k, v]) => <button key={k} type="button" className={range === k ? 'on' : ''} aria-pressed={range === k} onClick={() => setRange(k)}>{v}</button>)}</div>}
+      <div className="card-head row-between">
+        <h2>How the value developed</h2>
+        {long && (
+          <div className="seg" role="group" aria-label="Period">
+            {(
+              [
+                ['year', '1 year'],
+                ['all', 'All'],
+              ] as const
+            ).map(([k, v]) => (
+              <button
+                key={k}
+                type="button"
+                className={range === k ? 'on' : ''}
+                aria-pressed={range === k}
+                onClick={() => setRange(k)}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="stats compact" data-invest-returns>
-        <div><span className="muted small">Worth against put in</span><b className={gain >= 0 ? 'good-text' : ''}>{signed(gain)}</b><small className="muted">{pctOf(gain, last.putIn)}, since {dayYear(history[0].date)}</small></div>
-        {returns?.year && <div><span className="muted small">Last 12 months</span><b className={returns.year.gain >= 0 ? 'good-text' : ''}>{signed(returns.year.gain)}</b><small className="muted">change in value, not counting the {money0(returns.year.putIn)} you put in</small></div>}
-        <div><span className="muted small">Return a year</span><b>{returns?.moneyWeightedPct != null ? `${returns.moneyWeightedPct >= 0 ? '+' : '−'}${Math.abs(returns.moneyWeightedPct).toLocaleString('en-GB')}%` : '—'}</b><small className="muted">{returns?.moneyWeightedPct != null ? 'money-weighted: counts when each deposit went in' : 'shown after a year of deposits'}</small></div>
+        <div>
+          <span className="muted small">Worth against put in</span>
+          <b className={gain >= 0 ? 'good-text' : ''}>{signed(gain)}</b>
+          <small className="muted">
+            {pctOf(gain, last.putIn)}, since {dayYear(history[0].date)}
+          </small>
+        </div>
+        {returns?.year && (
+          <div>
+            <span className="muted small">Last 12 months</span>
+            <b className={returns.year.gain >= 0 ? 'good-text' : ''}>{signed(returns.year.gain)}</b>
+            <small className="muted">change in value, not counting the {money0(returns.year.putIn)} you put in</small>
+          </div>
+        )}
+        <div>
+          <span className="muted small">Return a year</span>
+          <b>
+            {returns?.moneyWeightedPct != null
+              ? `${returns.moneyWeightedPct >= 0 ? '+' : '−'}${Math.abs(returns.moneyWeightedPct).toLocaleString('en-GB')}%`
+              : '—'}
+          </b>
+          <small className="muted">
+            {returns?.moneyWeightedPct != null
+              ? 'money-weighted: counts when each deposit went in'
+              : 'shown after a year of deposits'}
+          </small>
+        </div>
       </div>
       <ValueChart data={data} />
-      <p className="muted small">{range === 'year' ? `From ${dayYear(first.date)}: ` : ''}worth at the emulated prices of each week, against what was put in up to then. The split you set counts for every deposit, also the earlier ones. Past results are no guide to what comes.</p>
+      <p className="muted small">
+        {range === 'year' ? `From ${dayYear(first.date)}: ` : ''}worth at the emulated prices of each week, against what
+        was put in up to then. The split you set counts for every deposit, also the earlier ones. Past results are no
+        guide to what comes.
+      </p>
     </section>
   );
 }
@@ -193,43 +475,118 @@ function ValueChart({ data, height = 240 }: { data: Point[]; height?: number }) 
   const pad = { l: compact ? 44 : 54, r: 12, t: 14, b: 24 };
   const X = (i: number) => pad.l + (i / Math.max(1, n - 1)) * (W - pad.l - pad.r);
   const Y = (v: number) => pad.t + (1 - v / hi) * (height - pad.t - pad.b);
-  const path = (pick: (d: Point) => number) => data.map((d, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(pick(d)).toFixed(1)}`).join(' ');
+  const path = (pick: (d: Point) => number) =>
+    data.map((d, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(pick(d)).toFixed(1)}`).join(' ');
   // Put in goes up in steps: flat until the next deposit.
-  const steps = data.map((d, i) => `${i ? `L${X(i).toFixed(1)},${Y(data[i - 1].putIn).toFixed(1)} L` : 'M'}${X(i).toFixed(1)},${Y(d.putIn).toFixed(1)}`).join(' ');
-  const at = (clientX: number) => { const r = ref.current!.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.round((((clientX - r.left) / r.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, n - 1))))); };
+  const steps = data
+    .map(
+      (d, i) =>
+        `${i ? `L${X(i).toFixed(1)},${Y(data[i - 1].putIn).toFixed(1)} L` : 'M'}${X(i).toFixed(1)},${Y(d.putIn).toFixed(1)}`,
+    )
+    .join(' ');
+  const at = (clientX: number) => {
+    const r = ref.current!.getBoundingClientRect();
+    return Math.max(
+      0,
+      Math.min(
+        n - 1,
+        Math.round((((clientX - r.left) / r.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, n - 1))),
+      ),
+    );
+  };
   const key = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const by = (e.shiftKey ? 4 : 1) * (e.key === 'ArrowRight' ? 1 : -1); setHover((h) => Math.max(0, Math.min(n - 1, (h ?? n - 1) + by))); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const by = (e.shiftKey ? 4 : 1) * (e.key === 'ArrowRight' ? 1 : -1);
+      setHover((h) => Math.max(0, Math.min(n - 1, (h ?? n - 1) + by)));
+    }
     if (e.key === 'Escape') setHover(null);
   };
   // A label at the first point of a month, as many as fit.
-  const starts = data.map((d, i) => ({ d, i })).filter(({ d, i }) => i === 0 || d.date.slice(0, 7) !== data[i - 1].date.slice(0, 7));
+  const starts = data
+    .map((d, i) => ({ d, i }))
+    .filter(({ d, i }) => i === 0 || d.date.slice(0, 7) !== data[i - 1].date.slice(0, 7));
   const every = Math.max(1, Math.ceil(starts.length / Math.max(2, Math.floor((W - pad.l) / 70))));
-  const h = hover !== null ? data[hover] : null, last = data[n - 1];
+  const h = hover !== null ? data[hover] : null,
+    last = data[n - 1];
   const apart = Math.abs(Y(last.value) - Y(last.putIn)) >= 14;
   return (
     <div className="chart" ref={box}>
-      <div className="legend"><span><i className="k-line" style={{ borderTopColor: 'var(--s1)' }} />Worth</span><span><i className="k-line" style={{ borderTopColor: 'var(--s2)' }} />Put in</span></div>
-      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} tabIndex={0} onKeyDown={key} onBlur={() => setHover(null)} onMouseMove={(e) => setHover(at(e.clientX))} onMouseLeave={() => setHover(null)}
-        role="img" aria-label={`What it was worth and what was put in, week by week, from ${dayYear(data[0].date)}: now ${money0(last.value)} worth, ${money0(last.putIn)} put in. Use the arrow keys to read a week.`}>
+      <div className="legend">
+        <span>
+          <i className="k-line" style={{ borderTopColor: 'var(--s1)' }} />
+          Worth
+        </span>
+        <span>
+          <i className="k-line" style={{ borderTopColor: 'var(--s2)' }} />
+          Put in
+        </span>
+      </div>
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${W} ${height}`}
+        tabIndex={0}
+        onKeyDown={key}
+        onBlur={() => setHover(null)}
+        onMouseMove={(e) => setHover(at(e.clientX))}
+        onMouseLeave={() => setHover(null)}
+        role="img"
+        aria-label={`What it was worth and what was put in, week by week, from ${dayYear(data[0].date)}: now ${money0(last.value)} worth, ${money0(last.putIn)} put in. Use the arrow keys to read a week.`}
+      >
         <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         <path d={steps} fill="none" style={{ stroke: 'var(--s2)' }} strokeWidth={2} strokeLinejoin="round" />
-        <path d={path((d) => d.value)} fill="none" style={{ stroke: 'var(--s1)' }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {starts.filter((_, k) => (starts.length - 1 - k) % every === 0).map(({ d, i }) => <text key={i} x={X(i)} y={height - 7} textAnchor="middle" className="tick">{monthShort(d.date)}</text>)}
-        {apart && hover === null && <>
-          <text x={X(n - 1) - 4} y={Y(last.value) + (last.value >= last.putIn ? -8 : 16)} textAnchor="end" className="tick end-label">Worth {money0(last.value)}</text>
-          <text x={X(n - 1) - 4} y={Y(last.putIn) + (last.value >= last.putIn ? 16 : -8)} textAnchor="end" className="tick end-label">Put in {money0(last.putIn)}</text>
-        </>}
-        {h && hover !== null && <g>
-          <line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={height - pad.b} className="cross" />
-          <circle cx={X(hover)} cy={Y(h.putIn)} r={4} style={{ fill: 'var(--s2)' }} strokeWidth={2} />
-          <circle cx={X(hover)} cy={Y(h.value)} r={4} style={{ fill: 'var(--s1)' }} strokeWidth={2} />
-        </g>}
+        <path
+          d={path((d) => d.value)}
+          fill="none"
+          style={{ stroke: 'var(--s1)' }}
+          strokeWidth={2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        {starts
+          .filter((_, k) => (starts.length - 1 - k) % every === 0)
+          .map(({ d, i }) => (
+            <text key={i} x={X(i)} y={height - 7} textAnchor="middle" className="tick">
+              {monthShort(d.date)}
+            </text>
+          ))}
+        {apart && hover === null && (
+          <>
+            <text
+              x={X(n - 1) - 4}
+              y={Y(last.value) + (last.value >= last.putIn ? -8 : 16)}
+              textAnchor="end"
+              className="tick end-label"
+            >
+              Worth {money0(last.value)}
+            </text>
+            <text
+              x={X(n - 1) - 4}
+              y={Y(last.putIn) + (last.value >= last.putIn ? 16 : -8)}
+              textAnchor="end"
+              className="tick end-label"
+            >
+              Put in {money0(last.putIn)}
+            </text>
+          </>
+        )}
+        {h && hover !== null && (
+          <g>
+            <line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={height - pad.b} className="cross" />
+            <circle cx={X(hover)} cy={Y(h.putIn)} r={4} style={{ fill: 'var(--s2)' }} strokeWidth={2} />
+            <circle cx={X(hover)} cy={Y(h.value)} r={4} style={{ fill: 'var(--s1)' }} strokeWidth={2} />
+          </g>
+        )}
       </svg>
       {h && hover !== null && (
         <Tip x={Math.min(100 - 10000 / W, Math.max(10000 / W, (X(hover) / W) * 100))} y={22}>
           <span>Week of {dayYear(h.date)}</span>
-          <b>{money0(h.value)} <small>worth</small></b>
-          <span>{money0(h.putIn)} put in · {signed(h.value - h.putIn)}</span>
+          <b>
+            {money0(h.value)} <small>worth</small>
+          </b>
+          <span>
+            {money0(h.putIn)} put in · {signed(h.value - h.putIn)}
+          </span>
         </Tip>
       )}
     </div>

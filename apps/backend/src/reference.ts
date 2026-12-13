@@ -152,18 +152,58 @@ export interface Category {
  * Applied to merchants that have neither, and to ones that still carry the first, less precise coordinates (the last column).
  */
 const DIRECTORY: [string, string, number | null, number | null, string | null, string | null, [number, number]?][] = [
-  ['Supermarkt Plein', '/logos/supermarkt-plein.svg', 52.3995, 4.9372, 'Buikslotermeerplein 12', 'Amsterdam', [52.3791, 4.9003]],
+  [
+    'Supermarkt Plein',
+    '/logos/supermarkt-plein.svg',
+    52.3995,
+    4.9372,
+    'Buikslotermeerplein 12',
+    'Amsterdam',
+    [52.3791, 4.9003],
+  ],
   ['Verse Markt', '/logos/verse-markt.svg', 52.3557, 4.8925, 'Albert Cuypstraat 88', 'Amsterdam', [52.3676, 4.8892]],
   ['Budget Foods', '/logos/budget-foods.svg', 52.3545, 4.912, 'Wibautstraat 150', 'Amsterdam', [52.3547, 4.912]],
-  ['Koffiehuis Noord', '/logos/koffiehuis-noord.svg', 52.3852, 4.91, 'Van der Pekstraat 41', 'Amsterdam', [52.384, 4.9021]],
-  ['Restaurant De Kade', '/logos/restaurant-de-kade.svg', 52.3843, 4.9008, 'IJpromenade 1', 'Amsterdam', [52.377, 4.9068]],
-  ['Pizzeria Napoli', '/logos/pizzeria-napoli.svg', 52.3578, 4.8906, 'Ferdinand Bolstraat 19', 'Amsterdam', [52.3622, 4.8833]],
+  [
+    'Koffiehuis Noord',
+    '/logos/koffiehuis-noord.svg',
+    52.3852,
+    4.91,
+    'Van der Pekstraat 41',
+    'Amsterdam',
+    [52.384, 4.9021],
+  ],
+  [
+    'Restaurant De Kade',
+    '/logos/restaurant-de-kade.svg',
+    52.3843,
+    4.9008,
+    'IJpromenade 1',
+    'Amsterdam',
+    [52.377, 4.9068],
+  ],
+  [
+    'Pizzeria Napoli',
+    '/logos/pizzeria-napoli.svg',
+    52.3578,
+    4.8906,
+    'Ferdinand Bolstraat 19',
+    'Amsterdam',
+    [52.3622, 4.8833],
+  ],
   ['TankPunt', '/logos/tankpunt.svg', 52.388, 4.915, 'Nieuwe Leeuwarderweg 5', 'Amsterdam', [52.393, 4.933]],
   ['FitPoint', '/logos/fitpoint.svg', 52.36, 4.866, 'Overtoom 301', 'Amsterdam', [52.3585, 4.869]],
   ['Modehuis Lente', '/logos/modehuis-lente.svg', 52.3713, 4.8915, 'Kalverstraat 77', 'Amsterdam', [52.3702, 4.892]],
   ['ElektroWereld', '/logos/elektrowereld.svg', 52.3312, 4.8773, 'Gelderlandplein 44', 'Amsterdam', [52.338, 4.873]],
   ['Boekhandel Pagina', '/logos/boekhandel-pagina.svg', 52.369, 4.8893, 'Spui 14', 'Amsterdam', [52.3731, 4.8836]],
-  ['Drogist De Linde', '/logos/drogist-de-linde.svg', 52.3797, 4.8853, 'Lindengracht 60', 'Amsterdam', [52.3745, 4.8812]],
+  [
+    'Drogist De Linde',
+    '/logos/drogist-de-linde.svg',
+    52.3797,
+    4.8853,
+    'Lindengracht 60',
+    'Amsterdam',
+    [52.3745, 4.8812],
+  ],
   ['StreamMax', '/logos/streammax.svg', null, null, null, null],
   ['MusicBox', '/logos/musicbox.svg', null, null, null, null],
 ];
@@ -178,7 +218,15 @@ export async function loadCategories(c: Client | { query: Client['query'] }) {
   byPath = new Map();
   byId = new Map();
   for (const r of rows) {
-    const cat: Category = { id: r.id, path: r.path, level: r.level, name: r.name, kind: r.kind, essential: r.is_essential, parentId: r.parent_id };
+    const cat: Category = {
+      id: r.id,
+      path: r.path,
+      level: r.level,
+      name: r.name,
+      kind: r.kind,
+      essential: r.is_essential,
+      parentId: r.parent_id,
+    };
     byPath.set(cat.path, cat);
     byId.set(cat.id, cat);
   }
@@ -200,12 +248,42 @@ export const categoryLabel = (id: string) => {
 };
 
 const ICONS: [string, string][] = [
-  ['income.salary', '💼'], ['income', '💸'], ['living.housing.energy', '⚡'], ['living.housing.water', '💧'], ['living.housing.internet_tv', '📶'],
-  ['living.housing', '🏠'], ['living.children', '🧸'], ['living.education', '🎓'], ['transport.bike', '🚲'], ['leisure.going_out', '🍻'], ['shopping.home', '🛋️'], ['finance.insurance', '🛡️'], ['living.groceries', '🛒'], ['living.phone', '📱'], ['living.health', '💊'], ['living', '🏠'],
-  ['transport.car.fuel', '⛽'], ['transport.car.parking', '🅿️'], ['transport.public', '🚆'], ['transport', '🚗'],
-  ['leisure.eating_out.coffee', '☕'], ['leisure.eating_out.takeaway', '🥡'], ['leisure.eating_out', '🍝'], ['leisure.subscriptions', '📺'],
-  ['leisure.hobbies', '🏋️'], ['leisure.holidays', '✈️'], ['leisure', '🎉'], ['shopping.clothing', '👕'], ['shopping.electronics', '🎧'],
-  ['shopping', '🛍️'], ['finance.taxes', '🧾'], ['finance', '🏦'], ['transfers', '🔁'], ['investing', '📈'], ['other.cash', '💶'], ['other', '📦'],
+  ['income.salary', '💼'],
+  ['income', '💸'],
+  ['living.housing.energy', '⚡'],
+  ['living.housing.water', '💧'],
+  ['living.housing.internet_tv', '📶'],
+  ['living.housing', '🏠'],
+  ['living.children', '🧸'],
+  ['living.education', '🎓'],
+  ['transport.bike', '🚲'],
+  ['leisure.going_out', '🍻'],
+  ['shopping.home', '🛋️'],
+  ['finance.insurance', '🛡️'],
+  ['living.groceries', '🛒'],
+  ['living.phone', '📱'],
+  ['living.health', '💊'],
+  ['living', '🏠'],
+  ['transport.car.fuel', '⛽'],
+  ['transport.car.parking', '🅿️'],
+  ['transport.public', '🚆'],
+  ['transport', '🚗'],
+  ['leisure.eating_out.coffee', '☕'],
+  ['leisure.eating_out.takeaway', '🥡'],
+  ['leisure.eating_out', '🍝'],
+  ['leisure.subscriptions', '📺'],
+  ['leisure.hobbies', '🏋️'],
+  ['leisure.holidays', '✈️'],
+  ['leisure', '🎉'],
+  ['shopping.clothing', '👕'],
+  ['shopping.electronics', '🎧'],
+  ['shopping', '🛍️'],
+  ['finance.taxes', '🧾'],
+  ['finance', '🏦'],
+  ['transfers', '🔁'],
+  ['investing', '📈'],
+  ['other.cash', '💶'],
+  ['other', '📦'],
 ];
 /** Emoji for a category: the most specific match on its path. */
 export const categoryIcon = (id: string) => {
@@ -235,7 +313,10 @@ export async function seedReference(c: Client) {
         [name, ids.get(cat), !!sub],
       );
       for (const a of aliases)
-        await c.query(`INSERT INTO merchant_alias (kind, value, merchant_id) VALUES ('descriptor', $1, $2)`, [a, r.rows[0].id]);
+        await c.query(`INSERT INTO merchant_alias (kind, value, merchant_id) VALUES ('descriptor', $1, $2)`, [
+          a,
+          r.rows[0].id,
+        ]);
     }
   }
   for (const [path, name, kind, essential] of EXTRA_TAXONOMY)
@@ -243,20 +324,29 @@ export async function seedReference(c: Client) {
       `INSERT INTO category (parent_id, path, level, name, kind, is_essential)
        SELECT (SELECT id FROM category WHERE owner_user_id IS NULL AND path = $1::ltree), $2::ltree, nlevel($2::ltree), $3, $4, $5
        WHERE NOT EXISTS (SELECT 1 FROM category WHERE owner_user_id IS NULL AND path = $2::ltree)`,
-      [path.slice(0, path.lastIndexOf('.')), path, JSON.stringify({ en: name }), kind, essential]);
+      [path.slice(0, path.lastIndexOf('.')), path, JSON.stringify({ en: name }), kind, essential],
+    );
   for (const [name, cat, aliases, sub] of EXTRA_MERCHANTS) {
     const r = await c.query(
       `INSERT INTO merchant (display_name, default_category_id, is_subscription, source)
        SELECT $1, (SELECT id FROM category WHERE owner_user_id IS NULL AND path = $2::ltree), $3, 'curated'
-       WHERE NOT EXISTS (SELECT 1 FROM merchant WHERE display_name = $1 AND source = 'curated') RETURNING id`, [name, cat, !!sub]);
-    if (r.rowCount) for (const a of aliases) await c.query(`INSERT INTO merchant_alias (kind, value, merchant_id) VALUES ('descriptor', $1, $2)`, [a, r.rows[0].id]);
+       WHERE NOT EXISTS (SELECT 1 FROM merchant WHERE display_name = $1 AND source = 'curated') RETURNING id`,
+      [name, cat, !!sub],
+    );
+    if (r.rowCount)
+      for (const a of aliases)
+        await c.query(`INSERT INTO merchant_alias (kind, value, merchant_id) VALUES ('descriptor', $1, $2)`, [
+          a,
+          r.rows[0].id,
+        ]);
   }
   for (const [name, logo, lat, lon, address, city, was] of DIRECTORY)
     await c.query(
       `UPDATE merchant SET logo_url = $2, latitude = $3, longitude = $4, address = $5, city = $6, country = CASE WHEN $6::text IS NULL THEN NULL ELSE 'NL' END
        WHERE display_name = $1 AND source = 'curated'
          AND ((logo_url IS NULL AND latitude IS NULL) OR (latitude = $7 AND longitude = $8 AND (latitude <> $3 OR longitude <> $4)))`,
-      [name, logo, lat, lon, address, city, was?.[0] ?? null, was?.[1] ?? null]);
+      [name, logo, lat, lon, address, city, was?.[0] ?? null, was?.[1] ?? null],
+    );
   await c.query(
     `INSERT INTO calculation (ref, name, description, folder, track_history, status)
      VALUES ('sys.free_to_spend', 'Free to spend', 'Balance plus expected income minus expected payments, day-to-day spending and buffer', 'System', true, 'active')
@@ -266,7 +356,9 @@ export async function seedReference(c: Client) {
   await c.query(
     `INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent)
      SELECT id, 1, $1, 'money', '', 'mixed', true FROM calculation WHERE ref = 'sys.free_to_spend'
-     ON CONFLICT (calculation_id, version) DO UPDATE SET graph = EXCLUDED.graph`, [JSON.stringify(FREE_TO_SPEND_GRAPH)]);
+     ON CONFLICT (calculation_id, version) DO UPDATE SET graph = EXCLUDED.graph`,
+    [JSON.stringify(FREE_TO_SPEND_GRAPH)],
+  );
   await c.query(`UPDATE calculation SET active_version = 1 WHERE ref = 'sys.free_to_spend' AND active_version IS NULL`);
   await loadCategories(c);
 }
