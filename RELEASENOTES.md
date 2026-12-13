@@ -5,6 +5,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### The tax at the payout of a savings mortgage
+- A savings mortgage taken out before 2013 is usually a KEW, SEW or BEW, and its payout can be free
+  of income tax. Add a few facts under the savings account (the kind, the day it started, your
+  partner, the premiums paid so far) and the card shows whether the payout stays within your
+  exemption, or how much of the interest is taxed in box 1.
+- It lists the conditions: what is checked, and what to look up on your yearly statement.
+- The nudge before the target date now also says whether the payout is tax-free.
+- The example family's savings mortgage has these facts filled in, to try it.
+- These are the Belastingdienst's rules for 2026, worked out with your figures, not tax advice.
+
 ### Fix: the category of a transaction
 - A transaction in a category with subcategories, such as *Housing* or *Children*, showed another
   category (*Insurance*) in its list. It now shows its own category, under Transactions and in the
