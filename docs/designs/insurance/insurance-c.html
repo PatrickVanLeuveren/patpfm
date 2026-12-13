@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Insurance design C: yearly check-up</title><link rel="stylesheet" href="proto.css"><script src="insurance-data.js"></script>
+<style>.q{border-top:1px solid var(--line);padding:14px 0}.q:first-of-type{border:0}.q .row button.on{background:var(--accent);color:#fff;border-color:var(--accent)}.save{font-size:28px;font-weight:800}</style></head>
+<body>
+<div class="proto-note">Design C · A yearly insurance check-up in December: go through each insurance, answer a few questions, and see what switching or dropping cover could save · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span class="on">Check-up</span><span>Goals</span></div>
+<main>
+  <h1>Your insurance check-up</h1>
+  <p class="muted">December is the month to switch health insurance. Five minutes, three insurances.</p>
+  <div class="grid">
+    <section class="card">
+      <div class="q"><div class="row"><span class="ava">🩺</span><div class="grow"><b>Zorgzeker · €152.80 a month</b><div class="small muted">Goes to €159.95 on 1 January.</div></div></div>
+        <p class="small" style="margin-top:8px">Did you use more than your deductible this year?</p><div class="row"><button>Yes</button><button class="on">No</button></div>
+        <p class="small">A higher voluntary deductible lowers your premium by about €25 a month.</p></div>
+      <div class="q"><div class="row"><span class="ava">🚗</span><div class="grow"><b>AutoPolis Direct · €61.30 a month</b><div class="small muted">All-risk, car from 2016.</div></div></div>
+        <p class="small" style="margin-top:8px">Is the car worth more than €5,000?</p><div class="row"><button>Yes</button><button class="on">No</button></div>
+        <p class="small">For an older car, third party plus often costs about €18 a month less.</p></div>
+      <div class="q"><div class="row"><span class="ava">🛡️</span><div class="grow"><b>Verzekeraar Unie · €21.90 a month</b><div class="small muted">Liability and contents.</div></div></div>
+        <p class="small" style="margin-top:8px">Does your partner have liability insurance too?</p><div class="row"><button class="on">Yes</button><button>No</button></div>
+        <p class="small">One liability insurance can cover the whole household: you may be paying twice.</p></div>
+    </section>
+    <section class="card">
+      <h2>What you could save</h2>
+      <div class="save pos">€43 a month</div><p class="muted small">€516 a year, from the answers on the left</p>
+      <table><tr><td>Higher health deductible</td><td class="r num">€25</td></tr><tr><td>Third party plus for the car</td><td class="r num">€18</td></tr><tr><td>One liability for the household</td><td class="r num">check</td></tr></table>
+      <div class="row" style="margin-top:14px"><button class="primary">Compare health insurers</button><button>Remind me in a year</button></div>
+      <p class="small muted" style="margin-top:12px">Estimates from average premiums. Comparison opens an independent comparison site.</p>
+    </section>
+  </div>
+</main></body></html>

@@ -199,6 +199,11 @@ are while the categories, merchants and tags are those of the chosen month.
 `status` is `candidate` (found, not certain enough: ask the user), `active` (used in predictions),
 `paused`, `rejected` or `ended` (no payment for more than one and a half cycle).
 
+A pattern is the regular payments to one counterparty on one account. An extra bill from the same
+counterparty in between (a health insurer's deductible bill, a yearly settlement) is left out: of two
+payments going out closer than half a period, the one nearer the usual amount stays, and the rhythm
+is found again without the other.
+
 ### Predictions and banking days
 
 A pattern with a monthly or longer rhythm is checked for a fixed day of the month
@@ -605,11 +610,11 @@ of transactions ending today, a buffer and one or two goals.
 | Key | Who | What stands out |
 |---|---|---|
 | `student_home` | 19, studying, living with parents | A basic grant, a delivery job with changing hours (more in summer), tuition in ten terms |
-| `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car, a fixed amount saved each month |
+| `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car on a personal loan at KredietBank (€194.90 a month since May 2025, purpose *Car*) and €50 a month to Flexkrediet Noord revolving credit since May, both filled in with example figures; a fixed amount saved each month, less while repaying |
 | `student_room` | 22, studying, renting a room | A grant with a loan and a café job; the month is tight and savings are sometimes used |
-| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, and a standing order of €200 a month to the own savings account |
-| `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house |
-| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035 |
+| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan at DUO being paid off (filled in as study debt), two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, a standing order of €200 a month to the own savings account, €50 a month to Flux Beleggen for half a year that the app asks about, and health and home insurance it has not been told about |
+| `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house; €250 a month to an index fund plan at Indexfonds Direct by standing order since February 2025, €1,000 extra in January, with example values; health insurance with two deductible bills and next year's premium, car insurance renewing on 1 March, and a home package the app asks about |
+| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035, filled in as an energy-saving loan; two adults on one health policy (a €770 deductible, €385 used this year) and a home package covering liability, contents, home and life that renews on 1 January |
 
 | Call | What it does |
 |---|---|
@@ -624,9 +629,9 @@ follows right after. The same prototype on the same day gives the same transacti
 balance is chosen so that the current account never went below a small amount. Account numbers
 are made up (`NL.. SYNT ...`). Preferences has *Start again* for the last two calls.
 
-The examples use eight categories and some twenty merchants that are added to existing
+The examples use nine categories and some twenty merchants that are added to existing
 installations at start-up: Mortgage, Children, Childcare, Study, Bike, Going out, Home and
-furniture, and Insurance.
+furniture, Insurance, and Investing (counted as money set aside, like a transfer).
 
 ![Adding a user with example data](app/user-example-data.png)
 ![Start again, in Preferences](app/start-again.png)
@@ -886,8 +891,9 @@ nudge such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*. 
 
 Bank data shows the payment to a lender, not the mortgage. A product (`financial_product`) hangs on
 a recurring pattern and holds the facts the user enters; the design and why it was chosen are in
-[designs/mortgage.md](designs/mortgage.md). A mortgage is the first kind; consumer loans, insurance
-and investing follow on the same model.
+[designs/mortgage.md](designs/mortgage.md). A mortgage was the first kind, an
+[investment plan](#investment-plans) the second, [insurance](#insurance) the third and [loans](#loans-debts-paid-off-from-outside) the fourth.
+When the user said it is not one, `dismissed` is `true` and `dismissedKind` says which question it answered.
 
 `GET /api/recurring/{id}/prediction` adds:
 
@@ -915,6 +921,30 @@ that fit the payment (1.9% fixed until the first of the month three months ahead
 | `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "facts": {…}, "example": false }` | Stores the facts (cents and percent a year): `balance`, `ratePct` (0–15), `fixedUntil`, optional `homeValue` and `newRatePct`. A wrong fact gives 400 with `field`. Only for a monthly payment going out (409 otherwise). A pattern that was *Not sure* becomes active |
 | `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "dismissed": true }` | *It is not*: the app stops asking |
 | `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer: an ordinary pattern again |
+| `PUT /api/recurring/{id}/simulate` with `{ "on": true, "mode": "payment" }` | Shows extra repayments as processed by the lender, or not (`on`); `mode` `payment` (a lower payment over the same term, the default) or `term` (the same payment, repaid sooner), left out keeps it. The facts and `updated_at` stay. The outlook is worked out again. 400 for a wrong value, 404 without an active mortgage |
+
+**Extra repayments, simulated as processed.** The app sends payment orders; the lender lowers the
+balance later. `product.simulation` lists the booked payments to the lender's account (the account
+of the pattern) outside the pattern, made after the facts were last saved (`updated_at`), and the
+figures before and after the lender processes them; see
+[designs/simulate-extra-repayment.md](designs/simulate-extra-repayment.md).
+
+```json
+"simulation": { "on": true, "mode": "payment", "extras": [{ "date": "2026-12-13", "amount": 500000 }], "total": 500000,
+  "possible": true, "reason": null, "modeMatters": true,
+  "before": { "balance": 20480600, "payment": 84500, "interest": 32428, "monthsLeft": 306, "payoffDate": "2052-06-04", "interestLeft": 11452201 },
+  "after":  { "balance": 19980600, "payment": 82438, "interest": 31636, "monthsLeft": 306, "payoffDate": "2052-06-04", "interestLeft": 11172637 } }
+```
+
+`possible` is false with a `reason` when nothing was paid extra or for a savings mortgage. An annuity
+in `payment` mode keeps the number of payments (the payment is rounded up so the term never grows);
+in `term` mode it keeps the payment. Linear: `payment` spreads the lower balance over the same
+months, `term` keeps the repayment. Interest only drops the interest on what was paid
+(`modeMatters` false). `interestLeft` is the interest until repaid at the expected rate after the
+fixed period, null when it is never repaid. With `on` and `possible`, `product.view`, the
+`upcoming` items, the forecast (a `step` from the next payment with the note *simulated: your extra
+repayment as processed by your lender*, then the changes of the processed mortgage) and the
+extra repayment offer use the processed figures.
 
 **Ways of repaying.** `facts.type` is one of four:
 - `annuity` (the default): the same payment every month.
@@ -951,8 +981,27 @@ interest only, and the rest of the payment is the deposit. `view.savings` holds:
 The prediction lists these as `changes` (`from`, `kind` `rate` or `payoff`, `before`, `amount`,
 `note`), also when they are years ahead.
 
+**The tax at the payout (KEW, SEW, BEW).** A savings part taken out before 2013 can be a
+*kapitaalverzekering*, *spaarrekening* or *beleggingsrecht eigen woning*. Its payout is free of
+income tax up to an exemption. `savings.tax` holds `product` (`kew`, `sew` or `bew`), `startedOn` (not
+after today), `partner` (both fiscal partners are beneficiaries), `premiumsPaid` (optional, from the
+yearly statement) and `exemptionUsed` (optional, 0 by default). Wrong values give 400 with a `field`
+such as `savings.tax.startedOn`. `view.savings.taxView` then holds, by the rules of the
+Belastingdienst for 2026:
+- `eligible` (started before 2013), `year` of the payout and `exemptionKnown` (false past 2026: the
+  2026 amount is used, it rises with inflation);
+- `exemption`: €207,500 per person (€204,000 in 2025, €202,000 in 2024), twice with a partner, less
+  what was used; `available`: that, but never more than what the payout repays of the loan;
+- `payout` (a projection up to €1,000 over the loan counts as the loan: the rounding of the deposit)
+  and `repays`;
+- `premiums` (paid so far plus the deposits to come), `interest` (payout minus premiums) and
+  `taxable`: the accrued interest taxed in box 1, (payout − available) / payout × interest. It is 0
+  within the exemption, all the interest when not eligible, and null without `premiumsPaid`;
+- `taxFree` and `conditions` (`key` `started`, `yearly`, `band` or `repays`; `ok` true, false or null
+  when the bank data can't show it; `text`).
+
 The nudge rule `mortgage_savings_target` fires a year and a month before the target date, saying
-whether the savings will be enough. The prediction carries `exampleSavings`: figures that fit the
+whether the savings will be enough, and with tax facts whether the payout is tax-free. The prediction carries `exampleSavings`: figures that fit the
 payment and are on track. The example family has an annuity part and a savings part, both filled
 in with example figures.
 
@@ -964,6 +1013,165 @@ out), with certainty 0.5 and a `note`; Outlook, Coming up and `/api/outlook` →
 and `/api/recurring` rows carry `product` (`mortgage` or `null`). The nudge rule
 `mortgage_rate_ending` is added the first time it applies and fires six, three and one month before
 the fixed rate ends, once each (the pattern is the subject).
+
+### Investment plans
+
+The bank shows what goes to an investment provider, not what it is worth. An investment plan is a
+product (`kind: "investment"`) on the recurring pattern of the deposits: the app adds up what went in
+from the transactions, and the user adds the value read in the provider's app. The design and why it
+was chosen are in [designs/investing.md](designs/investing.md). Payments to the top category
+`investing` (kind `transfer`) are money set aside: they stay in the forecast and free to spend as
+payments, but not in spending, Insights or the budgets.
+
+`GET /api/recurring/{id}/prediction` adds, for a pattern going out in the `investing` category or to a
+name with *belegg*, *invest*, *indexfonds* or *broker* in it:
+
+```json
+{
+  "suggest": "investment", "dismissed": false, "dismissedKind": null,
+  "investment": { "putIn": 40000, "takenOut": 0, "deposits": 8, "firstOn": "2026-05-10", "value": null, "valueOn": null,
+                  "netAtValue": null, "difference": null, "sinceValue": 0, "stale": false },
+  "exampleInvestment": { "value": 38000, "valueOn": "2026-12-01", "history": [] }
+}
+```
+
+Once it is a plan, `product` is `{ id, kind: "investment", facts, example, updatedAt, view }` with
+`facts` `{ value, valueOn, history: [{ on, value }] }` and `view` as `investment` above:
+- `putIn`, `takenOut` and `deposits`: what went to the provider from the pattern's account (the same
+  merchant, the pattern's own transactions, or the same counterparty name) and what came back, in cents.
+- `netAtValue` and `difference`: put in minus taken out up to `valueOn`, and the value minus that.
+- `sinceValue`: put in after `valueOn`, not in the value yet.
+- `stale`: the value is more than 92 days old.
+
+`exampleInvestment` is 8% over what was put in up to the first of the month, read on that day.
+
+| Call | What it does |
+|---|---|
+| `PUT /api/recurring/{id}/product` with `{ "kind": "investment", "facts": {} }` | *Yes, keep count*: a plan without a value yet |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "investment", "facts": { "value": 742000, "valueOn": "2026-12-01" }, "example": false }` | Stores a value in cents (0 to €100 million) and the day it was read (not in the future, at most five years ago). The earlier value moves to `history` (up to 24, one per day). A wrong value gives 400 with `field`; money coming in gives 409 |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "investment", "dismissed": true }` | *It is not*: the app stops asking |
+| `DELETE /api/recurring/{id}/product` | Forgets the plan or the answer |
+
+Two nudge rules are added the first time they apply, checked once a day:
+- `investment_value_old`: the value is more than three months old, once for each value.
+- `investment_new_year`: between 1 and 14 January, once a year, when there is no value for 1 January
+  (the tax return asks for it).
+
+`/api/recurring` rows carry `product: "investment"`. `/api/picture` → `worth.invested` is what was
+put into `investing` minus what came back, up to each month end, and is counted in `worth.total`;
+`investments` lists the plans with a value (`name`, `value`, `valueOn`), and a fact sentence names them.
+
+### Insurance
+
+The bank shows the premium going to an insurer, not the policy. An insurance is a product
+(`kind: "insurance"`) on the recurring pattern of the premium: the user says what it covers, and the
+app adds what follows from the transactions. The design and why it was chosen are in
+[designs/insurance.md](designs/insurance.md). The app states facts; it does not say whether a cover is
+needed.
+
+`GET /api/recurring/{id}/prediction` has `suggest: "insurance"` for a pattern going out in an insurance
+category (`finance.insurance`, or a category path ending in `.insurance`) or to a name with *verzeker*,
+*insur*, *assur* or *polis* in it, unless it looks like a mortgage. `exampleInsurance` holds facts that
+fit the pattern. Once it is an insurance, `product.facts` is:
+
+```json
+{ "covers": ["health"], "renewsOn": null, "deductible": 38500, "newPremium": 15995, "newFrom": "2027-01-01" }
+```
+
+and `product.view`:
+
+```json
+{ "covers": ["health"], "amount": 15280, "perYear": 183360,
+  "history": [{ "on": "2026-01-28", "before": 14495, "after": 15280, "pct": 5.4 }],
+  "next": { "amount": 15995, "from": "2027-01-01", "change": 715, "perYearChange": 8580 },
+  "deductible": { "year": "2026", "amount": 38500, "used": 22450, "left": 16050, "bills": [{ "date": "2026-04-20", "amount": 12840 }, { "date": "2026-09-23", "amount": 9610 }] },
+  "renewal": { "date": "2027-01-01", "health": true, "switchUntil": "2026-12-31" } }
+```
+
+- `history`: the last three changes of the premium in the pattern's own payments, where the new
+  amount stayed for the next payment and the old one had been there for the payment before.
+- `deductible`: bills this calendar year from the same insurer on the same account whose description
+  says *eigen risico*, *deductible*, *own risk* or *eigen bijdrage*.
+- `renewal`: for health always the next 1 January, with `switchUntil` 31 December; otherwise
+  `renewsOn` rolled forward a year at a time to today or later.
+
+| Call | What it does |
+|---|---|
+| `PUT /api/recurring/{id}/product` with `{ "kind": "insurance", "facts": {…}, "example": false }` | Stores the facts. `covers` is one or more of `health`, `liability`, `contents`, `home`, `car`, `travel`, `legal`, `life`, `funeral`, `other`. `renewsOn` is optional (within ten years of today). `deductible` and `newPremium` are optional, in cents up to €10,000. `newFrom` is required with `newPremium` and must be within a year from today. A wrong fact gives 400 with `field`; money coming in gives 409 |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "insurance", "dismissed": true }` | *It is not*: the app stops asking |
+| `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer |
+
+The forecast uses `newPremium` from `newFrom` (certainty 0.5, note *the new premium from your
+insurer*). The prediction lists it in `changes` with `kind: "premium"`, and `/api/outlook` →
+`events` marks the day (*New premium +€7/mo*). `/api/recurring` rows carry `product: "insurance"` and
+`insurance: true` for every premium that is an insurance, or looks like one and was not dismissed.
+
+Two nudge rules are added the first time they apply, checked once a day:
+- `insurance_health_switch`: from 15 November to 31 December, once a year for each health insurance.
+  It gives next year's premium when `newFrom` is the next 1 January, or else asks for it, and says
+  you can switch until 31 December.
+- `insurance_renewal`: within 30 days of the renewal of another insurance, once for each renewal day.
+
+### Loans: debts paid off from outside
+
+A loan here is a debt paid off to someone outside the app: a personal loan or revolving credit from
+another lender, an energy-saving loan (Warmtefonds), study debt at DUO, or money from family. The app
+does not lend money. The bank shows the repayment, not the debt. A loan is a product
+(`kind: "loan"`) on the recurring pattern of the repayment. The design and why it was chosen are in
+[designs/loans.md](designs/loans.md).
+
+`GET /api/recurring/{id}/prediction` has `suggest: "loan"` for a pattern going out in the Loans
+category (`finance.loan`), or whose name or purpose has *lening*, *loan*, *krediet*, *DUO*,
+*Warmtefonds*, *terugbetaling*, *paying back* or *pay back* in it. Not when it looks like a credit card
+bill, a mortgage or an insurance. `exampleLoan` holds facts for the kind it looks like, and
+`exampleLoans` holds facts for each kind. Once it is a loan, `product.facts` is:
+
+```json
+{ "kind": "personal", "balance": 496800, "balanceOn": "2026-12-13", "ratePct": 7.9, "limit": null }
+```
+
+and `product.view`:
+
+```json
+{ "kind": "personal", "balance": 496800, "payment": 19490, "cadence": "monthly", "ratePct": 7.9,
+  "interest": 3271, "repayment": 16219, "paymentsLeft": 28, "lastPayment": "2029-03-21", "lastAmount": 19384,
+  "lastSource": "computed", "interestLeft": 48814, "leftAtEnd": 0,
+  "paid": { "count": 19, "amount": 370310, "since": "2025-05-20" }, "extra": { "count": 0, "amount": 0, "last": null },
+  "limit": null, "available": null, "note": null }
+```
+
+- `balance`: `facts.balance` less each booked repayment of the pattern after `balanceOn`, each less
+  a period's interest on what was left. The server sets `balanceOn` to the day the facts are saved.
+- `extra`: extra repayments, other booked payments to the same account of the lender (the latest
+  `counterparty_account` of the pattern) that are not part of it. After `balanceOn`, or on that day
+  when booked after the facts were saved, each comes off `balance` in full.
+- `lastPayment`: with an end date on the pattern (bank order or user), the last expected payment on
+  or before it (`lastSource: "end_date"`). `leftAtEnd` is then what the payments up to that date do
+  not repay. Without an end date it is worked out from the balance, the rate and the payment
+  (`"computed"`), or `null` when the payment does not cover the interest or it takes more than 50
+  years.
+- `note`: a sentence for study debt (DUO sets the amount, what is left is waived), revolving credit
+  (2% of the limit counts for a mortgage), an energy-saving loan (early repayment), an amount left at
+  the end date, or a payment below the interest.
+
+| Call | What it does |
+|---|---|
+| `PUT /api/recurring/{id}/product` with `{ "kind": "loan", "facts": {…}, "example": false }` | Stores the facts. `kind` is one of `personal`, `revolving`, `energy`, `study`, `family`, `other`. `balance` is required, in whole cents up to €500,000. `ratePct` is 0–25 (empty is 0). `limit` only for `revolving`, at least `balance`. A wrong fact gives 400 with `field`; money coming in gives 409 |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "loan", "dismissed": true }` | *It is not*: the app stops asking |
+| `GET /api/loans` | All loans together: `items` (series, name, purpose, kind, balance, payment, `perMonth`, rate, last payment and its source, payments left, limit), `balance`, `perMonth`, `interestLeft`, and `debtFree` (the last of the last payments, when every loan has one) |
+
+For a computed last payment, the forecast lowers the last payment to `lastAmount` (a `step`, from
+half a period before) and then stops the payment (`payoff` with amount 0, from half a period after,
+note *the loan is paid off*). The prediction lists the `payoff` in `changes`, and `/api/outlook` →
+`events` marks it as *Loan paid off*. An end date already stops the pattern by itself.
+
+`/api/recurring` rows carry `product: "loan"` and `loan: true` for every repayment that is a loan,
+or looks like one and was not dismissed. `/api/transactions` items carry `product` and `purpose` of
+their pattern, so the list can tag a repayment *loan · car*.
+
+The nudge rule `loan_last_payment` is added the first time it applies and is checked once a day. It
+fires within 31 days of a computed last payment, once for each date. A last payment from an end date
+gets `pattern_ending` instead.
 
 ### Payment requests: split a payment
 
@@ -1123,6 +1331,25 @@ Goals includes a widget with key `windfall` that offers to move the share set in
 `windfallShare` (default 50%) to savings. `POST /api/measures/windfall/answer` with
 `{ "action": "transfer" | "skip" }` works as for the other measures that move money.
 
+**Extra repayment.** The widgets `windfall` and `sweep_spare` carry `data.repay` when the same
+amount could go to a debt instead ([design](designs/extra-repayment.md)); null otherwise, or when
+the preference `offerExtraRepay` is off. It names the debt with the highest rate among the loans,
+then the mortgages, whose rate is at least one percentage point above what the savings earn,
+leaving out study debt, interest-free loans and savings mortgages; a mortgage only up to 10% of
+its balance a calendar year, less what was repaid extra this year. Fields: `seriesId`, `name`,
+`product` (`loan` or `mortgage`), `kind`, `ratePct`, `savingsPct` and `savingsSource` (`yours`:
+the preference `savingsInterestPct`; `bank`: the interest booked on the savings accounts in the last
+365 days, by its description (*rente*, *interest*), against their balance now; `assumed`: 1.5%),
+`balance`, `amount`,
+`monthlyLess` (interest a month), `interestSaved` and `paymentsSooner` (keeping the same payment;
+null when it can't be said), `maxFee` (a personal loan: 1%, or 0.5% in its last year), `freeLeft`
+(a mortgage's fee-free part left this year), `iban` (the lender's account from the bank data, or
+null) and `note`. `POST /api/measures/{windfall|sweep_spare}/answer` with `{ "action": "repay" }`
+works the debt and amount out again, notes the answer (it counts as answered, like `transfer`) and
+returns `repay` and `pay` (`iban`, `name`, `amount`, `desc`) to fill in Pay. Nothing is paid until
+the user confirms the payment. 409 when no debt is worth it now; 400 for a measure that only goes
+to savings.
+
 Both are only checked for new transactions, not while history is loaded.
 
 ![Subscriptions on Recurring](app/subscriptions.png)
@@ -1143,6 +1370,8 @@ describes every field; the screen, the validation, the calculation block and the
 | `smoothBills` | on/off | Bill smoothing |
 | `savingsRateTarget` | percentage | The savings rate the user aims for (default 10) |
 | `windfallShare` | percentage | The part of extra money the app offers to move to savings (default 50) |
+| `offerExtraRepay` | on/off | Also offer to repay extra money on the costliest debt (default on) |
+| `savingsInterestPct` | rate (0 to 10, two decimals, or `null`) | The yearly rate the savings earn, for the extra repayment offers. `null` (default): worked out from the interest the bank paid, else 1.5% |
 | `missedGraceDays` | number, 0 to 14 | Days an expected payment may be late before it is reported as missed |
 | `financialMonth` | `income`, `fixed_day` or `calendar` | When the financial month starts (default `income`) |
 | `financialMonthDay` | number, 1 to 28 | The day it starts with `fixed_day`, and when it cannot follow the income |

@@ -1,10 +1,15 @@
 import type { FastifyInstance } from 'fastify';
+import { exampleInvestment, investmentView, InvestmentError, looksLikeInvestment, readInvestmentFacts, warnInvestments, type InvestmentFacts } from './investments.js';
+import { exampleInsurance, insuranceView, InsuranceError, looksLikeInsurance, readInsuranceFacts, warnInsurance, type InsuranceFacts } from './insurance.js';
+import { exampleLoan, LOAN_KINDS, loanChanges, LoanError, loanView, looksLikeLoan, readLoanFacts, warnLoans, type LoanFacts } from './loans.js';
+import { exampleSavingsTax, kewView, readSavingsTax, TaxError, type KewView, type SavingsTax } from './kew.js';
 import { pool, tx, type Client } from './db.js';
 import { addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { recompute } from './budget.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById } from './reference.js';
+import { effectiveMortgage, mortgageExtras, readSimulate, simulation, SIM_MODES, type SimMode } from './simulate.js';
 
 /**
  * Financial products behind a recurring payment. Bank data shows the payment, not the product: the
@@ -46,6 +51,8 @@ export interface SavingsPart {
   /** What it should hold at the target date, in cents (usually the loan). */
   target: number;
   targetDate: Day;
+  /** Taken out before 2013 as a KEW, SEW or BEW: the tax facts for the exemption at the payout (optional). */
+  tax?: SavingsTax | null;
 }
 
 /** What a new 10-year fixed rate costs in the example: used when the user does not say what to expect. */
@@ -84,7 +91,9 @@ export function readMortgageFacts(v: unknown, t: Day): MortgageFacts {
   if (!cents(v2.target)) throw new FactsError('The target amount must be more than €0', 'savings.target');
   if ((v2.balance as number) > (v2.target as number)) throw new FactsError('The savings now are more than the target: the loan would be paid off already', 'savings.balance');
   if (!isDay(v2.targetDate) || v2.targetDate <= t || v2.targetDate > addMonths(t, 360)) throw new FactsError('The target date must be a date within 30 years from today', 'savings.targetDate');
-  return { ...base, type: 'savings', savings: { balance: v2.balance as number, ratePct: Math.round((v2.ratePct as number) * 100) / 100, target: v2.target as number, targetDate: v2.targetDate } };
+  let tax: SavingsTax | null;
+  try { tax = readSavingsTax(v2.tax, t); } catch (e) { if (e instanceof TaxError) throw new FactsError(e.message, e.field); throw e; }
+  return { ...base, type: 'savings', savings: { balance: v2.balance as number, ratePct: Math.round((v2.ratePct as number) * 100) / 100, target: v2.target as number, targetDate: v2.targetDate, tax } };
 }
 
 /** The monthly payment that repays a balance in a number of months (an annuity). */
@@ -142,6 +151,8 @@ export interface SavingsView {
   interestBefore: number; paymentBefore: number; depositStops: number; interestStops: number;
   /** The first day without the deposit and with less (or no) interest: the month after the target date. */
   payoutFrom: Day;
+  /** The tax at the payout, when the tax facts are given. */
+  taxView: KewView | null;
 }
 
 /** What a balance grows to with a deposit at the end of each month, after a number of months. */
@@ -181,7 +192,8 @@ export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: 
     ltv: f.homeValue ? Math.round((net / f.homeValue) * 100) : null, equity: f.homeValue ? f.homeValue - net : null,
     savings: { ...sv, deposit, earned, netCost: interest - earned, monthsToTarget: n, projected, shortfall: sv.target - projected, depositNeeded,
       paysOff, loanLeft, paymentAfter, interestBefore, paymentBefore: interestBefore + deposit, depositStops: deposit, interestStops: interestBefore - paymentAfter,
-      payoutFrom: addMonths(monthStart(sv.targetDate), 1) },
+      payoutFrom: addMonths(monthStart(sv.targetDate), 1),
+      taxView: sv.tax ? kewView(sv.tax, { projected, paysOff, deposit, monthsToTarget: n, targetDate: sv.targetDate }, t) : null },
   };
 }
 
@@ -280,7 +292,7 @@ export function exampleSavingsMortgage(payment: number, t: Day): MortgageFacts {
   const saved = Math.ceil((balance - (deposit * (g - 1)) / r) / g / 10_000) * 10_000;
   const targetDate = addMonths(monthStart(t), months);
   return { type: 'savings', balance, ratePct, fixedUntil: addMonths(monthStart(t), 24), homeValue: Math.round((balance * 1.6) / 100_000) * 100_000, newRatePct: null,
-    savings: { balance: saved, ratePct, target: balance, targetDate } };
+    savings: { balance: saved, ratePct, target: balance, targetDate, tax: exampleSavingsTax({ balance: saved, ratePct, targetDate }, t) } };
 }
 
 /** Example figures for a linear mortgage that fit the payment: 1.9% fixed for three more months, 25½ years left. */
@@ -306,7 +318,11 @@ export const looksLikeMortgage = (s: { direction: string; categoryId?: string | 
   s.direction === 'out' && (!!s.categoryId && categoryById(s.categoryId)?.path === 'living.housing.mortgage' || /hypothe|mortgage/i.test(s.name ?? ''));
 
 /** From when a pattern's amount changes, and to what: a mortgage whose fixed rate ends within the forecast. */
-export interface AmountChange { from: Day; amount: number; note: string; kind: 'rate' | 'payoff' | 'step' | 'balloon' }
+export interface AmountChange { from: Day; amount: number; note: string; kind: 'rate' | 'payoff' | 'step' | 'balloon' | 'premium' }
+
+/** An insurance premium changes on the day the insurer's letter gives. */
+export const insuranceChanges = (f: InsuranceFacts): AmountChange[] =>
+  f.newPremium !== null && f.newFrom ? [{ from: f.newFrom, amount: f.newPremium, kind: 'premium', note: 'the new premium from your insurer' }] : [];
 /** How far ahead a linear mortgage gets a new amount each month: the forecast does not look further. */
 const STEP_MONTHS = 15;
 export function mortgageChanges(f: MortgageFacts, payment: number, nextDue: Day, t: Day): AmountChange[] {
@@ -348,13 +364,28 @@ export const payoutNote = (sv: SavingsView) => sv.loanLeft === 0
   ? `the savings paid off the loan: the ${money0(sv.depositStops)} deposit and ${money0(sv.interestBefore)} interest stop`
   : `the savings paid off ${money0(sv.paysOff)}: the ${money0(sv.depositStops)} deposit stops and the interest drops by ${money0(sv.interestStops)} to ${money0(sv.paymentAfter)} on the ${money0(sv.loanLeft)} left`;
 
+/** The note on a payment changed by a simulated extra repayment. */
+const SIM_NOTE = 'simulated: your extra repayment as processed by your lender';
+
+/** A mortgage's changes; with the switch on, an extra repayment counts as processed by the lender from the next payment. */
+export async function mortgageChangesFor(c: Pick<Client, 'query'>, userId: string, seriesId: string, f: MortgageFacts, payment: number, next: Day, t: Day, simulate: unknown): Promise<AmountChange[]> {
+  const e = await effectiveMortgage(c, userId, seriesId, f, payment, simulate);
+  if (!e.simulated) return mortgageChanges(f, payment, next, t);
+  if (e.facts.balance === 0) return [{ from: next, amount: 0, kind: 'payoff', note: SIM_NOTE }];
+  return [...(Math.round(e.payment) !== Math.round(payment) ? [{ from: next, amount: e.payment, kind: 'step' as const, note: SIM_NOTE }] : []), ...mortgageChanges(e.facts, e.payment, next, t)];
+}
+
 /** The changes per pattern, for the forecast. */
 export async function amountChanges(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<Map<string, AmountChange[]>> {
   const rows = (await c.query(
-    `SELECT p.series_id, p.facts, s.amount_expected::float8 AS payment, s.next_expected AS next FROM financial_product p JOIN recurring_series s ON s.id = p.series_id
+    `SELECT p.series_id, p.facts, p.simulate, s.amount_expected::float8 AS payment, s.next_expected AS next FROM financial_product p JOIN recurring_series s ON s.id = p.series_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.next_expected IS NOT NULL`, [userId])).rows;
   const out = new Map<string, AmountChange[]>();
-  for (const r of rows) { const ch = mortgageChanges(r.facts, r.payment, r.next, t); if (ch.length) out.set(r.series_id, ch); }
+  for (const r of rows) { const ch = await mortgageChangesFor(c, userId, r.series_id, r.facts, r.payment, r.next, t, r.simulate); if (ch.length) out.set(r.series_id, ch); }
+  for (const r of (await c.query(`SELECT series_id, facts FROM financial_product WHERE user_id = $1 AND kind = 'insurance' AND status = 'active'`, [userId])).rows) {
+    const ch = insuranceChanges(r.facts); if (ch.length) out.set(r.series_id, ch);
+  }
+  for (const [id, ch] of await loanChanges(c, userId, t)) out.set(id, ch);
   return out;
 }
 
@@ -421,6 +452,13 @@ export const MORTGAGE_SAVINGS_RULE: RuleInput = {
   message: { title: '{{headline}} 🏠', body: 'On {{date}} the blocked savings are expected to hold {{projected}}. {{verdict}}' },
 };
 
+/** The tax at the payout in one sentence, for the nudge; empty without tax facts. */
+export const taxSentence = (k: KewView | null) => !k ? ''
+  : !k.eligible ? ' It started in 2013 or later, so it is not a KEW, SEW or BEW: the savings count in box 3.'
+  : k.taxFree ? ` Tax: the payout stays within the exemption of ${money0(k.available)}, so no income tax, as long as the premiums were paid every year within the 1:10 band.`
+  : k.taxable !== null ? ` Tax: about ${money0(k.taxable)} of accrued interest is above the exemption and is taxed in box 1; your provider's statement gives the exact figures.`
+  : ` Tax: the payout is more than the exemption of ${money0(k.available)}; fill in the premiums paid to see what is taxed.`;
+
 /** Nudges a year and a month before the savings of a savings mortgage pay off the loan, saying whether they will be enough. */
 export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
   const rows = (await c.query(
@@ -438,9 +476,9 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
     subjects.push({ id: r.series_id, name: r.name, amount: sv.projected, date: sv.targetDate, key: stage, vars: {
       headline: short ? `Your mortgage savings fall ${money0(sv.shortfall)} short` : 'Your savings will pay off your mortgage',
       projected: money0(sv.projected),
-      verdict: short
+      verdict: (short
         ? `That is ${money0(sv.shortfall)} less than the target of ${money0(sv.target)}${sv.loanLeft ? `, so ${money0(sv.loanLeft)} of the loan stays` : ''}. Ask your lender in time: a higher deposit (about ${money0(sv.depositNeeded)} a month) or keeping the rest as a loan.`
-        : `Enough for the target of ${money0(sv.target)}: ${sv.loanLeft ? `the loan goes down to ${money0(sv.loanLeft)}` : 'the loan is paid off and the monthly payment stops'}. Your outlook already counts with it.`,
+        : `Enough for the target of ${money0(sv.target)}: ${sv.loanLeft ? `the loan goes down to ${money0(sv.loanLeft)}` : 'the loan is paid off and the monthly payment stops'}. Your outlook already counts with it.`) + taxSentence(sv.taxView),
     } });
   }
   if (!subjects.length) return 0;
@@ -449,16 +487,46 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
 }
 
 /** The product behind a pattern as the app shows it, or what the app suggests it might be. */
-export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { id: string; direction: string; categoryId?: string | null; name?: string | null; amount: number; nextExpected: Day | null; cadence: string }, t: Day) {
-  const p = (await c.query(`SELECT id, kind, status, facts, example, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`, [userId, s.id])).rows[0];
+export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { id: string; direction: string; categoryId?: string | null; name?: string | null; purpose?: string | null; amount: number; nextExpected: Day | null; endDate?: Day | null; cadence: string }, t: Day) {
+  const p = (await c.query(`SELECT id, kind, status, facts, example, simulate, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`, [userId, s.id])).rows[0];
   const monthly = s.cadence === 'monthly' && !!s.nextExpected;
+  // Investing: the deposits come from the bank, the value from the user.
+  if (p?.kind === 'investment' || (!p && looksLikeInvestment(s))) {
+    const facts = p?.status === 'active' ? p.facts as InvestmentFacts : null;
+    const view = await investmentView(c, userId, s.id, facts, t);
+    const exampleInvest = await exampleInvestment(c, userId, s.id, t);
+    if (!p) return { product: null, dismissed: false, dismissedKind: null, suggest: 'investment', investment: view, exampleInvestment: exampleInvest };
+    if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'investment', suggest: null };
+    return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, exampleInvestment: exampleInvest };
+  }
+  // Insurance: the premium comes from the bank, what it covers from the user.
+  if (p?.kind === 'insurance' || (!p && looksLikeInsurance(s) && !looksLikeMortgage(s))) {
+    const exampleIns = exampleInsurance(s, t);
+    if (!p) return { product: null, dismissed: false, dismissedKind: null, suggest: 'insurance', exampleInsurance: exampleIns };
+    if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'insurance', suggest: null };
+    const view = await insuranceView(c, userId, s, p.facts as InsuranceFacts, t);
+    return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, exampleInsurance: exampleIns };
+  }
+  // A debt paid off from outside: the repayment comes from the bank, what is still to repay from the user's statement.
+  if (p?.kind === 'loan' || (!p && looksLikeLoan(s) && !looksLikeMortgage(s))) {
+    // Example figures for the kind it looks like, and for each kind to switch to.
+    const exampleL = exampleLoan(s, t), exampleLoans = Object.fromEntries(LOAN_KINDS.map((k) => [k, exampleLoan(s, t, k)]));
+    if (!p) return { product: null, dismissed: false, dismissedKind: null, suggest: 'loan', exampleLoan: exampleL, exampleLoans };
+    if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'loan', suggest: null };
+    const view = await loanView(c, userId, s, p.facts as LoanFacts, t);
+    return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, exampleLoan: exampleL, exampleLoans };
+  }
   const suggest = !p && monthly && looksLikeMortgage(s) ? 'mortgage' : null;
   const can = (suggest || p?.kind === 'mortgage') && monthly;
   const examples = can ? examplesFor(s.amount, t) : null;
   const ex = { example: examples?.annuity ?? null, exampleSavings: examples?.savings ?? null, examples, exampleNewRate: EXAMPLE_NEW_RATE };
-  if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', suggest, ...ex };
-  const view = monthly ? viewOf(p.facts, s.amount, s.nextExpected!, t) : null;
-  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, suggest: null, ...ex };
+  if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', dismissedKind: p?.status === 'dismissed' ? p.kind : null, suggest, ...ex };
+  if (!monthly) return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view: null }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
+  // Extra repayments not yet in the balance, and the mortgage as if the lender had processed them.
+  const sim = simulation(p.facts, s.amount, s.nextExpected!, t, await mortgageExtras(c, userId, s.id), readSimulate(p.simulate));
+  const e = await effectiveMortgage(c, userId, s.id, p.facts, s.amount, p.simulate);
+  const view = e.simulated && e.facts.balance > 0 ? viewOf(e.facts, e.payment, s.nextExpected!, t) : viewOf(p.facts, s.amount, s.nextExpected!, t);
+  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view, simulation: sim }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
 }
 
 /** Date markers for the outlook: the days a payment changes. */
@@ -471,8 +539,8 @@ export async function outlookEvents(c: Pick<Client, 'query'>, userId: string, t:
     for (const ch of changes) {
       if (ch.kind === 'step') { pay = ch.amount; continue; }
       if (ch.from <= until) out.push({ date: ch.from, seriesId, change: ch.amount - pay, name: names.get(seriesId) ?? 'Mortgage',
-        text: ch.kind === 'payoff' ? (ch.amount === 0 ? (ch.note.includes('savings') ? 'Paid off by savings' : 'Mortgage paid off') : `Savings pay off −${money0(pay - ch.amount)}/mo`)
-          : ch.kind === 'balloon' ? `Loan due ${money0(ch.amount)}` : `Rate ends ${ch.amount >= pay ? '+' : '−'}${money0(Math.abs(ch.amount - pay))}/mo` });
+        text: ch.kind === 'payoff' ? (ch.amount === 0 ? (ch.note.includes('savings') ? 'Paid off by savings' : ch.note.includes('loan') ? 'Loan paid off' : 'Mortgage paid off') : `Savings pay off −${money0(pay - ch.amount)}/mo`)
+          : ch.kind === 'balloon' ? `Loan due ${money0(ch.amount)}` : ch.kind === 'premium' ? `New premium ${ch.amount >= pay ? '+' : '−'}${money0(Math.abs(ch.amount - pay))}/mo` : `Rate ends ${ch.amount >= pay ? '+' : '−'}${money0(Math.abs(ch.amount - pay))}/mo` });
       pay = ch.amount;
     }
   }
@@ -485,12 +553,23 @@ export function productRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const b = (req.body ?? {}) as { kind?: string; facts?: unknown; dismissed?: boolean; example?: boolean };
     if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
-    if (b.kind !== 'mortgage') return reply.code(400).send({ error: 'kind must be mortgage', field: 'kind' });
+    if (b.kind !== 'mortgage' && b.kind !== 'investment' && b.kind !== 'insurance' && b.kind !== 'loan') return reply.code(400).send({ error: 'kind must be mortgage, investment, insurance or loan', field: 'kind' });
     const t = today();
-    const s = (await pool.query(`SELECT id, direction, cadence FROM recurring_series WHERE user_id = $1 AND id = $2`, [req.userId, id])).rows[0];
+    const s = (await pool.query(
+      `SELECT s.id, s.direction, s.cadence, (SELECT p.facts FROM financial_product p WHERE p.series_id = s.id AND p.kind = 'investment' AND p.status = 'active') AS before
+       FROM recurring_series s WHERE s.user_id = $1 AND s.id = $2`, [req.userId, id])).rows[0];
     if (!s) return reply.code(404).send({ error: 'Not found' });
-    let facts: MortgageFacts | Record<string, never> = {};
-    if (!b.dismissed) {
+    let facts: MortgageFacts | InvestmentFacts | InsuranceFacts | LoanFacts | Record<string, never> = {};
+    if (!b.dismissed && b.kind === 'loan') {
+      if (s.direction !== 'out') return reply.code(409).send({ error: 'A repayment is money going out' });
+      try { facts = readLoanFacts(b.facts, t); } catch (e) { if (e instanceof LoanError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+    } else if (!b.dismissed && b.kind === 'insurance') {
+      if (s.direction !== 'out') return reply.code(409).send({ error: 'An insurance premium is money going out' });
+      try { facts = readInsuranceFacts(b.facts, t); } catch (e) { if (e instanceof InsuranceError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+    } else if (!b.dismissed && b.kind === 'investment') {
+      if (s.direction !== 'out') return reply.code(409).send({ error: 'An investment plan is money going out to the provider' });
+      try { facts = readInvestmentFacts(b.facts, t, s.before); } catch (e) { if (e instanceof InvestmentError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+    } else if (!b.dismissed) {
       if (s.direction !== 'out' || s.cadence !== 'monthly') return reply.code(409).send({ error: 'A mortgage is a monthly payment going out' });
       try { facts = readMortgageFacts(b.facts, t); } catch (e) { if (e instanceof FactsError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
     }
@@ -502,9 +581,31 @@ export function productRoutes(app: FastifyInstance) {
       // The forecast picks up the new amount after the fixed rate; the pattern is then clearly the user's own.
       if (!b.dismissed) await c.query(`UPDATE recurring_series SET status = 'active', confirmed_by_user = true, updated_at = now() WHERE id = $1 AND status = 'candidate'`, [id]);
       await recompute(c, req.userId, t, { type: 'settings', detail: { series: id, product: b.dismissed ? 'dismissed' : b.kind } });
-      if (!b.dismissed) await warnMortgages(c, req.userId, t);
+      if (!b.dismissed) await (b.kind === 'investment' ? warnInvestments(c, req.userId, t) : b.kind === 'insurance' ? warnInsurance(c, req.userId, t) : b.kind === 'loan' ? warnLoans(c, req.userId, t) : warnMortgages(c, req.userId, t));
     });
     return { ok: true };
+  });
+
+  /**
+   * Shows an extra repayment as processed by the lender, or not: the facts stay as the user filled them in.
+   * mode: a lower payment over the same term ('payment'), or the same payment and done sooner ('term').
+   */
+  app.put('/api/recurring/:id/simulate', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const b = (req.body ?? {}) as { on?: unknown; mode?: unknown };
+    if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
+    if (typeof b.on !== 'boolean') return reply.code(400).send({ error: 'on must be true or false', field: 'on' });
+    if (b.mode !== undefined && !SIM_MODES.includes(b.mode as SimMode)) return reply.code(400).send({ error: 'mode must be payment or term', field: 'mode' });
+    const n = await tx(async (c) => {
+      const cur = (await c.query(`SELECT simulate FROM financial_product WHERE user_id = $1 AND series_id = $2 AND kind = 'mortgage' AND status = 'active'`, [req.userId, id])).rows[0];
+      if (!cur) return 0;
+      const next = { on: b.on as boolean, mode: (b.mode as SimMode | undefined) ?? readSimulate(cur.simulate).mode };
+      // Not updated_at: that is when the facts were filled in, and extra repayments count from then.
+      await c.query(`UPDATE financial_product SET simulate = $3 WHERE user_id = $1 AND series_id = $2`, [req.userId, id, JSON.stringify(next)]);
+      await recompute(c, req.userId, today(), { type: 'settings', detail: { series: id, simulate: next } });
+      return 1;
+    });
+    return n ? { ok: true } : reply.code(404).send({ error: 'No mortgage on this pattern' });
   });
 
   /** Forgets the product behind a pattern: it is an ordinary recurring payment again, and the app may ask again. */

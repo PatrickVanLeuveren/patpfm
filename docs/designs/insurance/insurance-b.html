@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Insurance design B: from your payments</title><link rel="stylesheet" href="proto.css"><script src="insurance-data.js"></script>
+<style>.step{display:none}.step.on{display:block}.covers label{display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0;font-weight:500}.fact{display:flex;flex-direction:column;gap:4px}.fact input{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.used{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}.used i{display:block;height:100%;background:var(--accent)}</style></head>
+<body>
+<div class="proto-note">Design B · Recognised from your payments: an insurance premium becomes an insurance on its pattern, with what it covers, how the premium changed, the deductible used and next year's premium in the outlook · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span>Transactions</span><span class="on">Recurring</span></div>
+<main>
+  <h1>Zorgzeker</h1>
+  <p class="muted">Every month on the 28th · €152.80 · direct debit · Health insurance</p>
+  <div class="grid">
+    <div>
+      <section class="card step on" id="s1">
+        <div class="row"><span class="ava">🛡️</span><div class="grow"><h2 style="margin:0">Is this an insurance?</h2><p class="muted small" style="margin:0">A monthly direct debit from a health insurer.</p></div></div>
+        <p style="margin-top:12px">Say what it covers. The app shows how the premium changed, what is left of your deductible, and counts next year's premium in your outlook once you know it.</p>
+        <div class="row"><button class="primary" onclick="go('s2')">Yes, say what it covers</button><button onclick="go('s0')">It is not</button></div>
+      </section>
+      <section class="card step" id="s0"><p class="muted">Fine: it stays an ordinary recurring payment.</p><button onclick="go('s1')">Undo</button></section>
+      <section class="card step" id="s2">
+        <h2>What does it cover?</h2>
+        <div class="covers"><label><input type="checkbox" checked> Health</label><label><input type="checkbox"> Liability</label><label><input type="checkbox"> Contents</label><label><input type="checkbox"> Home</label><label><input type="checkbox"> Car</label><label><input type="checkbox"> Travel</label><label><input type="checkbox"> Legal aid</label><label><input type="checkbox"> Life</label></div>
+        <div class="grid" style="gap:12px;margin-top:10px"><label class="fact">Deductible this year<input value="€ 385"></label><label class="fact">New premium (optional)<input value="€ 159.95 from 1 Jan 2027"></label></div>
+        <p class="small muted" style="margin-top:8px">Health insurance renews on 1 January; your insurer sends next year's premium in November.</p>
+        <div class="row" style="margin-top:12px"><button class="primary" onclick="go('s3')">Save</button><button onclick="go('s1')">Back</button></div>
+      </section>
+      <section class="card step" id="s3">
+        <div class="row between"><h2 style="margin:0">Your insurance <span class="muted small">· health</span></h2><span class="tag">from your own figures</span></div>
+        <table style="margin-top:8px">
+          <tr><td>Premium</td><td class="r"><b class="num">€152.80</b> a month<div class="small muted">€1,833.60 a year</div></td></tr>
+          <tr><td>Changes</td><td class="r">€144.95 → €152.80 on 1 Jan 2026 <span class="small muted">(+5.4%)</span></td></tr>
+          <tr><td>From 1 January 2027</td><td class="r"><b class="num">€159.95</b> <span class="small muted">· +€7.15 a month, counted in your outlook</span></td></tr>
+          <tr><td>Deductible 2026</td><td class="r"><span id="du"></span><div class="used" style="margin-top:6px"><i id="dbar"></i></div><div class="small muted" id="dl"></div></td></tr>
+          <tr><td>Renews</td><td class="r">1 January · you can switch until 31 December</td></tr>
+        </table>
+        <p class="muted small" style="margin-top:10px">Your figures and what your bank shows; not advice. Your policy terms decide.</p>
+      </section>
+    </div>
+    <div>
+      <section class="card"><h2>Recurring</h2>
+        <div class="row between"><b>Insurance</b><span class="num" id="tot"></span></div>
+        <p class="small muted" id="totY"></p>
+        <table id="list"></table></section>
+      <section class="card" style="margin-top:16px"><h2>Nudges</h2>
+        <div class="nudge"><span class="ava">🩺</span><div><b>Zorgzeker costs €159.95 from 1 January</b><span class="small muted">+€7.15 a month; your outlook counts with it. You can switch health insurer until 31 December.</span></div></div>
+        <div class="nudge" style="margin-top:8px"><span class="ava">🚗</span><div><b>AutoPolis Direct renews on 1 March</b><span class="small muted">Still the cover you want? Look at your terms for how to change or cancel it.</span></div></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const go = (id) => document.querySelectorAll('.step').forEach((s) => s.classList.toggle('on', s.id === id));
+const z = P[0], u = used(z);
+$('du').innerHTML = `<b class="num">${eur(u)}</b> of ${eur(z.deductible, 0)} used`; $('dbar').style.width = `${u / z.deductible * 100}%`;
+$('dl').textContent = `${eur(z.deductible - u)} can still be charged this year · bills of ${z.used.map(([d]) => d).join(' and ')}`;
+$('tot').textContent = `${eur(total)} a month`; $('totY').textContent = `${eur(total * 12, 0)} a year, in ${P.length} insurances`;
+$('list').innerHTML = P.map((p) => `<tr><td>${p.icon} ${p.name}<div class="small muted">${p.covers.join(', ')}</div></td><td class="r num">${eur(p.monthly)}</td></tr>`).join('');
+if (location.hash) go(location.hash.slice(1));
+</script></body></html>

@@ -988,10 +988,28 @@ paths:
                         type: array
                         items:
                           type: integer
+                      invested:
+                        type: array
+                        description: What was put into investments minus what came back, up to each month end
+                        items:
+                          type: integer
                       total:
                         type: array
                         items:
                           type: integer
+                  investments:
+                    type: array
+                    description: Investment plans with a value the user entered
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        value:
+                          type: integer
+                        valueOn:
+                          type: string
+                          format: date
                   income:
                     type: array
                     items:
@@ -1402,8 +1420,9 @@ paths:
                   type: string
                   enum:
                   - transfer
+                  - repay
                   - skip
-                  description: 'transfer: ask the bank to move the amount; skip: leave it for this period'
+                  description: 'transfer: ask the bank to move the amount; repay (windfall and sweep_spare): note an extra repayment on the debt in data.repay and get the payment to fill in Pay with; skip: leave it for this period'
               required:
               - action
       responses:
@@ -1577,6 +1596,16 @@ paths:
                         sharedOut:
                           type: integer
                           description: What others pay back of this payment (cents); the own share is the amount minus this
+                        product:
+                          type:
+                          - 'null'
+                          - string
+                          description: The product behind the payment's pattern, such as loan, mortgage, investment or insurance
+                        purpose:
+                          type:
+                          - 'null'
+                          - string
+                          description: What the payment's pattern is for, as the user wrote it
                         category:
                           type: string
                         icon:
@@ -2253,7 +2282,13 @@ paths:
                       type:
                       - 'null'
                       - string
-                      description: The product behind the pattern, such as mortgage
+                      description: The product behind the pattern, such as mortgage, investment, insurance or loan
+                    insurance:
+                      type: boolean
+                      description: An insurance premium, as the user said or as it looks (unless the user said it is not)
+                    loan:
+                      type: boolean
+                      description: A debt paid off from outside, as the user said or as it looks (unless the user said it is not)
                     purpose:
                       type:
                       - string
@@ -2347,6 +2382,79 @@ paths:
                 type: object
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/loans:
+    get:
+      tags:
+      - Recurring and expected
+      summary: The debts paid off from outside, together - what is still to repay, the repayments a month and when the last one is paid
+      operationId: get_loans
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        seriesId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        purpose:
+                          type:
+                          - string
+                          - 'null'
+                        kind:
+                          type: string
+                          enum: [personal, revolving, energy, study, family, other]
+                        balance:
+                          type: integer
+                          description: Still to repay now, in cents
+                        payment:
+                          type: integer
+                        perMonth:
+                          type: integer
+                          description: The repayment as an amount a month
+                        ratePct:
+                          type: number
+                        lastPayment:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                        lastSource:
+                          type:
+                          - string
+                          - 'null'
+                          enum: [end_date, computed, null]
+                        paymentsLeft:
+                          type:
+                          - integer
+                          - 'null'
+                        limit:
+                          type:
+                          - integer
+                          - 'null'
+                  balance:
+                    type: integer
+                  perMonth:
+                    type: integer
+                  interestLeft:
+                    type: integer
+                  debtFree:
+                    type:
+                    - string
+                    - 'null'
+                    format: date
+                    description: The last of the last payments, when every loan has one
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/recurring/{id}/prediction:
@@ -2513,11 +2621,38 @@ paths:
                     - string
                     enum:
                     - mortgage
+                    - investment
+                    - insurance
+                    - loan
                     - null
                     description: What the payment looks like, when the user has not said yet
                   dismissed:
                     type: boolean
-                    description: The user said it is not a mortgage
+                    description: The user said it is not a mortgage or not an investment plan
+                  dismissedKind:
+                    type:
+                    - 'null'
+                    - string
+                    enum:
+                    - mortgage
+                    - investment
+                    - insurance
+                    - loan
+                    - null
+                    description: Which question the user answered with "it is not"
+                  exampleInsurance:
+                    $ref: '#/components/schemas/InsuranceFacts'
+                  exampleLoan:
+                    $ref: '#/components/schemas/LoanFacts'
+                  exampleLoans:
+                    type: object
+                    description: Example figures for each kind of loan
+                    additionalProperties:
+                      $ref: '#/components/schemas/LoanFacts'
+                  investment:
+                    $ref: '#/components/schemas/InvestmentView'
+                  exampleInvestment:
+                    $ref: '#/components/schemas/InvestmentFacts'
                   example:
                     oneOf:
                     - $ref: '#/components/schemas/MortgageFacts'
@@ -2538,6 +2673,8 @@ paths:
                           - rate
                           - payoff
                           - balloon
+                          - premium
+                          description: payoff with amount 0 is also a loan paid off, worked out from what is still to repay
                         before:
                           type: integer
                         amount:
@@ -2578,7 +2715,7 @@ paths:
     put:
       tags:
       - Recurring and expected
-      summary: Say what product is behind a pattern (a mortgage) with its facts, or that it is not one
+      summary: Say what product is behind a pattern (a mortgage, an investment plan, an insurance or a loan) with its facts, or that it is not one
       operationId: put_recurring_id_product
       parameters:
       - name: id
@@ -2598,14 +2735,21 @@ paths:
                   type: string
                   enum:
                   - mortgage
+                  - investment
+                  - insurance
+                  - loan
                 facts:
-                  $ref: '#/components/schemas/MortgageFacts'
+                  oneOf:
+                  - $ref: '#/components/schemas/MortgageFacts'
+                  - $ref: '#/components/schemas/InvestmentFacts'
+                  - $ref: '#/components/schemas/InsuranceFacts'
+                  - $ref: '#/components/schemas/LoanFacts'
                 example:
                   type: boolean
                   description: The facts are example figures, not the user's own
                 dismissed:
                   type: boolean
-                  description: It is not a mortgage; the app stops asking
+                  description: It is not a mortgage, an investment plan, an insurance or a loan; the app stops asking
               required:
               - kind
       responses:
@@ -2638,6 +2782,54 @@ paths:
         schema:
           type: string
           format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/recurring/{id}/simulate:
+    put:
+      tags:
+      - Recurring and expected
+      summary: Show extra repayments on a mortgage as processed by the lender, or not
+      description: The facts stay as filled in, and so does the time they were filled in; extra repayments count from
+        then. The outlook is worked out again.
+      operationId: put_recurring_id_simulate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                'on':
+                  type: boolean
+                mode:
+                  type: string
+                  enum:
+                  - payment
+                  - term
+                  description: Left out keeps the mode as it was
+              required:
+              - 'on'
       responses:
         '200':
           description: OK
@@ -7319,10 +7511,110 @@ components:
               type: string
               format: date
               description: After today and within 30 years
+            tax:
+              $ref: '#/components/schemas/SavingsTax'
       required:
       - balance
       - ratePct
       - fixedUntil
+    SavingsTax:
+      type:
+      - object
+      - 'null'
+      description: For the tax at the payout, a savings part taken out before 2013 as a KEW, SEW or BEW; null or left out when unknown. Each wrong value gives 400 with a field such as savings.tax.startedOn
+      required:
+      - product
+      - startedOn
+      properties:
+        product:
+          type: string
+          enum:
+          - kew
+          - sew
+          - bew
+          description: kapitaalverzekering (kew), spaarrekening (sew) or beleggingsrecht (bew) eigen woning
+        startedOn:
+          type: string
+          format: date
+          description: The day it started, not after today; from 2013 on there is no exemption
+        partner:
+          type: boolean
+          description: Both fiscal partners are beneficiaries, so there is an exemption each
+        premiumsPaid:
+          type:
+          - integer
+          - 'null'
+          description: All premiums paid so far, from the yearly statement; null when unknown
+        exemptionUsed:
+          type: integer
+          description: Exemption already used for an earlier payout (together with a partner), 0 by default
+    KewView:
+      type: object
+      description: The tax at the payout of a savings part from before 2013, by the rules of the Belastingdienst for 2026; amounts in cents
+      properties:
+        product:
+          type: string
+        startedOn:
+          type: string
+          format: date
+        partner:
+          type: boolean
+        eligible:
+          type: boolean
+          description: Started before 2013; otherwise the savings count in box 3 and there is no exemption
+        year:
+          type: integer
+          description: The year of the payout
+        exemptionKnown:
+          type: boolean
+          description: False when the year is past the latest known amount (2026), which is then used; it rises with inflation
+        exemption:
+          type: integer
+          description: The exemption per person times the persons, less what was used
+        available:
+          type: integer
+          description: The exemption, never more than what the payout repays of the loan; 0 when not eligible
+        payout:
+          type: integer
+          description: What the savings pay out; a projection up to 1,000 euros over the loan is taken as the loan (the rounding of the deposit)
+        repays:
+          type: integer
+        premiums:
+          type:
+          - integer
+          - 'null'
+          description: Premiums paid so far plus the deposits still to come
+        interest:
+          type:
+          - integer
+          - 'null'
+          description: The accrued interest in the payout
+        taxable:
+          type:
+          - integer
+          - 'null'
+          description: The accrued interest taxed in box 1, (payout − available) / payout × interest; null when the premiums are unknown
+        taxFree:
+          type: boolean
+        conditions:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                enum:
+                - started
+                - yearly
+                - band
+                - repays
+              ok:
+                type:
+                - boolean
+                - 'null'
+                description: null when the bank data can't show it
+              text:
+                type: string
     PaymentShare:
       type: object
       description: Someone's share of a payment you made, that they pay back
@@ -7364,6 +7656,71 @@ components:
         createdAt:
           type: string
           format: date-time
+    MortgageSimFigures:
+      description: The figures of a mortgage, in cents
+      type: object
+      properties:
+        balance:
+          type: integer
+        payment:
+          type: integer
+        interest:
+          type: integer
+        monthsLeft:
+          type:
+          - integer
+          - 'null'
+        payoffDate:
+          type:
+          - string
+          - 'null'
+          format: date
+        interestLeft:
+          type:
+          - integer
+          - 'null'
+          description: Interest still to pay until it is repaid (at the expected rate after the fixed period); null when it is never repaid
+    MortgageSimulation:
+      type: object
+      description: 'Mortgage only: extra repayments to the lender made after the balance was filled in, and the figures
+        before and after the lender processes them. With on, the view and the outlook use the figures after.'
+      properties:
+        'on':
+          type: boolean
+        mode:
+          type: string
+          enum:
+          - payment
+          - term
+          description: 'payment: a lower payment over the same term; term: the same payment, repaid sooner'
+        extras:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              amount:
+                type: integer
+        total:
+          type: integer
+        possible:
+          type: boolean
+          description: There is something to simulate, and it is not a savings mortgage
+        reason:
+          type:
+          - string
+          - 'null'
+        modeMatters:
+          type: boolean
+          description: False for interest only, where the payment falls either way
+        before:
+          $ref: '#/components/schemas/MortgageSimFigures'
+        after:
+          anyOf:
+          - $ref: '#/components/schemas/MortgageSimFigures'
+          - type: 'null'
     FinancialProduct:
       type: object
       description: The product behind a recurring pattern with what follows from its facts
@@ -7375,135 +7732,433 @@ components:
           type: string
           enum:
           - mortgage
+          - investment
+          - insurance
+          - loan
         example:
           type: boolean
         updatedAt:
           type: string
           format: date-time
+        simulation:
+          $ref: '#/components/schemas/MortgageSimulation'
         facts:
-          $ref: '#/components/schemas/MortgageFacts'
+          oneOf:
+          - $ref: '#/components/schemas/MortgageFacts'
+          - $ref: '#/components/schemas/InvestmentFacts'
+          - $ref: '#/components/schemas/InsuranceFacts'
+          - $ref: '#/components/schemas/LoanFacts'
         view:
+          anyOf:
+          - $ref: '#/components/schemas/InvestmentView'
+          - $ref: '#/components/schemas/InsuranceView'
+          - $ref: '#/components/schemas/LoanView'
+          - type:
+            - object
+            - 'null'
+            properties:
+              payment:
+                type: integer
+              interest:
+                type: integer
+              repayment:
+                type: integer
+              monthsLeft:
+                type:
+                - integer
+                - 'null'
+              payoffDate:
+                type:
+                - string
+                - 'null'
+                format: date
+              rateEnded:
+                type: boolean
+              monthsToRateEnd:
+                type: integer
+              newRatePct:
+                type: number
+              newRateIsExample:
+                type: boolean
+              balanceAtRateEnd:
+                type: integer
+              newPayment:
+                type:
+                - integer
+                - 'null'
+              change:
+                type:
+                - integer
+                - 'null'
+              ltv:
+                type:
+                - integer
+                - 'null'
+              equity:
+                type:
+                - integer
+                - 'null'
+              monthlyDrop:
+                type: integer
+                description: Only for a linear mortgage, how much the payment falls each month
+              interestOnly:
+                type: object
+                description: Only for interest only
+                properties:
+                  endDate:
+                    type:
+                    - string
+                    - 'null'
+                    format: date
+                  dueAtEnd:
+                    type: integer
+                  monthsToEnd:
+                    type:
+                    - integer
+                    - 'null'
+                  saveMonthly:
+                    type:
+                    - integer
+                    - 'null'
+                    description: What to set aside each month to have the loan by the end date
+              savings:
+                type: object
+                description: Only for a savings mortgage; repayment is then the deposit into the savings and monthsLeft the payments to the target date
+                properties:
+                  balance:
+                    type: integer
+                  ratePct:
+                    type: number
+                  target:
+                    type: integer
+                  targetDate:
+                    type: string
+                    format: date
+                  deposit:
+                    type: integer
+                  earned:
+                    type: integer
+                    description: Interest the savings earn this month
+                  netCost:
+                    type: integer
+                    description: Interest paid minus interest earned, a month
+                  monthsToTarget:
+                    type: integer
+                  projected:
+                    type: integer
+                    description: What the savings hold at the target date
+                  shortfall:
+                    type: integer
+                    description: Positive when short of the target, negative when above it
+                  depositNeeded:
+                    type: integer
+                    description: The deposit a month that reaches the target exactly
+                  paysOff:
+                    type: integer
+                  loanLeft:
+                    type: integer
+                  paymentAfter:
+                    type: integer
+                    description: The payment after the target date (interest on what is left), 0 when paid off
+                  interestBefore:
+                    type: integer
+                    description: The interest a month just before the payout, at the rate valid then
+                  paymentBefore:
+                    type: integer
+                  depositStops:
+                    type: integer
+                  interestStops:
+                    type: integer
+                    description: The interest that stops at the payout (on what the savings paid off)
+                  payoutFrom:
+                    type: string
+                    format: date
+                    description: The first day of the month after the target date
+                  taxView:
+                    oneOf:
+                    - $ref: '#/components/schemas/KewView'
+                    - type: 'null'
+                    description: The tax at the payout when savings.tax is filled in, else null
+    InvestmentFacts:
+      type: object
+      description: The value of an investment plan as the user read it; amounts in cents
+      properties:
+        value:
           type:
-          - object
+          - integer
           - 'null'
+        valueOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        history:
+          type: array
+          description: Earlier values, newest first, up to 24
+          items:
+            type: object
+            properties:
+              'on':
+                type: string
+                format: date
+              value:
+                type: integer
+    LoanFacts:
+      type: object
+      description: A debt paid off from outside (not lent by this app or bank), from the lender's statement; amounts in cents
+      properties:
+        kind:
+          type: string
+          enum: [personal, revolving, energy, study, family, other]
+        balance:
+          type: integer
+          description: Still to repay on balanceOn (revolving credit - what is drawn)
+        balanceOn:
+          type: string
+          format: date
+          description: Set by the server to the day the facts are saved; repayments after it come off
+        ratePct:
+          type: number
+          description: The yearly interest rate, 0 to 25; 0 for a loan without interest
+        limit:
+          type:
+          - integer
+          - 'null'
+          description: Revolving credit only - the credit limit, at least what is drawn
+      required:
+      - kind
+      - balance
+    LoanView:
+      type: object
+      description: What is left of a loan now, the split of the next payment, the last payment and the interest still to pay; amounts in cents
+      properties:
+        kind:
+          type: string
+        balance:
+          type: integer
+        payment:
+          type: integer
+        cadence:
+          type: string
+        ratePct:
+          type: number
+        interest:
+          type: integer
+        repayment:
+          type: integer
+        paymentsLeft:
+          type:
+          - integer
+          - 'null'
+        lastPayment:
+          type:
+          - string
+          - 'null'
+          format: date
+        lastAmount:
+          type:
+          - integer
+          - 'null'
+        lastSource:
+          type:
+          - string
+          - 'null'
+          enum: [end_date, computed, null]
+          description: The pattern's end date (bank order or the user) leads; otherwise worked out from the balance
+        interestLeft:
+          type:
+          - integer
+          - 'null'
+        leftAtEnd:
+          type: integer
+          description: With an end date, what would still be left after the last payment
+        paid:
+          type: object
           properties:
-            payment:
+            count:
               type: integer
-            interest:
+            amount:
               type: integer
-            repayment:
-              type: integer
-            monthsLeft:
-              type:
-              - integer
-              - 'null'
-            payoffDate:
+            since:
               type:
               - string
               - 'null'
               format: date
-            rateEnded:
-              type: boolean
-            monthsToRateEnd:
+        extra:
+          type: object
+          description: Extra repayments, other payments to the same account of the lender; they come off the balance in full
+          properties:
+            count:
               type: integer
-            newRatePct:
-              type: number
-            newRateIsExample:
-              type: boolean
-            balanceAtRateEnd:
+            amount:
               type: integer
-            newPayment:
+            last:
               type:
-              - integer
+              - string
               - 'null'
+              format: date
+        limit:
+          type:
+          - integer
+          - 'null'
+        available:
+          type:
+          - integer
+          - 'null'
+        note:
+          type:
+          - string
+          - 'null'
+    InsuranceFacts:
+      type: object
+      description: What an insurance covers and the facts from the insurer's papers; amounts in cents
+      properties:
+        covers:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [health, liability, contents, home, car, travel, legal, life, funeral, other]
+        renewsOn:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: A day it renews, rolled forward a year at a time; health insurance renews on 1 January
+        deductible:
+          type:
+          - integer
+          - 'null'
+          description: The deductible for a calendar year
+        newPremium:
+          type:
+          - integer
+          - 'null'
+          description: The premium per payment from the insurer's letter
+        newFrom:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: From when the new premium applies; required with newPremium, within a year from today
+    InsuranceView:
+      type: object
+      description: The premium of an insurance from the bank, its changes, the deductible used and the renewal; amounts in cents
+      properties:
+        covers:
+          type: array
+          items:
+            type: string
+        amount:
+          type: integer
+        perYear:
+          type: integer
+        history:
+          type: array
+          description: The last three changes of the premium
+          items:
+            type: object
+            properties:
+              'on':
+                type: string
+                format: date
+              before:
+                type: integer
+              after:
+                type: integer
+              pct:
+                type: number
+        next:
+          type:
+          - object
+          - 'null'
+          properties:
+            amount:
+              type: integer
+            from:
+              type: string
+              format: date
             change:
-              type:
-              - integer
-              - 'null'
-            ltv:
-              type:
-              - integer
-              - 'null'
-            equity:
-              type:
-              - integer
-              - 'null'
-            monthlyDrop:
               type: integer
-              description: Only for a linear mortgage, how much the payment falls each month
-            interestOnly:
-              type: object
-              description: Only for interest only
-              properties:
-                endDate:
-                  type:
-                  - string
-                  - 'null'
-                  format: date
-                dueAtEnd:
-                  type: integer
-                monthsToEnd:
-                  type:
-                  - integer
-                  - 'null'
-                saveMonthly:
-                  type:
-                  - integer
-                  - 'null'
-                  description: What to set aside each month to have the loan by the end date
-            savings:
-              type: object
-              description: Only for a savings mortgage; repayment is then the deposit into the savings and monthsLeft the payments to the target date
-              properties:
-                balance:
-                  type: integer
-                ratePct:
-                  type: number
-                target:
-                  type: integer
-                targetDate:
-                  type: string
-                  format: date
-                deposit:
-                  type: integer
-                earned:
-                  type: integer
-                  description: Interest the savings earn this month
-                netCost:
-                  type: integer
-                  description: Interest paid minus interest earned, a month
-                monthsToTarget:
-                  type: integer
-                projected:
-                  type: integer
-                  description: What the savings hold at the target date
-                shortfall:
-                  type: integer
-                  description: Positive when short of the target, negative when above it
-                depositNeeded:
-                  type: integer
-                  description: The deposit a month that reaches the target exactly
-                paysOff:
-                  type: integer
-                loanLeft:
-                  type: integer
-                paymentAfter:
-                  type: integer
-                  description: The payment after the target date (interest on what is left), 0 when paid off
-                interestBefore:
-                  type: integer
-                  description: The interest a month just before the payout, at the rate valid then
-                paymentBefore:
-                  type: integer
-                depositStops:
-                  type: integer
-                interestStops:
-                  type: integer
-                  description: The interest that stops at the payout (on what the savings paid off)
-                payoutFrom:
-                  type: string
-                  format: date
-                  description: The first day of the month after the target date
+            perYearChange:
+              type: integer
+        deductible:
+          type:
+          - object
+          - 'null'
+          properties:
+            year:
+              type: string
+            amount:
+              type: integer
+            used:
+              type: integer
+            left:
+              type: integer
+            bills:
+              type: array
+              items:
+                type: object
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  amount:
+                    type: integer
+        renewal:
+          type:
+          - object
+          - 'null'
+          properties:
+            date:
+              type: string
+              format: date
+            health:
+              type: boolean
+            switchUntil:
+              type:
+              - string
+              - 'null'
+              format: date
+    InvestmentView:
+      type: object
+      description: What was put into an investment plan, from the bank, next to the user's value; amounts in cents
+      properties:
+        putIn:
+          type: integer
+        takenOut:
+          type: integer
+        deposits:
+          type: integer
+        firstOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        value:
+          type:
+          - integer
+          - 'null'
+        valueOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        netAtValue:
+          type:
+          - integer
+          - 'null'
+          description: Put in minus taken out up to the day of the value
+        difference:
+          type:
+          - integer
+          - 'null'
+        sinceValue:
+          type: integer
+          description: Put in after the day of the value
+        stale:
+          type: boolean
+          description: The value is more than 92 days old
     ScheduledPayment:
       type: object
       description: A payment for a later date, once or repeating; made in the app (origin app) or a payment order your bank told about (origin bank)

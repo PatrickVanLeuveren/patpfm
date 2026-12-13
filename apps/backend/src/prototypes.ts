@@ -13,6 +13,9 @@ import { ingest, type IncomingTransaction } from './ledger.js';
 import { rng } from './seed.js';
 import { setShared } from './shares.js';
 import { examplesFor, warnMortgages, type MortgageType } from './products.js';
+import { exampleInvestment, investmentView } from './investments.js';
+import { exampleInsurance, warnInsurance, type InsuranceFacts } from './insurance.js';
+import { exampleLoan, warnLoans, type LoanFacts } from './loans.js';
 import { upsertCommitments, type CommitmentInput } from './commitments.js';
 import { warnEndingPatterns } from './patterns.js';
 
@@ -54,8 +57,8 @@ export interface Prototype {
   habits(d: DayCtx): Habits;
   /** Recent card payments split with others, and the repayments that already came in. */
   splits?: SplitSample[];
-  /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind. */
-  products?: { counterparty: string; type: MortgageType }[];
+  /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind (a mortgage of a type, or an investment plan). */
+  products?: ({ counterparty: string; type: MortgageType } | { counterparty: string; investment: true } | { counterparty: string; insurance: Partial<InsuranceFacts> } | { counterparty: string; loan: Partial<LoanFacts> })[];
   /** What the user wrote on a pattern: what it is for, and the last payment in months from today. */
   details?: { counterparty: string; purpose: string; endInMonths?: number }[];
   /** Repeating payment orders the bank knows, with their last date: the pattern of the same payment takes them along. */
@@ -101,6 +104,12 @@ function everyday(k: Kit, { d, dow, month }: DayCtx, h: Habits) {
 }
 
 const zorg = (k: Kit, m: MonthCtx, people = 1) => k.debit(m.day(28), (m.ago < 12 ? 152.8 : 144.95) * people, 'ZORGZEKER', 'PREMIE');
+/** The health insurer's deductible bills this calendar year: one around April and one around September (earlier in the year, fewer). */
+const deductibleBills = (k: Kit, m: MonthCtx, april: number, september: number) => {
+  const now = (m.month + m.ago) % 12, first = Math.min(8, now), second = Math.min(3, now);
+  if (m.ago === first) k.debit(m.day(18), april, 'ZORGZEKER', 'EIGEN RISICO NOTA 1');
+  if (m.ago === second && second !== first) k.debit(m.day(23), september, 'ZORGZEKER', 'EIGEN RISICO NOTA 2');
+};
 const allowance = (k: Kit, m: MonthCtx, what: string, euros: number) => k.inn(m.day(20), euros, `BELASTINGDIENST TOESLAGEN ${what}`, 'BELASTINGDIENST');
 const streammax = (k: Kit, m: MonthCtx) => k.debit(m.day(12), m.ago < 4 ? 13.99 : 11.99, 'STREAMMAX', 'ABO');
 
@@ -126,8 +135,8 @@ export const PROTOTYPES: Prototype[] = [
   },
   {
     key: 'working_home', name: 'Working, living with parents', age: 21, home: 'With parents',
-    summary: 'A full-time job as a technician, board paid to the parents, a first car with what comes with it. Spends freely on going out and saves a fixed amount for a place of their own.',
-    low: 12_000, savings: 1_140_000, buffer: 10_000,
+    summary: 'A full-time job as a technician, board paid to the parents, a first car on a personal loan with what comes with it, and a little revolving credit. Spends freely on going out and saves a fixed amount for a place of their own.',
+    low: 40_000, savings: 1_140_000, buffer: 10_000,
     goals: [['A place of my own', 'shopping.home', 1_200_000, 960_000, 600, 180], ['Summer holiday', 'leisure.holidays', 120_000, 30_000, 60, 200]],
     monthly(k, m) {
       k.inn(m.payday(25), m.ago < 10 ? 2040 : 1940, `SALARIS ${m.ym} TECHNIEK NOORD BV`, 'TECHNIEK NOORD BV');
@@ -142,9 +151,14 @@ export const PROTOTYPES: Prototype[] = [
       streammax(k, m);
       k.debit(m.day(7), 10.99, 'MUSICBOX', 'PREMIUM');
       if (m.month === 6) k.card(m.day(8), k.between(650, 900), 'REISBUREAU ZON');
-      k.save(m.day(26), 400);
+      // The first car, bought with a personal loan 20 months ago; since this spring also revolving credit, used for a new laptop and phone.
+      if (m.ago <= 19) k.debit(m.day(20), 194.9, 'KREDIETBANK', 'AFLOSSING PERSOONLIJKE LENING 4471');
+      if (m.ago <= 7) k.debit(m.day(3), 50, 'FLEXKREDIET NOORD', 'DOORLOPEND KREDIET 90215');
+      k.save(m.day(26), m.ago <= 19 ? 150 : 400);
     },
     habits: () => ({ small: [0.15, 4, 12], coffee: 0.15, eatOut: [0.2, 18, 45], takeaway: [0.1, 14, 28], nights: [0.5, 20, 60], fuel: 0.1, parking: 0.05, clothes: [0.05, 30, 120], online: [0.07, 15, 90], electronics: 0.012, games: 0.03, drugstore: 0.03, cash: 0.02, requests: 0.03 }),
+    details: [{ counterparty: 'KREDIETBANK', purpose: 'Car' }],
+    products: [{ counterparty: 'KREDIETBANK', loan: { kind: 'personal', balance: 496800, ratePct: 7.9 } }, { counterparty: 'FLEXKREDIET NOORD', loan: { kind: 'revolving', balance: 138000, ratePct: 9.9, limit: 250000 } }],
   },
   {
     key: 'student_room', name: 'Studying, renting a room', age: 22, home: 'A room in a student house',
@@ -198,12 +212,16 @@ export const PROTOTYPES: Prototype[] = [
       if (m.month === 9) k.card(m.day(15), k.between(300, 450), 'REISBUREAU ZON');
       if (m.ago === 16) k.card(m.day(13), k.between(420, 640), 'WOONWINKEL NORD');
       k.save(m.day(26), 200);
+      // Started investing a little half a year ago; the app has not been told yet, so it asks.
+      if (m.ago <= 7) k.out(m.day(10), 50, 'INLEG BELEGGINGSREKENING', 'FLUX BELEGGEN');
     },
     habits: () => ({ shop: [38, 70], midweek: [0.7, 14, 32], small: [0.14, 4, 14], coffee: 0.22, eatOut: [0.22, 25, 55], takeaway: [0.08, 16, 30], nights: [0.22, 15, 42], ov: [0.3, 4, 13], clothes: [0.035, 25, 110], online: [0.045, 12, 70], electronics: 0.01, drugstore: 0.04, cash: 0.012, requests: 0.05, home: 0.01 }),
     orders: [{ counterparty: 'P DE BOER', description: 'TERUGBETALING LENING OUDERS', euros: 150, dayOfMonth: 15, lastInMonths: 0 },
       // The monthly €200 to savings is a standing order at the bank, to the own savings account.
       { counterparty: 'EIGEN REKENING', description: 'SPAREN', euros: 200, dayOfMonth: 26, toSavings: true }],
     details: [{ counterparty: 'P DE BOER', purpose: 'Paying back my parents' }],
+    // Study debt at DUO: the app knows it as a loan; the money from the parents it still asks about.
+    products: [{ counterparty: 'DUO TERUGBETALING', loan: { kind: 'study' } }],
     splits: [{ daysAgo: 9, euros: 96.6, merchant: 'REST DE KADE', note: 'Birthday dinner', shares: [
       { name: 'Lotte', euros: 32.2, expectedInDays: 7, paidBack: { daysAgo: 6, counterparty: 'L. SMIT', description: 'Etentje De Kade' } },
       { name: 'Jesse', euros: 32.2, expectedInDays: 7 },
@@ -224,6 +242,7 @@ export const PROTOTYPES: Prototype[] = [
       k.debit(m.day(3), 52.5, 'GLASNET', 'INTERNET EN TV');
       k.debit(m.day(18, 1), k.between(27, 32), 'MOBITEL', 'ABONNEMENT');
       zorg(k, m);
+      deductibleBills(k, m, 128.4, 96.1);
       k.debit(m.day(2), 61.3, 'AUTOPOLIS DIRECT', 'POLIS 60417');
       if (QUARTERS.includes(m.month)) k.debit(m.day(14), 109, 'MOTORRIJTUIGENBELASTING', 'KENTEKEN KK-789-L');
       k.debit(m.day(9), 21.9, 'VERZEKERAAR UNIE', 'WOONPAKKET');
@@ -233,8 +252,15 @@ export const PROTOTYPES: Prototype[] = [
       if (m.month === 6) { k.save(m.day(5), -900); k.card(m.day(8), k.between(1400, 1900), 'REISBUREAU ZON'); }
       if (m.month === 8) k.card(m.day(17), k.between(300, 480), 'GARAGE VAN DIJK');
       if (m.ago >= 20 && m.ago <= 22) { k.save(m.day(8), -600); k.card(m.day(13, 3), k.between(400, 800), 'WOONWINKEL NORD'); }
-      k.save(m.day(26), 650);
+      // An index fund plan by standing order for almost two years: €250 of the €650 a month they set aside goes there,
+      // and in January €1000 of the savings went in as an extra deposit.
+      k.save(m.day(26), m.ago <= 22 ? 400 : 650);
+      if (m.ago <= 22) k.out(m.day(2), 250, 'PERIODIEKE INLEG 4471', 'INDEXFONDS DIRECT');
+      if (m.ago === 11) { k.save(m.day(19), -1000); k.out(m.day(20), 1000, 'EXTRA INLEG 4471', 'INDEXFONDS DIRECT'); }
     },
+    orders: [{ counterparty: 'INDEXFONDS DIRECT', description: 'PERIODIEKE INLEG 4471', euros: 250, dayOfMonth: 2 }],
+    // The health insurer's letter for next year and the car insurance's renewal; the home insurance is left for the app to ask about.
+    products: [{ counterparty: 'INDEXFONDS DIRECT', investment: true }, { counterparty: 'ZORGZEKER', insurance: { newPremium: 15995 } }, { counterparty: 'AUTOPOLIS DIRECT', insurance: { renewsOn: '2027-03-01' as Day } }],
     habits: () => ({ shop: [72, 125], midweek: [0.75, 22, 48], small: [0.16, 6, 22], coffee: 0.18, eatOut: [0.32, 40, 95], takeaway: [0.1, 22, 40], nights: [0.1, 15, 40], fuel: 0.075, parking: 0.05, ov: [0.04, 4, 18], clothes: [0.04, 30, 140], online: [0.06, 12, 85], electronics: 0.01, drugstore: 0.04, cash: 0.015, requests: 0.01, home: 0.02 }),
   },
   {
@@ -243,7 +269,10 @@ export const PROTOTYPES: Prototype[] = [
     low: 42_000, savings: 1_950_000, buffer: 40_000,
     goals: [['House maintenance fund', 'shopping.home', 600_000, 240_000, 300, 400], ['Family car', 'transport.car', 900_000, 180_000, 150, 600]],
     details: [{ counterparty: 'WARMTEFONDS', purpose: 'Solar panels', endInMonths: 106 }],
-    products: [{ counterparty: 'HYPOTHEEKBANK NEDERLAND', type: 'annuity' }, { counterparty: 'WONINGFONDS HYPOTHEKEN', type: 'interest_only' }, { counterparty: 'SPAARHYPOTHEEK DIRECT', type: 'savings' }],
+    products: [{ counterparty: 'HYPOTHEEKBANK NEDERLAND', type: 'annuity' }, { counterparty: 'WONINGFONDS HYPOTHEKEN', type: 'interest_only' }, { counterparty: 'SPAARHYPOTHEEK DIRECT', type: 'savings' },
+      // Two adults on one health policy, so twice the deductible; the home package covers four things.
+      { counterparty: 'WARMTEFONDS', loan: { kind: 'energy' } },
+      { counterparty: 'ZORGZEKER', insurance: { deductible: 77000 } }, { counterparty: 'VERZEKERAAR UNIE', insurance: { covers: ['liability', 'contents', 'home', 'life'], renewsOn: '2027-01-01' as Day } }],
     monthly(k, m) {
       const born = m.ago <= 13, care = m.ago <= 9;
       k.inn(m.payday(24), m.ago < 12 ? 2980 : 2860, `SALARIS ${m.ym} EMPLOYER BV`, 'EMPLOYER BV');
@@ -260,6 +289,7 @@ export const PROTOTYPES: Prototype[] = [
       k.debit(m.day(3), 55, 'GLASNET', 'INTERNET EN TV');
       k.debit(m.day(18, 1), k.between(46, 52), 'MOBITEL', 'TWEE ABONNEMENTEN');
       zorg(k, m, 2);
+      deductibleBills(k, m, 210, 175);
       k.debit(m.day(2), 68.3, 'AUTOPOLIS DIRECT', 'POLIS 77120');
       if (QUARTERS.includes(m.month)) k.debit(m.day(14), 118, 'MOTORRIJTUIGENBELASTING', 'KENTEKEN XX-123-Y');
       k.debit(m.day(9), 58.4, 'VERZEKERAAR UNIE', 'WOONPAKKET EN OVERLIJDENSRISICO');
@@ -281,6 +311,17 @@ export const PROTOTYPES: Prototype[] = [
 export const prototype = (key: unknown) => PROTOTYPES.find((p) => p.key === key);
 export const prototypeList = () => PROTOTYPES.map(({ key, name, age, home, summary }) => ({ key, name, age, home, summary }));
 
+/** A valid Dutch IBAN at a made-up bank (code LEND), for the example data: the check digits are real, the account is not. */
+export function lenderIban(n: number): string {
+  const bban = `LEND${String(n).padStart(10, '0')}`;
+  const digits = `${bban}NL00`.replace(/[A-Z]/g, (ch) => String(ch.charCodeAt(0) - 55));
+  const check = 98 - Number(BigInt(digits) % 97n);
+  return `NL${String(check).padStart(2, '0')}${bban}`;
+}
+/** Lenders in the example data collect by direct debit; like a real one, the booking shows their account. */
+const LENDER_ACCOUNTS: Record<string, string> = Object.fromEntries(
+  ['KREDIETBANK', 'FLEXKREDIET NOORD', 'DUO TERUGBETALING', 'WARMTEFONDS', 'HYPOTHEEKBANK NEDERLAND', 'WONINGFONDS HYPOTHEKEN', 'SPAARHYPOTHEEK DIRECT'].map((name, i) => [name, lenderIban(4471000 + i * 1013)]));
+
 /** Two years of transactions ending today. The same prototype on the same day gives the same data. */
 export function generate(p: Prototype, day: Day, current: string, savings: string, idPrefix: string): IncomingTransaction[] {
   const r = rng(PROTOTYPES.indexOf(p) * 7919 + 20261210);
@@ -297,7 +338,7 @@ export function generate(p: Prototype, day: Day, current: string, savings: strin
     inn: (date, euros, description, counterparty) => add(date, euros, description, counterparty),
     out: (date, euros, description, counterparty) => add(date, -euros, description, counterparty),
     card: (date, euros, name) => add(date, -euros, `BEA NR:${Math.floor(between(10000, 99999))} ${date.slice(8)}.${date.slice(5, 7)} ${name} PAS012`, name),
-    debit: (date, euros, name, ref) => add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name),
+    debit: (date, euros, name, ref) => add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name, current, LENDER_ACCOUNTS[name] ?? null),
     ideal: (date, euros, name) => add(date, -euros, `IDEAL ${name} ${Math.floor(between(100000, 999999))}`, name),
     save: (date, euros) => {
       const [from, to] = euros > 0 ? [current, savings] : [savings, current];
@@ -417,8 +458,24 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
       `SELECT s.id, s.amount_expected::float8 AS amount FROM recurring_series s WHERE s.user_id = $1 AND s.status = 'active' AND s.cadence = 'monthly' AND s.direction = 'out'
          AND s.id IN (SELECT recurring_series_id FROM transaction WHERE user_id = $1 AND counterparty_name ILIKE $2) LIMIT 1`, [userId, x.counterparty])).rows[0];
     if (!s) continue;
-    const facts = examplesFor(s.amount, day)[x.type];
-    await c.query(`INSERT INTO financial_product (user_id, series_id, kind, facts, example) VALUES ($1,$2,'mortgage',$3,true) ON CONFLICT (user_id, series_id) DO NOTHING`, [userId, s.id, JSON.stringify(facts)]);
+    let facts: object;
+    if ('loan' in x) {
+      const row = (await c.query(`SELECT coalesce(nullif(m.display_name, 'Unknown'), s.label) AS name, s.purpose, s.cadence, s.next_expected AS "nextExpected", s.end_date AS "endDate"
+         FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id WHERE s.id = $1`, [s.id])).rows[0];
+      facts = { ...exampleLoan({ ...row, amount: s.amount }, day, x.loan.kind), ...x.loan, balanceOn: day };
+    } else if ('insurance' in x) {
+      const row = (await c.query(`SELECT category_id AS "categoryId", label AS name FROM recurring_series WHERE id = $1`, [s.id])).rows[0];
+      const ex = exampleInsurance({ ...row, amount: s.amount }, day);
+      facts = { ...ex, ...x.insurance, ...(x.insurance.newPremium ? { newFrom: ex.newFrom ?? `${Number(day.slice(0, 4)) + 1}-01-01` } : {}) };
+    } else if ('investment' in x) {
+      // A value for this month and one for 1 January, as someone who looks it up now and then would have.
+      const jan = `${day.slice(0, 4)}-01-01` as Day;
+      const atJan = await investmentView(c, userId, s.id, { value: 0, valueOn: jan, history: [] }, day);
+      const now = await exampleInvestment(c, userId, s.id, day);
+      facts = { ...now, history: atJan.netAtValue ? [{ on: jan, value: Math.round((atJan.netAtValue * 1.04) / 1000) * 1000 }] : [] };
+    } else facts = examplesFor(s.amount, day)[x.type];
+    await c.query(`INSERT INTO financial_product (user_id, series_id, kind, facts, example) VALUES ($1,$2,$3,$4,true) ON CONFLICT (user_id, series_id) DO NOTHING`,
+      [userId, s.id, 'investment' in x ? 'investment' : 'insurance' in x ? 'insurance' : 'loan' in x ? 'loan' : 'mortgage', JSON.stringify(facts)]);
     n++;
   }
   return n;
@@ -439,7 +496,7 @@ export async function prototypeRoutes(api: FastifyInstance) {
       await recompute(c, req.userId, today(), { type: 'initial' });
       if (p && await sampleDetails(c, req.userId, p, today()) + (p.products?.length ? await sampleProducts(c, req.userId, p, today()) : 0)) {
         await recompute(c, req.userId, today(), { type: 'settings', detail: { products: 'example' } });
-        await warnMortgages(c, req.userId, today());
+        await warnMortgages(c, req.userId, today()); await warnInsurance(c, req.userId, today()); await warnLoans(c, req.userId, today());
       }
       // After the example user's own details, so the nudge says what the payment is for.
       if (p) await warnEndingPatterns(c, req.userId, today());

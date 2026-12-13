@@ -151,6 +151,9 @@ const UPGRADES = `
       UNIQUE (user_id, key, period)
   );
   ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS measures_keys text[] NOT NULL DEFAULT '{}';
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS offer_extra_repay boolean NOT NULL DEFAULT true;
+  ALTER TABLE budget_settings ADD COLUMN IF NOT EXISTS savings_interest_pct numeric(5,2);
+  ALTER TABLE measure_action ADD COLUMN IF NOT EXISTS series_id uuid;
   UPDATE budget_settings SET measures_keys = ARRAY['low_balance_ahead','spending_pace','savings_rate_low','goals_underfunded'] WHERE measures_added AND measures_keys = '{}';
   CREATE TABLE IF NOT EXISTS refresh_batch (            -- one round over all users: at start and when the day changes
       id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -309,6 +312,7 @@ const UPGRADES = `
       updated_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE UNIQUE INDEX IF NOT EXISTS financial_product_series ON financial_product (user_id, series_id);
+  ALTER TABLE financial_product ADD COLUMN IF NOT EXISTS simulate jsonb NOT NULL DEFAULT '{"on": false, "mode": "payment"}';
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS purpose text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS end_date date;

@@ -92,6 +92,8 @@ const MERCHANTS: [string, string, string[], boolean?][] = [
 
 // Added after the first installations: inserted when missing, so existing databases get them too.
 const EXTRA_TAXONOMY: [string, string, Kind, boolean][] = [
+  // Money put into investments: set aside, like savings, so not spending.
+  ['investing', 'Investing', 'transfer', false],
   ['living.housing.mortgage', 'Mortgage', 'expense', true],
   ['living.children', 'Children', 'expense', true],
   ['living.children.childcare', 'Childcare', 'expense', true],
@@ -103,6 +105,8 @@ const EXTRA_TAXONOMY: [string, string, Kind, boolean][] = [
   ['transfers.paid_back', 'Paid back to you', 'transfer', false],
 ];
 const EXTRA_MERCHANTS: [string, string, string[], boolean?][] = [
+  ['Indexfonds Direct', 'investing', ['INDEXFONDS DIRECT']],
+  ['Flux Beleggen', 'investing', ['FLUX BELEGGEN']],
   ['DUO Student Finance', 'income.benefits', ['DUO STUDIEFINANCIERING']],
   ['DUO Student Loan', 'finance.loan', ['DUO TERUGBETALING']],
   ['Tax Office Allowances', 'income.benefits', ['BELASTINGDIENST TOESLAGEN']],
@@ -118,6 +122,7 @@ const EXTRA_MERCHANTS: [string, string, string[], boolean?][] = [
   ['Spaarhypotheek Direct', 'living.housing.mortgage', ['SPAARHYPOTHEEK DIRECT']],
   ['Woningfonds Hypotheken', 'living.housing.mortgage', ['WONINGFONDS HYPOTHEKEN']],
   ['Warmtefonds', 'finance.loan', ['WARMTEFONDS']],
+  ['Flexkrediet Noord', 'finance.loan', ['FLEXKREDIET NOORD']],
   ['Kinderopvang De Regenboog', 'living.children.childcare', ['KINDEROPVANG DE REGENBOOG']],
   ['BabyWereld', 'living.children', ['BABYWERELD']],
   ['Universiteit', 'living.education', ['UNIVERSITEIT COLLEGEGELD']],
@@ -200,7 +205,7 @@ const ICONS: [string, string][] = [
   ['transport.car.fuel', '⛽'], ['transport.car.parking', '🅿️'], ['transport.public', '🚆'], ['transport', '🚗'],
   ['leisure.eating_out.coffee', '☕'], ['leisure.eating_out.takeaway', '🥡'], ['leisure.eating_out', '🍝'], ['leisure.subscriptions', '📺'],
   ['leisure.hobbies', '🏋️'], ['leisure.holidays', '✈️'], ['leisure', '🎉'], ['shopping.clothing', '👕'], ['shopping.electronics', '🎧'],
-  ['shopping', '🛍️'], ['finance.taxes', '🧾'], ['finance', '🏦'], ['transfers', '🔁'], ['other.cash', '💶'], ['other', '📦'],
+  ['shopping', '🛍️'], ['finance.taxes', '🧾'], ['finance', '🏦'], ['transfers', '🔁'], ['investing', '📈'], ['other.cash', '💶'], ['other', '📦'],
 ];
 /** Emoji for a category: the most specific match on its path. */
 export const categoryIcon = (id: string) => {

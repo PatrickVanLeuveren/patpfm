@@ -8,7 +8,9 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { paymentRoutes } from './payments.js';
 import { scheduledRoutes } from './scheduled.js';
-import { mortgageChanges, outlookEvents, productFor, productRoutes } from './products.js';
+import { insuranceChanges, looksLikeMortgage, mortgageChangesFor, outlookEvents, productFor, productRoutes } from './products.js';
+import { looksLikeInsurance } from './insurance.js';
+import { loanChanges, loansOf, looksLikeLoan } from './loans.js';
 import { applyChange } from './forecast.js';
 import { shareRoutes } from './shares.js';
 import { measureRoutes } from './measures.js';
@@ -345,7 +347,9 @@ export async function routes(app: FastifyInstance) {
       const rows = (await pool.query(
         `SELECT t.id, t.booking_date AS date, t.amount, t.description, t.counterparty_name AS counterparty, m.display_name AS merchant,
                 t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account, t.tags, t.merchant_id AS "merchantId", m.logo_url AS logo,
-                t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal, t.shared_out AS "sharedOut"
+                t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal, t.shared_out AS "sharedOut",
+                (SELECT p.kind FROM financial_product p WHERE p.series_id = t.recurring_series_id AND p.status = 'active') AS product,
+                (SELECT s.purpose FROM recurring_series s WHERE s.id = t.recurring_series_id) AS purpose
          ${sql} ORDER BY t.booking_date DESC, t.created_at DESC, t.id LIMIT ${limit} OFFSET ${offset}`, args)).rows;
       return { total, items: rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })) };
     });
@@ -358,10 +362,30 @@ export async function routes(app: FastifyInstance) {
                 (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name,
                   'fromAccount', (SELECT coalesce(nullif(fa.brand_name, ''), fa.name) FROM account fa WHERE fa.id = k.account_id),
                   'toAccount', (SELECT coalesce(nullif(ta.brand_name, ''), ta.name) FROM account ta WHERE ta.id = k.to_account_id)) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder",
-                (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active') AS product
+                (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active') AS product,
+                (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'dismissed') AS "dismissedKind"
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
-      ).rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })));
+      ).rows.map(({ dismissedKind, ...r }) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId),
+        // An insurance premium: the user said so, or it looks like one and they did not say it is not.
+        insurance: r.product === 'insurance' || (!r.product && !dismissedKind && looksLikeInsurance(r)),
+        // A debt paid off from outside, the same way; not when it is an insurance premium or a mortgage.
+        loan: r.product === 'loan' || (!r.product && !dismissedKind && looksLikeLoan(r) && !looksLikeInsurance(r) && !looksLikeMortgage(r)) })));
+
+    /** The debts paid off from outside, together: what is still to repay, the repayments a month and when the last one is paid. */
+    api.get('/api/loans', async (req) => {
+      const t = today(), items = await loansOf(pool, req.userId, t);
+      const monthly = (v: { payment: number; cadence: string }) => Math.round(v.payment * ({ weekly: 52, four_weekly: 13, monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1 }[v.cadence] ?? 12) / 12);
+      const last = items.map((l) => l.view.lastPayment).filter((d): d is Day => !!d).sort();
+      return {
+        items: items.map((l) => ({ seriesId: l.id, name: l.name, purpose: l.purpose, kind: l.view.kind, balance: l.view.balance, payment: l.view.payment, perMonth: monthly(l.view),
+          ratePct: l.view.ratePct, lastPayment: l.view.lastPayment, lastSource: l.view.lastSource, paymentsLeft: l.view.paymentsLeft, limit: l.view.limit })),
+        balance: items.reduce((x, l) => x + l.view.balance, 0), perMonth: items.reduce((x, l) => x + monthly(l.view), 0),
+        interestLeft: items.reduce((x, l) => x + (l.view.interestLeft ?? 0), 0),
+        // Debt-free on the last of the last payments, if every loan has one.
+        debtFree: items.length && last.length === items.length ? last[last.length - 1] : null,
+      };
+    });
 
     /** One pattern with how its next payment is predicted and the transactions that led to it. */
     api.get('/api/recurring/:id/prediction', async (req, reply) => {
@@ -388,7 +412,9 @@ export async function routes(app: FastifyInstance) {
           offDay: !!s.dayOfMonth && !nominal, usedForAmount: !s.manual && i < forAmount };
       });
       const product = await productFor(pool, req.userId, s, t);
-      const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChanges(product.product.facts, s.amount, s.nextExpected, t) : undefined;
+      const change = product.product?.kind === 'mortgage' && s.nextExpected ? await mortgageChangesFor(pool, req.userId, s.id, product.product.facts, s.amount, s.nextExpected, t, product.product.simulation)
+        : product.product?.kind === 'insurance' ? insuranceChanges(product.product.facts)
+        : product.product?.kind === 'loan' ? (await loanChanges(pool, req.userId, t)).get(s.id) : undefined;
       // A payment order at the bank comes before the detection: its own dates and amount.
       const order = s.bankOrder?.kind === 'payment_order' ? s.bankOrder : null;
       const upcoming = order ? (order.status === 'open' && order.cadence

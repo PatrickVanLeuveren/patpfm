@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loans design C: in your transactions</title><link rel="stylesheet" href="proto.css"><script src="loans-data.js"></script>
+<style>.tx td{vertical-align:middle}.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#ffe9f4;color:#c0247a;margin-left:6px}.count{font-size:40px;font-weight:800}.ring{width:120px;height:120px;border-radius:50%;background:conic-gradient(var(--accent) 0 42%,var(--card2) 42% 100%);display:grid;place-items:center}.ring div{width:88px;height:88px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:800}</style></head>
+<body>
+<div class="proto-note">Design C · In your transactions: each repayment carries a badge with the loan and how far along it is, and Home counts down to debt-free · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span class="on">Transactions</span><span>Recurring</span></div>
+<main>
+  <h1>Transactions</h1>
+  <div class="grid">
+    <section class="card"><h2>November</h2>
+      <table class="tx">
+        <tr><td>🛒 Albert Heijn<div class="small muted">28 Nov · Groceries</div></td><td class="r num">−€42.18</td></tr>
+        <tr><td>🚗 KredietBank <span class="badge">car loan · payment 20 of 48</span><div class="small muted">20 Nov · €162.20 repaid, €32.70 interest · €4,968 left</div></td><td class="r num">−€194.90</td></tr>
+        <tr><td>💪 Fitpoint<div class="small muted">5 Nov · Sport</div></td><td class="r num">−€29.95</td></tr>
+        <tr><td>💳 Flexkrediet Noord <span class="badge">revolving credit</span><div class="small muted">3 Nov · €1,380 of €2,500 drawn</div></td><td class="r num">−€50.00</td></tr>
+        <tr><td>🏠 M de Boer<div class="small muted">1 Nov · Board</div></td><td class="r num">−€300.00</td></tr>
+      </table>
+      <p class="small muted" style="margin-top:10px">Tap a badge to see the loan. The app splits each repayment into interest and repayment.</p>
+    </section>
+    <section class="card"><h2>Home · Debt-free</h2>
+      <div class="row" style="gap:20px"><div class="ring"><div>42%</div></div><div><div class="count">32</div><div class="muted">months to go</div><p class="small" style="margin-top:8px">€3,032 of the car loan repaid. Last payment to Flexkrediet Noord around August 2029.</p></div></div>
+      <div class="nudge" style="margin-top:14px"><span class="ava">🏁</span><div><b>Halfway on your car loan</b><span class="small muted">24 of 48 payments done in April.</span></div></div>
+    </section>
+  </div>
+</main></body></html>

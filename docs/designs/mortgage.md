@@ -179,8 +179,92 @@ What was built:
 Not done:
 - A savings rate that changes together with the loan rate (common with bank savings mortgages; for
   now, enter the new savings rate yourself).
-- Tax rules, such as the *kapitaalverzekering eigen woning* (KEW) exemption.
+- ~~Tax rules, such as the *kapitaalverzekering eigen woning* (KEW) exemption.~~ Built later: see
+  [The tax at the payout](#the-tax-at-the-payout-kew-sew-bew).
 - The savings value as part of net worth.
+
+## The tax at the payout (KEW, SEW, BEW)
+
+*Added later, on request.* Most savings mortgages were taken out before 2013 as a
+*kapitaalverzekering eigen woning* (KEW, at an insurer), a *spaarrekening eigen woning* (SEW, a
+blocked bank account) or a *beleggingsrecht eigen woning* (BEW). Their payout is free of income tax
+up to an exemption, as long as some conditions hold. Above the exemption, part of the accrued
+interest is taxed in box 1. For a household the question is simple: *will we pay tax when the
+savings pay off the loan?*
+
+The rules, from the Belastingdienst
+([Fiscale informatie 2026, chapter 11](https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/verzekeren_of_sparen_voor_de_aflossing)
+and [the payout](https://belastingdienst.nl/wps/wcm/connect/nl/koopwoning/content/belasting-betalen-over-uitkering-kapitaalverzekering-eigen-woning)):
+- The exemption is €207,500 per person in 2026 (€204,000 in 2025, €202,000 in 2024), €415,000 when
+  both fiscal partners are beneficiaries. It is once in a lifetime and what is not used stays. It
+  rises with inflation each year.
+- It covers the whole payout, premiums and interest, but never more than the eigenwoningschuld, nor
+  more than what the payout actually repays.
+- The conditions: premiums paid every year for the whole term; the highest premium in a policy year
+  at most ten times the lowest; the whole payout used to repay the eigenwoningschuld. No new ones
+  since 2013 (only continuations). Otherwise the savings fall in box 3.
+- Above the exemption the taxable interest is (payout − exemption) / payout × (payout − premiums).
+  The Belastingdienst's example: €500,000 paid out, €100,000 of it interest, with a partner: €17,000.
+
+Three ways to build it were considered:
+
+| | How | Verdict |
+|---|---|---|
+| A. Explain the rules on the card | A fixed text: what a KEW is, the exemption and the conditions | Rejected. It answers nothing for this household: whether *their* payout is tax-free depends on their figures, which the card already has. |
+| B. An exemption check on the savings part (built) | Five optional facts (kind, start date, partner, premiums paid, exemption used). The card compares the payout with the exemption, shows the taxable interest by the Belastingdienst's formula and lists the conditions; the target nudge says whether the payout is tax-free | Kept. It answers the question with figures the app already projects, needs only what is on the yearly statement, and stays within the savings mortgage card. |
+| C. A full own-home tax module | Mortgage interest deduction, *eigenwoningforfait*, the net monthly cost after tax, and the KEW | Rejected for now. Much broader; the tax rate and the deduction depend on the whole income and change every year, so it comes close to filling in a tax return and to tax advice. |
+
+How each scored (1 to 5, higher is better):
+
+| | Answers the question | Effort for the user | Stays correct over time | Risk of reading as advice | Effort to build |
+|---|---|---|---|---|---|
+| A | 1 | 5 | 4 | 4 | 5 |
+| B | 4 | 4 | 4 | 4 | 4 |
+| C | 5 | 2 | 2 | 1 | 1 |
+
+B wins: it gives the household's own answer for the cost of five fields, most of them optional.
+
+What was built:
+
+| Within the exemption | Interest above the exemption |
+|---|---|
+| ![Tax at the payout, tax-free](mortgage/built-kew-block.jpg) | ![Tax at the payout, taxed in box 1](mortgage/built-kew-taxed.jpg) |
+
+![The tax facts in the form](mortgage/built-kew-form.jpg)
+
+- **Facts.** Under the savings account: *Taken out before 2013 as a KEW, SEW or BEW*, then the kind,
+  the start date, premiums paid so far (optional), exemption used before (optional) and *My partner
+  and I are both beneficiaries*. *Fill in example figures* fills them in too: a KEW from thirty years
+  before the target date (but before 2013), with a partner, and the premiums that fit the savings
+  now.
+- **Calculation** (`apps/backend/src/kew.ts`).
+  - The exemption is the amount for the year of the payout (past 2026: the 2026 amount, with a note
+    that it will be a little higher) per person, twice with a partner, less what was used. It never
+    covers more than what the payout repays.
+  - The payout is what the savings hold at the target date. A projection up to €1,000 over the loan
+    is the rounding of the monthly deposit (the savings are set up to equal the loan), so it counts
+    as the loan.
+  - Premiums are those paid so far plus the deposits still to come; the interest is the payout minus
+    the premiums.
+  - Within the exemption nothing is taxed. Above it, the taxable interest follows the formula above.
+    From 2013 there is no exemption, so all the interest is taxable. Without the premiums the card
+    asks for them.
+- **Conditions.** A ✓, ✗ or ?: *started before 2013* and *the whole payout repays the mortgage* are
+  checked; *premiums every year* and *highest at most ten times the lowest* get a ?, because the
+  bank shows only the deposits of the last years, with what the yearly statement should show.
+- **Nudge.** The text of `mortgage_savings_target` gets a sentence on the tax. It is added to the
+  verdict, because rule texts are stored per user when they are first added.
+- **Without tax facts** the card says: *Taken out before 2013? Then it is probably a KEW or SEW, and
+  the payout can be tax-free*, with a link to the form.
+
+It says plainly that these are the Belastingdienst's rules for 2026, worked out with the user's
+figures, and that the app does not fill in a tax return and gives no tax advice.
+
+Not done:
+- The tax rate on the taxable interest (it depends on the whole income), and the *eigenwoningforfait*
+  and interest deduction (design C).
+- The *Wet Hillen* phase-out and the *bijleenregeling*, which do not change the payout.
+- A check of the yearly premiums from a full history of statements.
 
 ## Four ways of repaying
 

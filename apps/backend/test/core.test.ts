@@ -590,7 +590,7 @@ test('prototypes: six example households, repeatable, and the current account ne
     assert.ok(p.savings - saved >= 0, `${p.key}: savings start below zero`);
     assert.ok(p.goals.reduce((s, g) => s + g[3], 0) <= p.savings, `${p.key}: goals hold more than the savings account`);
     // Both legs of every move between the two accounts are there.
-    assert.equal(items.filter((i) => i.counterpartyAccount).reduce((s, i) => s + i.amount, 0), 0, p.key);
+    assert.equal(items.filter((i) => i.counterpartyAccount && /^(CUR|SAV)$/.test(i.counterpartyAccount)).reduce((s, i) => s + i.amount, 0), 0, p.key);
   }
 });
 
@@ -622,7 +622,7 @@ test('picture: observations state numbers and compare with the same months a yea
   income[5] = 550_000; income[17] = 550_000;                     // holiday pay in the same month of both years
   const savings = months.map((_, i) => 500_000 + i * 20_000);
   const childcare = months.map((_, i) => (i >= 20 ? 100_000 : 0));
-  const p = { today: '2026-12-10' as never, months, worth: { payment: flat(100_000), savings, other: flat(0), total: savings.map((v) => v + 100_000) }, income, spending, fixed: flat(150_000), saved: flat(20_000),
+  const p = { today: '2026-12-10' as never, months, worth: { payment: flat(100_000), savings, other: flat(0), invested: flat(0), total: savings.map((v) => v + 100_000) }, investments: [], income, spending, fixed: flat(150_000), saved: flat(20_000),
     categories: [], goals: [{ id: 'g', name: 'Car', target: 900_000, balance: 180_000, startDate: '2026-07-01' as never, targetDate: '2028-08-01' as never, progress: 20, expectedByNow: 190_000, neededPerMonth: 36_000, daysLeft: 600 }],
     goalTotals: { target: 900_000, balance: 180_000, neededPerMonth: 36_000 } };
   const facts = observations(p, [{ name: 'Childcare', spending: childcare }, { name: 'Groceries', spending: flat(60_000) }]);
@@ -977,4 +977,231 @@ test('pattern details: purpose and last payment, and the forecast stops after it
   const items = [{ date: '2027-01-28' }, { date: '2027-02-28' }, { date: '2027-03-28' }];
   assert.deepEqual(untilEnd(items, '2027-02-28').map((i) => i.date), ['2027-01-28', '2027-02-28'], 'the end date itself still counts');
   assert.equal(untilEnd(items, null).length, 3);
+});
+
+test('an investment value is checked, and the earlier one goes into the history', async () => {
+  const { readInvestmentFacts, exampleFrom, looksLikeInvestment, InvestmentError } = await import('../src/investments.js');
+  const t = '2026-12-13' as never;
+  assert.deepEqual(readInvestmentFacts({}, t), { value: null, valueOn: null, history: [] }, 'no value yet: the deposits alone');
+  const first = readInvestmentFacts({ value: 742_000, valueOn: '2026-12-01' }, t);
+  assert.deepEqual(first, { value: 742_000, valueOn: '2026-12-01', history: [] });
+  const next = readInvestmentFacts({ value: 760_000, valueOn: '2026-12-13' }, t, first);
+  assert.deepEqual(next.history, [{ on: '2026-12-01', value: 742_000 }], 'the earlier value is kept');
+  assert.deepEqual(readInvestmentFacts({ value: 750_000, valueOn: '2026-12-01' }, t, first).history, [], 'a new figure for the same day replaces it');
+  for (const [facts, field] of [[{ value: -1, valueOn: '2026-12-01' }, 'value'], [{ value: 12.5, valueOn: '2026-12-01' }, 'value'], [{ value: 100 }, 'valueOn'],
+    [{ value: 100, valueOn: '2026-12-14' }, 'valueOn'], [{ value: 100, valueOn: '2020-01-01' }, 'valueOn']] as const)
+    assert.throws(() => readInvestmentFacts(facts, t), (e: unknown) => e instanceof InvestmentError && e.field === field, JSON.stringify(facts));
+  assert.deepEqual(exampleFrom(650_000, '2026-12-01' as never), { value: 702_000, valueOn: '2026-12-01', history: [] }, '8% over what was put in up to that day');
+  assert.equal(looksLikeInvestment({ direction: 'out', name: 'Flux Beleggen' }), true);
+  assert.equal(looksLikeInvestment({ direction: 'in', name: 'Flux Beleggen' }), false, 'money coming back is not the plan');
+  assert.equal(looksLikeInvestment({ direction: 'out', name: 'Albert Heijn' }), false);
+});
+
+test('insurance facts, premium changes and renewals', async () => {
+  const { readInsuranceFacts, premiumChanges, nextRenewal, guessCovers, looksLikeInsurance, InsuranceError } = await import('../src/insurance.js');
+  const t = '2026-12-13' as never;
+  assert.deepEqual(readInsuranceFacts({ covers: ['health', 'health'], deductible: 38500, newPremium: 15995, newFrom: '2027-01-01' }, t),
+    { covers: ['health'], renewsOn: null, deductible: 38500, newPremium: 15995, newFrom: '2027-01-01' });
+  assert.equal(readInsuranceFacts({ covers: ['car'], newFrom: '2027-01-01' }, t).newFrom, null, 'no date without a new premium');
+  for (const [facts, field] of [[{ covers: [] }, 'covers'], [{ covers: ['boat'] }, 'covers'], [{ covers: ['car'], renewsOn: '2027-02-30' }, 'renewsOn'],
+    [{ covers: ['health'], deductible: 1.5 }, 'deductible'], [{ covers: ['health'], newPremium: 0, newFrom: '2027-01-01' }, 'newPremium'],
+    [{ covers: ['health'], newPremium: 16000 }, 'newFrom'], [{ covers: ['health'], newPremium: 16000, newFrom: '2028-06-01' }, 'newFrom']] as const)
+    assert.throws(() => readInsuranceFacts(facts, t), (e: unknown) => e instanceof InsuranceError && e.field === field, JSON.stringify(facts));
+  const pay = (date: string, amount: number) => ({ date: date as never, amount: -amount });
+  assert.deepEqual(premiumChanges([pay('2025-11-28', 14495), pay('2025-12-28', 14495), pay('2026-01-28', 15280), pay('2026-02-28', 15280)]),
+    [{ on: '2026-01-28', before: 14495, after: 15280, pct: 5.4 }]);
+  assert.deepEqual(premiumChanges([pay('2026-01-28', 15280), pay('2026-02-28', 15280), pay('2026-03-28', 9610), pay('2026-04-28', 15280), pay('2026-05-28', 15280)]), [], 'a one-off amount is not a change');
+  assert.equal(nextRenewal('2025-03-01' as never, t), '2027-03-01', 'rolled forward a year at a time');
+  assert.equal(nextRenewal('2029-03-01' as never, t), '2027-03-01', 'and back');
+  assert.equal(nextRenewal('2026-12-13' as never, t), '2026-12-13', 'today counts');
+  assert.deepEqual(guessCovers({ name: 'Verzekeraar Unie', description: 'WOONPAKKET' }), ['liability', 'contents']);
+  assert.deepEqual(guessCovers({ name: 'Zorgzeker' }), ['health']);
+  assert.equal(looksLikeInsurance({ direction: 'out', name: 'Verzekeraar Unie' }), true);
+  assert.equal(looksLikeInsurance({ direction: 'in', name: 'Verzekeraar Unie' }), false, 'a payout is not a premium');
+});
+
+test('loans: facts, what is left after the repayments, the last payment and examples', async () => {
+  const { readLoanFacts, payoff, presentValue, rollBalance, exampleLoan, guessLoanKind, looksLikeLoan, stepDate, LoanError } = await import('../src/loans.js');
+  const t = '2026-12-13' as never;
+  assert.deepEqual(readLoanFacts({ kind: 'personal', balance: 496800, ratePct: 7.9, limit: 900000 }, t), { kind: 'personal', balance: 496800, balanceOn: t, ratePct: 7.9, limit: null }, 'a limit only for revolving credit');
+  assert.equal(readLoanFacts({ kind: 'family', balance: 120000 }, t).ratePct, 0, 'no rate is no interest');
+  for (const [facts, field] of [[{ kind: 'car', balance: 1 }, 'kind'], [{ kind: 'personal' }, 'balance'], [{ kind: 'personal', balance: 10.5 }, 'balance'],
+    [{ kind: 'personal', balance: 1000, ratePct: 30 }, 'ratePct'], [{ kind: 'revolving', balance: 138000, limit: 100000 }, 'limit']] as const)
+    assert.throws(() => readLoanFacts(facts, t), (e: unknown) => e instanceof LoanError && e.field === field, JSON.stringify(facts));
+  // €4,968 at 7.9% with €194.90 a month: 28 payments, the last one smaller.
+  const p = payoff(496800, 7.9, 19490, 12);
+  assert.equal(p.payments, 28);
+  assert.ok(p.lastAmount > 0 && p.lastAmount <= 19490);
+  assert.equal(p.payments! * 19490 - (19490 - p.lastAmount) - 496800, p.interest, 'what is paid is the balance plus the interest');
+  assert.equal(payoff(100000, 12, 1000, 12).payments, null, 'a payment that only covers the interest never repays');
+  assert.deepEqual(payoff(120000, 0, 10000, 12), { payments: 12, lastAmount: 10000, interest: 0, left: 0 });
+  assert.equal(payoff(100000, 0, 10000, 12, 6).left, 40000, 'stopped at an end date, with what is left');
+  assert.equal(presentValue(10000, 0, 12), 120000);
+  assert.ok(Math.abs(payoff(presentValue(8950, 2.9, 106), 2.9, 8950, 12).payments! - 106) <= 1, 'the present value is repaid in its months');
+  const f = { kind: 'personal' as const, balance: 100000, balanceOn: '2026-10-01' as never, ratePct: 12, limit: null };
+  assert.equal(rollBalance(f, [{ date: '2026-09-20' as never, amount: -11000 }, { date: '2026-10-20' as never, amount: -11000 }, { date: '2026-11-20' as never, amount: -11000 }], 12), 79900,
+    'only the repayments after the balance come off, each less its interest');
+  assert.equal(stepDate('2026-12-20' as never, 3, 'monthly'), '2027-03-20');
+  assert.equal(stepDate('2026-12-20' as never, 2, 'four_weekly'), '2027-02-14');
+  assert.equal(guessLoanKind({ name: 'DUO Student Loan' }), 'study');
+  assert.equal(guessLoanKind({ name: 'Warmtefonds', purpose: 'Solar panels' }), 'energy');
+  assert.equal(guessLoanKind({ name: 'P De Boer', purpose: 'Paying back my parents' }), 'family');
+  assert.equal(guessLoanKind({ name: 'Flexkrediet Noord' }), 'revolving');
+  assert.equal(looksLikeLoan({ direction: 'out', name: 'P De Boer', purpose: 'Paying back my parents' }), true);
+  assert.equal(looksLikeLoan({ direction: 'out', name: 'Creditcard Bank', purpose: 'Krediet' }), false, 'a credit card bill is not a loan');
+  assert.equal(looksLikeLoan({ direction: 'in', name: 'KredietBank' }), false);
+  assert.deepEqual(exampleLoan({ name: 'Flexkrediet Noord', amount: 5000, cadence: 'monthly' }, t), { kind: 'revolving', balance: 125000, balanceOn: t, ratePct: 9.9, limit: 250000 });
+  assert.equal(exampleLoan({ name: 'Mum', amount: 15000, cadence: 'monthly', nextExpected: '2026-12-15' as never, endDate: '2027-05-31' as never }, t, 'family').balance, 90000, 'the payments up to the end date');
+});
+
+test('KEW: the exemption at the payout, and the accrued interest above it', async () => {
+  const { kewView, readSavingsTax, exemptionFor, exampleSavingsTax, TaxError } = await import('../src/kew.js');
+  const t = '2026-12-13' as never;
+  assert.equal(exemptionFor(2026), 207_500_00);
+  assert.equal(exemptionFor(2040), 207_500_00, 'a later year gets the latest amount known');
+  const tax = (o: object = {}) => ({ product: 'kew' as const, startedOn: '1998-07-01' as never, partner: false, premiumsPaid: 0, exemptionUsed: 0, ...o });
+  const at = (payout: number, premiums: number, o: object = {}, repays = payout) =>
+    kewView(tax({ premiumsPaid: premiums, ...o }), { projected: payout, paysOff: repays, deposit: 0, monthsToTarget: 0, targetDate: '2026-07-01' as never }, t);
+  // The Belastingdienst's examples: €160,000 with €79,500 premiums is within the exemption;
+  // €500,000 with €100,000 accrued interest and a partner: (500,000 − 415,000) / 500,000 × 100,000 = €17,000.
+  assert.deepEqual([at(160_000_00, 79_500_00).taxFree, at(160_000_00, 79_500_00).taxable], [true, 0]);
+  const big = at(500_000_00, 400_000_00, { partner: true });
+  assert.deepEqual([big.available, big.interest, big.taxable, big.taxFree], [415_000_00, 100_000_00, 17_000_00, false]);
+  assert.equal(at(500_000_00, 400_000_00, { partner: true, exemptionUsed: 15_000_00 }).available, 400_000_00, 'less what was used before');
+  assert.equal(at(300_000_00, 200_000_00, {}, 150_000_00).available, 150_000_00, 'never more than what the payout repays');
+  const round = at(150_056_00, 80_000_00, {}, 150_000_00);
+  assert.deepEqual([round.payout, round.taxFree, round.conditions[3].ok], [150_000_00, true, true], 'a projection a little over the loan is the rounding of the deposit');
+  const over = at(160_000_00, 80_000_00, {}, 150_000_00);
+  assert.deepEqual([over.payout, over.taxFree, over.taxable, over.conditions[3].ok], [160_000_00, false, 5_000_00, false], 'a real surplus is paid out and taxed pro rata');
+  const { taxSentence } = await import('../src/products.js');
+  assert.equal(taxSentence(null), '', 'no sentence without tax facts');
+  assert.match(taxSentence(round), /within the exemption of €150,000/);
+  assert.match(taxSentence(big), /about €17,000 of accrued interest .* box 1/);
+  assert.match(taxSentence(at(100_000_00, 80_000_00, { startedOn: '2014-01-01' })), /box 3/);
+  const late = at(100_000_00, 80_000_00, { startedOn: '2014-03-01' });
+  assert.deepEqual([late.eligible, late.taxable, late.conditions[0].ok], [false, 20_000_00, false], 'from 2013 there is no exemption');
+  assert.equal(at(300_000_00, 0, { premiumsPaid: null }).taxable, null, 'without premiums paid the interest is unknown');
+  assert.deepEqual(readSavingsTax({ product: 'sew', startedOn: '2009-05-01', partner: true, premiumsPaid: 100 }, t),
+    { product: 'sew', startedOn: '2009-05-01', partner: true, premiumsPaid: 100, exemptionUsed: 0 });
+  assert.equal(readSavingsTax(null, t), null);
+  for (const [f, field] of [[{ product: 'x', startedOn: '2009-05-01' }, 'savings.tax.product'], [{ product: 'kew', startedOn: '2027-01-01' }, 'savings.tax.startedOn'],
+    [{ product: 'kew', startedOn: '2009-05-01', premiumsPaid: 1.5 }, 'savings.tax.premiumsPaid'], [{ product: 'kew', startedOn: '2009-05-01', exemptionUsed: 300_000_00 }, 'savings.tax.exemptionUsed']] as const)
+    assert.throws(() => readSavingsTax(f, t), (e: unknown) => e instanceof TaxError && e.field === field, JSON.stringify(f));
+  const ex = exampleSavingsTax({ balance: 5_760_000, ratePct: 3.9, targetDate: '2038-12-01' as never }, t);
+  assert.equal(ex.startedOn, '2008-12-01');
+  assert.ok(ex.premiumsPaid! < 5_760_000 && ex.premiumsPaid! > 3_000_000, 'premiums are less than the savings: the rest is interest');
+  assert.equal(exampleSavingsTax({ balance: 1000, ratePct: 3, targetDate: '2045-01-01' as never }, t).startedOn, '2012-12-01', 'always before 2013');
+});
+
+test('an extra bill from the same counterparty stays out of the rhythm', () => {
+  const occ = ['2026-01-28', '2026-02-28', '2026-03-28', '2026-04-20', '2026-04-28', '2026-05-28', '2026-06-28']
+    .map((d, i) => ({ id: String(i), date: d as never, amount: d === '2026-04-20' ? -12840 : -15280 }));
+  const s = detectSeries(occ, '2026-07-10' as never)!;
+  assert.equal(s.cadence, 'monthly');
+  assert.equal(s.transactionIds.includes('3'), false, 'the deductible bill is not part of the premium');
+  assert.equal(s.amountMin, 15280);
+});
+
+test('Extra repayment: which debt, and what it saves', async () => {
+  const { rankDebts, extraEffect, linearInterest, SAVINGS_EARN_PCT } = await import('../src/extra.js');
+  const { payoff, rollBalance } = await import('../src/loans.js');
+  const loan = (o: object = {}) => ({ seriesId: 'l', name: 'KredietBank', product: 'loan' as const, kind: 'personal' as const, ratePct: 7.9, balance: 10_000_00, payment: 300_00, cadence: 'monthly', paymentsLeft: 38, ...o });
+  const mortgage = (o: object = {}) => ({ seriesId: 'm', name: 'Hypotheekbank', product: 'mortgage' as const, kind: 'annuity' as const, ratePct: 3.9, balance: 200_000_00, payment: 1_000_00, cadence: 'monthly', paymentsLeft: 300, freeLeft: 20_000_00, ...o });
+  // Consumer loans before a mortgage, the highest rate first; not study debt, interest-free, a savings mortgage or a rate close to savings.
+  const ranked = rankDebts([mortgage(), loan(), loan({ seriesId: 'r', kind: 'revolving', ratePct: 9.9 }), loan({ seriesId: 's', kind: 'study', ratePct: 2.6 }), loan({ seriesId: 'f', kind: 'family', ratePct: 0 }),
+    mortgage({ seriesId: 'x', kind: 'savings' }), loan({ seriesId: 'e', kind: 'energy', ratePct: SAVINGS_EARN_PCT + 0.5 })]);
+  assert.deepEqual(ranked.map((d) => d.seriesId), ['r', 'l', 'm']);
+  assert.deepEqual(rankDebts([mortgage({ freeLeft: 0 })]), [], 'nothing left to repay without a fee this year');
+  // A personal loan: same payment, fewer payments, less interest; at most 1% fee.
+  const e = extraEffect(loan(), 1_000_00)!;
+  const before = payoff(10_000_00, 7.9, 300_00, 12), after = payoff(9_000_00, 7.9, 300_00, 12);
+  assert.deepEqual([e.amount, e.interestSaved, e.paymentsSooner, e.monthlyLess, e.maxFee], [1_000_00, before.interest - after.interest, before.payments! - after.payments!, 658, 10_00]);
+  assert.ok(e.paymentsSooner! >= 3 && e.interestSaved! > 0);
+  assert.equal(extraEffect(loan({ paymentsLeft: 10 }), 1_000_00)!.maxFee, 5_00, '0.5% in the last year');
+  assert.equal(extraEffect(loan({ balance: 400_00 }), 1_000_00)!.amount, 400_00, 'never more than the debt');
+  assert.equal(extraEffect(loan(), 10_00), null, 'too small to bother');
+  // A mortgage: capped at what is left without a fee; interest only saves its interest until the end date.
+  assert.equal(extraEffect(mortgage({ freeLeft: 500_00 }), 1_000_00)!.amount, 500_00);
+  const io = extraEffect(mortgage({ kind: 'interest_only', ratePct: 4.2, monthsToEnd: 120 }), 1_000_00)!;
+  assert.deepEqual([io.monthlyLess, io.interestSaved, io.paymentsSooner], [350, 42_000, null]);
+  assert.equal(extraEffect(mortgage({ kind: 'interest_only', monthsToEnd: null }), 1_000_00)!.interestSaved, null);
+  // Linear: 1,200 a month on 120,000 at 3% is 100 months; 1,200 extra makes it 99.
+  assert.equal(linearInterest(120_000_00, 1_200_00, 3).months, 100);
+  const lin = extraEffect(mortgage({ kind: 'linear', ratePct: 3, balance: 120_000_00, linearRepayment: 1_200_00 }), 1_200_00)!;
+  assert.equal(lin.paymentsSooner, 1); assert.ok(lin.interestSaved! > 0);
+  // An extra repayment comes off the balance in full; a regular one pays the interest first.
+  const f = { kind: 'personal' as const, balance: 10_000_00, balanceOn: '2026-01-01' as never, ratePct: 12, limit: null };
+  assert.equal(rollBalance(f, [{ date: '2026-02-01' as never, amount: 1_000_00, extra: true }], 12), 9_000_00);
+  assert.equal(rollBalance(f, [{ date: '2026-02-01' as never, amount: 1_000_00 }], 12), 9_100_00);
+  assert.equal(rollBalance(f, [{ date: '2026-01-01' as never, amount: 1_000_00, extra: true, afterFacts: true }], 12), 9_000_00, 'paid extra on the day the balance was filled in, after it');
+  assert.equal(rollBalance(f, [{ date: '2026-01-01' as never, amount: 1_000_00, extra: true, afterFacts: false }], 12), 10_000_00, 'already in the balance filled in');
+});
+
+test('Example lenders have a valid made-up IBAN', async () => {
+  const { lenderIban } = await import('../src/prototypes.js');
+  const { checkIban } = await import('../src/payments.js');
+  for (const n of [4471000, 4472013, 1]) { const i = lenderIban(n); assert.equal(checkIban(i).ok, true, i); assert.match(i, /^NL\d\dLEND\d{10}$/); }
+});
+
+test('Extra repayment: the savings rate is the user\'s own, else from the interest paid', async () => {
+  const { rankDebts, extraEffect, rateFromInterest } = await import('../src/extra.js');
+  const { checkPreference, preferenceByKey } = await import('../src/preferences.js');
+  const energy = { seriesId: 'e', name: 'Warmtefonds', product: 'loan' as const, kind: 'energy' as const, ratePct: 2.9, balance: 8_000_00, payment: 90_00, cadence: 'monthly', paymentsLeft: 100 };
+  // At 1.5% an energy loan at 2.9% is worth it; with savings at 2.25% it is not (less than a point apart).
+  assert.equal(rankDebts([energy], 1.5).length, 1);
+  assert.equal(rankDebts([energy], 2.25).length, 0);
+  const e = extraEffect(energy, 500_00, { pct: 1.75, source: 'yours' })!;
+  assert.deepEqual([e.savingsPct, e.savingsSource], [1.75, 'yours']);
+  // €180 interest on €12,000 is 1.5%.
+  assert.equal(rateFromInterest(180_00, 12_000_00), 1.5);
+  assert.equal(rateFromInterest(0, 12_000_00), null);
+  assert.equal(rateFromInterest(100_00, 0), null);
+  const d = preferenceByKey('savingsInterestPct')!;
+  assert.deepEqual(checkPreference(d, 2.25), { value: 2.25 });
+  assert.deepEqual(checkPreference(d, null), { value: null }, 'empty: worked out or assumed');
+  assert.ok('error' in checkPreference(d, 2.255) && 'error' in checkPreference(d, 11) && 'error' in checkPreference(d, '2'));
+});
+
+test('Simulated extra mortgage repayment: lower payment or shorter term, and the interest saved', async () => {
+  const { processed, simulation, interestLeft } = await import('../src/simulate.js');
+  const { annuity, monthsToRepay } = await import('../src/products.js');
+  const t = '2026-12-13', next = '2027-01-01', far = '2056-12-01';
+  // An annuity: €200,000 at 3% over 25 years; €10,000 paid extra.
+  const a = { type: 'annuity' as const, balance: 20_000_000, ratePct: 3, fixedUntil: far, newRatePct: null };
+  const pay = Math.round(annuity(a.balance, 3, 300));
+  const lower = processed(a, pay, 1_000_000, 'payment')!;
+  assert.equal(lower.facts.balance, 19_000_000);
+  assert.ok(Math.abs(lower.payment - annuity(19_000_000, 3, 300)) < 1, 'the same 300 payments, each lower');
+  assert.equal(lower.payment, Math.ceil(pay * 0.95));
+  // Example figures fit 306 payments exactly: a lower payment must not tip it into a 307th.
+  const ex = { balance: 20_480_600, ratePct: 1.9, fixedUntil: far, newRatePct: null }, exLow = processed(ex, 84_500, 500_000, 'payment')!;
+  assert.ok(monthsToRepay(exLow.facts.balance, 1.9, exLow.payment)! <= monthsToRepay(ex.balance, 1.9, 84_500)!);
+  assert.equal(monthsToRepay(19_000_000, 3, lower.payment), monthsToRepay(a.balance, 3, pay), 'the same end date');
+  const sooner = processed(a, pay, 1_000_000, 'term')!;
+  assert.equal(sooner.payment, pay, 'the same payment');
+  assert.ok(monthsToRepay(19_000_000, 3, pay)! < 300, 'done sooner');
+  assert.ok(a.balance === 20_000_000, 'the facts as filled in stay as they are');
+  const before = interestLeft(a, pay, next, t)!, afterTerm = interestLeft(sooner.facts, sooner.payment, next, t)!, afterPay = interestLeft(lower.facts, lower.payment, next, t)!;
+  assert.ok(afterPay < before && afterTerm < afterPay, `a shorter term saves the most interest: ${before} ${afterPay} ${afterTerm}`);
+  // Linear: the same repayment (term) or a lower repayment over the same number of months (payment).
+  const l = { type: 'linear' as const, balance: 12_000_000, ratePct: 2.4, fixedUntil: far, newRatePct: null };
+  assert.equal(processed(l, 64_000, 1_200_000, 'term')!.payment, 40_000 + 21_600);
+  assert.equal(processed(l, 64_000, 1_200_000, 'payment')!.payment, 36_000 + 21_600);
+  // Interest only: the interest on what was paid extra stops; the mode makes no difference.
+  const io = { type: 'interest_only' as const, balance: 30_000_000, ratePct: 3.2, fixedUntil: far, newRatePct: null, endDate: '2046-12-01' };
+  assert.equal(processed(io, 80_000, 3_000_000, 'term')!.payment, 72_000);
+  assert.equal(processed(io, 80_000, 3_000_000, 'payment')!.payment, 72_000);
+  // Paid off in full; nothing paid extra; a savings mortgage (the lender's own rules).
+  assert.deepEqual(processed(a, pay, 25_000_000, 'payment'), { facts: { ...a, balance: 0 }, payment: 0 });
+  assert.equal(processed(a, pay, 0, 'payment'), null);
+  const sv = { type: 'savings' as const, balance: 20_000_000, ratePct: 3.9, fixedUntil: far, newRatePct: null, savings: { balance: 5_000_000, ratePct: 3.9, target: 20_000_000, targetDate: '2038-12-01' } };
+  assert.equal(processed(sv, 90_000, 1_000_000, 'payment'), null);
+  const s1 = simulation(sv, 90_000, next, t, [{ date: '2026-12-12', amount: 1_000_000 }], { on: true, mode: 'payment' });
+  assert.equal(s1.possible, false); assert.match(s1.reason!, /savings/);
+  const s2 = simulation(a, pay, next, t, [], { on: true, mode: 'payment' });
+  assert.equal(s2.possible, false); assert.equal(s2.after, null); assert.match(s2.reason!, /Nothing paid extra/);
+  const s3 = simulation(a, pay, next, t, [{ date: '2026-12-10', amount: 600_000 }, { date: '2026-12-12', amount: 400_000 }], { on: false, mode: 'term' });
+  assert.equal(s3.total, 1_000_000); assert.equal(s3.possible, true); assert.equal(s3.after!.balance, 19_000_000); assert.equal(s3.after!.payment, pay);
+  assert.ok(s3.after!.monthsLeft! < s3.before.monthsLeft!);
+  assert.equal(simulation(io, 80_000, next, t, [{ date: t, amount: 3_000_000 }], { on: true, mode: 'payment' }).modeMatters, false);
 });

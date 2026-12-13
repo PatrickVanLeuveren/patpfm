@@ -176,9 +176,63 @@ Your bank shows the monthly payment to your lender, not the mortgage itself. Ope
     - **Interest only**: nothing is repaid. If the whole loan must be repaid on a set day, fill in *Repaid at once on*. The card then says what to set aside each month to have it by then, the outlook counts the full amount in that month, and a nudge comes two years, one year and three months before.
     - **Savings mortgage**: see below.
 - **A savings mortgage?** Under *How is it repaid?* choose **Savings mortgage**. Then add what is in the savings account now, its rate, the target amount and the target date. The pattern shows how much of each payment is interest and how much goes into the savings, what the savings earn, what the mortgage really costs (interest paid minus interest earned), and whether the savings will reach the target. When they fall short, it says what deposit would reach it. When the savings pay out, the deposit stops and so does the interest on what they paid off. *After the payout* on the card, and *Changes ahead* under the next payment, show from which month and what is left to pay: nothing, or interest on what the savings did not cover. A nudge comes a year and a month before.
+- **Tax at the payout.** Taken out before 2013? Then it is probably a *kapitaalverzekering*, *spaarrekening* or *beleggingsrecht eigen woning* (KEW, SEW or BEW), and the payout can be free of income tax. Tick *Taken out before 2013 as a KEW, SEW or BEW* and fill in the kind and the day it started. With a partner who is also a beneficiary, tick that too: you each have an exemption. Add the premiums paid so far from your yearly statement, and any exemption you used before. The card then shows whether the payout stays within your exemption (€207,500 per person in 2026, rising with inflation) or how much of the interest is taxed in box 1, and the conditions: ✓ met, ✗ not met, ? check your yearly statement. The nudge before the target date says it too. These are the Belastingdienst's rules worked out with your figures: the app does not fill in your tax return.
+- **Paid extra?** The app only sends the payment order: your lender takes it off the balance later. Until you fill in the new balance, the card lists what you paid extra to your lender since you last filled in the figures, whether you paid it through *Pay* or from your own bank app. Switch on **Show it as processed by your lender** to see the mortgage as if it were: still to repay, each month, the interest, mortgage-free and the interest still to pay, next to the figures as you filled them in. Choose whether your lender **lowers the payment** (the same end date) or **shortens the term** (the same payment). With the switch on the card says *simulated* and the outlook counts with the new payment from your next one. Your own figures do not change: when your lender confirms the new balance, fill it in under *Change the figures* and the simulation ends by itself. A savings mortgage is not simulated, because the lender puts the money in the blocked savings by its own rules.
 - **It is not** stops the question; **Not a mortgage** forgets the facts. Is your mortgage payment not recognised? Give it the category *Mortgage* and open its pattern.
 
 These are calculations with your figures, not advice: your lender's offer decides. The example family (*Married, a baby, own house*, under Preferences → Start again) has three loan parts to try it with, filled in with example figures: an annuity, an interest-only part that is due at once in twenty years, and a savings mortgage.
+
+### Your investment plan
+
+Your bank shows what you transfer to your investment provider, not what it is worth. Open the pattern of that payment and the app asks **Is this an investment plan?**
+
+- **Yes, keep count** adds up what you put in: every deposit to that provider from that account, the monthly ones and any extra, minus what came back.
+- **Fill in the value** with what your provider's app or yearly statement says it is worth, and the day you read it. The card then shows the difference against what you had put in up to that day, and what you put in since. Your earlier values are kept under *Earlier values*. No figure at hand? **Fill in an example figure** shows how it works.
+- What you put in counts as money set aside, not as spending: it is left out of Insights and budgets, but stays in the outlook and free to spend as a payment, so the month ahead stays right. Under **Your financial picture**, *What you have* shows *Investments (put in)*.
+- A nudge reminds you when your value is more than three months old, and early in January to note what it was worth on 1 January, which your tax return asks for.
+- **It is not** stops the question; **Not an investment plan** forgets it. Is your plan not recognised? Give the payment the category *Investing* and open its pattern.
+
+These are your own numbers, not advice: the app does not say what to invest in or how much. Investing carries risk: the value can go down as well as up. The example couple (*Living together, renting*, under Preferences → Start again) has an index fund plan with example values; the shared starters have just started one, so the app asks.
+
+### Your insurance
+
+Your bank shows the premiums you pay, not your policies. Open the pattern of a premium and the app asks **Is this an insurance?** Under Recurring, **Insurance** adds up all the premiums it found, a month and a year, and shows which ones you have not told it about yet.
+
+- **Yes, say what it covers** asks you to tick what it covers: health, liability, contents, home, car, travel, legal aid, life, funeral or something else. Optional: the day it renews, the deductible a year, and a new premium from your insurer's letter with the day it starts. No papers at hand? **Fill in example figures**.
+- The pattern then shows the premium a month and a year, and when it changed before.
+- **Next year's premium**: fill it in, and your outlook and free to spend count with it from that day. The outlook marks the day.
+- **Deductible**: the bills from your health insurer for the deductible (*eigen risico*) this year are added up, so you see what is used and what can still be charged.
+- **Renewal**: health insurance renews on 1 January, and you can switch insurer until 31 December. From mid-November a nudge gives next year's premium, or asks for it. For other insurance, a nudge comes a month before the day it renews.
+- **It is not** stops the question; **Not an insurance** forgets it. Is a premium not recognised? Give it the category *Insurance* and open its pattern.
+
+What it costs and what changed are facts; whether you need a cover is not for the app to say, and your policy terms decide what is covered. The example couple (*Living together, renting*, under Preferences → Start again) has health insurance with next year's premium and two deductible bills, and car insurance that renews on 1 March. The family has a home package with four covers.
+
+### Your loans
+
+Your bank shows the repayments you make, not the debt behind them. This is about debts you pay off
+to someone outside the app: a loan or revolving credit from another lender, an energy-saving loan
+such as the Warmtefonds, study debt at DUO, or money you borrowed from family. Open the pattern of a
+repayment and the app asks **Is this a debt you are paying off?**
+
+- **Yes, fill in what is left**: pick the kind of debt and fill in what is still to repay and the
+  interest rate from your lender's statement or app. For revolving credit, fill in what is drawn and
+  the limit. No statement at hand? **Fill in example figures**.
+- From then on, each repayment your bank shows comes off what is left. You don't need to update it
+  every month.
+- The pattern shows what is left, how much of each payment is interest and how much is repayment,
+  the last payment, the interest still to pay, and what you have paid so far.
+- **The last payment**: if the pattern has an end date (from your bank order, or one you filled in
+  under the pattern's details), that is the last one. Otherwise the app works it out, and your
+  outlook and free to spend stop the payment after it. A nudge comes in the month before.
+- Under Recurring, **Repayments** adds up what is still to repay and what you repay a month, and
+  says when you are debt-free if you keep paying like this. In Transactions, each repayment is
+  tagged, for example *loan · car*: what it is for comes from the pattern's details.
+- **It is not** stops the question; **Not a loan** forgets it. Is a repayment not recognised? Give it
+  the category *Loans* and open its pattern.
+
+The app does not lend money and does not say which debt to pay off first; your lender's statement
+is what counts. The example *Working, living with parents* (under Preferences → Start again) has a
+car loan and revolving credit.
 
 ## Goals
 
@@ -188,6 +242,7 @@ Goals helps you save towards something.
 - **Pay yourself first**: on payday the app proposes what to move to your goals. You can ask the bank to make the transfer, or mark that you moved it yourself.
 - **Smooth your yearly bills**: bills that come quarterly or yearly are spread over the months, so you put a fixed amount aside and the large bill does not surprise you. Switch it on here or under Preferences.
 - **Extra money**: when more comes in than usual, the app offers to set a share aside. You choose the share in the offer itself (the pencil next to it) or under Preferences.
+- **Or repay a debt extra**: with a loan or mortgage filled in under Recurring, extra money and money left over before payday can also go to the debt that costs the most interest. The offer shows it under *Move to savings*: which debt, its rate against what your savings earn, how much interest it saves and how much sooner it is paid off. Consumer loans come first; a mortgage only up to the part most lenders let you repay without a fee each year (10%). Study debt at DUO, interest-free loans and a savings mortgage are left out. *Repay extra* opens Pay with the lender, the amount and a description filled in: check it and confirm, as with any payment. Once the bank shows the payment, the loan takes it off what is left and shows it as *Repaid extra*; for a mortgage, change the balance when your lender confirms it. *Your savings earn* shows the rate it compares with: the one you filled in, or else worked out from the interest your bank paid on your savings last year, or else an assumed 1.5%. Change it with the pencil in the offer, or under Preferences → Saving (*Interest your savings earn*); leave it empty to go back to the worked-out rate. You can switch these offers off there too.
 
 A transfer you asked for shows its status: asked, accepted by the bank, moved, or not carried out. When it is not carried out you get a nudge, and nothing was moved.
 

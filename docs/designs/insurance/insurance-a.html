@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Insurance design A: policy overview</title><link rel="stylesheet" href="proto.css"><script src="insurance-data.js"></script>
+<style>.pol td{vertical-align:top}.chips span{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;margin:2px 4px 2px 0}.have{background:#e3f6ec;color:#0a6e43}.miss{background:#fde8e8;color:#a52a2a}.maybe{background:var(--card2);color:var(--muted)}.doc{display:flex;gap:10px;align-items:center;border:1px dashed var(--accent);border-radius:16px;padding:12px 14px;margin-top:14px}</style></head>
+<body>
+<div class="proto-note">Design A · A policy overview: every insurance with its policy details, what it covers and a check of the usual cover · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span class="on">Insurance</span><span>Goals</span></div>
+<main>
+  <h1>Your insurance</h1>
+  <p class="muted">Three policies found in your payments. Add the policy details to keep everything in one place.</p>
+  <div class="grid3" style="margin:16px 0">
+    <div class="card stat"><span>Per month</span><b id="pm"></b></div>
+    <div class="card stat"><span>Per year</span><b id="py"></b></div>
+    <div class="card stat"><span>Next renewal</span><b>1 Jan 2027</b><small class="muted">Zorgzeker</small></div>
+  </div>
+  <div class="grid">
+    <section class="card">
+      <h2>Policies</h2>
+      <table class="pol"><thead><tr><th>Insurer</th><th>Cover</th><th>Policy</th><th class="r">Premium</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="doc"><span class="ava">📄</span><div class="grow"><b>Add a policy document</b><div class="small muted">Upload the PDF; the app reads the policy number, cover and own risk.</div></div><button>Upload</button></div>
+    </section>
+    <section class="card">
+      <h2>Your cover</h2>
+      <p class="small muted">The insurance most people in your situation have: renting, living together, a car.</p>
+      <div class="chips">
+        <span class="have">✓ Health</span><span class="have">✓ Liability</span><span class="have">✓ Contents</span><span class="have">✓ Car</span>
+        <span class="maybe">? Travel</span><span class="maybe">? Legal aid</span><span class="miss">✗ Disability (no cover found)</span>
+      </div>
+      <h3>Own risk</h3>
+      <table><tr><td>Health, compulsory</td><td class="r num">€385</td></tr><tr><td>Car, damage</td><td class="r num">€300</td></tr><tr><td>Contents</td><td class="r num">none</td></tr></table>
+      <p class="small muted" style="margin-top:10px">Policy numbers and documents are stored with your account.</p>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('pm').textContent = eur(total); $('py').textContent = eur(total * 12, 0);
+const pol = { zorg: 'ZZ-5520-1187', auto: '60417', unie: 'WP-200931' };
+$('rows').innerHTML = P.map((p) => `<tr><td><span class="ava" style="width:30px;height:30px;font-size:15px;border-radius:10px">${p.icon}</span> <b>${p.name}</b><div class="small muted">renews ${p.renews}</div></td>
+  <td>${p.covers.join(', ')}</td><td class="small">${pol[p.id]}</td><td class="r num">${eur(p.monthly)}<div class="small muted">a month</div></td></tr>`).join('');
+</script></body></html>

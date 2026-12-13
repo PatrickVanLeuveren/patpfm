@@ -5,6 +5,102 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### See an extra mortgage repayment as processed
+- The app only sends payment orders; your lender takes an extra repayment off the balance later.
+  Until you fill in the new balance, the mortgage card now lists what you paid extra since.
+- Switch on *Show it as processed by your lender* to see the mortgage as if it were: what is still
+  to repay, the monthly payment, the interest, when you are mortgage-free and the interest still to
+  pay, next to the figures as you filled them in. Choose whether your lender *lowers the payment*
+  or *shortens the term*.
+- With the switch on, the card is marked *simulated* and your outlook counts with the new payment
+  from the next one. Your own figures stay as they are; fill in the lender's new balance and the
+  simulation ends by itself.
+- A savings mortgage is not simulated: the lender puts extra money in the blocked savings by its
+  own rules.
+
+### Your own savings rate in the extra repayment offer
+- The offer to repay a debt extra now compares it with what your own savings earn. Fill in your
+  rate in the offer itself (the pencil) or under Preferences → Saving.
+- Without it, the app works it out from the interest your bank paid on your savings last year, and
+  only when it can't, it assumes 1.5%. The offer says which one it uses.
+
+### Repay a debt extra, from the suggestions
+- When extra money comes in or money is left over before payday, the offer to move it to savings
+  now also offers to repay it on the debt that costs you the most interest, when that is clearly
+  more than savings earn. It shows how much interest that saves and how much sooner the debt is
+  gone.
+- Consumer loans come first. A mortgage comes after them, only up to the part most lenders let you
+  repay without a fee each year. Study debt, interest-free loans and savings mortgages are left out.
+- *Repay extra* opens Pay with the lender, the amount and a description filled in; you check it and
+  confirm. The app never pays by itself.
+- Once the bank shows the payment, the loan takes it off what is left and shows *Repaid extra*.
+- Switch these offers off under Preferences → Saving.
+
+### The tax at the payout of a savings mortgage
+- A savings mortgage taken out before 2013 is usually a KEW, SEW or BEW, and its payout can be free
+  of income tax. Add a few facts under the savings account (the kind, the day it started, your
+  partner, the premiums paid so far) and the card shows whether the payout stays within your
+  exemption, or how much of the interest is taxed in box 1.
+- It lists the conditions: what is checked, and what to look up on your yearly statement.
+- The nudge before the target date now also says whether the payout is tax-free.
+- The example family's savings mortgage has these facts filled in, to try it.
+- These are the Belastingdienst's rules for 2026, worked out with your figures, not tax advice.
+
+### Fix: the category of a transaction
+- A transaction in a category with subcategories, such as *Housing* or *Children*, showed another
+  category (*Insurance*) in its list. It now shows its own category, under Transactions and in the
+  details, and nothing changes unless you pick another one.
+
+### Your loans
+- Repayments of a debt outside the app are now recognised: a loan from another lender, revolving
+  credit, an energy-saving loan such as the Warmtefonds, study debt at DUO, or money from family.
+  Open one under Recurring and the app asks **Is this a debt you are paying off?**
+- Pick the kind and fill in what is still to repay and the rate from your statement. From then on
+  each repayment your bank shows comes off by itself.
+- The pattern shows what is left, how much of a payment is interest, the last payment and the
+  interest still to pay. For revolving credit it shows what is drawn of the limit.
+- Without an end date, your outlook and free to spend stop the payment after the last one, with
+  the smaller last amount. A nudge comes in the month before the last payment.
+- Recurring shows **Repayments**: what is still to repay together, a month, and when you are
+  debt-free. Transactions tags each repayment, for example *loan · car*.
+- The app does not lend money and does not say which debt to pay off first.
+- Example data: the working technician has a car loan and revolving credit. The starter's DUO debt
+  and the family's Warmtefonds loan are filled in.
+
+### Your insurance
+- Insurance premiums are now recognised. Open one under Recurring and the app asks **Is this an
+  insurance?** Tick what it covers. Optional: when it renews, the deductible, and next year's premium
+  from your insurer's letter.
+- The pattern shows the premium a month and a year, and when it went up or down before.
+- Next year's premium counts in your outlook and free to spend from the day it starts, and the
+  outlook marks that day.
+- The deductible bills from your health insurer this year are added up: what is used, and what can
+  still be charged.
+- Health insurance renews on 1 January and you can switch until 31 December. From mid-November a
+  nudge gives next year's premium, or asks for it. Other insurance gets a nudge a month before it
+  renews.
+- Recurring shows **Insurance**: all premiums together, a month and a year.
+- An extra bill from the same company between regular payments, such as a deductible bill, is no
+  longer taken into the regular payment's pattern.
+- Example data: the renting couple and the family have their insurance filled in, with deductible
+  bills, next year's health premium and renewal dates.
+
+### Your investment plan
+- A monthly transfer to an investment provider is now recognised. Open its pattern under Recurring
+  and the app asks **Is this an investment plan?**
+- **Yes, keep count** adds up what you put in from your bank: the monthly deposits, any extra, and
+  what came back.
+- Fill in what it is worth, from your provider's app, with the day you read it. The plan then shows
+  the difference against what you had put in by then, what you put in since, and your earlier values.
+- What goes to investing is money set aside, not spending: it is left out of Insights and budgets,
+  and stays in the outlook and free to spend as a payment. *What you have* under Your financial
+  picture shows *Investments (put in)*.
+- Nudges when your value is more than three months old, and early in January for the value on
+  1 January that your tax return asks for.
+- The numbers are yours; the app gives no advice on investing.
+- Example data: the renting couple has an index fund plan by standing order, with an extra deposit in
+  January and example values; the shared starters started €50 a month, so the app asks.
+
 ### Transfers between your own accounts, on both sides
 - A scheduled transfer between your own accounts is now expected on both: going out of the account
   it leaves and coming in on the one it arrives on. That also goes for a standing order at your
