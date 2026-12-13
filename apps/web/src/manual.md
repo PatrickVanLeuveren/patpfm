@@ -290,7 +290,7 @@ Preferences tell the app how to look at your money. Open them with 👤.
 - **Cover bills that don't fit**: see [Bills that don't fit](#help/bills-that-dont-fit).
 - **Look**: choose one of six colour themes (Violet, Ocean, Forest, Sunset, Rose, Slate) and light, dark or the same as your device. The choice is kept with your account, so the app looks the same on your other devices.
 - **Accounts**: give an account a name of your own, choose whether it counts in free to spend, and which one your main income arrives on. For accounts at other banks you see when they were last refreshed and until when the permission to read them runs; refresh or renew it here.
-- **Start again**: replace everything by the made-up data of an example household, or empty your transactions. This cannot be undone.
+- **Start again**: replace everything by the made-up data of an example household, or empty your transactions. Each example is a card with a photo, its age and where it lives; tap one to read what it is like, then load it. The people in the photos are made up. This cannot be undone.
 - **Changes**: every change to a preference is kept in a list at the bottom.
 
 ## Questions and answers

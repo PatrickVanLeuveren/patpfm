@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Choose an example household by its photo
+- Under Preferences → Start again, the six example households are now cards with a photo, the age
+  and where they live, instead of a list. Tap one to read what it is like; the button then says
+  which one it loads. The people in the photos are made up, like the data.
+
 ### Follow transfers as processes in Camunda (administrators)
 - When the installation is connected to Camunda 8, every transfer, every bill that is covered from
   another account and every scheduled payment is followed as a business process. In Operate you

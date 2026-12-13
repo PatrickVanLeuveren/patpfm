@@ -62,3 +62,7 @@ export function Moments({ items, period, picked, money, onPick }: { items: Momen
     </section>
   );
 }
+
+/** The photo for each example household, by the prototype's key (see prototypes.ts in the backend). Made-up people. */
+const HOUSEHOLD_PHOTO = new Set(['student_home', 'working_home', 'student_room', 'starter_shared', 'couple_renting', 'family_baby']);
+export const householdPhoto = (key: string) => (HOUSEHOLD_PHOTO.has(key) ? `/images/profiles/${key}.webp` : null);
