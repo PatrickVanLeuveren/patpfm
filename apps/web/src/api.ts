@@ -28,3 +28,11 @@ export function change(now: number, before: number): { text: string; up: boolean
   const p = Math.round(((now - before) / before) * 100);
   return { text: `${p > 0 ? '+' : ''}${p}%`, up: p > 0 };
 }
+
+/**
+ * The categories to pick for a transaction: the ones without subcategories, plus the one it has now
+ * when that is a parent (such as Housing, above Rent and Mortgage), so the list can show it and the
+ * row is not moved to another category without the user choosing one.
+ */
+export const categoryChoices = <T extends { id: string; parentId?: string | null }>(cats: T[] | undefined, current?: string | null) =>
+  (cats ?? []).filter((c) => c.id === current || !cats!.some((x) => x.parentId === c.id));

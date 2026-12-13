@@ -2,7 +2,7 @@ import { Budgets } from './budgets';
 import { InsuranceSummary } from './insurance';
 import { LoanSummary } from './loan';
 import { useEffect, useMemo, useState } from 'react';
-import { api, change, day, dayLong, iso, money, money0, month, monthYear } from './api';
+import { api, categoryChoices, change, day, dayLong, iso, money, money0, month, monthYear } from './api';
 const dayYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 import { Bars, Line, Ranked, TrendLine } from './charts';
 import { useData } from './main';
@@ -334,7 +334,6 @@ export function Transactions() {
   const { data, error, reload } = useData<any>(`/transactions?limit=50&offset=${offset}&q=${encodeURIComponent(search)}${category ? `&category=${category}` : ''}${account ? `&account=${account}` : ''}${from ? `&from=${from}` : ''}${to ? `&to=${to}` : ''}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}${merchant ? `&merchant=${merchant}` : ''}${direction ? `&direction=${direction}` : ''}${series ? `&series=${series}` : ''}`);
   useEffect(() => { const t = setTimeout(() => { setSearch(q); setOffset(0); }, 250); return () => clearTimeout(t); }, [q]);
   const setCat = (id: string, categoryId: string) => api(`/transactions/${id}`, { method: 'PATCH', body: { categoryId } }).then(reload);
-  const leaf = (cats.data ?? []).filter((c) => !cats.data!.some((x) => x.parentId === c.id));
   return (
     <section className="card">
       <div className="toolbar">
@@ -367,7 +366,7 @@ export function Transactions() {
                   <td><span className="muted small nowrap">{day(t.date)} · </span><a className="plain" href={`#transactions/${t.id}`} title="Open the details"><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b></a>{t.product === 'loan' ? <span className="tag" data-loan-tag>loan{t.purpose ? ` · ${t.purpose.toLowerCase()}` : ''}</span> : t.recurring && <span className="tag">recurring</span>}{t.sharedOut > 0 && <span className="tag" data-split-tag>split · yours {money(-t.amount - t.sharedOut)}</span>} <TagChips tags={t.tags} /><div className="muted small">{t.description} · {t.account}</div></td>
                   <td>
                     <select className="quiet" value={t.categoryId} onChange={(e) => setCat(t.id, e.target.value)} aria-label="Category">
-                      {leaf.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                      {categoryChoices(cats.data, t.categoryId).map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
                     </select>
                     {t.categorySource === 'user' && <span className="tag">changed by you</span>}
                   </td>
