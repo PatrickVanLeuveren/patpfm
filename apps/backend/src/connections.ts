@@ -10,7 +10,7 @@
 import type { FastifyInstance } from 'fastify';
 import { recompute } from './budget.js';
 import { addDays, dayIn, diffDays, today, type Day } from './dates.js';
-import { tx, type Client } from './db.js';
+import { txAnswer, type Client } from './db.js';
 import { ingest, type IncomingTransaction } from './ledger.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { publish } from './runlog.js';
@@ -135,7 +135,7 @@ export async function connectionRoutes(api: FastifyInstance) {
   /** Asks the other bank for the latest balance and transactions of one account. */
   api.post('/api/accounts/:id/refresh', async (req, reply) => {
     const { id } = req.params as { id: string };
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const a = await find(c, req.userId, id);
       if (!a) return reply.code(404).send({ error: 'Not found' });
       if (a.source !== 'psd2') return reply.code(400).send(HERE);
@@ -158,7 +158,7 @@ export async function connectionRoutes(api: FastifyInstance) {
   /** Gives the permission again, for 180 days. With a real bank this is where the user is sent to that bank to approve. */
   api.post('/api/accounts/:id/consent', async (req, reply) => {
     const { id } = req.params as { id: string };
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const a = await find(c, req.userId, id);
       if (!a) return reply.code(404).send({ error: 'Not found' });
       if (a.source !== 'psd2') return reply.code(400).send(HERE);
