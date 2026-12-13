@@ -2625,7 +2625,7 @@ paths:
       tags:
       - Recurring and expected
       summary: Pause, resume, confirm or dismiss a pattern, or say what it is for and when it ends
-      description: Send status, purpose and/or endDate. A null purpose or endDate clears it; clearing endDate gives back the end date of a matched payment order at the bank. endDate runs from today up to 40 years ahead. A 400 names the field.
+      description: Send status, purpose and/or endDate. A null purpose or endDate clears it. endDate runs from today up to 40 years ahead; a pattern matched to a payment order takes the order's end date, so endDate gives 409 there. A 400 or 409 names the field.
       operationId: patch_recurring_id
       parameters:
       - name: id
@@ -2666,6 +2666,8 @@ paths:
                 type: object
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -7132,13 +7134,32 @@ components:
       type:
       - object
       - 'null'
-      description: The payment order or direct debit at the bank that a recurring pattern is matched to; its end date ends the pattern unless the user gave one
+      description: The payment order or direct debit at the bank that a recurring pattern is matched to. A repeating payment order comes before the detection (its dates, amount and end date); one that ran out or was cancelled still ends the pattern. For a direct debit the user's end date wins
       properties:
         kind:
           type: string
           enum:
           - payment_order
           - direct_debit
+        origin:
+          type: string
+          enum:
+          - bank
+          - app
+          description: app when it was scheduled under Pay
+        status:
+          type: string
+          enum:
+          - open
+          - paused
+          - collected
+          - cancelled
+        amount:
+          type: integer
+          description: Cents, positive
+        nextDate:
+          type: string
+          format: date
         endDate:
           type:
           - string

@@ -155,9 +155,9 @@ When an expected payment does not arrive within a few days (you choose how many 
 
 Your bank shows who you pay, not what for or until when. Open a pattern and choose **Add what it is for or a last payment** (or **Change** once you have):
 - **What it is for**: your own name, such as *Solar panels* for the payment to Warmtefonds. It shows next to the name in Recurring, Coming up and the Outlook.
-- **Last payment**: the date of the last one. After it, the payment no longer counts in your outlook and free to spend.
+- **Last payment**: the date of the last one. Until then the payment counts in your outlook and free to spend, once; after it, no longer. This is for direct debits and other payments without a payment order.
 
-When your bank told the app about a payment order or direct debit that matches the pattern, the pattern takes it along: its last date becomes the pattern's last payment, marked *from the payment order at your bank*. A date of your own comes first; leave it empty to use the bank's date again.
+**A scheduled payment comes first.** When a pattern is a payment order at your bank, or a payment you scheduled under Pay, the order counts instead of what the app found in your transactions: its amount, its dates and its last date. *How this is predicted* then says so. You can still say what it is for; the last date you change where the order is. A standing order that ran out or that you cancelled ends the pattern too.
 
 In the month before the last payment you get a nudge, such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*, with what stays with you each month after it.
 

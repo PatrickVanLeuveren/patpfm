@@ -17,6 +17,7 @@ export function Prediction({ id }: { id: string }) {
   const out = s.direction === 'out';
   const next = s.upcoming[0];
   const used = s.transactions.filter((t: any) => t.usedForAmount);
+  const order = s.bankOrder?.kind === 'payment_order' ? s.bankOrder : null;
   const moves = s.dayRule === 'before' ? 'the banking day before' : 'the next banking day';
   return (
     <>
@@ -51,7 +52,14 @@ export function Prediction({ id }: { id: string }) {
         </section>
         <section className="card">
           <h2>How this is predicted</h2>
-          {s.manual ? <p className="muted">You entered the rhythm and the amount yourself, so there is nothing to derive.</p> : (
+          {order ? (
+            <dl className="how" data-how-order>
+              <div><dt>Source</dt><dd>{order.origin === 'app' ? <>A payment you scheduled under <a className="link" href="#pay">Pay</a>.</> : 'A payment order at your bank.'} It comes before what the app found in your transactions, so the dates and the amount below are the order's, and the payment is counted once.</dd></div>
+              <div><dt>Rhythm</dt><dd>{order.cadence ? `${CADENCE[order.cadence]}, next on ${dayLong(order.nextDate)}` : `Once, on ${dayLong(order.nextDate)}`}.</dd></div>
+              <div><dt>Amount</dt><dd><b>{money(order.amount)}</b>.</dd></div>
+              <div><dt>Last one</dt><dd>{order.endDate ? <b>{dateYear(order.endDate)}</b> : 'No end date: it goes on until you stop it.'}{order.status === 'paused' && ' Paused for now.'}{order.status !== 'open' && order.status !== 'paused' && ` It has ${order.status === 'collected' ? 'ended' : 'been cancelled'}.`}</dd></div>
+            </dl>
+          ) : s.manual ? <p className="muted">You entered the rhythm and the amount yourself, so there is nothing to derive.</p> : (
             <dl className="how">
               <div><dt>Rhythm</dt><dd>{CADENCE[s.cadence]}: the time between its transactions is {EVERY[s.cadence]} in a steady way.</dd></div>
               <div><dt>Day</dt><dd>{s.dayOfMonth

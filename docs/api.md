@@ -836,15 +836,26 @@ Bank data shows who is paid, not what for or until when. A recurring pattern car
 
 - `purpose`: the user's own name for it, such as *Solar panels* for a payment to Warmtefonds.
 - `endDate`: the last payment. The forecast (`forecast_item`, the outlook and `upcoming`) stops
-  after it.
-- `endSource`: `user` when the user gave the date, `bank` when it comes from a payment order or
-  direct debit the bank announced (`payment_commitment`) that matches the pattern (same merchant, or
-  same counterparty on the same account). That order is in `bankOrder`
-  (`kind`, `endDate`, `cadence`, `counterparty`).
+  after it. Until then the payment counts in free to spend, once.
+- `endSource`: `bank` when it comes from the bank, `user` when the user gave it.
+- `bankOrder`: the payment order or direct debit matched to the pattern (`kind`, `origin`, `status`,
+  `amount`, `nextDate`, `endDate`, `cadence`, `counterparty`).
 
-The user's date wins over the bank's. Sending `endDate: null` clears the user's date, and the
-bank's date comes back at the next recompute. `GET /api/recurring`, `GET /api/recurring/{id}/prediction`
-return these fields; outlook items of a pattern carry its `purpose`.
+**A scheduled payment comes before the detection.** A repeating payment order (at the bank, or
+scheduled under Pay) is matched to a pattern on the same account with the same merchant, the same
+counterparty text, or a transaction of the pattern in the last 400 days to the same account number
+or name; with several, the closest amount. The order is then the pattern as the bank knows it:
+- its dates and amount replace every predicted payment of the pattern, so nothing is counted twice,
+  and `upcoming` on the prediction lists the order's dates;
+- its end date is the pattern's last payment. `PATCH … {"endDate": …}` gives 409: the date is
+  changed where the order is;
+- an order that ran out (`collected`) or was cancelled still ends the pattern at its last payment,
+  unless payments went on after it.
+
+**Direct debits** (and patterns without an order) take the user's details: `purpose` and `endDate`.
+An announced direct debit replaces the predicted payment around its date and counts even after a
+last payment the user gave, because the creditor said it will collect. Sending `endDate: null`
+clears the user's date.
 
 In the month before the last payment the event `pattern_ending` fires once per pattern, with a
 nudge such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*. Placeholders:
@@ -852,9 +863,9 @@ nudge such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*. 
 
 ![A payment to Warmtefonds named Solar panels, with its last payment](app/pattern-details.jpg)
 
-![Changing what it is for and the last payment; the bank's date is used when it is left empty](app/pattern-details-form.jpg)
+![Changing what it is for on a payment order: the last date is the order's](app/pattern-details-form.jpg)
 
-![On a phone: an end date from the payment order at the bank](app/pattern-details-phone.jpg)
+![On a phone: a payment order at the bank, with its last date](app/pattern-details-phone.jpg)
 
 ### Mortgages and other products behind a pattern
 

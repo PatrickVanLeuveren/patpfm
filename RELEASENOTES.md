@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### A scheduled payment comes before what the app predicts
+- When a recurring payment is a payment order at your bank, or a payment you scheduled under Pay,
+  the order counts instead of the pattern the app found: its amount, its dates and its last date.
+  *How this is predicted* says so, and the payment counts once in your outlook and free to spend.
+- The last date of such a payment is changed where the order is; on the pattern you can still say
+  what it is for.
+- For direct debits you give the purpose and the last payment yourself.
+- A standing order that ran out or that you cancelled now ends its pattern, instead of the pattern
+  being predicted again.
+- Payment orders are also recognised by the account number or name of the pattern's payments, so a
+  different spelling no longer counts the payment twice.
+
 ### What a recurring payment is for, and when it stops
 - Open a pattern under Recurring and choose **Add what it is for or a last payment**. Give it your
   own name, such as *Solar panels* for the payment to Warmtefonds, and the date of the last payment.
