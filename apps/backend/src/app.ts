@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import type { ErrorObject } from 'ajv';
+import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { routes } from './api.js';
 import { dataResolver, loadGraph } from './calcdata.js';
 import { config } from './config.js';
@@ -12,24 +13,46 @@ import { scheduledFollower } from './scheduled.js';
 import { paydayFollower } from './setaside.js';
 import { followTransfers } from './transfers.js';
 import { seedReference } from './reference.js';
+import { answerProblem, compileRequest, problemOf } from './validation.js';
 
 export interface Route {
   method: string;
   url: string;
+  /** The schema the route was registered with: one of the contract, or none. */
+  schema?: unknown;
 }
 
 /**
  * The web server with every route, without starting anything: no demo data, no rounds over the
  * users, no timers and no port. `index.ts` starts it; the integration tests build it on a database
  * of their own and call it with `inject`. `routeList` collects every route as it is registered.
+ *
+ * A route registered with a schema of the contract gets its request checked; a request that does
+ * not follow it is answered 400 with `{ error, field }`. With `checkAnswers` (the tests) an answer
+ * that does not follow its schema fails with 500, so a test notices it.
  */
-export async function buildApp(opts: { logger?: FastifyServerOptions['logger'] } = {}) {
+export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; checkAnswers?: boolean } = {}) {
   connectParts();
   const app = Fastify({ logger: opts.logger ?? true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
   const routeList: Route[] = [];
   app.addHook('onRoute', (r) => {
-    for (const method of [r.method].flat()) if (method !== 'HEAD') routeList.push({ method, url: r.url });
+    for (const method of [r.method].flat()) if (method !== 'HEAD') routeList.push({ method, url: r.url, schema: r.schema });
   });
+  app.setValidatorCompiler(({ schema, httpPart }) => compileRequest(schema, httpPart ?? 'body'));
+  // Answers go out as JSON.stringify writes them, with or without a schema. An error Fastify answers
+  // itself (a body that is not JSON, say) keeps the shape it has on every route.
+  app.setSerializerCompiler(() => (data) => JSON.stringify(data instanceof Error ? fastifyError(data) : data));
+  app.setErrorHandler((err: FastifyError, _req, reply) => {
+    if (err.validation) return reply.code(400).send(problemOf(err.validation as ErrorObject[]));
+    throw err;
+  });
+  if (opts.checkAnswers)
+    app.addHook('preSerialization', async (req, reply, payload) => {
+      const schema = (req.routeOptions.schema?.response as Record<number, object> | undefined)?.[reply.statusCode];
+      const problem = schema && answerProblem(schema, payload);
+      if (problem) throw new Error(`The answer of ${req.method} ${req.routeOptions.url} (${reply.statusCode}) does not follow the contract: ${problem}`);
+      return payload;
+    });
   await app.register(cookie);
   await app.register(routes);
   if (existsSync(config.webDir)) {
@@ -39,6 +62,8 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger'] }
   }
   return { app, routeList };
 }
+
+const fastifyError = (e: Error & { statusCode?: number; code?: string; error?: string }) => ({ statusCode: e.statusCode, code: e.code, error: e.error, message: e.message });
 
 /** Waits for the database, creates the schema on an empty one, applies the upgrades and the reference data. */
 export async function prepareDatabase() {

@@ -15,7 +15,14 @@ target surface (calculations, nudges, screen placements) is in
 - **Sign-in** sets an HTTP-only cookie that lasts 30 days. Scripts can send
   `Authorization: Bearer <INGEST_TOKEN>` instead.
 - **Errors** are `{"error": "message"}` with status 400 (bad input), 401 (not signed in),
-  404 or 429 (too many sign-in attempts).
+  404 or 429 (too many sign-in attempts). A 400 about one field names it: `{"error": "…", "field":
+  "targetAmount"}`.
+- **The contract.** For the routes in `packages/api-contract` (signing in and out, `/api/me`,
+  `/api/look`, `/api/categories`, savings goals and setting aside) the request is checked against
+  its schema before anything happens: a field of the wrong kind is refused, also a number sent as
+  text (`"1000"` for `1000`), with the sentence for that field. Fields the schema does not name are
+  ignored. A request without a session gets 401 before its body is looked at. `docs/openapi.yaml`
+  shows these schemas exactly.
 
 ## Endpoints
 
@@ -539,7 +546,8 @@ shown to the user.
 ### Users and sign-in
 
 `POST /api/login` takes `{"password"}` for the first user (the password set as `APP_PASSWORD`) or
-`{"name","password"}` for a user added under Admin. Each user has their own accounts,
+`{"name","password"}` for a user added under Admin. A wrong or missing password gives 401; a name
+or password that is not text gives 400. Each user has their own accounts,
 transactions, calculations and nudge rules. Passwords of added users are stored as salted scrypt
 hashes. A blocked user is signed out at the next request.
 
@@ -715,7 +723,7 @@ A goal has a name, an optional category, a target amount, a start date, a target
 |---|---|
 | `GET /api/goals` | Your goals with their progress: `progress` (% of target), `remaining`, `expectedByNow`, `pace` (% of `expectedByNow`), `neededPerMonth`, `daysLeft`, `milestone`, `nextMilestone`, `state` (`reached`, `ahead`, `on_track`, `behind`, `overdue`, `not_started`) |
 | `POST /api/goals` | Add: `name`, `targetAmount` (cents), `targetDate`; optional `categoryId`, `startDate` (default today), `balance` (cents saved so far), `monthlyReservation` (cents kept out of free to spend each month) |
-| `PATCH /api/goals/{id}` | Change any of those fields; `balance` sets what is saved, `deposit` adds to it (negative takes out). Returns how many nudges it caused |
+| `PATCH /api/goals/{id}` | Change any of those fields; `balance` sets what is saved, `deposit` adds to it (negative takes out; not together with `balance`). Returns how many nudges it caused |
 | `DELETE /api/goals/{id}` | Remove |
 
 **Pace.** A steady saver follows a straight line from the start date to the target on the target date

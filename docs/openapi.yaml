@@ -16,20 +16,15 @@ info:
 
     - Errors answer with `{ "error": "a sentence for the user" }`.
 
-    - Everything except `/healthz` and `/api/login` needs a session (cookie `pfm_session`, set by signing in). A
-    machine that delivers data can send `Authorization: Bearer <INGEST_TOKEN>` instead and acts as the owner.
+    - Everything except `/healthz` and `/api/login` needs a session (cookie `pfm_session`, set by signing in). A machine that delivers data can send `Authorization: Bearer <INGEST_TOKEN>` instead and acts as the owner.
 
-    - The paths under *Data feeds* stand in for Kafka topics until the consumers exist; the events the app publishes
-    are read through `/api/outbox`. The app never moves money: a transfer is an event for the bank.
+    - The paths under *Data feeds* stand in for Kafka topics until the consumers exist; the events the app publishes are read through `/api/outbox`. The app never moves money: a transfer is an event for the bank.
 
 
     **How exact this file is**
 
 
-    Paths, methods, parameters and request bodies are written from the code, and a test fails when a route is added
-    without being described here. The shapes of answers to `GET` requests were derived from real answers on the
-    example data: a field that was empty or absent there can be missing or typed too narrowly. Answers to writes
-    are described in general terms. More background per topic is in `docs/api.md`.'
+    Paths, methods, parameters and request bodies are written from the code, and a test fails when a route is added without being described here. The shapes of answers to `GET` requests were derived from real answers on the example data: a field that was empty or absent there can be missing or typed too narrowly. Answers to writes are described in general terms. More background per topic is in `docs/api.md`.'
 servers:
 - url: https://patpfm.vanleuveren.nl
   description: The installation
@@ -98,11 +93,12 @@ paths:
               properties:
                 name:
                   type: string
+                  maxLength: 200
                   description: Sign-in name; empty for the owner
                 password:
                   type: string
-              required:
-              - password
+                  maxLength: 1000
+                  description: Without it, or when it is wrong, the answer is 401
       responses:
         '200':
           description: OK
@@ -110,6 +106,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -130,6 +133,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/me:
@@ -145,13 +155,27 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - name
+                - login
+                - role
+                - currency
+                - today
+                - timeZone
+                - adminParts
+                - adminAccess
+                - look
                 properties:
                   name:
                     type: string
                   login:
-                    type: 'null'
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   role:
-                    type: string
+                    enum:
+                    - administrator
+                    - user
                   currency:
                     type: string
                   today:
@@ -164,14 +188,30 @@ paths:
                   adminParts:
                     type: boolean
                   adminAccess:
-                    type: string
+                    enum:
+                    - everyone
+                    - administrators
                   look:
                     type: object
+                    required:
+                    - theme
+                    - mode
                     properties:
                       theme:
-                        type: string
+                        enum:
+                        - violet
+                        - ocean
+                        - forest
+                        - sunset
+                        - rose
+                        - slate
                       mode:
-                        type: string
+                        enum:
+                        - system
+                        - light
+                        - dark
+                    additionalProperties: false
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/look:
@@ -186,9 +226,11 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - theme
+              - mode
               properties:
                 theme:
-                  type: string
                   enum:
                   - violet
                   - ocean
@@ -197,14 +239,10 @@ paths:
                   - rose
                   - slate
                 mode:
-                  type: string
                   enum:
                   - system
                   - light
                   - dark
-              required:
-              - theme
-              - mode
       responses:
         '200':
           description: OK
@@ -212,6 +250,24 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - theme
+                - mode
+                properties:
+                  theme:
+                    enum:
+                    - violet
+                    - ocean
+                    - forest
+                    - sunset
+                    - rose
+                    - slate
+                  mode:
+                    enum:
+                    - system
+                    - light
+                    - dark
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1517,27 +1573,44 @@ paths:
                 type: array
                 items:
                   type: object
+                  required:
+                  - id
+                  - path
+                  - level
+                  - name
+                  - label
+                  - icon
+                  - kind
+                  - parentId
                   properties:
                     id:
                       type: string
                       format: uuid
                     path:
                       type: string
+                      description: Where it sits in the tree, e.g. living.housing.energy
                     level:
                       type: integer
+                      minimum: 1
+                      maximum: 4
                     name:
                       type: string
                     label:
                       type: string
+                      description: The names from the top down to this one, e.g. Living › Housing
                     icon:
                       type: string
                     kind:
-                      type: string
+                      enum:
+                      - income
+                      - expense
+                      - transfer
                     parentId:
-                      type:
-                      - 'null'
-                      - string
-                      format: uuid
+                      anyOf:
+                      - type: string
+                        format: uuid
+                      - type: 'null'
+                  additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/transactions:
@@ -2058,8 +2131,7 @@ paths:
       tags:
       - Payment requests
       summary: Make the link of a share, to send with the reminder (or open a withdrawn one again)
-      description: The link holds only a token made from the link's id with the server's secret, so it is the same
-        every time. Anyone with it sees the amount, your account number, your name on it and what it was for.
+      description: The link holds only a token made from the link's id with the server's secret, so it is the same every time. Anyone with it sees the amount, your account number, your name on it and what it was for.
       operationId: post_payment_requests_id_link
       parameters:
       - name: id
@@ -3122,9 +3194,7 @@ paths:
       tags:
       - Recurring and expected
       summary: 'The Mortgage page: every loan part, the totals and how it comes down per year'
-      description: Each mortgage filled in on a pattern is a loan part. With the simulate switch on, a part counts as
-        processed by the lender. After a fixed period a part counts with the rate expected then (an example rate when
-        none is given).
+      description: Each mortgage filled in on a pattern is a loan part. With the simulate switch on, a part counts as processed by the lender. After a fixed period a part counts with the rate expected then (an example rate when none is given).
       operationId: get_mortgage
       responses:
         '200':
@@ -3350,10 +3420,7 @@ paths:
       tags:
       - Recurring and expected
       summary: What an extra repayment on a loan part does
-      description: What can still be repaid this year without a fee (10% of the loan, minus payments to
-        the lender's account outside the monthly pattern since 1 January), and the figures when the lender
-        lowers the payment (the same end date) or shortens the term (the same payment). The app does not
-        move money; `pay` fills in Pay.
+      description: What can still be repaid this year without a fee (10% of the loan, minus payments to the lender's account outside the monthly pattern since 1 January), and the figures when the lender lowers the payment (the same end date) or shortens the term (the same payment). The app does not move money; `pay` fills in Pay.
       operationId: get_mortgage_extra
       parameters:
       - name: part
@@ -3445,8 +3512,7 @@ paths:
       tags:
       - Recurring and expected
       summary: The index funds behind the investment plans
-      description: Holdings per plan from the deposits and the split, at the prices of an emulated price
-        feed; worth against put in, fund costs, and the spread by fund, asset class and region.
+      description: Holdings per plan from the deposits and the split, at the prices of an emulated price feed; worth against put in, fund costs, and the spread by fund, asset class and region.
       operationId: get_investments
       responses:
         '200':
@@ -3682,10 +3748,7 @@ paths:
       tags:
       - Recurring and expected
       summary: What breaking the fixed rate of a part costs and saves
-      description: The penalty interest (present value of the rate difference over the rest of the fixed
-        period, on the balance minus what may be repaid without a fee), and paying it at once or averaging
-        it into the new rate, against keeping the contract. Example rates of a fictional lender unless
-        given.
+      description: The penalty interest (present value of the rate difference over the rest of the fixed period, on the balance minus what may be repaid without a fee), and paying it at once or averaging it into the new rate, against keeping the contract. Example rates of a fictional lender unless given.
       operationId: get_mortgage_break
       parameters:
       - name: part
@@ -3837,8 +3900,7 @@ paths:
       tags:
       - Recurring and expected
       summary: Record a new rate contract
-      description: The part gets the new rate and fixed period, and the new payment counts from the next
-        payment until the user fills in the lender's figures.
+      description: The part gets the new rate and fixed period, and the new payment counts from the next payment until the user fills in the lender's figures.
       operationId: post_mortgage_break
       requestBody:
         required: true
@@ -3989,8 +4051,7 @@ paths:
       tags:
       - Recurring and expected
       summary: Show extra repayments on a mortgage as processed by the lender, or not
-      description: The facts stay as filled in, and so does the time they were filled in; extra repayments count from
-        then. The outlook is worked out again.
+      description: The facts stay as filled in, and so does the time they were filled in; extra repayments count from then. The outlook is worked out again.
       operationId: put_recurring_id_simulate
       parameters:
       - name: id
@@ -4302,11 +4363,36 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - goals
+                - milestones
+                - onTrackFrom
                 properties:
                   goals:
                     type: array
                     items:
                       type: object
+                      required:
+                      - id
+                      - name
+                      - categoryId
+                      - target
+                      - balance
+                      - startBalance
+                      - startDate
+                      - targetDate
+                      - monthlyReservation
+                      - category
+                      - icon
+                      - progress
+                      - remaining
+                      - expectedByNow
+                      - pace
+                      - neededPerMonth
+                      - daysLeft
+                      - milestone
+                      - state
+                      - nextMilestone
                       properties:
                         id:
                           type: string
@@ -4314,14 +4400,17 @@ paths:
                         name:
                           type: string
                         categoryId:
-                          type: string
-                          format: uuid
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
                         target:
                           type: integer
                         balance:
                           type: integer
                         startBalance:
                           type: integer
+                          description: What was already saved on the start date
                         startDate:
                           type: string
                           format: date
@@ -4331,33 +4420,52 @@ paths:
                         monthlyReservation:
                           type: integer
                         category:
-                          type: string
+                          anyOf:
+                          - type: string
+                          - type: 'null'
                         icon:
                           type: string
                         progress:
                           type: number
+                          description: Percent of the target that is saved, one decimal
                         remaining:
                           type: integer
                         expectedByNow:
                           type: integer
+                          description: What a steady saver would have by today
                         pace:
-                          type: integer
+                          anyOf:
+                          - type: integer
+                            description: Saved as a percentage of expectedByNow; null while nothing is expected yet
+                          - type: 'null'
                         neededPerMonth:
                           type: integer
                         daysLeft:
                           type: integer
                         milestone:
                           type: integer
+                          description: The highest milestone reached, 0 when none
                         state:
-                          type: string
+                          enum:
+                          - reached
+                          - overdue
+                          - not_started
+                          - ahead
+                          - on_track
+                          - behind
                         nextMilestone:
-                          type: integer
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                      additionalProperties: false
                   milestones:
                     type: array
                     items:
                       type: integer
                   onTrackFrom:
                     type: integer
+                    description: The pace from which a goal is on track
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -4371,11 +4479,25 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - name
+              - targetAmount
+              - targetDate
               properties:
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                categoryId:
+                  anyOf:
+                  - type: string
+                    format: uuid
+                  - type: 'null'
                 targetAmount:
                   type: integer
+                  minimum: 1
+                  maximum: 1000000000000
                   description: Target. In cents.
                 targetDate:
                   type: string
@@ -4385,12 +4507,14 @@ paths:
                   format: date
                 balance:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: What is saved. In cents.
                 monthlyReservation:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: Set aside per month. In cents.
-                categoryId:
-                  type: string
       responses:
         '201':
           description: Created
@@ -4398,6 +4522,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4424,8 +4555,18 @@ paths:
               properties:
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                categoryId:
+                  anyOf:
+                  - type: string
+                    format: uuid
+                  - type: 'null'
                 targetAmount:
                   type: integer
+                  minimum: 1
+                  maximum: 1000000000000
                   description: Target. In cents.
                 targetDate:
                   type: string
@@ -4435,17 +4576,21 @@ paths:
                   format: date
                 balance:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: What is saved. In cents.
                 monthlyReservation:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: Set aside per month. In cents.
-                categoryId:
-                  type: string
                 deposit:
                   type: integer
-                  description: Add to what is saved. In cents.
-                status:
-                  type: string
+                  minimum: -1000000000000
+                  maximum: 1000000000000
+                  not:
+                    const: 0
+                  description: Add to what is saved; negative takes out. In cents. Not together with `balance`
       responses:
         '200':
           description: OK
@@ -4453,6 +4598,17 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                - nudges
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  nudges:
+                    type: integer
+                    description: How many milestone messages this sent
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4478,6 +4634,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -4495,26 +4658,236 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - payday
+                - transfer
+                - transferFrom
+                - transferTo
+                - nextIncome
+                - plan
+                - planTotal
+                - goals
+                - bills
                 properties:
                   payday:
-                    type: 'null'
+                    anyOf:
+                    - type: object
+                      required:
+                      - id
+                      - payDate
+                      - income
+                      - status
+                      - plan
+                      - total
+                      - decidedAt
+                      - decidedBy
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        payDate:
+                          type: string
+                          format: date
+                        income:
+                          type: integer
+                        status:
+                          enum:
+                          - open
+                          - done
+                          - skipped
+                        plan:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - goalId
+                            - name
+                            - amount
+                            properties:
+                              goalId:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              amount:
+                                type: integer
+                            additionalProperties: false
+                        total:
+                          type: integer
+                        decidedAt:
+                          anyOf:
+                          - type: string
+                            format: date-time
+                          - type: 'null'
+                        decidedBy:
+                          anyOf:
+                          - enum:
+                            - you
+                            - transfer
+                            - next payday
+                          - type: 'null'
+                      additionalProperties: false
+                    - type: 'null'
                   transfer:
-                    type: 'null'
+                    anyOf:
+                    - type: object
+                      required:
+                      - id
+                      - purpose
+                      - amount
+                      - currency
+                      - status
+                      - reason
+                      - confirmedBy
+                      - description
+                      - requestedAt
+                      - updatedAt
+                      - expiresOn
+                      - paydayId
+                      - fromAccount
+                      - toAccount
+                      - toRef
+                      - toSomeoneElse
+                      - nameCheck
+                      - bankReference
+                      - scheduledId
+                      - dueOn
+                      - publishedAt
+                      - processInstanceKey
+                      - processOutcome
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        purpose:
+                          type: string
+                          description: 'What asked for it: pay_yourself_first, bill_cover, scheduled, payment, …'
+                        amount:
+                          type: integer
+                        currency:
+                          type: string
+                        status:
+                          enum:
+                          - requested
+                          - accepted
+                          - executed
+                          - rejected
+                          - failed
+                          - expired
+                        reason:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        confirmedBy:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        description:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        requestedAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                        expiresOn:
+                          type: string
+                          format: date
+                        paydayId:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                        fromAccount:
+                          type: string
+                        toAccount:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        toRef:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        toSomeoneElse:
+                          type: boolean
+                        nameCheck:
+                          anyOf:
+                          - enum:
+                            - match
+                            - close_match
+                            - no_match
+                            - not_possible
+                          - type: 'null'
+                        bankReference:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        scheduledId:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                        dueOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                        publishedAt:
+                          anyOf:
+                          - type: string
+                            format: date-time
+                          - type: 'null'
+                        processInstanceKey:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        processOutcome:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                    - type: 'null'
                   transferFrom:
-                    type: string
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   transferTo:
-                    type: string
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   nextIncome:
                     type: string
                     format: date
                   plan:
                     type: array
+                    items:
+                      type: object
+                      required:
+                      - goalId
+                      - name
+                      - amount
+                      properties:
+                        goalId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                      additionalProperties: false
                   planTotal:
                     type: integer
                   goals:
                     type: array
                     items:
                       type: object
+                      required:
+                      - id
+                      - name
+                      - monthly
+                      - neededPerMonth
                       properties:
                         id:
                           type: string
@@ -4525,8 +4898,15 @@ paths:
                           type: integer
                         neededPerMonth:
                           type: integer
+                      additionalProperties: false
                   bills:
                     type: object
+                    required:
+                    - smoothing
+                    - items
+                    - monthly
+                    - shouldHold
+                    - reserved
                     properties:
                       smoothing:
                         type: boolean
@@ -4534,6 +4914,16 @@ paths:
                         type: array
                         items:
                           type: object
+                          required:
+                          - id
+                          - name
+                          - amount
+                          - cadence
+                          - next
+                          - monthly
+                          - reserve
+                          - dueThisPeriod
+                          - daysToNext
                           properties:
                             id:
                               type: string
@@ -4545,22 +4935,32 @@ paths:
                             cadence:
                               type: string
                             next:
-                              type: string
-                              format: date
+                              anyOf:
+                              - type: string
+                                format: date
+                              - type: 'null'
                             monthly:
                               type: integer
+                              description: The share of the bill per month
                             reserve:
                               type: integer
+                              description: What should be put by today
                             dueThisPeriod:
                               type: boolean
+                              description: 'Due before the next income: free to spend already counts the whole bill'
                             daysToNext:
-                              type: integer
+                              anyOf:
+                              - type: integer
+                              - type: 'null'
+                          additionalProperties: false
                       monthly:
                         type: integer
                       shouldHold:
                         type: integer
                       reserved:
                         type: integer
+                    additionalProperties: false
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
     patch:
@@ -4574,11 +4974,11 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - smoothBills
               properties:
                 smoothBills:
                   type: boolean
-              required:
-              - smoothBills
       responses:
         '200':
           description: OK
@@ -4586,6 +4986,17 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                - freeToSpend
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  freeToSpend:
+                    type: integer
+                    description: Free to spend after the change
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4596,8 +5007,7 @@ paths:
       - Goals and saving
       summary: Answer an open payday
       operationId: post_set_aside_payday_id
-      description: '`done`: the amounts were moved by the user and are added to the goals. `skip`: let this month
-        pass. `transfer`: ask the bank to move the money (202; the outcome follows through the transfer result).'
+      description: '`done`: the amounts were moved by the user and are added to the goals. `skip`: let this month pass. `transfer`: ask the bank to move the money (202; the outcome follows through the transfer result).'
       parameters:
       - name: id
         in: path
@@ -4611,20 +5021,22 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - action
               properties:
                 action:
-                  type: string
                   enum:
                   - done
                   - skip
                   - transfer
                 amounts:
                   type: object
-                  additionalProperties:
-                    type: integer
+                  patternProperties:
+                    ^.*$:
+                      type: integer
+                      minimum: 0
+                      maximum: 1000000000000
                   description: Cents per goal id, to change what was proposed
-              required:
-              - action
       responses:
         '200':
           description: OK
@@ -4632,14 +5044,49 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                - nudges
+                - freeToSpend
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  nudges:
+                    type: integer
+                  freeToSpend:
+                    type: integer
+                    description: Free to spend after the change
+                additionalProperties: false
         '202':
-          description: The transfer was requested
+          description: The bank is asked; the payday stays open until it answers
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                - transferId
+                - status
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  transferId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    const: requested
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/budgets:
     get:
       tags:
@@ -5818,8 +6265,7 @@ paths:
       - 'Admin: nudge rules'
       summary: The rules
       operationId: get_nudge_rules
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
         '200':
           description: OK
@@ -5898,8 +6344,7 @@ paths:
       - 'Admin: nudge rules'
       summary: Add a rule
       operationId: post_nudge_rules
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       requestBody:
         required: true
         content:
@@ -5925,8 +6370,7 @@ paths:
       - 'Admin: nudge rules'
       summary: 'Option lists for the rule form: events, calculations, operators, placeholders'
       operationId: get_nudge_rules_options
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
         '200':
           description: OK
@@ -6062,8 +6506,7 @@ paths:
       - 'Admin: nudge rules'
       summary: One rule
       operationId: get_nudge_rules_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -6123,8 +6566,7 @@ paths:
       - 'Admin: nudge rules'
       summary: Change a rule; stored as a new version
       operationId: put_nudge_rules_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -6158,8 +6600,7 @@ paths:
       - 'Admin: nudge rules'
       summary: Switch a rule on or off
       operationId: patch_nudge_rules_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -6198,8 +6639,7 @@ paths:
       - 'Admin: nudge rules'
       summary: Remove a rule
       operationId: delete_nudge_rules_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -6226,8 +6666,7 @@ paths:
       - 'Admin: nudge rules'
       summary: Evaluate an unsaved rule against today's numbers; nothing is stored
       operationId: post_nudge_rules_test
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       requestBody:
         required: true
         content:
@@ -6253,8 +6692,7 @@ paths:
       - 'Admin: calculations'
       summary: 'What the palette offers: block types, option lists, calculations as blocks'
       operationId: get_calculations_catalog
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
         '200':
           description: OK
@@ -6543,8 +6981,7 @@ paths:
       - 'Admin: calculations'
       summary: All calculations with their current value
       operationId: get_calculations
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
         '200':
           description: OK
@@ -6601,8 +7038,7 @@ paths:
       - 'Admin: calculations'
       summary: Add a calculation
       operationId: post_calculations
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       requestBody:
         required: true
         content:
@@ -6638,8 +7074,7 @@ paths:
       - 'Admin: calculations'
       summary: One calculation with its graph
       operationId: get_calculations_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -6886,8 +7321,7 @@ paths:
       - 'Admin: calculations'
       summary: Save a calculation as a new version. System calculations cannot be changed
       operationId: put_calculations_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -6931,8 +7365,7 @@ paths:
       - 'Admin: calculations'
       summary: Remove a calculation
       operationId: delete_calculations_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -6963,8 +7396,7 @@ paths:
       - 'Admin: calculations'
       summary: Evaluate a graph without saving; returns the value of every block
       operationId: post_calculations_preview
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       requestBody:
         required: true
         content:
@@ -6999,8 +7431,7 @@ paths:
       - 'Admin: calculations'
       summary: Set on which screens a calculation is shown as a tile
       operationId: put_calculations_id_placements
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -7066,8 +7497,7 @@ paths:
       - 'Admin: calculations'
       summary: 'What a widget can be made of: pictures with their slots, and screens'
       operationId: get_custom_widgets_options
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
         '200':
           description: OK
@@ -7164,8 +7594,7 @@ paths:
       - 'Admin: calculations'
       summary: The widgets
       operationId: get_custom_widgets
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: calculation
         in: query
@@ -7189,8 +7618,7 @@ paths:
       - 'Admin: calculations'
       summary: Add a widget
       operationId: post_custom_widgets
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       requestBody:
         required: true
         content:
@@ -7237,8 +7665,7 @@ paths:
       - 'Admin: calculations'
       summary: Change a widget
       operationId: put_custom_widgets_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -7293,8 +7720,7 @@ paths:
       - 'Admin: calculations'
       summary: Remove a widget
       operationId: delete_custom_widgets_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: id
         in: path
@@ -7321,8 +7747,7 @@ paths:
       - 'Admin: reporting and users'
       summary: What was worked out and why, rounds over all users, nudges sent, published messages
       operationId: get_reporting
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       parameters:
       - name: userId
         in: query
@@ -7642,8 +8067,7 @@ paths:
       - 'Admin: reporting and users'
       summary: 'How well the app looks after users: questions, scores per user, groups'
       operationId: get_care
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
         '200':
           description: OK
@@ -7818,8 +8242,7 @@ paths:
       - 'Admin: reporting and users'
       summary: Work the care scores out again for all users
       operationId: post_care_refresh
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators
-        only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
         '200':
           description: OK
@@ -8093,8 +8516,7 @@ paths:
     post:
       tags:
       - 'Admin: reporting and users'
-      summary: 'Stand-in for the relay to Kafka: hands out the unpublished events in order and marks them published
-        (administrator)'
+      summary: 'Stand-in for the relay to Kafka: hands out the unpublished events in order and marks them published (administrator)'
       operationId: post_outbox_relay
       responses:
         '200':
@@ -8111,8 +8533,7 @@ paths:
     get:
       tags:
       - 'Admin: reporting and users'
-      summary: 'The connection with Camunda: deployed processes and forms, events waiting to be sent, open Tasklist
-        tasks, parked messages and what the processes reported back (administrator)'
+      summary: 'The connection with Camunda: deployed processes and forms, events waiting to be sent, open Tasklist tasks, parked messages and what the processes reported back (administrator)'
       description: 'When `CAMUNDA_URL` is not set the answer is `{"enabled": false}`. See `docs/camunda.md`.'
       operationId: get_admin_camunda
       responses:
@@ -8133,8 +8554,7 @@ paths:
                     type: string
                   escalateAfter:
                     type: string
-                    description: How long a transfer may go without an answer from the bank before it becomes a task
-                      in Tasklist (ISO 8601 duration)
+                    description: How long a transfer may go without an answer from the bank before it becomes a task in Tasklist (ISO 8601 duration)
                     example: PT4H
                   openTasks:
                     type:
@@ -8322,8 +8742,7 @@ paths:
       - Data feeds
       summary: Transactions
       operationId: post_feeds_transactions
-      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to
-        repeat; the answer says per record what was done.'
+      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to repeat; the answer says per record what was done.'
       requestBody:
         required: true
         content:
@@ -8357,8 +8776,7 @@ paths:
       - Data feeds
       summary: Categories for transactions, from an enrichment service
       operationId: post_feeds_categories
-      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to
-        repeat; the answer says per record what was done.'
+      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to repeat; the answer says per record what was done.'
       requestBody:
         required: true
         content:
@@ -8405,8 +8823,7 @@ paths:
       - Data feeds
       summary: Merchant details
       operationId: post_feeds_merchants
-      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to
-        repeat; the answer says per record what was done.'
+      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to repeat; the answer says per record what was done.'
       requestBody:
         required: true
         content:
@@ -8440,8 +8857,7 @@ paths:
       - Data feeds
       summary: Announced direct debits
       operationId: post_feeds_direct_debits
-      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to
-        repeat; the answer says per record what was done.'
+      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to repeat; the answer says per record what was done.'
       requestBody:
         required: true
         content:
@@ -8490,8 +8906,7 @@ paths:
       - Data feeds
       summary: Scheduled payment orders
       operationId: post_feeds_payment_orders
-      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to
-        repeat; the answer says per record what was done.'
+      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to repeat; the answer says per record what was done.'
       requestBody:
         required: true
         content:
@@ -8540,8 +8955,7 @@ paths:
       - Data feeds
       summary: Outcomes of transfer requests, from the bank
       operationId: post_feeds_transfer_results
-      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to
-        repeat; the answer says per record what was done.'
+      description: 'Stand-in for a Kafka topic until the consumers exist: the same records, sent by hand. Safe to repeat; the answer says per record what was done.'
       requestBody:
         required: true
         content:
@@ -9124,8 +9538,7 @@ components:
           description: Interest still to pay until it is repaid (at the expected rate after the fixed period); null when it is never repaid
     MortgageSimulation:
       type: object
-      description: 'Mortgage only: extra repayments to the lender made after the balance was filled in, and the figures
-        before and after the lender processes them. With on, the view and the outlook use the figures after.'
+      description: 'Mortgage only: extra repayments to the lender made after the balance was filled in, and the figures before and after the lender processes them. With on, the view and the outlook use the figures after.'
       properties:
         'on':
           type: boolean

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { Look } from '@patpfm/api-contract';
 import { api } from './api';
 
 /**
@@ -6,9 +7,9 @@ import { api } from './api';
  * to another device; a copy on this device lets the page paint in the right colours at once.
  */
 
-export interface Look { theme: string; mode: 'system' | 'light' | 'dark' }
+export type { Look };
 /** The colour themes, with the two colours their sample is drawn in. The colours themselves are in style.css. */
-export const THEMES: { key: string; name: string; hint: string; sample: [string, string] }[] = [
+export const THEMES: { key: Look['theme']; name: string; hint: string; sample: [string, string] }[] = [
   { key: 'violet', name: 'Violet', hint: 'The look the app came with', sample: ['#6d4dff', '#ff4fa3'] },
   { key: 'ocean', name: 'Ocean', hint: 'Blue into teal', sample: ['#1668d6', '#12a5a8'] },
   { key: 'forest', name: 'Forest', hint: 'Green, calm', sample: ['#0b7d57', '#5aa63c'] },
@@ -20,10 +21,11 @@ export const MODES: [Look['mode'], string][] = [['system', 'Same as my device'],
 
 const KEY = 'look';
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
-const clean = (v: any): Look => ({
-  theme: THEMES.some((t) => t.key === v?.theme) ? v.theme : 'violet',
-  mode: v?.mode === 'light' || v?.mode === 'dark' ? v.mode : 'system',
-});
+/** A look from the server or this device, with what is not known replaced by the default. */
+const clean = (v: unknown): Look => {
+  const x = (v ?? {}) as { theme?: unknown; mode?: unknown };
+  return { theme: THEMES.find((t) => t.key === x.theme)?.key ?? 'violet', mode: x.mode === 'light' || x.mode === 'dark' ? x.mode : 'system' };
+};
 function stored(): Look {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v) return clean(v); } catch { /* not readable: start fresh */ }
   // Before themes existed only light or dark was kept on the device.

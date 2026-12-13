@@ -3,15 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "dev": "pnpm --filter @patpfm/api-contract build && tsx watch src/index.ts",
+    "build": "pnpm --filter @patpfm/api-contract build && tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "test": "tsx --test test/*.test.ts test/integration/*.test.ts"
+    "test": "pnpm --filter @patpfm/api-contract build && tsx --test test/*.test.ts test/integration/*.test.ts"
   },
   "dependencies": {
     "@camunda8/orchestration-cluster-api": "^10.4.7",
     "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^11.0.0",
+    "@patpfm/api-contract": "workspace:*",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "fastify": "^5.12.8",
     "pg": "^8.23.1"
   },

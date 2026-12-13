@@ -89,7 +89,8 @@ apps/
   web/             React web app, including the admin section and the visual editors
   ios/             SwiftUI iPhone app (Xcode project, outside the JS workspace)
 packages/
-  api-contract/    OpenAPI 3.1 spec → generated TypeScript and Swift clients
+  api-contract/    TypeBox schemas of requests and answers → backend validation,
+                   web types and docs/openapi.yaml (→ Swift client)
   stream-contract/ Avro schemas for the Kafka topics
   domain/          Shared TypeScript: money, periods, category tree,
                    calculation node catalogue and graph validator
@@ -408,8 +409,8 @@ flowchart LR
 
 One Node process serves the API and the built web app, receives the feeds over HTTP and does the
 work that the design gives to `stream` and `worker`. There is no Kafka broker, no language model,
-no push service and no iPhone app yet. `apps/ios` and the four `packages/` folders hold a
-description only.
+no push service and no iPhone app yet. `apps/ios` and three of the four `packages/` folders hold a
+description only; `packages/api-contract` holds the schemas of the routes moved into it so far.
 
 | Design | Built now | Why, and what it takes to change |
 |---|---|---|

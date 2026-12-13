@@ -81,7 +81,7 @@ export async function latestPayday(c: Db, userId: string) {
   return (await c.query(
     `SELECT id, pay_date AS "payDate", income::float8 AS income, status, plan, total::float8 AS total, decided_at AS "decidedAt", decided_by AS "decidedBy"
      FROM payday WHERE user_id = $1 ORDER BY pay_date DESC, created_at DESC LIMIT 1`, [userId])).rows[0] as
-    { id: string; payDate: Day; income: number; status: 'open' | 'done' | 'skipped'; plan: PlanLine[]; total: number; decidedAt: string | null; decidedBy: string | null } | undefined;
+    { id: string; payDate: Day; income: number; status: 'open' | 'done' | 'skipped'; plan: PlanLine[]; total: number; decidedAt: string | null; decidedBy: 'you' | 'transfer' | 'next payday' | null } | undefined;
 }
 
 /** Adds the planned amounts to the goals and closes the payday. */

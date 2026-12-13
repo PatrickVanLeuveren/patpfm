@@ -507,7 +507,8 @@ flowchart LR
 
 ## 8. API surface
 
-REST, OpenAPI 3.1 in `packages/api-contract`. Main resource groups:
+REST, described in OpenAPI 3.1 (`docs/openapi.yaml`); the requests and answers of the routes in
+`packages/api-contract` are written there as schemas and copied into that file. Main resource groups:
 
 | Group | Endpoints (summary) |
 |---|---|

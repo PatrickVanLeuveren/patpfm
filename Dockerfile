@@ -5,7 +5,9 @@ RUN npm install -g pnpm@12.28.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/backend/package.json apps/backend/
 COPY apps/web/package.json apps/web/
+COPY packages/api-contract/package.json packages/api-contract/
 RUN pnpm install --frozen-lockfile
+COPY packages/api-contract packages/api-contract
 COPY apps/backend apps/backend
 COPY apps/web apps/web
 RUN pnpm --filter @patpfm/web build && pnpm --filter @patpfm/backend build

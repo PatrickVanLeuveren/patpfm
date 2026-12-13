@@ -1,5 +1,6 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { Me } from '@patpfm/api-contract';
 import { api, setTimeZone, Unauthorized } from './api';
 import '@fontsource-variable/plus-jakarta-sans';
 import { Calculations } from './calc';
@@ -87,11 +88,11 @@ function Login({ onDone }: { onDone: () => void }) {
 
 function App() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [me, setMe] = useState<any>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [{ page, sub }, setRoute] = useState(route());
   const { dark } = useLook();
   useEffect(() => {
-    api('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); }).catch(() => setSignedIn(false));
+    api<Me>('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); }).catch(() => setSignedIn(false));
     const out = () => setSignedIn(false);
     const hash = () => setRoute(route());
     window.addEventListener('signed-out', out);
@@ -109,7 +110,7 @@ function App() {
     return () => window.removeEventListener('nudges-seen', load);
   }, [signedIn, page]);
   if (signedIn === null) return null;
-  if (!signedIn) return <Login onDone={() => backToRequest() || api('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); })} />;
+  if (!signedIn) return <Login onDone={() => backToRequest() || api<Me>('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); })} />;
   if (backToRequest()) return null;
   const showAdmin = !!me?.adminParts;
   const adminArea = isAdminPage(page, sub);
@@ -128,7 +129,7 @@ function App() {
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
         {page === 'pay' ? <Pay /> : page === 'insights' ? <Insights /> : page === 'outlook' ? <Outlook /> : page === 'picture' ? <Picture /> : page === 'mortgage' ? <MortgagePage /> : page === 'investments' ? <InvestmentsPage /> : page === 'transactions' ? (sub ? <TransactionDetail key={sub} id={sub} /> : <Transactions key={location.hash} />) : page === 'recurring' ? (sub ? <Prediction key={sub} id={sub} /> : <Recurring />) : page === 'goals' ? <Goals />
-          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'care' ? <Care sub={sub} /> : page === 'admin' ? <Admin role={me?.role} /> : page === 'preferences' ? <Preferences /> : page === 'help' ? <Manual sub={sub} admin={showAdmin} /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
+          : page === 'calculations' ? <Calculations sub={sub} dark={dark} /> : page === 'nudges' ? <Nudges sub={sub} admin={showAdmin} /> : page === 'reporting' ? <Reporting sub={sub} /> : page === 'care' ? <Care sub={sub} /> : page === 'admin' ? <Admin role={me?.role ?? 'user'} /> : page === 'preferences' ? <Preferences /> : page === 'help' ? <Manual sub={sub} admin={showAdmin} /> : page === 'free-to-spend' ? <FreeToSpendExplain /> : <Home />}
       </main>
       <PushToasts items={inbox} />
       <nav className="tabbar">{links}</nav>
