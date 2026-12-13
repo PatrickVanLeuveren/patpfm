@@ -14,7 +14,7 @@ import { requestTransfer, transferAccounts } from './transfers.js';
 import { loadBudgets } from './budgets.js';
 import { windfallOffer } from './subscriptions.js';
 import { extraRepayOffer } from './extra.js';
-import { tx, type Client } from './db.js';
+import { tx, txAnswer, type Client } from './db.js';
 import { patternWidget } from './finmonth.js';
 import { customWidgets } from './customwidgets.js';
 import { ensureDefaultRules, evaluateCondition, normaliseCondition, render, saveRule, valueVars, type RuleInput } from './nudges.js';
@@ -298,7 +298,7 @@ export async function measureRoutes(api: FastifyInstance) {
     if (!(key in MOVABLE) && key !== 'windfall') return reply.code(404).send({ error: 'This measure has nothing to move' });
     if (action !== 'transfer' && action !== 'skip' && action !== 'repay') return reply.code(400).send({ error: 'Choose transfer, repay or skip' });
     if (action === 'repay' && key !== 'windfall' && !(key in REPAYABLE)) return reply.code(400).send({ error: 'This offer can only go to savings' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const today = todayIs();
       const wf = key === 'windfall' ? await windfallOffer(c, req.userId) : null;
       if (key === 'windfall' && !wf) return reply.code(409).send({ error: 'You already answered this one' });

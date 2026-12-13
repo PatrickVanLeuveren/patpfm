@@ -33,6 +33,9 @@ Without "ship it", stop after step 3 and ask whether to merge.
 - Update the docs that describe what you changed: `docs/api.md` and `docs/openapi.yaml` for the
   API, `apps/web/src/manual.md` for what users see, `apps/web/README.md` for new web files.
 - The app's text is in English.
+- A route answers only after its changes are committed. A route that answers from inside a
+  transaction uses `txAnswer(reply, async (c, reply) => …)` from `apps/backend/src/db.ts`, not
+  `tx`: with `tx` the reply leaves before the commit. `test/integration/answers.test.ts` checks it.
 
 ## Tests
 

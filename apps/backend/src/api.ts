@@ -43,7 +43,7 @@ import { nominalFor, type DayRule } from './recurring.js';
 import { CALENDAR, CATALOG, COVER_OUTCOMES, INCOME_FACTS, CalcError, NECESSITY, ROUND_STEPS, OPS, PERIODS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph, wouldCycle } from './calcdata.js';
 import { EVENTS, GOAL_EVENTS, conditionGraph, evaluateCondition, formatValue, render, saveRule, validateRule, normaliseCondition, valueVars, type RuleInput } from './nudges.js';
-import { pool, tx, type Client } from './db.js';
+import { pool, tx, txAnswer, type Client } from './db.js';
 import { ingest, recategorise, type IncomingTransaction } from './ledger.js';
 import { UNKNOWN_MERCHANT, allCategories, categoryById, categoryIcon, categoryLabel } from './reference.js';
 import { MOMENT_PATHS, pickMoments } from './moments.js';
@@ -579,7 +579,7 @@ export async function routes(app: FastifyInstance) {
     api.get('/api/calculations/:id', async (req, reply) => {
       const { id } = req.params as { id: string };
       if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
-      return tx(async (c) => {
+      return txAnswer(reply, async (c, reply) => {
         const r = (await c.query(
           `SELECT ${calcSummary}, v.graph FROM calculation k JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version
            WHERE ${visible} AND k.id = $2`, [req.userId, id])).rows[0];

@@ -9,7 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from './budget.js';
 import type { Value } from './calc.js';
 import { today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import { pool, txAnswer, type Client } from './db.js';
 import { evaluateRules } from './nudges.js';
 
 export interface PreferenceDef {
@@ -145,7 +145,7 @@ export async function preferenceRoutes(api: FastifyInstance) {
   api.patch('/api/preferences', async (req, reply) => {
     const b = req.body;
     if (!b || typeof b !== 'object' || Array.isArray(b) || !Object.keys(b).length) return reply.code(400).send({ error: 'Send the preferences to change, for example {"safetyBuffer": 25000}' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const r = await changePreferences(c, req.userId, b as Record<string, unknown>, todayIs());
       return 'error' in r ? reply.code(400).send(r) : { ok: true, ...r };
     });

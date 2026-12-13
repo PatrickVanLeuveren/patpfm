@@ -6,7 +6,7 @@
 import type { FastifyInstance } from 'fastify';
 import { periodEnd } from './calcdata.js';
 import { addDays, today as todayIs } from './dates.js';
-import { tx } from './db.js';
+import { txAnswer } from './db.js';
 import { dayToDayMonths } from './forecast.js';
 import { loadFinancialMonths } from './finmonth.js';
 import { categoryIcon } from './reference.js';
@@ -16,7 +16,7 @@ const SERIES = `CASE WHEN s.type = 'transfer' THEN 'Transfer to own account' WHE
 
 export async function explainRoutes(api: FastifyInstance) {
   api.get('/api/free-to-spend/explain', async (req, reply) =>
-    tx(async (c) => {
+    txAnswer(reply, async (c, reply) => {
       const today = todayIs();
       const row = (await c.query(
         `SELECT r.value, r.computed_at AS at, k.id FROM calculation_result r JOIN calculation k ON k.id = r.calculation_id
