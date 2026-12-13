@@ -5,6 +5,9 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### A piggy bank for your round-ups
+- The round-ups suggestion on Goals now shows a piggy bank next to the amount.
+
 ### Choose an example household by its photo
 - Under Preferences → Start again, the six example households are now cards with a photo, the age
   and where they live, instead of a list. Tap one to read what it is like; the button then says

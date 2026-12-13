@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
  * on a neutral tile, so they also look right outside the violet theme and in dark mode.
  */
 export type ArtName = 'nudges' | 'nudge-payday' | 'nudge-bill-due' | 'nudge-buffer' | 'nudge-payment-issue' | 'nudge-goal-milestone'
-  | 'nudge-subscription-change' | 'recurring-bills' | 'policy' | 'outlook' | 'savings-goals' | 'spending-insights';
+  | 'nudge-subscription-change' | 'recurring-bills' | 'policy' | 'outlook' | 'savings-goals' | 'spending-insights' | 'round-ups';
 
 /** The picture for the event a nudge came from. Everything without a picture of its own gets the bell. */
 const NUDGE_ART: Record<string, ArtName> = {
