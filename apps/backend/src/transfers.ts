@@ -88,11 +88,17 @@ async function moveTo(c: Client, userId: string, requestId: string, incoming: Tr
   await c.query(`UPDATE transfer_request SET status = $2, status_reason = $3, confirmed_by = $4, bank_reference = coalesce($5, bank_reference), updated_at = now() WHERE id = $1`,
     [requestId, next, o.reason ?? null, o.by, o.bankReference ?? null]);
   if (next === 'executed' && r.payday_id) await closePaydayByTransfer(c, userId, r.payday_id, today);
+  if (next === 'executed' && r.commitment_id) await (await import('./scheduled.js')).scheduledOutcome(c, userId, requestId, today, 'done');
   if (next === 'rejected' || next === 'failed' || next === 'expired') {
     // A measure's "move it" that did not happen can be offered again.
     await c.query(`DELETE FROM measure_action WHERE transfer_id = $1`, [requestId]);
     // A scheduled payment moves on to its next date at once, so the outlook stops counting this one.
-    if (r.commitment_id) await (await import('./scheduled.js')).skipScheduledDate(c, requestId);
+    if (r.commitment_id) {
+      const s = await import('./scheduled.js');
+      await s.skipScheduledDate(c, requestId);
+      await s.scheduledOutcome(c, userId, requestId, today, 'failed', o.reason?.trim() || (next === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : 'The bank refused it.'));
+      return true;
+    }
     // A bill that was to be covered is open again; that message says more than the general one.
     if (r.purpose === 'bill_cover') { await (await import('./cover.js')).coverFailed(c, userId, requestId, today); return true; }
     const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_failed' LIMIT 1`, [userId])).rowCount;

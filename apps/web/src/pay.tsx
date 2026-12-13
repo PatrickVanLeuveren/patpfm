@@ -136,9 +136,8 @@ function Order({ data, initial, onCheck }: { data: any; initial: any; onCheck: (
                 <label>Account number (IBAN)<input className={`mono ${bad('iban')}`} autoComplete="off" inputMode="text" autoCapitalize="characters" value={to.iban} onChange={(e) => { setTo({ ...to, iban: e.target.value }); setIbanNote(null); }} onBlur={checkIban} placeholder="NL00 BANK 0123 4567 89" /></label>
                 {ibanNote && <p className={`small ${ibanNote.ok ? 'pos' : 'error'}`} role="status">{ibanNote.ok ? '✓ ' : ''}{ibanNote.text}</p>}
                 {data.examples.length > 0 && (
-                  <p className="small muted examples">Example data: try{' '}
-                    {data.examples.map((x: any, i: number) => <span key={x.iban}>{i ? ', ' : ''}<button type="button" className="link" onClick={() => { setTo({ kind: 'new', name: x.holder, iban: iban4(x.iban) }); setIbanNote({ ok: true, text: 'Account number is valid' }); }}>{x.holder}</button></span>)}
-                    . Type the name a little differently to see the name check at work.</p>
+                  <p className="small muted examples">Example data: type a name a little differently to see the name check at work. Try{' '}
+                    {data.examples.map((x: any, i: number) => <span key={x.iban}>{i ? (i === data.examples.length - 1 ? ' or ' : ', ') : ''}<button type="button" className="link" onClick={() => { setTo({ kind: 'new', name: x.holder, iban: iban4(x.iban) }); setIbanNote({ ok: true, text: 'Account number is valid' }); }}>{x.holder}</button></span>)}</p>
                 )}
               </div>
             )}
@@ -337,7 +336,7 @@ function ScheduledRow({ k, reload }: { k: any; reload: () => void }) {
       <div className="grow">
         <b>{k.toName}</b>{k.origin === 'bank' && <span className="status-chip" title="Your bank told us about this payment order. Change or cancel it at your bank.">at your bank</span>}{k.paused && <span className="status-chip wait">paused</span>}
         <div className="muted small">{k.cadence ? CADENCE[k.cadence] : 'Once'} · {k.paused ? 'paused, next would be' : 'next'} {dayLong(k.nextDate)}{k.endDate ? ` · until ${day(k.endDate)}` : ''} · from {k.fromAccount}{k.description ? ` · ${k.description}` : ''}</div>
-        {failed && <div className="small neg">{day(k.lastRequest.dueOn)}: {k.lastRequest.reason ?? 'not carried out'}. That date was skipped.</div>}
+        {failed && <div className="small neg">{day(k.lastRequest.dueOn)}: {(k.lastRequest.reason ?? 'not carried out').replace(/\.$/, '')}. That date was skipped.</div>}
         {edit && (
           <form className="sched-edit" onSubmit={save}>
             <label>Amount<span className="unit-input"><span>€</span><input className={error?.field === 'amount' ? 'invalid' : ''} inputMode="decimal" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} /></span></label>
@@ -395,10 +394,36 @@ function Recent({ transfers }: { transfers: any[] }) {
   );
 }
 
+/** A link from elsewhere (#pay?from=…&iban=…&name=…&amount=…&desc=…) fills in the form. */
+export const payLink = (p: { from?: string; iban?: string | null; name?: string | null; amount?: number; desc?: string | null }) =>
+  `#pay?${new URLSearchParams(Object.entries({ from: p.from, iban: p.iban, name: p.name, amount: p.amount ? String(p.amount) : undefined, desc: p.desc }).filter(([, v]) => v) as [string, string][]).toString()}`;
+function fromLink(data: any) {
+  const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  if (![...q.keys()].length) return undefined;
+  const iban = (q.get('iban') ?? '').replace(/\s+/g, '').toUpperCase();
+  const payee = iban && data.payees.find((p: any) => p.iban === iban);
+  const own = iban && data.accounts.find((a: any) => a.ref.replace(/\s+/g, '').toUpperCase() === iban);
+  const amount = Number(q.get('amount'));
+  return {
+    fromId: data.accounts.some((a: any) => a.id === q.get('from') && a.canPayFrom) ? q.get('from') : undefined,
+    to: own ? { kind: 'own', accountId: own.id } : payee ? { kind: 'payee', payeeId: payee.id } : iban ? { kind: 'new', name: q.get('name') ?? '', iban: iban4(iban) } : undefined,
+    amountText: amount > 0 ? (amount / 100).toFixed(2).replace('.', ',') : undefined,
+    description: q.get('desc')?.slice(0, 140) ?? undefined,
+  };
+}
+
 export function Pay() {
   const { data, error, reload } = useData<any>('/payments');
   const [step, setStep] = useState<{ at: 'order'; initial?: any } | { at: 'review'; order: any; view: any } | { at: 'sent'; id: string } | { at: 'planned'; k: any }>({ at: 'order' });
   const [formKey, setFormKey] = useState(0);
+  const [linked, setLinked] = useState(false);
+  // Filled in from a link once, when the data is in; the address bar is then cleaned up.
+  useEffect(() => {
+    if (!data || linked) return;
+    setLinked(true);
+    const initial = fromLink(data);
+    if (initial) { setStep({ at: 'order', initial: Object.fromEntries(Object.entries(initial).filter(([, v]) => v !== undefined)) }); setFormKey((n) => n + 1); history.replaceState(null, '', '#pay'); }
+  }, [data, linked]);
   const live = useMemo(() => (data?.transfers ?? []).some((t: any) => t.status === 'requested' || t.status === 'accepted'), [data]);
   // While the bank is at work, look again every second: the outcome arrives by itself.
   useEffect(() => { if (!live) return; const h = setInterval(reload, 1000); return () => clearInterval(h); }, [live, reload]);

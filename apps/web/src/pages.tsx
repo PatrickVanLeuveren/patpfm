@@ -32,9 +32,10 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
     <table>
       <tbody>
         {items.map((i) => (
-          <tr key={i.id} className={i.source === 'recurring' ? 'click' : ''} title={i.source === 'recurring' ? 'Show how this is predicted' : undefined} onClick={() => { if (i.source === 'recurring') location.hash = `#recurring/${i.seriesId}`; }}>
+          <tr key={i.id} className={i.source === 'recurring' || i.origin === 'app' ? 'click' : ''} title={i.source === 'recurring' ? 'Show how this is predicted' : i.origin === 'app' ? 'Scheduled by you: pause, change or cancel it under Pay' : undefined}
+            onClick={() => { if (i.source === 'recurring') location.hash = `#recurring/${i.seriesId}`; else if (i.origin === 'app') location.hash = '#pay'; }}>
             <td className="ava-cell"><span className="ava">{i.icon}</span></td>
-            <td>{i.source === 'recurring' ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}</div></td>
+            <td>{i.source === 'recurring' ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{i.origin === 'app' ? <span className="tag">scheduled by you</span> : SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}</div></td>
             <td className="right"><Amount v={i.amount} /></td>
           </tr>
         ))}

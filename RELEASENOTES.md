@@ -5,6 +5,17 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Pay from where you are, and nudges for scheduled payments
+- **Pay again** on a transaction: opens Pay with the same account, amount and description, to
+  check before you send. For money you received: *Send money to …* with their account number.
+- **Transfer** next to each account on Home opens Pay with that account to pay from.
+- In *Coming up* on Home, payments you scheduled are marked *scheduled by you*; click one to
+  manage it under Pay.
+- New nudges: the day before, when a scheduled payment will not fit the balance of its account;
+  when a scheduled payment was paid (with the next date); and when one did not go through (that
+  date is skipped, the next one goes ahead).
+- Texts: no more double full stops after a name like *B.V.* or after a bank's reason.
+
 ### Schedule payments and standing orders
 - On **Pay**, choose under *When*: **Now**, **Later** (a date up to a year ahead) or **Repeat**
   (every week, 4 weeks, month, quarter, half year or year, with an optional last date).

@@ -18,9 +18,9 @@ Home is the page to open when you want to know where you stand today.
 - **Suggestions** (cards with a title such as "This month is running expensive") appear when the app sees something you can act on. Each one says what it saw and offers one or two things to do. You can dismiss a suggestion.
 - **Bills that will not fit** appears when a payment ahead is larger than what will be in the account it is taken from. See [Bills that don't fit](#help/bills-that-dont-fit).
 - **Free to spend** is the large number. See the next chapter.
-- **Coming up** lists the payments and incomes expected in the next 30 days.
+- **Coming up** lists the payments and incomes expected in the next 30 days. Payments you scheduled yourself are marked *scheduled by you*; click one to manage it under Pay.
 - **Your spending** compares this month so far with the same day last month, and shows the last months as bars.
-- **Accounts** lists your accounts with their balance. The switch under each account decides whether its balance counts in free to spend. Below it, *Why your free-to-spend moved* shows what changed the number lately.
+- **Accounts** lists your accounts with their balance. The switch under each account decides whether its balance counts in free to spend. **Transfer** opens Pay with that account as the one to pay from. Below it, *Why your free-to-spend moved* shows what changed the number lately.
 
 ## Pay
 
@@ -122,7 +122,8 @@ All your transactions, newest first.
     - change the **category**; your insights follow straight away, and the page says how the category was chosen (by you, by the bank, or recognised automatically);
     - add **tags** (words of your own, such as holiday or work) to follow spending across categories;
     - see whether it belongs to a **recurring** pattern;
-    - see the **merchant** with its logo and where it is, and your earlier payments there.
+    - see the **merchant** with its logo and where it is, and your earlier payments there;
+    - **Pay again**: for a payment to an account number, opens Pay with the same account, amount and description filled in, to check before you send. For money you received it says *Send money to …* and fills in their account number.
 
 You can also change the category straight from the list.
 
@@ -177,7 +178,7 @@ Nudges are short messages from the app. The number on the bell shows how many ar
 - Each nudge says which rule sent it.
 - **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox.
 
-Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered.
+Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through.
 
 ## Preferences
 

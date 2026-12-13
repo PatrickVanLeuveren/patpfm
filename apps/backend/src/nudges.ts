@@ -11,12 +11,13 @@ import { logged, noteRule, publish } from './runlog.js';
 export const EVENTS: Record<string, string> = { transaction_received: 'A transaction comes in', payment_missed: "An expected payment doesn't arrive",
   income_received: 'Your main income comes in (payday)', transfer_failed: "A transfer you asked for doesn't go through", bill_covered: 'A bill that did not fit is covered from another account', bill_not_covered: 'A bill does not fit and cannot be covered', preference_changed: 'You change a preference', income_pattern_changed: 'Your income pattern changes (your financial month can or can no longer follow it)',
   consent_expiring: 'The permission to read an account at another bank runs out', price_increased: 'A subscription raises its price', windfall_received: 'Extra money comes in (clearly more than usual, not a regular income)',
-  goal_milestone: 'A savings goal reaches a milestone (25, 50, 75 or 100%)', goal_checked: 'Every day, for each savings goal' };
+  goal_milestone: 'A savings goal reaches a milestone (25, 50, 75 or 100%)', goal_checked: 'Every day, for each savings goal',
+  scheduled_payment_soon: 'A scheduled payment is due tomorrow and does not fit the balance', scheduled_payment_done: 'A scheduled payment was carried out', scheduled_payment_failed: 'A scheduled payment did not go through (that date is skipped)' };
 /** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
-const SUBJECT_EVENTS = new Set(['bill_covered', 'bill_not_covered', 'consent_expiring', 'price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked']);
+const SUBJECT_EVENTS = new Set(['bill_covered', 'bill_not_covered', 'consent_expiring', 'price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked', 'scheduled_payment_soon', 'scheduled_payment_done', 'scheduled_payment_failed']);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
-export type NudgeEvent = 'bill_covered' | 'bill_not_covered' | 'consent_expiring' | 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule';
+export type NudgeEvent = 'bill_covered' | 'bill_not_covered' | 'consent_expiring' | 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule' | 'scheduled_payment_soon' | 'scheduled_payment_done' | 'scheduled_payment_failed';
 
 export interface RuleInput {
   name: string;
