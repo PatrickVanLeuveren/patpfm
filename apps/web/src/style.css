@@ -670,3 +670,4 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .sched-edit label { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; } .sched-edit input { width:140px; } .sched-edit .unit-input input { width:90px; } .sched-edit .row { width:100%; }
 .quick-pay { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); flex-wrap:wrap; } .quick-pay .button { margin:0; } .quick-pay .muted { flex:1; min-width:180px; }
 .account-row .right a.small { font-weight:600; }
+.sample-iban { margin:0; } .form-row button.link { flex:none; white-space:nowrap; }

@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Make up an example IBAN
+- Wherever an account number is asked for (*Someone new* on Pay, adding a payee, adding an
+  account under Admin), a button fills in a made-up but valid IBAN. It has the bank code DEMO,
+  which no real bank has, so trying things out no longer gets stuck on finding a valid number.
+
 ### Pay from where you are, and nudges for scheduled payments
 - **Pay again** on a transaction: opens Pay with the same account, amount and description, to
   check before you send. For money you received: *Send money to …* with their account number.

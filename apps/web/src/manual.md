@@ -26,7 +26,7 @@ Home is the page to open when you want to know where you stand today.
 
 Pay is where you send money: to someone else, or between your own accounts.
 
-1. **Fill in.** Choose the account to pay from. Under *To*, pick **Someone else** (one of your payees, or *Someone new* with a name and account number) or **My own account**. Fill in the amount and, if you like, a description of up to 140 characters. A savings account can only send money to your own accounts, and a credit card cannot send money at all.
+1. **Fill in.** Choose the account to pay from. Under *To*, pick **Someone else** (one of your payees, or *Someone new* with a name and account number; to try it without a real number, **Make up an example IBAN** fills in a valid made-up one with bank code DEMO, which no real bank has) or **My own account**. Fill in the amount and, if you like, a description of up to 140 characters. A savings account can only send money to your own accounts, and a credit card cannot send money at all.
 2. **Check.** The app checks the account number while you type it and, when you press **Check**, shows what will happen: who gets what, your balance before and after, and what is free to spend until payday afterwards. It warns when the amount is more than the balance, when free to spend would drop below zero, or when you sent the same amount to the same account in the last day.
 3. **Name check.** For someone else the bank compares the name you typed with the name on the account:
    - ✓ *matches*: go ahead.

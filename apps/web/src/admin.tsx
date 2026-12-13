@@ -4,6 +4,7 @@ import { useData } from './main';
 import { AdminNote } from './adminmark';
 import { Feeds, Logo } from './merchant';
 import { ConnectionInfo, iban } from './accounts';
+import { sampleIban } from './iban';
 
 const TYPES: Record<string, string> = { current: 'Current account', savings: 'Savings', credit_card: 'Credit card', cash: 'Cash', other: 'Other' };
 const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
@@ -33,6 +34,7 @@ export function Accounts() {
         <div className="row form-row">
           <input placeholder="Name (your alias)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input placeholder="Account number (IBAN)" value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })} />
+          <button type="button" className="link small" data-sample-iban title="A made-up but valid account number (bank code DEMO); payments from it are answered by the stand-in bank" onClick={() => setForm({ ...form, ref: sampleIban().replace(/\s/g, '') })}>Example IBAN</button>
           <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} aria-label="Held at"><option value="internal">Held here</option><option value="psd2">Other bank (PSD2)</option></select>
           <input placeholder="Brand name, e.g. the bank" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
