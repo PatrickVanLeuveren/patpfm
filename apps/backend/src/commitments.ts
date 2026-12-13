@@ -137,33 +137,65 @@ export async function settleCommitments(c: Client, userId: string, today: Day): 
 export async function applyCommitments(c: Client, userId: string, today: Day, graceDays: number) {
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source IN ('direct_debit','payment_order')`, [userId]);
   await c.query(`UPDATE payment_commitment SET replaces_series_id = NULL, replaces_amount = NULL, replaces_date = NULL WHERE user_id = $1 AND status = 'open'`, [userId]);
-  // The links are made again below: a payment order that was cancelled or collected no longer sets the end of its pattern.
+  // The links are made again below, so they always follow the bank's current orders.
   await c.query(
     `UPDATE recurring_series SET commitment_id = NULL, end_date = CASE WHEN end_source = 'bank' THEN NULL ELSE end_date END,
             end_source = CASE WHEN end_source = 'bank' THEN NULL ELSE end_source END WHERE user_id = $1 AND (commitment_id IS NOT NULL OR end_source = 'bank')`, [userId]);
+  const until = addDays(today, HORIZON_DAYS);
+  /**
+   * The pattern a payment belongs to: same account, and the same merchant, the same counterparty
+   * text, or a recent transaction of the pattern to the same account number or name. With several,
+   * the one with the closest amount (two loan parts at one lender).
+   */
+  const seriesFor = async (k: { account_id: string; merchant_id: string | null; counterparty_name: string; counterparty_account: string | null; amount: number }) =>
+    (await c.query(
+      `SELECT s.id, s.cadence, s.last_seen FROM recurring_series s
+       WHERE s.user_id = $1 AND s.account_id = $2 AND s.direction = 'out' AND s.status = 'active'
+         AND ((s.merchant_id = $3 AND $3 <> $4) OR (s.merchant_id = $4 AND upper(s.label) = $5)
+              OR EXISTS (SELECT 1 FROM transaction t WHERE t.user_id = $1 AND t.recurring_series_id = s.id AND t.booking_date > $8::date - 400
+                           AND ((t.counterparty_account IS NOT NULL AND t.counterparty_account = $6) OR upper(t.counterparty_name) = upper($7))))
+       ORDER BY coalesce(s.merchant_id = $3 AND $3 <> $4, false) DESC, abs(abs(s.amount_expected) - abs($9::bigint)) LIMIT 1`,
+      [userId, k.account_id, k.merchant_id, UNKNOWN_MERCHANT, counterpartyKey(k.counterparty_name), k.counterparty_account, k.counterparty_name, today, k.amount])).rows[0] as
+      { id: string; cadence: string; last_seen: Day | null } | undefined;
+
+  // A standing order that ran out or was cancelled still says when its pattern stopped: the last
+  // payment. Unless payments went on after it, the pattern is not predicted beyond that date.
+  const ended = (await c.query(
+    `SELECT k.id, k.account_id, k.amount, k.merchant_id, k.counterparty_name, k.counterparty_account,
+            CASE WHEN k.status = 'collected' THEN k.end_date
+                 ELSE coalesce((SELECT max(x.due_date) FROM commitment_settlement x WHERE x.commitment_id = k.id), k.updated_at::date) END AS stop
+     FROM payment_commitment k
+     WHERE k.user_id = $1 AND k.kind = 'payment_order' AND k.cadence IS NOT NULL AND k.updated_at > now() - interval '400 days'
+       AND (k.status = 'cancelled' OR (k.status = 'collected' AND k.end_date IS NOT NULL)) ORDER BY k.updated_at`, [userId])).rows;
+  for (const k of ended) {
+    const series = await seriesFor(k);
+    if (!series || (series.last_seen && series.last_seen > addDays(k.stop, WINDOW[series.cadence] ?? 12))) continue;
+    await c.query(`UPDATE recurring_series SET commitment_id = $2, end_date = $3, end_source = 'bank' WHERE id = $1`, [series.id, k.id, k.stop]);
+    await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 AND expected_date > $3`, [userId, series.id, k.stop]);
+  }
+
   const open = (await c.query(
     `SELECT k.id, k.kind, k.account_id, k.amount, k.currency, k.due_date, k.cadence, k.end_date, k.merchant_id, k.category_id, k.counterparty_name,
-            k.to_account_id, coalesce(nullif(a.brand_name, ''), a.name) AS from_name
+            k.counterparty_account, k.to_account_id, coalesce(nullif(a.brand_name, ''), a.name) AS from_name
      FROM payment_commitment k JOIN account a ON a.id = k.account_id AND a.status = 'active'
      WHERE k.user_id = $1 AND k.status = 'open' AND k.paused_at IS NULL ORDER BY k.due_date`, [userId])).rows;
-  const until = addDays(today, HORIZON_DAYS);
   for (const k of open) {
-    // The pattern this payment belongs to, when the detection knows one.
-    const series = (await c.query(
-      `SELECT id, cadence FROM recurring_series WHERE user_id = $1 AND account_id = $2 AND direction = 'out' AND status = 'active'
-         AND ((merchant_id = $3 AND $3 <> $4) OR (merchant_id = $4 AND upper(label) = $5)) LIMIT 1`,
-      [userId, k.account_id, k.merchant_id, UNKNOWN_MERCHANT, counterpartyKey(k.counterparty_name)])).rows[0];
+    const series = await seriesFor(k);
     let stop: Day | null = k.end_date;
-    if (series && k.cadence) {
-      // A repeating payment order is the pattern itself, as the bank knows it: the pattern takes it along, with its last date.
-      // An end date the user gave wins.
+    // A repeating payment order is the pattern itself, as the bank knows it, and comes before what the
+    // detection found: its amount, its dates and its last date. The predicted payments of the pattern
+    // make way for the order's dates, so nothing is counted twice.
+    const leads = !!series && !!k.cadence && k.kind === 'payment_order';
+    if (leads) {
+      await c.query(`UPDATE recurring_series SET commitment_id = $2, end_date = $3::date, end_source = CASE WHEN $3::date IS NULL THEN NULL ELSE 'bank' END WHERE id = $1`,
+        [series!.id, k.id, k.end_date]);
+    } else if (series && k.cadence) {
+      // A repeating direct debit: the user's last payment, if they gave one, stops it.
       const end = (await c.query(
         `UPDATE recurring_series SET commitment_id = $2,
                 end_date = CASE WHEN end_source = 'user' THEN end_date ELSE $3::date END,
                 end_source = CASE WHEN end_source = 'user' THEN 'user' WHEN $3::date IS NULL THEN NULL ELSE 'bank' END
          WHERE id = $1 RETURNING end_date`, [series.id, k.id, k.end_date])).rows[0].end_date;
-      if (end) await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 AND expected_date > $3`, [userId, series.id, end]);
-      // The user's last payment before the order's last date stops the order's dates too.
       if (end && (!stop || end < stop)) stop = end;
     }
     for (const [i, date] of dueDates(k.due_date, k.cadence, stop, until).entries()) {
@@ -194,6 +226,13 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
           `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source, certainty, status, label, commitment_id)
            SELECT $1, a.id, $3, $4, $4, $4, $5, $6, 1, $7, $8, $9 FROM account a WHERE a.id = $2 AND a.status = 'active'`,
           [userId, k.to_account_id, date, Math.abs(k.amount), k.currency, k.kind, diffDays(today, date) > graceDays ? 'missed' : 'expected', `From ${k.from_name}`, k.id]);
+    }
+    if (leads) {
+      // Whatever the detection still predicts for the pattern is not on the order: the order leads.
+      const rest = (await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 RETURNING amount_expected, expected_date`,
+        [userId, series!.id])).rows;
+      if (rest.length) await c.query(`UPDATE payment_commitment SET replaces_series_id = $2, replaces_amount = coalesce(replaces_amount, $3), replaces_date = coalesce(replaces_date, $4) WHERE id = $1`,
+        [k.id, series!.id, rest[0].amount_expected, rest[0].expected_date]);
     }
   }
 }

@@ -16,10 +16,13 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
   const bank = s.bankOrder;
   const out = s.direction === 'out';
+  // A payment order (at the bank, or scheduled under Pay) comes before the detection, its last date too.
+  const order = bank?.kind === 'payment_order' ? bank : null;
+  const where = order?.origin === 'app' ? <>under <a className="link" href="#pay">Pay, Scheduled</a></> : 'at your bank';
   const open = () => { setPurpose(s.purpose ?? ''); setEnd(s.endSource === 'user' ? s.endDate ?? '' : ''); setError(null); setEditing(true); };
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    api(`/recurring/${s.id}`, { method: 'PATCH', body: { purpose: purpose.trim() || null, endDate: end || null } })
+    api(`/recurring/${s.id}`, { method: 'PATCH', body: order ? { purpose: purpose.trim() || null } : { purpose: purpose.trim() || null, endDate: end || null } })
       .then(() => { setEditing(false); reload(); })
       .catch((x) => setError({ text: x.message, field: x.field }));
   };
@@ -33,10 +36,11 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
       <div className="mortgage-fields">
         <label>What it is for <span className="muted small">(optional)</span>
           <input className={bad('purpose')} maxLength={60} placeholder={out ? 'Solar panels, paying back a loan …' : 'Rent from the attic room …'} value={purpose} onChange={(e) => { setPurpose(e.target.value); setError(null); }} data-pattern-purpose /></label>
-        <label>Last {out ? 'payment' : 'time it comes'} <span className="muted small">(optional)</span>
-          <input className={bad('endDate')} type="date" value={end} onChange={(e) => { setEnd(e.target.value); setError(null); }} data-pattern-end /></label>
+        {!order && <label>Last {out ? 'payment' : 'time it comes'} <span className="muted small">(optional)</span>
+          <input className={bad('endDate')} type="date" value={end} onChange={(e) => { setEnd(e.target.value); setError(null); }} data-pattern-end /></label>}
       </div>
-      {bank?.endDate && <p className="muted small">Leave the date empty to use your bank's date, {dateYear(bank.endDate)}. A date of your own comes first.</p>}
+      {order && <p className="muted small" data-pattern-order-end>The last payment comes from the {order.origin === 'app' ? 'payment you scheduled' : 'payment order'}{order.endDate ? <>: <b>{dateYear(order.endDate)}</b></> : ', which has no end date'}. Change it {where}.</p>}
+      {!order && bank?.endDate && <p className="muted small">Leave the date empty to use your bank's date, {dateYear(bank.endDate)}. A date of your own comes first.</p>}
       {error && <p className="error">{error.text}</p>}
       <div className="row"><button className="primary">Save</button><button type="button" onClick={() => setEditing(false)}>Cancel</button></div>
     </form>
@@ -45,7 +49,7 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
   if (!s.purpose && !s.endDate) return (
     <div className="pattern-ask" data-pattern-details="empty">
       {bankLine}
-      <p className="muted small">What is it for, and does it stop one day? <button className="link" onClick={open} data-pattern-edit>Add what it is for or a last payment</button></p>
+      <p className="muted small">{order ? 'What is it for?' : 'What is it for, and does it stop one day?'} <button className="link" onClick={open} data-pattern-edit>{order ? 'Add what it is for' : 'Add what it is for or a last payment'}</button></p>
     </div>
   );
 
@@ -58,10 +62,11 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
       </div>
       <dl className="how">
         {s.purpose && <div><dt>For</dt><dd><b data-pattern-purpose-shown>{s.purpose}</b></dd></div>}
-        {s.endDate && <div><dt>{ended ? 'Ended' : 'Last one'}</dt><dd><b>{dateYear(s.endDate)}</b> <span className="muted small">{s.endSource === 'bank' ? '· from the payment order at your bank' : '· set by you'}</span>
-          {!ended && <div className="muted small">Your outlook stops counting it after that{out ? `: ${money(s.amount)} ${s.cadence === 'monthly' ? 'a month' : 'each time'} stays with you.` : '.'}</div>}</dd></div>}
+        {s.endDate && <div><dt>{ended ? 'Ended' : 'Last one'}</dt><dd><b>{dateYear(s.endDate)}</b> <span className="muted small">{order ? (order.origin === 'app' ? '· from the payment you scheduled' : '· from the payment order at your bank') : s.endSource === 'bank' ? '· from your bank' : '· set by you'}</span>
+          {!ended && <div className="muted small">Until then it counts once in your outlook and free to spend{out ? `; after that ${money(order?.amount ?? s.amount)} ${(order?.cadence ?? s.cadence) === 'monthly' ? 'a month' : 'each time'} stays with you.` : ', and not after it.'}</div>}</dd></div>}
       </dl>
-      {s.endSource !== 'bank' && bankLine}
+      {order && !s.endDate && <p className="muted small" data-pattern-bank>It comes from {order.origin === 'app' ? 'a payment you scheduled' : 'a payment order at your bank'}, without an end date. Change it {where}.</p>}
+      {!order && s.endSource !== 'bank' && bankLine}
     </section>
   );
 }
