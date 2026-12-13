@@ -5,6 +5,24 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your insurance
+- Insurance premiums are now recognised. Open one under Recurring and the app asks **Is this an
+  insurance?** Tick what it covers. Optional: when it renews, the deductible, and next year's premium
+  from your insurer's letter.
+- The pattern shows the premium a month and a year, and when it went up or down before.
+- Next year's premium counts in your outlook and free to spend from the day it starts, and the
+  outlook marks that day.
+- The deductible bills from your health insurer this year are added up: what is used, and what can
+  still be charged.
+- Health insurance renews on 1 January and you can switch until 31 December. From mid-November a
+  nudge gives next year's premium, or asks for it. Other insurance gets a nudge a month before it
+  renews.
+- Recurring shows **Insurance**: all premiums together, a month and a year.
+- An extra bill from the same company between regular payments, such as a deductible bill, is no
+  longer taken into the regular payment's pattern.
+- Example data: the renting couple and the family have their insurance filled in, with deductible
+  bills, next year's health premium and renewal dates.
+
 ### Your investment plan
 - A monthly transfer to an investment provider is now recognised. Open its pattern under Recurring
   and the app asks **Is this an investment plan?**

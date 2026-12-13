@@ -199,6 +199,11 @@ are while the categories, merchants and tags are those of the chosen month.
 `status` is `candidate` (found, not certain enough: ask the user), `active` (used in predictions),
 `paused`, `rejected` or `ended` (no payment for more than one and a half cycle).
 
+A pattern is the regular payments to one counterparty on one account. An extra bill from the same
+counterparty in between (a health insurer's deductible bill, a yearly settlement) is left out: of two
+payments going out closer than half a period, the one nearer the usual amount stays, and the rhythm
+is found again without the other.
+
 ### Predictions and banking days
 
 A pattern with a monthly or longer rhythm is checked for a fixed day of the month
@@ -607,9 +612,9 @@ of transactions ending today, a buffer and one or two goals.
 | `student_home` | 19, studying, living with parents | A basic grant, a delivery job with changing hours (more in summer), tuition in ten terms |
 | `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car, a fixed amount saved each month |
 | `student_room` | 22, studying, renting a room | A grant with a loan and a café job; the month is tight and savings are sometimes used |
-| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, a standing order of €200 a month to the own savings account, and €50 a month to Flux Beleggen for half a year that the app asks about |
-| `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house; €250 a month to an index fund plan at Indexfonds Direct by standing order since February 2025, €1,000 extra in January, with example values |
-| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035 |
+| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, a standing order of €200 a month to the own savings account, €50 a month to Flux Beleggen for half a year that the app asks about, and health and home insurance it has not been told about |
+| `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house; €250 a month to an index fund plan at Indexfonds Direct by standing order since February 2025, €1,000 extra in January, with example values; health insurance with two deductible bills and next year's premium, car insurance renewing on 1 March, and a home package the app asks about |
+| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035; two adults on one health policy (a €770 deductible, €385 used this year) and a home package covering liability, contents, home and life that renews on 1 January |
 
 | Call | What it does |
 |---|---|
@@ -887,7 +892,7 @@ nudge such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*. 
 Bank data shows the payment to a lender, not the mortgage. A product (`financial_product`) hangs on
 a recurring pattern and holds the facts the user enters; the design and why it was chosen are in
 [designs/mortgage.md](designs/mortgage.md). A mortgage was the first kind, an
-[investment plan](#investment-plans) the second; consumer loans and insurance follow on the same model.
+[investment plan](#investment-plans) the second and [insurance](#insurance) the third; consumer loans follow on the same model.
 When the user said it is not one, `dismissed` is `true` and `dismissedKind` says which question it answered.
 
 `GET /api/recurring/{id}/prediction` adds:
@@ -1012,6 +1017,57 @@ Two nudge rules are added the first time they apply, checked once a day:
 `/api/recurring` rows carry `product: "investment"`. `/api/picture` → `worth.invested` is what was
 put into `investing` minus what came back, up to each month end, and is counted in `worth.total`;
 `investments` lists the plans with a value (`name`, `value`, `valueOn`), and a fact sentence names them.
+
+### Insurance
+
+The bank shows the premium going to an insurer, not the policy. An insurance is a product
+(`kind: "insurance"`) on the recurring pattern of the premium: the user says what it covers, and the
+app adds what follows from the transactions. The design and why it was chosen are in
+[designs/insurance.md](designs/insurance.md). The app states facts; it does not say whether a cover is
+needed.
+
+`GET /api/recurring/{id}/prediction` has `suggest: "insurance"` for a pattern going out in an insurance
+category (`finance.insurance`, or a category path ending in `.insurance`) or to a name with *verzeker*,
+*insur*, *assur* or *polis* in it, unless it looks like a mortgage. `exampleInsurance` holds facts that
+fit the pattern. Once it is an insurance, `product.facts` is:
+
+```json
+{ "covers": ["health"], "renewsOn": null, "deductible": 38500, "newPremium": 15995, "newFrom": "2027-01-01" }
+```
+
+and `product.view`:
+
+```json
+{ "covers": ["health"], "amount": 15280, "perYear": 183360,
+  "history": [{ "on": "2026-01-28", "before": 14495, "after": 15280, "pct": 5.4 }],
+  "next": { "amount": 15995, "from": "2027-01-01", "change": 715, "perYearChange": 8580 },
+  "deductible": { "year": "2026", "amount": 38500, "used": 22450, "left": 16050, "bills": [{ "date": "2026-04-20", "amount": 12840 }, { "date": "2026-09-23", "amount": 9610 }] },
+  "renewal": { "date": "2027-01-01", "health": true, "switchUntil": "2026-12-31" } }
+```
+
+- `history`: the last three changes of the premium in the pattern's own payments, where the new
+  amount stayed for the next payment and the old one had been there for the payment before.
+- `deductible`: bills this calendar year from the same insurer on the same account whose description
+  says *eigen risico*, *deductible*, *own risk* or *eigen bijdrage*.
+- `renewal`: for health always the next 1 January, with `switchUntil` 31 December; otherwise
+  `renewsOn` rolled forward a year at a time to today or later.
+
+| Call | What it does |
+|---|---|
+| `PUT /api/recurring/{id}/product` with `{ "kind": "insurance", "facts": {…}, "example": false }` | Stores the facts. `covers` is one or more of `health`, `liability`, `contents`, `home`, `car`, `travel`, `legal`, `life`, `funeral`, `other`. `renewsOn` is optional (within ten years of today). `deductible` and `newPremium` are optional, in cents up to €10,000. `newFrom` is required with `newPremium` and must be within a year from today. A wrong fact gives 400 with `field`; money coming in gives 409 |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "insurance", "dismissed": true }` | *It is not*: the app stops asking |
+| `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer |
+
+The forecast uses `newPremium` from `newFrom` (certainty 0.5, note *the new premium from your
+insurer*). The prediction lists it in `changes` with `kind: "premium"`, and `/api/outlook` →
+`events` marks the day (*New premium +€7/mo*). `/api/recurring` rows carry `product: "insurance"` and
+`insurance: true` for every premium that is an insurance, or looks like one and was not dismissed.
+
+Two nudge rules are added the first time they apply, checked once a day:
+- `insurance_health_switch`: from 15 November to 31 December, once a year for each health insurance.
+  It gives next year's premium when `newFrom` is the next 1 January, or else asks for it, and says
+  you can switch until 31 December.
+- `insurance_renewal`: within 30 days of the renewal of another insurance, once for each renewal day.
 
 ### Payment requests: split a payment
 

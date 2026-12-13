@@ -1,4 +1,5 @@
 import { Budgets } from './budgets';
+import { InsuranceSummary } from './insurance';
 import { useEffect, useMemo, useState } from 'react';
 import { api, change, day, dayLong, iso, money, money0, month, monthYear } from './api';
 const dayYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -457,7 +458,7 @@ export function Recurring() {
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
-              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`} title="Show how this is predicted and its transactions"><b>{s.name}</b></a>{s.purpose && <span className="tag purpose" data-purpose-tag>{s.purpose}</span>}{s.product === 'mortgage' && <span className="tag" data-product-tag>mortgage</span>}{s.product === 'investment' && <span className="tag" data-product-tag>investing</span>}
+              <td><span className="ava inline">{s.icon}</span><a className="plain" href={`#recurring/${s.id}`} title="Show how this is predicted and its transactions"><b>{s.name}</b></a>{s.purpose && <span className="tag purpose" data-purpose-tag>{s.purpose}</span>}{s.product === 'mortgage' && <span className="tag" data-product-tag>mortgage</span>}{s.product === 'investment' && <span className="tag" data-product-tag>investing</span>}{s.product === 'insurance' && <span className="tag" data-product-tag>insurance</span>}
                 <div className="muted small">{s.manual ? 'Added by you' : `${s.category} · seen ${s.occurrences}× · last on ${day(s.lastSeen)}`}{s.endDate ? ` · until ${dayYear(s.endDate)}${s.endSource === 'bank' ? ' (bank order)' : ''}` : ''}</div></td>
               <td><span className={`status ${STATUS[s.status]?.[1]}`}>{STATUS[s.status]?.[0] ?? s.status}</span>
                 <div className="muted small">{s.manual ? 'your own' : s.confirmed ? 'confirmed by you' : `${Math.round(s.confidence * 100)}% sure`}</div></td>
@@ -485,6 +486,7 @@ export function Recurring() {
       </div>
       {form && (own.length ? <PlanForm key={form} kind={form} accounts={own} onDone={done} /> : <p className="muted">Add an account first, under Admin.</p>)}
       <Subscriptions />
+      <InsuranceSummary rows={data} />
       {group('Not sure: is this a pattern?', 'Found with less certainty. Accept to use it in your outlook, or reject it.', by('candidate'))}
       {(known.data?.length ?? 0) > 0 && (
         <section className="card">

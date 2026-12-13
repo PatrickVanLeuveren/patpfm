@@ -2271,7 +2271,10 @@ paths:
                       type:
                       - 'null'
                       - string
-                      description: The product behind the pattern, such as mortgage
+                      description: The product behind the pattern, such as mortgage, investment or insurance
+                    insurance:
+                      type: boolean
+                      description: An insurance premium, as the user said or as it looks (unless the user said it is not)
                     purpose:
                       type:
                       - string
@@ -2532,6 +2535,7 @@ paths:
                     enum:
                     - mortgage
                     - investment
+                    - insurance
                     - null
                     description: What the payment looks like, when the user has not said yet
                   dismissed:
@@ -2544,8 +2548,11 @@ paths:
                     enum:
                     - mortgage
                     - investment
+                    - insurance
                     - null
                     description: Which question the user answered with "it is not"
+                  exampleInsurance:
+                    $ref: '#/components/schemas/InsuranceFacts'
                   investment:
                     $ref: '#/components/schemas/InvestmentView'
                   exampleInvestment:
@@ -2570,6 +2577,7 @@ paths:
                           - rate
                           - payoff
                           - balloon
+                          - premium
                         before:
                           type: integer
                         amount:
@@ -2610,7 +2618,7 @@ paths:
     put:
       tags:
       - Recurring and expected
-      summary: Say what product is behind a pattern (a mortgage or an investment plan) with its facts, or that it is not one
+      summary: Say what product is behind a pattern (a mortgage, an investment plan or an insurance) with its facts, or that it is not one
       operationId: put_recurring_id_product
       parameters:
       - name: id
@@ -2631,16 +2639,18 @@ paths:
                   enum:
                   - mortgage
                   - investment
+                  - insurance
                 facts:
                   oneOf:
                   - $ref: '#/components/schemas/MortgageFacts'
                   - $ref: '#/components/schemas/InvestmentFacts'
+                  - $ref: '#/components/schemas/InsuranceFacts'
                 example:
                   type: boolean
                   description: The facts are example figures, not the user's own
                 dismissed:
                   type: boolean
-                  description: It is not a mortgage or not an investment plan; the app stops asking
+                  description: It is not a mortgage, an investment plan or an insurance; the app stops asking
               required:
               - kind
       responses:
@@ -7411,6 +7421,7 @@ components:
           enum:
           - mortgage
           - investment
+          - insurance
         example:
           type: boolean
         updatedAt:
@@ -7420,9 +7431,11 @@ components:
           oneOf:
           - $ref: '#/components/schemas/MortgageFacts'
           - $ref: '#/components/schemas/InvestmentFacts'
+          - $ref: '#/components/schemas/InsuranceFacts'
         view:
           anyOf:
           - $ref: '#/components/schemas/InvestmentView'
+          - $ref: '#/components/schemas/InsuranceView'
           - type:
             - object
             - 'null'
@@ -7568,6 +7581,117 @@ components:
                 format: date
               value:
                 type: integer
+    InsuranceFacts:
+      type: object
+      description: What an insurance covers and the facts from the insurer's papers; amounts in cents
+      properties:
+        covers:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [health, liability, contents, home, car, travel, legal, life, funeral, other]
+        renewsOn:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: A day it renews, rolled forward a year at a time; health insurance renews on 1 January
+        deductible:
+          type:
+          - integer
+          - 'null'
+          description: The deductible for a calendar year
+        newPremium:
+          type:
+          - integer
+          - 'null'
+          description: The premium per payment from the insurer's letter
+        newFrom:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: From when the new premium applies; required with newPremium, within a year from today
+    InsuranceView:
+      type: object
+      description: The premium of an insurance from the bank, its changes, the deductible used and the renewal; amounts in cents
+      properties:
+        covers:
+          type: array
+          items:
+            type: string
+        amount:
+          type: integer
+        perYear:
+          type: integer
+        history:
+          type: array
+          description: The last three changes of the premium
+          items:
+            type: object
+            properties:
+              'on':
+                type: string
+                format: date
+              before:
+                type: integer
+              after:
+                type: integer
+              pct:
+                type: number
+        next:
+          type:
+          - object
+          - 'null'
+          properties:
+            amount:
+              type: integer
+            from:
+              type: string
+              format: date
+            change:
+              type: integer
+            perYearChange:
+              type: integer
+        deductible:
+          type:
+          - object
+          - 'null'
+          properties:
+            year:
+              type: string
+            amount:
+              type: integer
+            used:
+              type: integer
+            left:
+              type: integer
+            bills:
+              type: array
+              items:
+                type: object
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  amount:
+                    type: integer
+        renewal:
+          type:
+          - object
+          - 'null'
+          properties:
+            date:
+              type: string
+              format: date
+            health:
+              type: boolean
+            switchUntil:
+              type:
+              - string
+              - 'null'
+              format: date
     InvestmentView:
       type: object
       description: What was put into an investment plan, from the bank, next to the user's value; amounts in cents

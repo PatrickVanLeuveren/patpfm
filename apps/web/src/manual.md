@@ -192,6 +192,19 @@ Your bank shows what you transfer to your investment provider, not what it is wo
 
 These are your own numbers, not advice: the app does not say what to invest in or how much. Investing carries risk: the value can go down as well as up. The example couple (*Living together, renting*, under Preferences → Start again) has an index fund plan with example values; the shared starters have just started one, so the app asks.
 
+### Your insurance
+
+Your bank shows the premiums you pay, not your policies. Open the pattern of a premium and the app asks **Is this an insurance?** Under Recurring, **Insurance** adds up all the premiums it found, a month and a year, and shows which ones you have not told it about yet.
+
+- **Yes, say what it covers** asks you to tick what it covers: health, liability, contents, home, car, travel, legal aid, life, funeral or something else. Optional: the day it renews, the deductible a year, and a new premium from your insurer's letter with the day it starts. No papers at hand? **Fill in example figures**.
+- The pattern then shows the premium a month and a year, and when it changed before.
+- **Next year's premium**: fill it in, and your outlook and free to spend count with it from that day. The outlook marks the day.
+- **Deductible**: the bills from your health insurer for the deductible (*eigen risico*) this year are added up, so you see what is used and what can still be charged.
+- **Renewal**: health insurance renews on 1 January, and you can switch insurer until 31 December. From mid-November a nudge gives next year's premium, or asks for it. For other insurance, a nudge comes a month before the day it renews.
+- **It is not** stops the question; **Not an insurance** forgets it. Is a premium not recognised? Give it the category *Insurance* and open its pattern.
+
+What it costs and what changed are facts; whether you need a cover is not for the app to say, and your policy terms decide what is covered. The example couple (*Living together, renting*, under Preferences → Start again) has health insurance with next year's premium and two deductible bills, and car insurance that renews on 1 March. The family has a home package with four covers.
+
 ## Goals
 
 Goals helps you save towards something.
