@@ -11,7 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from './budget.js';
 import { periodEnd } from './calcdata.js';
 import { addDays, diffDays, today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import { pool, tx, txAnswer, type Client } from './db.js';
 import { checkMilestones, goalStatus, loadGoals } from './goals.js';
 import { ensureDefaultRules, saveRule, type RuleInput, type Subject } from './nudges.js';
 import { confirmByBooking, loadTransfers, requestTransfer, transferAccounts } from './transfers.js';
@@ -196,7 +196,7 @@ export async function setAsideRoutes(api: FastifyInstance) {
     const { id } = req.params as { id: string };
     const b = (req.body ?? {}) as { action?: string; amounts?: Record<string, unknown> };
     if (b.action !== 'done' && b.action !== 'skip' && b.action !== 'transfer') return reply.code(400).send({ error: 'Choose done, skip or transfer' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const p = isUuid(id) ? (await c.query(`SELECT id, plan FROM payday WHERE user_id = $1 AND id = $2 AND status = 'open' FOR UPDATE`, [req.userId, id])).rows[0] : null;
       if (!p) return reply.code(404).send({ error: 'This payday is already answered' });
       let plan = p.plan as PlanLine[];

@@ -30,7 +30,9 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   routes refuse other users, and one household can neither read nor change another's data. A
   known gap is marked in the tests: the Care overview lists every user while the admin side is
   open to everyone.
-- Nothing changes in the app itself.
+- The tests found one thing to fix: right after you added something, such as an account or a
+  user, the app could say it was saved a moment before it was, so a quick next step could miss it.
+  The app now answers once the change is stored.
 
 ### The bank's answer reaches an open transfer task directly (administrators)
 - When the bank answers a transfer while its *Check the transfer with the bank* task is open, the app

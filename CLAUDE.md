@@ -48,6 +48,9 @@ Without "ship it", stop after step 3 and ask whether to merge.
   `toISOString().slice(0, 10)` or `iso(new Date())`; `toDay`, `iso` and the `add…` helpers are
   for counting with days that are already dates. In SQL, `current_date` is safe: each database
   session runs in the app's time zone.
+- A route answers only after its changes are committed. A route that answers from inside a
+  transaction uses `txAnswer(reply, async (c, reply) => …)` from `apps/backend/src/db.ts`, not
+  `tx`: with `tx` the reply leaves before the commit. `test/integration/answers.test.ts` checks it.
 
 ## Tests
 
