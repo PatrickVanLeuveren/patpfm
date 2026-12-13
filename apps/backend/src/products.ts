@@ -9,7 +9,7 @@ import { recompute } from './budget.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById } from './reference.js';
-import { effectiveMortgage, mortgageExtras, readSimulate, simulation, SIM_MODES, type SimMode } from './simulate.js';
+import { basePayment, effectiveMortgage, mortgageExtras, readSimulate, simulation, SIM_MODES, type SimMode } from './simulate.js';
 
 /**
  * Financial products behind a recurring payment. Bank data shows the payment, not the product: the
@@ -38,6 +38,14 @@ export interface MortgageFacts {
   savings?: SavingsPart | null;
   /** Interest only: the day the whole loan must be repaid at once (optional). */
   endDate?: Day | null;
+  /** A new rate contract recorded from the Mortgage page, until the user fills in the lender's figures. */
+  contract?: RateContract | null;
+}
+/** A fixed rate broken early: the new payment counts from the next payment until the bank shows it. */
+export interface RateContract {
+  on: Day; from: Day; years: number; way: 'pay' | 'average'; penalty: number; payment: number;
+  /** The facts before, to undo it. */
+  before: { ratePct: number; fixedUntil: Day; newRatePct: number | null };
 }
 export type MortgageType = 'annuity' | 'linear' | 'interest_only' | 'savings';
 export const MORTGAGE_TYPES: MortgageType[] = ['annuity', 'linear', 'interest_only', 'savings'];
@@ -301,10 +309,13 @@ export function exampleLinearMortgage(payment: number, t: Day): MortgageFacts {
   return { type: 'linear', balance, ratePct: 1.9, fixedUntil: addMonths(monthStart(t), 3), homeValue: Math.round((balance * 1.3) / 100_000) * 100_000, newRatePct: null };
 }
 
-/** Example figures for an interest-only mortgage that fit the payment: 3.2% fixed for five more years, repaid at once in 20 years. */
+/**
+ * Example figures for an interest-only mortgage that fit the payment: 4.6% fixed in 2023 for ten years,
+ * so seven more, above today's rates (breaking it is worth working out); repaid at once in 20 years.
+ */
 export function exampleInterestOnlyMortgage(payment: number, t: Day): MortgageFacts {
-  const balance = Math.round((payment * 1200) / 3.2 / 10_000) * 10_000;
-  return { type: 'interest_only', balance, ratePct: 3.2, fixedUntil: addMonths(monthStart(t), 60), homeValue: Math.round((balance * 2) / 100_000) * 100_000, newRatePct: null,
+  const balance = Math.round((payment * 1200) / 4.6 / 10_000) * 10_000;
+  return { type: 'interest_only', balance, ratePct: 4.6, fixedUntil: addMonths(monthStart(t), 84), homeValue: Math.round((balance * 2) / 100_000) * 100_000, newRatePct: null,
     endDate: addMonths(monthStart(t), 240) };
 }
 
@@ -370,7 +381,11 @@ const SIM_NOTE = 'simulated: your extra repayment as processed by your lender';
 /** A mortgage's changes; with the switch on, an extra repayment counts as processed by the lender from the next payment. */
 export async function mortgageChangesFor(c: Pick<Client, 'query'>, userId: string, seriesId: string, f: MortgageFacts, payment: number, next: Day, t: Day, simulate: unknown): Promise<AmountChange[]> {
   const e = await effectiveMortgage(c, userId, seriesId, f, payment, simulate);
-  if (!e.simulated) return mortgageChanges(f, payment, next, t);
+  if (!e.simulated) {
+    const contract = f.contract && Math.round(f.contract.payment) !== Math.round(payment)
+      ? [{ from: next, amount: e.payment, kind: 'rate' as const, note: `your new rate contract: ${pct(f.ratePct)} fixed for ${f.contract.years} years` }] : [];
+    return [...contract, ...mortgageChanges(f, e.payment, next, t)];
+  }
   if (e.facts.balance === 0) return [{ from: next, amount: 0, kind: 'payoff', note: SIM_NOTE }];
   return [...(Math.round(e.payment) !== Math.round(payment) ? [{ from: next, amount: e.payment, kind: 'step' as const, note: SIM_NOTE }] : []), ...mortgageChanges(e.facts, e.payment, next, t)];
 }
@@ -523,9 +538,10 @@ export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { 
   if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', dismissedKind: p?.status === 'dismissed' ? p.kind : null, suggest, ...ex };
   if (!monthly) return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view: null }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
   // Extra repayments not yet in the balance, and the mortgage as if the lender had processed them.
-  const sim = simulation(p.facts, s.amount, s.nextExpected!, t, await mortgageExtras(c, userId, s.id), readSimulate(p.simulate));
+  const pay = basePayment(p.facts, s.amount);
+  const sim = simulation(p.facts, pay, s.nextExpected!, t, await mortgageExtras(c, userId, s.id), readSimulate(p.simulate));
   const e = await effectiveMortgage(c, userId, s.id, p.facts, s.amount, p.simulate);
-  const view = e.simulated && e.facts.balance > 0 ? viewOf(e.facts, e.payment, s.nextExpected!, t) : viewOf(p.facts, s.amount, s.nextExpected!, t);
+  const view = e.simulated && e.facts.balance > 0 ? viewOf(e.facts, e.payment, s.nextExpected!, t) : viewOf(p.facts, pay, s.nextExpected!, t);
   return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view, simulation: sim }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
 }
 
