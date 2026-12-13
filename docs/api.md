@@ -610,11 +610,11 @@ of transactions ending today, a buffer and one or two goals.
 | Key | Who | What stands out |
 |---|---|---|
 | `student_home` | 19, studying, living with parents | A basic grant, a delivery job with changing hours (more in summer), tuition in ten terms |
-| `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car, a fixed amount saved each month |
+| `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car on a personal loan at KredietBank (€194.90 a month since May 2025, purpose *Car*) and €50 a month to Flexkrediet Noord revolving credit since May, both filled in with example figures; a fixed amount saved each month, less while repaying |
 | `student_room` | 22, studying, renting a room | A grant with a loan and a café job; the month is tight and savings are sometimes used |
-| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, a standing order of €200 a month to the own savings account, €50 a month to Flux Beleggen for half a year that the app asks about, and health and home insurance it has not been told about |
+| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan at DUO being paid off (filled in as study debt), two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, a standing order of €200 a month to the own savings account, €50 a month to Flux Beleggen for half a year that the app asks about, and health and home insurance it has not been told about |
 | `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house; €250 a month to an index fund plan at Indexfonds Direct by standing order since February 2025, €1,000 extra in January, with example values; health insurance with two deductible bills and next year's premium, car insurance renewing on 1 March, and a home package the app asks about |
-| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035; two adults on one health policy (a €770 deductible, €385 used this year) and a home package covering liability, contents, home and life that renews on 1 January |
+| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035, filled in as an energy-saving loan; two adults on one health policy (a €770 deductible, €385 used this year) and a home package covering liability, contents, home and life that renews on 1 January |
 
 | Call | What it does |
 |---|---|
@@ -892,7 +892,7 @@ nudge such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*. 
 Bank data shows the payment to a lender, not the mortgage. A product (`financial_product`) hangs on
 a recurring pattern and holds the facts the user enters; the design and why it was chosen are in
 [designs/mortgage.md](designs/mortgage.md). A mortgage was the first kind, an
-[investment plan](#investment-plans) the second and [insurance](#insurance) the third; consumer loans follow on the same model.
+[investment plan](#investment-plans) the second, [insurance](#insurance) the third and [loans](#loans-debts-paid-off-from-outside) the fourth.
 When the user said it is not one, `dismissed` is `true` and `dismissedKind` says which question it answered.
 
 `GET /api/recurring/{id}/prediction` adds:
@@ -1068,6 +1068,63 @@ Two nudge rules are added the first time they apply, checked once a day:
   It gives next year's premium when `newFrom` is the next 1 January, or else asks for it, and says
   you can switch until 31 December.
 - `insurance_renewal`: within 30 days of the renewal of another insurance, once for each renewal day.
+
+### Loans: debts paid off from outside
+
+A loan here is a debt paid off to someone outside the app: a personal loan or revolving credit from
+another lender, an energy-saving loan (Warmtefonds), study debt at DUO, or money from family. The app
+does not lend money. The bank shows the repayment, not the debt. A loan is a product
+(`kind: "loan"`) on the recurring pattern of the repayment. The design and why it was chosen are in
+[designs/loans.md](designs/loans.md).
+
+`GET /api/recurring/{id}/prediction` has `suggest: "loan"` for a pattern going out in the Loans
+category (`finance.loan`), or whose name or purpose has *lening*, *loan*, *krediet*, *DUO*,
+*Warmtefonds*, *terugbetaling*, *paying back* or *pay back* in it. Not when it looks like a credit card
+bill, a mortgage or an insurance. `exampleLoan` holds facts for the kind it looks like, and
+`exampleLoans` holds facts for each kind. Once it is a loan, `product.facts` is:
+
+```json
+{ "kind": "personal", "balance": 496800, "balanceOn": "2026-12-13", "ratePct": 7.9, "limit": null }
+```
+
+and `product.view`:
+
+```json
+{ "kind": "personal", "balance": 496800, "payment": 19490, "cadence": "monthly", "ratePct": 7.9,
+  "interest": 3271, "repayment": 16219, "paymentsLeft": 28, "lastPayment": "2029-03-21", "lastAmount": 19384,
+  "lastSource": "computed", "interestLeft": 48814, "leftAtEnd": 0,
+  "paid": { "count": 19, "amount": 370310, "since": "2025-05-20" }, "limit": null, "available": null, "note": null }
+```
+
+- `balance`: `facts.balance` less each booked repayment of the pattern after `balanceOn`, each less
+  a period's interest on what was left. The server sets `balanceOn` to the day the facts are saved.
+- `lastPayment`: with an end date on the pattern (bank order or user), the last expected payment on
+  or before it (`lastSource: "end_date"`). `leftAtEnd` is then what the payments up to that date do
+  not repay. Without an end date it is worked out from the balance, the rate and the payment
+  (`"computed"`), or `null` when the payment does not cover the interest or it takes more than 50
+  years.
+- `note`: a sentence for study debt (DUO sets the amount, what is left is waived), revolving credit
+  (2% of the limit counts for a mortgage), an energy-saving loan (early repayment), an amount left at
+  the end date, or a payment below the interest.
+
+| Call | What it does |
+|---|---|
+| `PUT /api/recurring/{id}/product` with `{ "kind": "loan", "facts": {…}, "example": false }` | Stores the facts. `kind` is one of `personal`, `revolving`, `energy`, `study`, `family`, `other`. `balance` is required, in whole cents up to €500,000. `ratePct` is 0–25 (empty is 0). `limit` only for `revolving`, at least `balance`. A wrong fact gives 400 with `field`; money coming in gives 409 |
+| `PUT /api/recurring/{id}/product` with `{ "kind": "loan", "dismissed": true }` | *It is not*: the app stops asking |
+| `GET /api/loans` | All loans together: `items` (series, name, purpose, kind, balance, payment, `perMonth`, rate, last payment and its source, payments left, limit), `balance`, `perMonth`, `interestLeft`, and `debtFree` (the last of the last payments, when every loan has one) |
+
+For a computed last payment, the forecast lowers the last payment to `lastAmount` (a `step`, from
+half a period before) and then stops the payment (`payoff` with amount 0, from half a period after,
+note *the loan is paid off*). The prediction lists the `payoff` in `changes`, and `/api/outlook` →
+`events` marks it as *Loan paid off*. An end date already stops the pattern by itself.
+
+`/api/recurring` rows carry `product: "loan"` and `loan: true` for every repayment that is a loan,
+or looks like one and was not dismissed. `/api/transactions` items carry `product` and `purpose` of
+their pattern, so the list can tag a repayment *loan · car*.
+
+The nudge rule `loan_last_payment` is added the first time it applies and is checked once a day. It
+fires within 31 days of a computed last payment, once for each date. A last payment from an end date
+gets `pattern_ending` instead.
 
 ### Payment requests: split a payment
 

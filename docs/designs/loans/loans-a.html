@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loans design A: what you owe</title><link rel="stylesheet" href="proto.css"><script src="loans-data.js"></script>
+<style>.tl{position:relative;height:60px;margin:18px 0 6px}.tl .tb{position:absolute;height:12px;border-radius:99px}.tl span{position:absolute;font-size:12px;color:var(--muted)}</style></head>
+<body>
+<div class="proto-note">Design A · What you owe: one page with every debt outside your bank, what is left, the interest still to pay, a debt-free date and what an extra repayment would do · prototype with example data</div>
+<div class="bar"><b>pfm.</b><span>Home</span><span>Pay</span><span>Insights</span><span>Outlook</span><span>Picture</span><span class="on">Debts</span><span>Goals</span></div>
+<main>
+  <h1>What you owe</h1>
+  <p class="muted">Two loans from other lenders, found in your payments and filled in by you.</p>
+  <div class="grid3" style="margin:16px 0">
+    <div class="card stat"><span>Still to repay</span><b id="ow"></b></div>
+    <div class="card stat"><span>Each month</span><b id="mo"></b></div>
+    <div class="card stat"><span>Debt-free</span><b>August 2029</b><small class="muted">at these payments</small></div>
+  </div>
+  <div class="grid">
+    <section class="card"><h2>Your debts</h2>
+      <table><thead><tr><th>Lender</th><th class="r">Left</th><th class="r">Rate</th><th class="r">Last payment</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="tl" id="tl"></div>
+    </section>
+    <section class="card"><h2>Pay off faster?</h2>
+      <p class="small muted">An extra repayment on the loan with the highest rate saves the most interest.</p>
+      <label>Extra each month <b id="xv"></b></label><input type="range" id="x" min="0" max="200" step="10" value="50">
+      <table style="margin-top:10px"><tr><td>Flexkrediet Noord paid off</td><td class="r num" id="xf"></td></tr><tr><td>Interest saved</td><td class="r num pos" id="xs"></td></tr><tr><td>Debt-free</td><td class="r num" id="xd"></td></tr></table>
+      <p class="small muted" style="margin-top:10px">Ask your lender whether an extra repayment costs a fee.</p>
+    </section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('ow').textContent = eur(owed, 0); $('mo').textContent = eur(monthly);
+$('rows').innerHTML = L.map((l) => `<tr><td>${l.icon} <b>${l.lender}</b><div class="small muted">${l.kind}</div></td><td class="r num">${eur(l.left, 0)}</td><td class="r">${l.rate}%</td><td class="r">${l.last}</td></tr>`).join('');
+$('tl').innerHTML = `<div class="tb" style="left:0;width:85%;top:4px;background:#6a4cf5"></div><div class="tb" style="left:0;width:96%;top:24px;background:#ff4fa3"></div><span style="left:0;top:40px">now</span><span style="right:0;top:40px">2029</span>`;
+function draw() { const x = +$('x').value, r = 0.099 / 12; let b = 1380, n = 0; while (b > 0 && n < 400) { b = b * (1 + r) - (50 + x); n++; }
+  $('xv').textContent = eur(x, 0); $('xf').textContent = `${n} months`; $('xs').textContent = eur(Math.max(0, 190 - (50 + x) * n + 1380), 0); $('xd').textContent = n > 28 ? 'August 2029' : 'April 2029'; }
+$('x').oninput = draw; draw();
+</script></body></html>

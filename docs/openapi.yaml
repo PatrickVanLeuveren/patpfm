@@ -1595,6 +1595,16 @@ paths:
                         sharedOut:
                           type: integer
                           description: What others pay back of this payment (cents); the own share is the amount minus this
+                        product:
+                          type:
+                          - 'null'
+                          - string
+                          description: The product behind the payment's pattern, such as loan, mortgage, investment or insurance
+                        purpose:
+                          type:
+                          - 'null'
+                          - string
+                          description: What the payment's pattern is for, as the user wrote it
                         category:
                           type: string
                         icon:
@@ -2271,10 +2281,13 @@ paths:
                       type:
                       - 'null'
                       - string
-                      description: The product behind the pattern, such as mortgage, investment or insurance
+                      description: The product behind the pattern, such as mortgage, investment, insurance or loan
                     insurance:
                       type: boolean
                       description: An insurance premium, as the user said or as it looks (unless the user said it is not)
+                    loan:
+                      type: boolean
+                      description: A debt paid off from outside, as the user said or as it looks (unless the user said it is not)
                     purpose:
                       type:
                       - string
@@ -2368,6 +2381,79 @@ paths:
                 type: object
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/loans:
+    get:
+      tags:
+      - Recurring and expected
+      summary: The debts paid off from outside, together - what is still to repay, the repayments a month and when the last one is paid
+      operationId: get_loans
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        seriesId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        purpose:
+                          type:
+                          - string
+                          - 'null'
+                        kind:
+                          type: string
+                          enum: [personal, revolving, energy, study, family, other]
+                        balance:
+                          type: integer
+                          description: Still to repay now, in cents
+                        payment:
+                          type: integer
+                        perMonth:
+                          type: integer
+                          description: The repayment as an amount a month
+                        ratePct:
+                          type: number
+                        lastPayment:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                        lastSource:
+                          type:
+                          - string
+                          - 'null'
+                          enum: [end_date, computed, null]
+                        paymentsLeft:
+                          type:
+                          - integer
+                          - 'null'
+                        limit:
+                          type:
+                          - integer
+                          - 'null'
+                  balance:
+                    type: integer
+                  perMonth:
+                    type: integer
+                  interestLeft:
+                    type: integer
+                  debtFree:
+                    type:
+                    - string
+                    - 'null'
+                    format: date
+                    description: The last of the last payments, when every loan has one
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/recurring/{id}/prediction:
@@ -2536,6 +2622,7 @@ paths:
                     - mortgage
                     - investment
                     - insurance
+                    - loan
                     - null
                     description: What the payment looks like, when the user has not said yet
                   dismissed:
@@ -2549,10 +2636,18 @@ paths:
                     - mortgage
                     - investment
                     - insurance
+                    - loan
                     - null
                     description: Which question the user answered with "it is not"
                   exampleInsurance:
                     $ref: '#/components/schemas/InsuranceFacts'
+                  exampleLoan:
+                    $ref: '#/components/schemas/LoanFacts'
+                  exampleLoans:
+                    type: object
+                    description: Example figures for each kind of loan
+                    additionalProperties:
+                      $ref: '#/components/schemas/LoanFacts'
                   investment:
                     $ref: '#/components/schemas/InvestmentView'
                   exampleInvestment:
@@ -2578,6 +2673,7 @@ paths:
                           - payoff
                           - balloon
                           - premium
+                          description: payoff with amount 0 is also a loan paid off, worked out from what is still to repay
                         before:
                           type: integer
                         amount:
@@ -2618,7 +2714,7 @@ paths:
     put:
       tags:
       - Recurring and expected
-      summary: Say what product is behind a pattern (a mortgage, an investment plan or an insurance) with its facts, or that it is not one
+      summary: Say what product is behind a pattern (a mortgage, an investment plan, an insurance or a loan) with its facts, or that it is not one
       operationId: put_recurring_id_product
       parameters:
       - name: id
@@ -2640,17 +2736,19 @@ paths:
                   - mortgage
                   - investment
                   - insurance
+                  - loan
                 facts:
                   oneOf:
                   - $ref: '#/components/schemas/MortgageFacts'
                   - $ref: '#/components/schemas/InvestmentFacts'
                   - $ref: '#/components/schemas/InsuranceFacts'
+                  - $ref: '#/components/schemas/LoanFacts'
                 example:
                   type: boolean
                   description: The facts are example figures, not the user's own
                 dismissed:
                   type: boolean
-                  description: It is not a mortgage, an investment plan or an insurance; the app stops asking
+                  description: It is not a mortgage, an investment plan, an insurance or a loan; the app stops asking
               required:
               - kind
       responses:
@@ -7422,6 +7520,7 @@ components:
           - mortgage
           - investment
           - insurance
+          - loan
         example:
           type: boolean
         updatedAt:
@@ -7432,10 +7531,12 @@ components:
           - $ref: '#/components/schemas/MortgageFacts'
           - $ref: '#/components/schemas/InvestmentFacts'
           - $ref: '#/components/schemas/InsuranceFacts'
+          - $ref: '#/components/schemas/LoanFacts'
         view:
           anyOf:
           - $ref: '#/components/schemas/InvestmentView'
           - $ref: '#/components/schemas/InsuranceView'
+          - $ref: '#/components/schemas/LoanView'
           - type:
             - object
             - 'null'
@@ -7581,6 +7682,99 @@ components:
                 format: date
               value:
                 type: integer
+    LoanFacts:
+      type: object
+      description: A debt paid off from outside (not lent by this app or bank), from the lender's statement; amounts in cents
+      properties:
+        kind:
+          type: string
+          enum: [personal, revolving, energy, study, family, other]
+        balance:
+          type: integer
+          description: Still to repay on balanceOn (revolving credit - what is drawn)
+        balanceOn:
+          type: string
+          format: date
+          description: Set by the server to the day the facts are saved; repayments after it come off
+        ratePct:
+          type: number
+          description: The yearly interest rate, 0 to 25; 0 for a loan without interest
+        limit:
+          type:
+          - integer
+          - 'null'
+          description: Revolving credit only - the credit limit, at least what is drawn
+      required:
+      - kind
+      - balance
+    LoanView:
+      type: object
+      description: What is left of a loan now, the split of the next payment, the last payment and the interest still to pay; amounts in cents
+      properties:
+        kind:
+          type: string
+        balance:
+          type: integer
+        payment:
+          type: integer
+        cadence:
+          type: string
+        ratePct:
+          type: number
+        interest:
+          type: integer
+        repayment:
+          type: integer
+        paymentsLeft:
+          type:
+          - integer
+          - 'null'
+        lastPayment:
+          type:
+          - string
+          - 'null'
+          format: date
+        lastAmount:
+          type:
+          - integer
+          - 'null'
+        lastSource:
+          type:
+          - string
+          - 'null'
+          enum: [end_date, computed, null]
+          description: The pattern's end date (bank order or the user) leads; otherwise worked out from the balance
+        interestLeft:
+          type:
+          - integer
+          - 'null'
+        leftAtEnd:
+          type: integer
+          description: With an end date, what would still be left after the last payment
+        paid:
+          type: object
+          properties:
+            count:
+              type: integer
+            amount:
+              type: integer
+            since:
+              type:
+              - string
+              - 'null'
+              format: date
+        limit:
+          type:
+          - integer
+          - 'null'
+        available:
+          type:
+          - integer
+          - 'null'
+        note:
+          type:
+          - string
+          - 'null'
     InsuranceFacts:
       type: object
       description: What an insurance covers and the facts from the insurer's papers; amounts in cents
