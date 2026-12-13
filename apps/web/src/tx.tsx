@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, day, dayLong, money } from './api';
+import { api, categoryChoices, day, dayLong, money } from './api';
 import { useData } from './main';
 import { Logo, MerchantCard } from './merchant';
 import { payLink } from './pay';
@@ -57,7 +57,6 @@ export function TransactionDetail({ id }: { id: string }) {
   const cats = useData<any[]>('/categories');
   const me = useData<any>('/me');
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-  const leaf = (cats.data ?? []).filter((c) => !cats.data!.some((x) => x.parentId === c.id));
   const setCat = (categoryId: string) => api(`/transactions/${id}`, { method: 'PATCH', body: { categoryId } }).then(reload);
   const SOURCE: Record<string, string> = { user: 'chosen by you', user_rule: 'from your own rule', external: 'from the bank', system: 'recognised automatically', none: 'not recognised' };
   const facts: [string, any][] = [
@@ -84,7 +83,7 @@ export function TransactionDetail({ id }: { id: string }) {
         {!data.internal && <MerchantCard tx={data} canEdit={me.data?.role === 'administrator'} onChange={reload} />}
         <section className="card">
           <h2>Category</h2>
-          <select value={data.categoryId} onChange={(e) => setCat(e.target.value)} aria-label="Category">{leaf.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}</select>
+          <select value={data.categoryId} onChange={(e) => setCat(e.target.value)} aria-label="Category">{categoryChoices(cats.data, data.categoryId).map((c: any) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}</select>
           <p className="muted small">Now: {data.category} ({SOURCE[data.categorySource] ?? data.categorySource}). Changing it updates your insights straight away.</p>
           <h2>Tags</h2>
           <p className="muted small">Your own labels, next to the category: a trip, a project, "work", "shared with Sam".</p>

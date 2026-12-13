@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Fix: the category of a transaction
+- A transaction in a category with subcategories, such as *Housing* or *Children*, showed another
+  category (*Insurance*) in its list. It now shows its own category, under Transactions and in the
+  details, and nothing changes unless you pick another one.
+
 ### Your loans
 - Repayments of a debt outside the app are now recognised: a loan from another lender, revolving
   credit, an energy-saving loan such as the Warmtefonds, study debt at DUO, or money from family.
