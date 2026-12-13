@@ -6,7 +6,7 @@ import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
 import { FundsError, holdingsOn, moneyWeighted, priceOn, readFunds, shares, valueHistory } from '../src/portfolio.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
-import { addMonths, dayIn, diffDays, today } from '../src/dates.js';
+import { addDays, addMonths, dayIn, diffDays, today } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries, untilEnd } from '../src/forecast.js';
 import { readDetails } from '../src/patterns.js';
@@ -2840,5 +2840,24 @@ test('today is the date in Dutch time: after midnight there, while UTC still say
     assert.equal(today(), '2026-12-14');
   } finally {
     mock.timers.reset();
+  }
+});
+
+test('The example prices give the example plan a positive return, whatever day it is from 2026 to 2030', () => {
+  const split = [
+    { fund: 'world', weight: 70 },
+    { fund: 'emerging', weight: 10 },
+    { fund: 'globalbond', weight: 20 },
+  ];
+  for (let t = '2026-01-01'; t <= '2030-12-31'; t = addDays(t, 7)) {
+    // As the example couple: €250 on the 2nd for the last 22 months, and €1,000 extra eleven months ago.
+    const deps = Array.from({ length: 23 }, (_, m) => ({
+      date: addMonths(`${t.slice(0, 8)}02`, m - 22),
+      amount: -250_00,
+    })).filter((d) => d.date <= t);
+    deps.push({ date: addMonths(`${t.slice(0, 8)}20`, -11), amount: -1000_00 });
+    deps.sort((a, b) => (a.date < b.date ? -1 : 1));
+    const value = holdingsOn(deps, split, t).reduce((s, h) => s + h.units * priceOn(h.fund, t), 0);
+    assert.ok(moneyWeighted(deps, value, t)! > 0, `a positive return on ${t}`);
   }
 });
