@@ -66,3 +66,8 @@ export function Moments({ items, period, picked, money, onPick }: { items: Momen
 /** The photo for each example household, by the prototype's key (see prototypes.ts in the backend). Made-up people. */
 const HOUSEHOLD_PHOTO = new Set(['student_home', 'working_home', 'student_room', 'starter_shared', 'couple_renting', 'family_baby']);
 export const householdPhoto = (key: string) => (HOUSEHOLD_PHOTO.has(key) ? `/images/profiles/${key}.webp` : null);
+
+/** A photo on a card that asks whether a payment is a mortgage or an investment plan; not on the card with the user's own figures. */
+export function ProductPhoto({ name }: { name: 'mortgage' | 'investing' }) {
+  return <img className="ask-photo" src={`/images/products/${name}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />;
+}

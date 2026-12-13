@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, money, money0, monthYear } from './api';
+import { ProductPhoto } from './art';
 
 /** "376,155", "376.155" and "376155" are all whole euros; only two digits at the end after a point or comma are cents. */
 export const euros = (s: string) => {
@@ -36,10 +37,13 @@ export function MortgagePanel({ s, reload }: { s: any; reload: () => void }) {
   if (s.product?.kind === 'mortgage' && s.product.view) return <MortgageCard s={s} onEdit={() => setEditing(true)} onForget={forget} reload={reload} />;
   if (s.dismissed && (s.dismissedKind ?? 'mortgage') === 'mortgage') return <p className="muted small" data-mortgage="dismissed">You said this is not a mortgage, so it stays an ordinary recurring payment. <button className="link" onClick={forget}>Undo</button></p>;
   if (s.suggest === 'mortgage') return (
-    <section className="card mortgage-ask" data-mortgage="ask">
-      <h2>🏠 Is this your mortgage?</h2>
-      <p>A monthly payment to a mortgage lender, {money(s.amount)} each month. With three facts from your mortgage papers the app shows what is left to repay, and warns you before the payment changes when your fixed rate ends.</p>
-      <div className="row"><button className="primary" onClick={() => setEditing(true)}>Yes, add the facts</button><button onClick={dismiss}>It is not</button></div>
+    <section className="card mortgage-ask with-photo" data-mortgage="ask">
+      <ProductPhoto name="mortgage" />
+      <div>
+        <h2>Is this your mortgage?</h2>
+        <p>A monthly payment to a mortgage lender, {money(s.amount)} each month. With three facts from your mortgage papers the app shows what is left to repay, and warns you before the payment changes when your fixed rate ends.</p>
+        <div className="row"><button className="primary" onClick={() => setEditing(true)}>Yes, add the facts</button><button onClick={dismiss}>It is not</button></div>
+      </div>
     </section>
   );
   return null;

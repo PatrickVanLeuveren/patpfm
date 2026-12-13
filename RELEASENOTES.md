@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### A photo when the app asks about your mortgage or investments
+- When the app asks *Is this your mortgage?* or *Is this an investment plan?* about a recurring
+  payment, the question now comes with a photo, so it stands out from the rest of the page. Once
+  you have filled in your own figures the photo is gone.
+
 ### A piggy bank for your round-ups
 - The round-ups suggestion on Goals now shows a piggy bank next to the amount.
 
