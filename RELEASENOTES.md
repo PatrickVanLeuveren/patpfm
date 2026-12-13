@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your investments on one page
+- **Investments** in the menu shows the index funds behind your investment plan: what it is worth
+  now, what you put in, the result and what the funds cost a year.
+- See how your money is spread: by fund, shares against bonds, and by region.
+- Set once which funds your plan buys and what share of each deposit; every deposit then buys
+  them at that day's price.
+- The prices come from an emulated price feed, not from the market: your provider's app has the
+  real value.
+
 ### Break your fixed rate, worked out
 - *Break the fixed rate* on the Mortgage page shows the penalty interest your lender would ask,
   and what a new rate does: pay the penalty at once, or average it into the new rate.
