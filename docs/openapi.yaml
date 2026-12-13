@@ -407,6 +407,27 @@ paths:
                           type: string
                   missed:
                     type: array
+                  billDays:
+                    type: array
+                    description: The days until the next income on which bills go out, for the per-day view. Together they add up to breakdown.expectedPayments.
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        total:
+                          type: integer
+                          description: Cents going out that day, positive
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              amount:
+                                type: integer
                   months:
                     type: array
                     items:

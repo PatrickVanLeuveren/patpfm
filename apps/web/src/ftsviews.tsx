@@ -72,10 +72,21 @@ export function Steps({ lines, result }: { lines: [string, number][]; result: nu
   );
 }
 
-/** Free to spend over the days that are left: per day, per week, and the days until the next income. */
-export function PerDay({ today, f }: { today: string; f: any }) {
+export interface BillDay { date: string; total: number; items: { name: string; amount: number }[] }
+const payments = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
+
+/**
+ * Free to spend over the days that are left: per day, per week, and the days until the next income.
+ * The days on which bills go out carry a dot; choose one to see what goes out.
+ */
+export function PerDay({ today, f, bills = [] }: { today: string; f: any; bills?: BillDay[] }) {
   const days = Array.from({ length: Math.max(0, f.daysLeft) }, (_, i) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + i); return { date: iso(d), dow: d.getUTCDay() }; });
   const short = f.amount <= 0;
+  const billOn = new Map(bills.map((b) => [b.date, b]));
+  const [picked, setPicked] = useState<string | null>(null);
+  const open = picked ? billOn.get(picked) : undefined;
+  const total = bills.reduce((s, b) => s + b.total, 0);
+  const label = `${f.daysLeft} days from today until your next income on ${day(f.periodEnd)}${bills.length ? `. Bills go out on ${bills.length === 1 ? '1 day' : `${bills.length} days`}: ${bills.map((b) => day(b.date)).join(', ')}` : ''}`;
   return (
     <div className="perday">
       <div className="perday-figs">
@@ -83,10 +94,25 @@ export function PerDay({ today, f }: { today: string; f: any }) {
         <div><b className="num">{short ? money0(0) : money0(Math.min(f.amount, f.perDay * 7))}</b><span>{f.daysLeft >= 7 ? 'a week' : `for these ${f.daysLeft} days`}</span></div>
         <div><b className="num">{f.daysLeft}</b><span>{f.daysLeft === 1 ? 'day' : 'days'} to go</span></div>
       </div>
-      <div className="perday-strip" role="img" aria-label={`${f.daysLeft} days from today until your next income on ${day(f.periodEnd)}`}>
-        {days.map((d, i) => <span key={d.date} className={`${i === 0 ? 'today' : ''} ${d.dow === 0 || d.dow === 6 ? 'weekend' : ''}`} title={`${dayLong(d.date)}${short ? '' : `: ${money(f.perDay)}`}`}><small>{'SMTWTFS'[d.dow]}</small>{Number(d.date.slice(8))}</span>)}
-        <span className="payday" title={`Next income: ${dayLong(f.periodEnd)}`}><small>in</small>💰</span>
+      <div className="perday-strip" role="group" aria-label={label}>
+        {days.map((d, i) => {
+          const cls = `${i === 0 ? 'today' : ''} ${d.dow === 0 || d.dow === 6 ? 'weekend' : ''}`;
+          const inner = <><small>{'SMTWTFS'[d.dow]}</small>{Number(d.date.slice(8))}</>;
+          const b = billOn.get(d.date);
+          if (!b) return <span key={d.date} className={cls} aria-hidden="true" title={`${dayLong(d.date)}${short ? '' : `: ${money(f.perDay)}`}`}>{inner}</span>;
+          return <button key={d.date} type="button" className={`${cls} bill`} data-bill-day={d.date} aria-pressed={picked === d.date}
+            aria-label={`${dayLong(d.date)}: ${payments(b.items.length)} go out, ${money(b.total)}`} title={`${dayLong(d.date)}: ${b.items.map((x) => x.name).join(', ')} (${money(b.total)})`}
+            onClick={() => setPicked(picked === d.date ? null : d.date)}>{inner}</button>;
+        })}
+        <span className="payday" aria-hidden="true" title={`Next income: ${dayLong(f.periodEnd)}`}><small>in</small>💰</span>
       </div>
+      {bills.length > 0 && (
+        <p className="small perday-bills" aria-live="polite" data-bills-open={open?.date ?? ''}>
+          {open
+            ? <><b>{dayLong(open.date)}</b>: {open.items.map((x, i) => <span key={i}>{i > 0 && ' · '}{x.name} {money(x.amount)}</span>)}</>
+            : <><i className="dot" aria-hidden="true" /> Bills go out on {bills.length === 1 ? '1 day' : `${bills.length} days`}, {money(total)} in all. Tap a day to see them.</>}
+        </p>
+      )}
       <p className="small perday-note">{short
         ? <>You are {money(-f.amount)} short until {day(f.periodEnd)}. Every day you spend less than usual brings that down.</>
         : <>Bills, your usual everyday spending of {money0(f.breakdown.dayToDayPerDay)} a day and what you set aside are already taken off. Spend less than {money(f.perDay)} extra on a day and the rest moves to the days after.</>}</p>

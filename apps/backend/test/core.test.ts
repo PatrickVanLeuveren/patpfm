@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { projectBalance } from '../src/budget.js';
+import { billDays, projectBalance } from '../src/budget.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
@@ -1255,4 +1255,20 @@ test('Request links: the token opens only its own request, and the page escapes 
   assert.equal(c('open', 'paid'), 'Noor marked it as paid');
   assert.equal(c('open', 'forgiven'), 'Noor let it go');
   assert.equal(c(null, null), 'Noor removed the request');
+});
+
+test('Bill days: payments going out until the next income, late ones on today, largest first', () => {
+  const items = [
+    { date: '2026-12-10', amount: -2995, status: 'expected', source: 'recurring', name: 'FitPoint' },
+    { date: '2026-12-15', amount: -1399, status: 'expected', source: 'recurring', name: 'StreamMax' },
+    { date: '2026-12-15', amount: -95000, status: 'expected', source: 'recurring', name: 'Rent' },
+    { date: '2026-12-15', amount: 3000, status: 'expected', source: 'payment_request', name: 'Sam' },
+    { date: '2026-12-16', amount: -500, status: 'matched', source: 'recurring', name: 'Paid already' },
+    { date: '2026-12-18', amount: -2000, status: 'expected', source: 'payment_request', name: 'Not ours' },
+    { date: '2026-12-24', amount: -800, status: 'expected', source: 'recurring', name: 'On payday' },
+  ];
+  assert.deepEqual(billDays(items, '2026-12-12', '2026-12-24'), [
+    { date: '2026-12-12', total: 2995, items: [{ name: 'FitPoint', amount: 2995 }] },
+    { date: '2026-12-15', total: 96399, items: [{ name: 'Rent', amount: 95000 }, { name: 'StreamMax', amount: 1399 }] },
+  ]);
 });

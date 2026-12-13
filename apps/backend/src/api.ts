@@ -31,7 +31,7 @@ import { PREFERENCE_BLOCKS, preferenceRoutes } from './preferences.js';
 import { financialMonthRoutes, loadFinancialMonths } from './finmonth.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from './seasonal.js';
 import { checkPassword, checkToken, issueSession, verifyPassword, readSession, recordFailure, tooManyAttempts } from './auth.js';
-import { projectBalance, recompute } from './budget.js';
+import { billDays, projectBalance, recompute } from './budget.js';
 import { config } from './config.js';
 import { addDays, addMonths, diffDays, monthStart, toDate, today, type Day } from './dates.js';
 import { dueDates } from './commitments.js';
@@ -188,6 +188,8 @@ export async function routes(app: FastifyInstance) {
       const accounts = (await pool.query(`SELECT id, external_ref AS ref, name, type, balance, in_free_to_spend AS "inFreeToSpend", source, brand_name AS "brandName", logo_url AS "logoUrl", ${CONNECTION_COLUMNS} FROM account WHERE user_id = $1 AND status = 'active' ORDER BY type, created_at`, [req.userId])).rows.map((a) => withConnection(a));
       const upcoming = (await forecastItems(req.userId, addDays(t, 30))).filter((i) => i.status === 'expected').slice(0, 6);
       const missed = (await forecastItems(req.userId, t)).filter((i) => i.status === 'missed');
+      // The days until the next income on which money goes out, marked in the per-day strip.
+      const bills = fts?.periodEnd ? billDays(await forecastItems(req.userId, fts.periodEnd), t, fts.periodEnd) : [];
       const months = (await pool.query(
         `SELECT s.month, sum(s.amount_sum) FILTER (WHERE s.direction = 'out')::bigint AS spent,
                 sum(s.amount_sum) FILTER (WHERE s.direction = 'in')::bigint AS income
@@ -204,7 +206,7 @@ export async function routes(app: FastifyInstance) {
          FROM calculation_history h JOIN calculation c ON c.id = h.calculation_id
          WHERE h.user_id = $1 AND c.ref = 'sys.free_to_spend' ORDER BY h.at DESC LIMIT 10`, [req.userId])).rows;
       const nudges = (await inbox(req.userId, 50)).filter((n) => n.state === 'delivered').slice(0, 3);
-      return { today: t, freeToSpend: fts, nudges, accounts, upcoming, missed, months, monthToDate: cmp, history };
+      return { today: t, freeToSpend: fts, nudges, accounts, upcoming, missed, billDays: bills, months, monthToDate: cmp, history };
     });
 
     api.get('/api/insights', async (req, reply) => {
