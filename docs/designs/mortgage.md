@@ -289,5 +289,5 @@ consistent.
 The example family now has three loan parts, each with its own lender in the example data, because
 the app finds patterns per lender:
 - an annuity (Hypotheekbank Nederland);
-- an interest-only part due at once in twenty years (Woningfonds Hypotheken);
+- an interest-only part at 4.6%, fixed for seven more years, due at once in twenty years (Woningfonds Hypotheken), above today's example rates so breaking the fixed rate has something to show;
 - a savings mortgage (Spaarhypotheek Direct).

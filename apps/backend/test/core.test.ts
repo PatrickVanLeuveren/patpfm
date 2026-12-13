@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
 import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
+import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
@@ -1343,4 +1344,34 @@ test('Extra repayment: what is left without a fee, and a lower payment or a shor
   assert.equal(io.shorterTerm, null);
   assert.equal(io.lowerPayment.payment, 133_33);
   assert.equal(io.aboveFree, 17_500_00);
+});
+
+test('Breaking the fixed rate: penalty by present value, pay at once or averaged, against keeping it', () => {
+  const t = '2026-12-13';
+  // Interest only, €52,200 at 4.6% until Dec 2033: 83 payments; today 3.6% for 6 years; €5,220 free.
+  const f = { type: 'interest_only' as const, balance: 52_200_00, ratePct: 4.6, fixedUntil: '2033-12-01', endDate: '2046-12-01' };
+  const r = breakRate(f, 200_10, '2027-01-04', t, { compareRatePct: 3.6, years: 10, newRatePct: 3.75, free: 5_220_00 });
+  assert.equal(r.fixed.months, 83);
+  assert.equal(r.compare.years, 6);
+  // 1% of €46,980 a month, discounted at 3.6%: a little under 83 × €39.15.
+  const plain = 83 * 46_980_00 * 0.01 / 12;
+  assert.ok(r.penalty < plain && r.penalty > plain * 0.85, `penalty ${r.penalty}`);
+  assert.equal(r.window.months, 120);
+  assert.equal(r.pay.payment, Math.round(52_200_00 * 3.75 / 1200));
+  assert.equal(r.pay.saved, r.keep.interest - r.pay.interest - r.penalty);
+  assert.ok(r.pay.breakEven && r.pay.breakEven < '2033-12-01');
+  // Averaging: the new rate plus a surcharge that pays the penalty over ten years, no penalty up front.
+  assert.ok(r.average && r.average.surchargePct > 0.5 && r.average.surchargePct < 0.8);
+  assert.equal(r.average!.ratePct, Math.round((3.75 + r.average!.surchargePct) * 100) / 100);
+  assert.equal(r.average!.cost, r.average!.interest);
+  // A rate below today's: no penalty, no averaging, and a higher payment.
+  const low = breakRate({ balance: 200_000_00, ratePct: 1.9, fixedUntil: '2030-01-01' }, 845_00, '2027-01-01', t, { compareRatePct: 3.5, years: 10, newRatePct: 3.75, free: 0 });
+  assert.equal(low.penalty, 0);
+  assert.equal(low.average, null);
+  assert.ok(low.pay.paymentDown < 0 && low.pay.saved < 0 && low.pay.breakEven === null);
+  // Example rates: a higher class costs more, NHG less; the comparison period rounds down.
+  assert.ok(exampleRate(10, 90, false) > exampleRate(10, 60, false) && exampleRate(10, 90, true) < exampleRate(10, 60, false));
+  assert.equal(comparePeriod(83), 6);
+  assert.equal(comparePeriod(5), 1);
+  assert.equal(exampleRate(8, 60, false), exampleRate(7, 60, false));
 });

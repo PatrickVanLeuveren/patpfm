@@ -119,8 +119,13 @@ export const readSimulate = (v: unknown): Simulate => {
 };
 
 /** The facts and payment to work with: as processed when the switch is on and there is something to process. */
+/** The monthly payment to work from: the new contract's until the bank shows it, else the bank's. */
+export const basePayment = (f: MortgageFacts, payment: number) => f.contract?.payment ?? payment;
+
 export async function effectiveMortgage(c: Pick<Client, 'query'>, userId: string, seriesId: string, f: MortgageFacts, payment: number, simRaw: unknown) {
   const sim = readSimulate(simRaw);
+  // A new rate contract: its payment counts from the next payment, before the bank shows it.
+  payment = basePayment(f, payment);
   if (!sim.on || f.type === 'savings') return { facts: f, payment, simulated: false };
   const total = (await mortgageExtras(c, userId, seriesId)).reduce((x, e) => x + e.amount, 0);
   const p = processed(f, payment, total, sim.mode);

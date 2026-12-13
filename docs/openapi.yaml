@@ -3436,6 +3436,238 @@ paths:
           description: No mortgage on this part
         '409':
           description: A savings mortgage, a repaid part, or no next payment to work from
+  /api/mortgage/break:
+    get:
+      tags:
+      - Recurring and expected
+      summary: What breaking the fixed rate of a part costs and saves
+      description: The penalty interest (present value of the rate difference over the rest of the fixed
+        period, on the balance minus what may be repaid without a fee), and paying it at once or averaging
+        it into the new rate, against keeping the contract. Example rates of a fictional lender unless
+        given.
+      operationId: get_mortgage_break
+      parameters:
+      - name: part
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The loan part (its recurring pattern)
+      - name: years
+        in: query
+        schema:
+          type: integer
+          enum: [5, 10, 15, 20]
+          default: 10
+        description: The new fixed period
+      - name: compare
+        in: query
+        schema:
+          type: number
+        description: Today's rate for the rest of the fixed period, in percent; the example rate when left out
+      - name: rate
+        in: query
+        schema:
+          type: number
+        description: The new rate, in percent; the example rate when left out
+      responses:
+        '200':
+          description: The penalty and the ways
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  part:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      type:
+                        type: string
+                        enum: [annuity, linear, interest_only]
+                      ratePct:
+                        type: number
+                      fixedUntil:
+                        type: string
+                        format: date
+                      balance:
+                        type: integer
+                      payment:
+                        type: integer
+                      contract:
+                        type:
+                        - object
+                        - 'null'
+                        description: A recorded new contract
+                  rates:
+                    type: object
+                    description: Example rates for the risk class
+                    properties:
+                      asOf:
+                        type: string
+                        format: date
+                      classKnown:
+                        type: boolean
+                        description: False without a home; then the 100% class is used
+                      class:
+                        type:
+                        - integer
+                        - 'null'
+                      nhg:
+                        type: boolean
+                      compare:
+                        type: number
+                      periods:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            years:
+                              type: integer
+                            ratePct:
+                              type: number
+                  yours:
+                    type: object
+                    properties:
+                      compare:
+                        type: boolean
+                      rate:
+                        type: boolean
+                  fixed:
+                    $ref: '#/components/schemas/MonthWindow'
+                  window:
+                    $ref: '#/components/schemas/MonthWindow'
+                  compare:
+                    type: object
+                    properties:
+                      years:
+                        type: integer
+                      ratePct:
+                        type: number
+                  free:
+                    type: integer
+                  penalty:
+                    type: integer
+                  keep:
+                    type: object
+                    properties:
+                      ratePct:
+                        type: number
+                      payment:
+                        type: integer
+                      interest:
+                        type: integer
+                  newContract:
+                    type: object
+                    properties:
+                      years:
+                        type: integer
+                      ratePct:
+                        type: number
+                      fixedUntil:
+                        type: string
+                        format: date
+                  pay:
+                    $ref: '#/components/schemas/BreakWay'
+                  average:
+                    description: Rate averaging; null without a penalty
+                    oneOf:
+                    - allOf:
+                      - $ref: '#/components/schemas/BreakWay'
+                      - type: object
+                        properties:
+                          surchargePct:
+                            type: number
+                    - type: 'null'
+        '400':
+          description: A wrong part, period or rate (with `field`)
+        '401':
+          description: Not signed in
+        '404':
+          description: No mortgage on this part
+        '409':
+          description: A savings mortgage, a repaid part, or no next payment to work from
+    post:
+      tags:
+      - Recurring and expected
+      summary: Record a new rate contract
+      description: The part gets the new rate and fixed period, and the new payment counts from the next
+        payment until the user fills in the lender's figures.
+      operationId: post_mortgage_break
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [part, years, ratePct, way, penalty]
+              properties:
+                part:
+                  type: string
+                  format: uuid
+                years:
+                  type: integer
+                  enum: [5, 10, 15, 20]
+                ratePct:
+                  type: number
+                way:
+                  type: string
+                  enum: [pay, average]
+                penalty:
+                  type: integer
+                  description: Cents
+      responses:
+        '200':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  ratePct:
+                    type: number
+                  fixedUntil:
+                    type: string
+                    format: date
+                  contract:
+                    type: object
+        '400':
+          description: A wrong value (with `field`)
+        '401':
+          description: Not signed in
+        '404':
+          description: No mortgage on this part
+        '409':
+          description: A savings mortgage, a repaid part, or no next payment
+    delete:
+      tags:
+      - Recurring and expected
+      summary: Undo a recorded rate contract
+      operationId: delete_mortgage_break
+      parameters:
+      - name: part
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The loan part (its recurring pattern)
+      responses:
+        '200':
+          description: Undone
+        '400':
+          description: No part
+        '401':
+          description: Not signed in
+        '404':
+          description: No new rate contract recorded on this part
   /api/mortgage/home:
     put:
       tags:
@@ -8238,6 +8470,41 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    MonthWindow:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        until:
+          type: string
+          format: date
+        months:
+          type: integer
+    BreakWay:
+      type: object
+      description: A way to break the fixed rate (or keep it), over the compared months
+      properties:
+        ratePct:
+          type: number
+        payment:
+          type: integer
+        paymentDown:
+          type: integer
+        interest:
+          type: integer
+        cost:
+          type: integer
+          description: Interest plus a penalty paid at once
+        saved:
+          type: integer
+          description: Less than keeping the contract; negative is more
+        breakEven:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: When the lower interest has paid back a penalty paid at once
     ExtraFigures:
       type: object
       description: A loan part's figures, before or after an extra repayment

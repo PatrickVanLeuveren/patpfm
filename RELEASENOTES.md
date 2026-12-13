@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Break your fixed rate, worked out
+- *Break the fixed rate* on the Mortgage page shows the penalty interest your lender would ask,
+  and what a new rate does: pay the penalty at once, or average it into the new rate.
+- Keeping your contract, paying at once and averaging are compared over the same years, with the
+  cheapest marked and when paying at once has earned itself back.
+- Use the example rates, or fill in the ones your lender quotes. Agreed? Record the new contract
+  and the app counts with your new monthly payment; undo is one tap.
+- The example family's interest-only part now has a rate above today's, to try it with.
+
 ### Repay extra from the Mortgage page
 - Choose a loan part and an amount, and see what an extra repayment does before you make it: a
   lower monthly payment, or the same payment and mortgage-free sooner, with the interest you save.

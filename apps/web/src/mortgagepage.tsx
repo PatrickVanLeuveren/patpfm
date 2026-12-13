@@ -51,6 +51,7 @@ export function MortgagePage() {
             <p className="muted small">After a fixed period the part counts with {parts.some((p) => p.newRatePct === null) ? 'an example rate of 3.8%, or ' : ''}the rate you expect then, filled in under Details. These are calculations with your figures, not advice: your lender's statement decides.</p>
           </section>
           <RepayExtra parts={parts} />
+          <BreakRate parts={parts} today={data.today} onChange={reload} />
           <section className="card">
             <h2>How it comes down</h2>
             <p className="muted">What is left of each part at the end of every year{t.savings ? '; a savings mortgage stays the same until its savings pay it off' : ''}.</p>
@@ -284,6 +285,94 @@ function RepayExtra({ parts }: { parts: Part[] }) {
               : <span className="small">The bank data does not show your lender's account: pay {money0(r.amount)} to {r.pay.name} from your bank app.</span>}
           </div>
           <p className="muted small">Paid? Under <a href={`#recurring/${r.part.id}`}>Details</a>, <i>Show it as processed by your lender</i> shows the part as if they had, until you fill in their new balance.</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const PERIODS = [5, 10, 15, 20];
+const rateIn = (x: string) => { const v = Number(x.trim().replace('%', '').replace(',', '.')); return x.trim() && Number.isFinite(v) ? v : null; };
+
+/** Break the fixed rate of a part: the penalty, a new rate paid at once or averaged, against keeping it. */
+function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; onChange: () => void }) {
+  const can = parts.filter((p) => p.type !== 'savings' && p.balance > 0 && p.fixedUntil > today);
+  const best = [...can].sort((a, b) => b.ratePct - a.ratePct)[0];
+  const [part, setPart] = useState(best?.id ?? '');
+  const [years, setYears] = useState(10);
+  const [compare, setCompare] = useState('');
+  const [rate, setRate] = useState('');
+  const [way, setWay] = useState<'pay' | 'average'>('pay');
+  const [r, setR] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!part) return;
+    const c = rateIn(compare), nr = rateIn(rate);
+    const q = `part=${part}&years=${years}${c !== null ? `&compare=${c}` : ''}${nr !== null ? `&rate=${nr}` : ''}`;
+    const id = setTimeout(() => api(`/mortgage/break?${q}`).then((x) => { setR(x); setError(null); }).catch((e) => { setR(null); setError(e.message); }), 250);
+    return () => clearTimeout(id);
+  }, [part, years, compare, rate, n]);
+  if (!best) return null;
+  const record = () => {
+    const chosen = way === 'average' && r.average ? r.average : r.pay;
+    if (!confirm(`Record ${pct(chosen.ratePct)} fixed for ${years} years, ${money(chosen.payment)} a month from your payment on ${day(r.fixed.from)}? Do this once your lender has confirmed the new contract.`)) return;
+    api('/mortgage/break', { method: 'POST', body: { part, years, ratePct: chosen.ratePct, way: way === 'average' && r.average ? 'average' : 'pay', penalty: r.penalty } })
+      .then(() => { setCompare(''); setRate(''); setN((x) => x + 1); onChange(); }).catch((e) => setError(e.message));
+  };
+  const undo = () => api(`/mortgage/break?part=${part}`, { method: 'DELETE' }).then(() => { setN((x) => x + 1); onChange(); }).catch((e) => setError(e.message));
+  const diff = (saved: number) => (saved >= 0 ? <span className="good-text">{money0(saved)} less than keeping it</span> : <span>{money0(-saved)} more than keeping it</span>);
+  const ways = r ? [
+    { key: 'keep', title: 'Keep your contract', rate: r.keep.ratePct, payment: r.keep.payment, cost: r.keep.interest, line: <>{money0(r.keep.interest)} interest</> },
+    { key: 'pay', title: 'Pay the penalty, new rate', rate: r.pay.ratePct, payment: r.pay.payment, cost: r.pay.cost,
+      line: <>{money0(r.pay.interest)} interest{r.penalty ? <> + {money0(r.penalty)} penalty</> : null}<br />{diff(r.pay.saved)}{r.penalty ? <><br />{r.pay.breakEven ? `paid back by ${monthYear(r.pay.breakEven)}` : 'not paid back in this period'}</> : null}</> },
+    ...(r.average ? [{ key: 'average', title: 'Rate averaging', rate: r.average.ratePct, payment: r.average.payment, cost: r.average.cost,
+      line: <>{pct(r.newContract.ratePct)} + {pct(r.average.surchargePct)} for the penalty; {money0(r.average.interest)} interest<br />{diff(r.average.saved)}</> }] : []),
+  ] : [];
+  const cheapest = ways.length ? ways.reduce((a, b) => (b.cost < a.cost ? b : a)) : null;
+  const c = r?.part.contract;
+  return (
+    <section className="card break-rate" data-break>
+      <h2>Break the fixed rate</h2>
+      <p className="muted">Are today's rates lower than yours? A new contract before your fixed period ends can pay off, even with the penalty interest your lender asks. Your lender works out the real penalty; ask for their figures.</p>
+      <div className="row repay-inputs">
+        <label>Part<select value={part} onChange={(e) => { setPart(e.target.value); setCompare(''); setRate(''); }} data-break-part>{can.map((p) => <option key={p.id} value={p.id}>{p.name} · {pct(p.ratePct)}</option>)}</select></label>
+        <div><span className="field-label">New fixed period</span>
+          <div className="seg" role="group" aria-label="New fixed period">{PERIODS.map((y) => <button key={y} type="button" className={y === years ? 'on' : ''} aria-pressed={y === years} onClick={() => setYears(y)}>{y} years</button>)}</div></div>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {r && (
+        <div data-break-result aria-live="polite">
+          {c && <p className="small notice" data-break-recorded>Recorded on {day(c.on)}: {pct(r.part.ratePct)} fixed until {monthYear(r.part.fixedUntil)}, {money(c.payment)} a month from your payment on {day(c.from)}{c.penalty ? `, ${money0(c.penalty)} penalty ${c.way === 'average' ? 'averaged into the rate' : 'paid at once'}` : ''}. Until your lender's figures are filled in under Details, the app counts with this payment. <button type="button" className="link" onClick={undo}>Undo</button></p>}
+          <p className="small">Your rate is <b>{pct(r.keep.ratePct)}</b>, fixed until {monthYear(r.fixed.until)}: {r.fixed.months} payment{r.fixed.months === 1 ? '' : 's'} to go.</p>
+          <div className="row repay-inputs">
+            <label>Rate today for the rest of your fixed period ({r.compare.years} year{r.compare.years === 1 ? '' : 's'})<input inputMode="decimal" value={compare} onChange={(e) => setCompare(e.target.value)} placeholder={pct(r.rates.compare)} data-break-compare /></label>
+            <label>New rate for {years} years<input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder={pct(r.rates.periods.find((p: any) => p.years === years)?.ratePct ?? r.newContract.ratePct)} data-break-rate /></label>
+          </div>
+          <p className="muted small">{r.yours.compare && r.yours.rate ? 'With the rates you filled in.' : <>Empty fields use example rates of a fictional lender ({monthYear(r.rates.asOf)}) for {r.rates.nhg ? 'a loan with NHG' : `a loan up to ${r.rates.class ?? 'over 100'}% of the home value`}{r.rates.classKnown ? '' : ': fill in your home above for the rate of your class'}. Fill in your lender's rates instead.</>}</p>
+          <div className={`break-penalty ${r.penalty ? 'notice' : ''}`} data-break-penalty>
+            {r.penalty
+              ? <><b>Penalty interest about {money0(r.penalty)}</b><p className="small">Your rate minus today's ({pct(r.keep.ratePct)} − {pct(r.compare.ratePct)}) on {money0(r.part.balance - r.free)}: the loan minus the {money0(r.free)} you may still repay without a fee this year. Each month of the {r.fixed.months} to go, discounted to today. Paid at once, it is usually deductible in your tax return for that year.</p></>
+              : <><b>No penalty</b><p className="small">Your rate is not above today's {pct(r.compare.ratePct)} for the rest of your fixed period. A new contract only helps when its rate is lower than yours.</p></>}
+          </div>
+          <div className={`repay-ways three`} data-break-ways>
+            {ways.map((w) => (
+              <div key={w.key} data-break-way={w.key} className={cheapest?.key === w.key && ways.length > 1 ? 'best' : ''}>
+                <span className="muted small">{w.title}{cheapest?.key === w.key && ways.length > 1 ? ' · cheapest' : ''}</span>
+                <b className="num">{pct(w.rate)}</b>
+                <span className="small">{money(w.payment)} a month{w.key !== 'keep' && w.payment !== r.keep.payment ? ` (${w.payment < r.keep.payment ? '−' : '+'}${money(Math.abs(w.payment - r.keep.payment))})` : ''}</span>
+                <span className="small">{w.line}</span>
+              </div>
+            ))}
+          </div>
+          <p className="muted small">Compared over {r.window.months} months, until {monthYear(r.window.until)}: the interest you pay and the penalty, with today's new rate after a fixed period ends. Not counted: what the penalty would have earned in your savings, and your lender's or adviser's costs. Calculations, not advice: your lender's offer decides.</p>
+          <div className="row break-record">
+            {r.average && <div className="seg" role="group" aria-label="How to pay the penalty">
+              <button type="button" className={way === 'pay' ? 'on' : ''} aria-pressed={way === 'pay'} onClick={() => setWay('pay')}>Pay at once</button>
+              <button type="button" className={way === 'average' ? 'on' : ''} aria-pressed={way === 'average'} onClick={() => setWay('average')}>Averaging</button></div>}
+            <button type="button" onClick={record} data-break-record>Record the new contract</button>
+          </div>
+          <p className="muted small">Agreed with your lender? Record it: from your next payment the app counts with the new payment, in the outlook too.</p>
         </div>
       )}
     </section>

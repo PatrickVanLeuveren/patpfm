@@ -998,6 +998,38 @@ blocked savings by its own rules), a repaid part, or one without a next payment.
   "pay": { "iban": "NL81LEND0004475052", "name": "Hypotheekbank Nederland", "amount": 1000000, "desc": "Extra repayment Hypotheekbank Nederland" } }
 ```
 
+**Break the fixed rate.** Calculations with example rates of a fictional lender (as of `rates.asOf`)
+or the ones the user fills in; the lender's offer decides.
+
+| Call | What it does |
+|---|---|
+| `GET /api/mortgage/break?part=<id>&years=10[&compare=3.6][&rate=3.75]` | The penalty and the ways to break. `years` is the new fixed period: 5, 10, 15 or 20. `compare` (today's rate for the rest of the fixed period) and `rate` (the new rate) are optional, in percent: left out, the example rate for the risk class (the whole loan against the home value; with NHG a little lower) is used. 400 with `field`; 404 without a mortgage on the part; 409 for a savings mortgage (its savings rate changes with the loan rate), a repaid part or one without a next payment |
+| `POST /api/mortgage/break` with `{ "part": "…", "years": 10, "ratePct": 3.75, "way": "pay", "penalty": 287269 }` | Records the new contract once the lender has confirmed it: the part gets the rate and a fixed period of `years` from the month of the next payment, and `facts.contract`, so the new payment counts from the next payment (the card, the page and the outlook) until the user fills in the lender's figures. `way` is `pay` or `average` |
+| `DELETE /api/mortgage/break?part=<id>` | Undo: the rate, fixed period and payment as before the first recorded contract (404 when there is none) |
+
+The penalty is the usual present value: for each payment until the fixed rate ends, the old rate minus
+`compare` on the balance (as it comes down) minus `free` (10% of the part minus what was paid extra
+this year), discounted at `compare`; 0 when the old rate is not higher. `pay` takes the new rate and
+pays the penalty at once (`breakEven`: the month the lower interest has paid it back, or null);
+`average` (null without a penalty) adds `surchargePct`, rounded up to 0.01, whose interest over the new
+fixed period, discounted at the new rate, equals the penalty. `keep`, `pay` and `average` are compared
+over `window`: the longer of the current and the new fixed period, with the new rate after a fixed
+period ends; `cost` is the interest plus a penalty paid at once, `saved` what is less than keeping it.
+
+```json
+{ "part": { "id": "…", "name": "Woningfonds Hypotheken", "type": "interest_only", "ratePct": 4.6, "fixedUntil": "2033-12-01", "balance": 5220000, "payment": 20000, "contract": null },
+  "rates": { "asOf": "2026-12-01", "classKnown": true, "class": 80, "nhg": false, "compare": 3.6,
+             "periods": [{ "years": 5, "ratePct": 3.55 }, { "years": 10, "ratePct": 3.75 }, { "years": 15, "ratePct": 3.95 }, { "years": 20, "ratePct": 4.05 }] },
+  "yours": { "compare": false, "rate": false },
+  "fixed": { "from": "2027-01-04", "until": "2033-12-01", "months": 83 },
+  "window": { "from": "2027-01-04", "until": "2037-01-04", "months": 120 },
+  "compare": { "years": 6, "ratePct": 3.6 }, "free": 522000, "penalty": 287269,
+  "keep": { "ratePct": 4.6, "payment": 20000, "interest": 2264411 },
+  "newContract": { "years": 10, "ratePct": 3.75, "fixedUntil": "2037-01-01" },
+  "pay": { "ratePct": 3.75, "payment": 16313, "paymentDown": 3687, "interest": 1957560, "cost": 2244829, "saved": 19582, "breakEven": "2033-06-04" },
+  "average": { "ratePct": 4.42, "surchargePct": 0.67, "payment": 19227, "paymentDown": 773, "interest": 2307240, "cost": 2307240, "saved": -42829, "breakEven": null } }
+```
+
 **Extra repayments, simulated as processed.** The app sends payment orders; the lender lowers the
 balance later. `product.simulation` lists the booked payments to the lender's account (the account
 of the pattern) outside the pattern, made after the facts were last saved (`updated_at`), and the
