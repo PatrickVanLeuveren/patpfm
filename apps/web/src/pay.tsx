@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, day, dayLong, money } from './api';
 import { useData } from './main';
+import { sampleIban } from './iban';
 
 const iban4 = (s: string) => s.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
 const euros = (s: string) => Math.round(Number(s.replace(/\s/g, '').replace(',', '.')) * 100);
@@ -134,6 +135,7 @@ function Order({ data, initial, onCheck }: { data: any; initial: any; onCheck: (
               <div className="new-payee">
                 <label>Name<input className={bad('name')} autoComplete="off" maxLength={70} value={to.name} onChange={(e) => setTo({ ...to, name: e.target.value })} placeholder="As the account is in" /></label>
                 <label>Account number (IBAN)<input className={`mono ${bad('iban')}`} autoComplete="off" inputMode="text" autoCapitalize="characters" value={to.iban} onChange={(e) => { setTo({ ...to, iban: e.target.value }); setIbanNote(null); }} onBlur={checkIban} placeholder="NL00 BANK 0123 4567 89" /></label>
+                <p className="small muted sample-iban">No account number at hand? <button type="button" className="link" data-sample-iban onClick={() => { setTo({ ...to, name: to.name || 'Sam Example', iban: sampleIban() }); setIbanNote({ ok: true, text: 'A made-up account number (bank code DEMO): valid, but no real bank has it' }); }}>Make up an example IBAN</button></p>
                 {ibanNote && <p className={`small ${ibanNote.ok ? 'pos' : 'error'}`} role="status">{ibanNote.ok ? '✓ ' : ''}{ibanNote.text}</p>}
                 {data.examples.length > 0 && (
                   <p className="small muted examples">Example data: type a name a little differently to see the name check at work. Try{' '}
@@ -272,6 +274,7 @@ function Payees({ data, reload, onPay }: { data: any; reload: () => void; onPay:
         <form className="row form-row" onSubmit={(e) => { e.preventDefault(); run(api('/payees', { method: 'POST', body: adding })); }}>
           <input placeholder="Name" maxLength={70} value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
           <input className="mono" placeholder="IBAN" value={adding.iban} onChange={(e) => setAdding({ ...adding, iban: e.target.value })} />
+          <button type="button" className="link small" data-sample-iban title="A made-up but valid account number (bank code DEMO)" onClick={() => setAdding({ ...adding, name: adding.name || 'Sam Example', iban: sampleIban() })}>Example IBAN</button>
           <button className="primary" disabled={!adding.name.trim() || !adding.iban.trim()}>Add</button><button type="button" onClick={() => setAdding(null)}>Cancel</button>
         </form>
       )}
