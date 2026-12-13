@@ -18,6 +18,7 @@ COPY --from=build /out/node_modules node_modules
 COPY --from=build /out/package.json .
 COPY --from=build /app/apps/backend/dist dist
 COPY --from=build /app/apps/backend/db db
+COPY --from=build /app/apps/backend/bpmn bpmn
 COPY --from=build /app/apps/web/dist web
 USER node
 EXPOSE 3000

@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_pfm-scheduled-payment" targetNamespace="https://patpfm.vanleuveren.nl/bpmn" exporter="patpfm" exporterVersion="1" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:message id="Message_Created" name="scheduled_payment.created" />
+  <bpmn:message id="Message_Date" name="scheduled_payment.date_requested">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=scheduledId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_Ended" name="scheduled_payment.ended">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=scheduledId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_Executed" name="transfer.executed">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=requestId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_Rejected" name="transfer.rejected">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=requestId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_Failed" name="transfer.failed">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=requestId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_Expired" name="transfer.expired">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=requestId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:process id="pfm-scheduled-payment" name="Scheduled payment" isExecutable="true">
+    <bpmn:documentation>Follows one scheduled payment of the PFM app (a payment order with origin app) from the moment it is scheduled until it ends: for every date the app asks the bank, the process follows that transfer by requestId and reports whether the date was paid or skipped. Reports back to the app through the job type pfm.report.</bpmn:documentation>
+    <bpmn:startEvent id="StartCreated" name="Payment scheduled">
+      <bpmn:outgoing>Flow_Start</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_StartCreated" messageRef="Message_Created" />
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="MergeNext">
+      <bpmn:incoming>Flow_Start</bpmn:incoming>
+      <bpmn:incoming>Flow_PaidNext</bpmn:incoming>
+      <bpmn:incoming>Flow_SkippedNext</bpmn:incoming>
+      <bpmn:outgoing>Flow_Wait</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:eventBasedGateway id="WaitDate" name="Waiting for the next date">
+      <bpmn:incoming>Flow_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToDate</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToEnded</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="CatchDate" name="Date due: bank asked">
+      <bpmn:incoming>Flow_ToDate</bpmn:incoming>
+      <bpmn:outgoing>Flow_DateBank</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_CatchDate" messageRef="Message_Date" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:eventBasedGateway id="WaitBank" name="Waiting for the bank">
+      <bpmn:incoming>Flow_DateBank</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToExecuted</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToRejected</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToFailed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToExpired</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="CatchExecuted" name="Money moved">
+      <bpmn:incoming>Flow_ToExecuted</bpmn:incoming>
+      <bpmn:outgoing>Flow_ExecutedReport</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_CatchExecuted" messageRef="Message_Executed" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="CatchRejected" name="Bank refused">
+      <bpmn:incoming>Flow_ToRejected</bpmn:incoming>
+      <bpmn:outgoing>Flow_RejectedJoin</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_CatchRejected" messageRef="Message_Rejected" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="CatchFailed" name="Failed at the bank">
+      <bpmn:incoming>Flow_ToFailed</bpmn:incoming>
+      <bpmn:outgoing>Flow_FailedJoin</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_CatchFailed" messageRef="Message_Failed" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="CatchExpired" name="No answer in 3 days">
+      <bpmn:incoming>Flow_ToExpired</bpmn:incoming>
+      <bpmn:outgoing>Flow_ExpiredJoin</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_CatchExpired" messageRef="Message_Expired" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="ReportPaid" name="Tell the app: date paid">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="pfm.report" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="outcome" value="date_paid" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ExecutedReport</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaidNext</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="JoinSkipped">
+      <bpmn:incoming>Flow_RejectedJoin</bpmn:incoming>
+      <bpmn:incoming>Flow_FailedJoin</bpmn:incoming>
+      <bpmn:incoming>Flow_ExpiredJoin</bpmn:incoming>
+      <bpmn:outgoing>Flow_JoinReport</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ReportSkipped" name="Tell the app: date skipped">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="pfm.report" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="outcome" value="date_skipped" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_JoinReport</bpmn:incoming>
+      <bpmn:outgoing>Flow_SkippedNext</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="CatchEnded" name="Order ended or cancelled">
+      <bpmn:incoming>Flow_ToEnded</bpmn:incoming>
+      <bpmn:outgoing>Flow_EndedReport</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_CatchEnded" messageRef="Message_Ended" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="ReportEnded" name="Tell the app: order ended">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="pfm.report" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="outcome" value="ended" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_EndedReport</bpmn:incoming>
+      <bpmn:outgoing>Flow_EndedEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEnded" name="Order ended">
+      <bpmn:incoming>Flow_EndedEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start" sourceRef="StartCreated" targetRef="MergeNext" />
+    <bpmn:sequenceFlow id="Flow_Wait" sourceRef="MergeNext" targetRef="WaitDate" />
+    <bpmn:sequenceFlow id="Flow_ToDate" sourceRef="WaitDate" targetRef="CatchDate" />
+    <bpmn:sequenceFlow id="Flow_DateBank" sourceRef="CatchDate" targetRef="WaitBank" />
+    <bpmn:sequenceFlow id="Flow_ToExecuted" sourceRef="WaitBank" targetRef="CatchExecuted" />
+    <bpmn:sequenceFlow id="Flow_ToRejected" sourceRef="WaitBank" targetRef="CatchRejected" />
+    <bpmn:sequenceFlow id="Flow_ToFailed" sourceRef="WaitBank" targetRef="CatchFailed" />
+    <bpmn:sequenceFlow id="Flow_ToExpired" sourceRef="WaitBank" targetRef="CatchExpired" />
+    <bpmn:sequenceFlow id="Flow_ExecutedReport" sourceRef="CatchExecuted" targetRef="ReportPaid" />
+    <bpmn:sequenceFlow id="Flow_PaidNext" sourceRef="ReportPaid" targetRef="MergeNext" />
+    <bpmn:sequenceFlow id="Flow_RejectedJoin" sourceRef="CatchRejected" targetRef="JoinSkipped" />
+    <bpmn:sequenceFlow id="Flow_FailedJoin" sourceRef="CatchFailed" targetRef="JoinSkipped" />
+    <bpmn:sequenceFlow id="Flow_ExpiredJoin" sourceRef="CatchExpired" targetRef="JoinSkipped" />
+    <bpmn:sequenceFlow id="Flow_JoinReport" sourceRef="JoinSkipped" targetRef="ReportSkipped" />
+    <bpmn:sequenceFlow id="Flow_SkippedNext" sourceRef="ReportSkipped" targetRef="MergeNext" />
+    <bpmn:sequenceFlow id="Flow_ToEnded" sourceRef="WaitDate" targetRef="CatchEnded" />
+    <bpmn:sequenceFlow id="Flow_EndedReport" sourceRef="CatchEnded" targetRef="ReportEnded" />
+    <bpmn:sequenceFlow id="Flow_EndedEnd" sourceRef="ReportEnded" targetRef="EndEnded" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_pfm-scheduled-payment">
+    <bpmndi:BPMNPlane id="Plane_pfm-scheduled-payment" bpmnElement="pfm-scheduled-payment">
+      <bpmndi:BPMNShape id="StartCreated_di" bpmnElement="StartCreated">
+        <dc:Bounds x="152" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="MergeNext_di" bpmnElement="MergeNext">
+        <dc:Bounds x="232" y="195" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="WaitDate_di" bpmnElement="WaitDate">
+        <dc:Bounds x="322" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="284" y="252" width="56" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CatchDate_di" bpmnElement="CatchDate">
+        <dc:Bounds x="422" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="WaitBank_di" bpmnElement="WaitBank">
+        <dc:Bounds x="512" y="195" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="470" y="168" width="60" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CatchExecuted_di" bpmnElement="CatchExecuted">
+        <dc:Bounds x="612" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CatchRejected_di" bpmnElement="CatchRejected">
+        <dc:Bounds x="612" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CatchFailed_di" bpmnElement="CatchFailed">
+        <dc:Bounds x="612" y="282" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CatchExpired_di" bpmnElement="CatchExpired">
+        <dc:Bounds x="612" y="362" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReportPaid_di" bpmnElement="ReportPaid">
+        <dc:Bounds x="710" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JoinSkipped_di" bpmnElement="JoinSkipped">
+        <dc:Bounds x="695" y="275" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReportSkipped_di" bpmnElement="ReportSkipped">
+        <dc:Bounds x="780" y="260" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CatchEnded_di" bpmnElement="CatchEnded">
+        <dc:Bounds x="422" y="462" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReportEnded_di" bpmnElement="ReportEnded">
+        <dc:Bounds x="520" y="440" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEnded_di" bpmnElement="EndEnded">
+        <dc:Bounds x="682" y="462" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_di" bpmnElement="Flow_Start">
+        <di:waypoint x="188" y="220" />
+        <di:waypoint x="232" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Wait_di" bpmnElement="Flow_Wait">
+        <di:waypoint x="282" y="220" />
+        <di:waypoint x="322" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToDate_di" bpmnElement="Flow_ToDate">
+        <di:waypoint x="372" y="220" />
+        <di:waypoint x="422" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DateBank_di" bpmnElement="Flow_DateBank">
+        <di:waypoint x="458" y="220" />
+        <di:waypoint x="512" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToExecuted_di" bpmnElement="Flow_ToExecuted">
+        <di:waypoint x="537" y="195" />
+        <di:waypoint x="537" y="140" />
+        <di:waypoint x="612" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToRejected_di" bpmnElement="Flow_ToRejected">
+        <di:waypoint x="562" y="220" />
+        <di:waypoint x="612" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToFailed_di" bpmnElement="Flow_ToFailed">
+        <di:waypoint x="537" y="245" />
+        <di:waypoint x="537" y="300" />
+        <di:waypoint x="612" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToExpired_di" bpmnElement="Flow_ToExpired">
+        <di:waypoint x="537" y="245" />
+        <di:waypoint x="537" y="380" />
+        <di:waypoint x="612" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ExecutedReport_di" bpmnElement="Flow_ExecutedReport">
+        <di:waypoint x="648" y="140" />
+        <di:waypoint x="710" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PaidNext_di" bpmnElement="Flow_PaidNext">
+        <di:waypoint x="760" y="100" />
+        <di:waypoint x="760" y="40" />
+        <di:waypoint x="257" y="40" />
+        <di:waypoint x="257" y="195" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RejectedJoin_di" bpmnElement="Flow_RejectedJoin">
+        <di:waypoint x="648" y="220" />
+        <di:waypoint x="720" y="220" />
+        <di:waypoint x="720" y="275" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_FailedJoin_di" bpmnElement="Flow_FailedJoin">
+        <di:waypoint x="648" y="300" />
+        <di:waypoint x="695" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ExpiredJoin_di" bpmnElement="Flow_ExpiredJoin">
+        <di:waypoint x="648" y="380" />
+        <di:waypoint x="720" y="380" />
+        <di:waypoint x="720" y="325" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_JoinReport_di" bpmnElement="Flow_JoinReport">
+        <di:waypoint x="745" y="300" />
+        <di:waypoint x="780" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_SkippedNext_di" bpmnElement="Flow_SkippedNext">
+        <di:waypoint x="830" y="340" />
+        <di:waypoint x="830" y="560" />
+        <di:waypoint x="257" y="560" />
+        <di:waypoint x="257" y="245" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToEnded_di" bpmnElement="Flow_ToEnded">
+        <di:waypoint x="347" y="245" />
+        <di:waypoint x="347" y="480" />
+        <di:waypoint x="422" y="480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_EndedReport_di" bpmnElement="Flow_EndedReport">
+        <di:waypoint x="458" y="480" />
+        <di:waypoint x="520" y="480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_EndedEnd_di" bpmnElement="Flow_EndedEnd">
+        <di:waypoint x="620" y="480" />
+        <di:waypoint x="682" y="480" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

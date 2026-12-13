@@ -104,6 +104,19 @@ docker compose -f docker-compose.traefik.yml down -v && docker compose -f docker
   15 minutes. PostgreSQL is only reachable from the app container. The app container runs as a normal user with a read-only file system and without Linux capabilities. Keeping the server patched
   and the backup file safe is up to you.
 
+## Camunda (optional)
+
+Set `CAMUNDA_URL` and a user (`CAMUNDA_USER`, `CAMUNDA_PASSWORD`) or an OAuth client in `deploy/vps/.env`
+to have Camunda 8 follow transfers, bill cover and scheduled payments as processes. The app deploys its
+BPMN models itself and needs to reach Camunda's REST API; Camunda needs no access to the app. If Camunda
+runs on the same VPS, put both on the `proxy` network and use the service name, e.g. `http://camunda:8080`.
+That traffic does not pass Traefik, so an IP allowlist on Camunda's public host does not block the app.
+Set `CAMUNDA_OPERATE_URL` to the public address (e.g. `https://camunda.example.org/operate`): that link
+is opened by the administrator's browser, not by the app. Check the connection from the app container with
+`docker exec patpfm node -e 'fetch("http://camunda:8080/v2/topology",{headers:{authorization:"Basic "+btoa("user:password")}}).then(r=>console.log(r.status))'`
+(200 is good; 401 means wrong credentials or a Camunda that uses OAuth instead).
+See [camunda.md](camunda.md).
+
 ## PostgreSQL major versions
 
 The database image is PostgreSQL 19. Each major version gets its own volume (`patpfm_pgdata19`), because a newer major version

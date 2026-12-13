@@ -6935,6 +6935,144 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/admin/camunda:
+    get:
+      tags:
+      - 'Admin: reporting and users'
+      summary: 'The connection with Camunda: deployed processes, events waiting to be sent, parked messages and what
+        the processes reported back (administrator)'
+      description: When `CAMUNDA_URL` is not set the answer is `{"enabled": false}`. See `docs/camunda.md`.
+      operationId: get_admin_camunda
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  url:
+                    type: string
+                  operateUrl:
+                    type: string
+                  auth:
+                    type: string
+                    enum: [basic, oauth, none]
+                  deployed:
+                    type: object
+                    nullable: true
+                    properties:
+                      at:
+                        type: string
+                        format: date-time
+                      processes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            version:
+                              type: integer
+                  deployError:
+                    type: string
+                    nullable: true
+                  relay:
+                    type: object
+                    properties:
+                      at:
+                        type: string
+                        nullable: true
+                      sent:
+                        type: integer
+                      error:
+                        type: string
+                        nullable: true
+                  worker:
+                    type: object
+                    properties:
+                      at:
+                        type: string
+                        nullable: true
+                      reported:
+                        type: integer
+                      error:
+                        type: string
+                        nullable: true
+                  waiting:
+                    type: integer
+                  oldestWaiting:
+                    type: string
+                    nullable: true
+                  parked:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        outboxId:
+                          type: integer
+                        message:
+                          type: string
+                        error:
+                          type: string
+                        parkedAt:
+                          type: string
+                        eventType:
+                          type: string
+                  recent:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        processId:
+                          type: string
+                        instanceKey:
+                          type: string
+                        elementId:
+                          type: string
+                        outcome:
+                          type: string
+                        subjectId:
+                          type: string
+                          format: uuid
+                          nullable: true
+                        reportedAt:
+                          type: string
+                        link:
+                          type: string
+                          nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/camunda/relay:
+    post:
+      tags:
+      - 'Admin: reporting and users'
+      summary: Sends the events waiting for Camunda now, instead of at the next round (administrator)
+      operationId: post_admin_camunda_relay
+      responses:
+        '200':
+          description: How many messages were sent and parked, and whether some still wait
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent:
+                    type: integer
+                  parked:
+                    type: integer
+                  waiting:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Camunda is not set up
   /api/feeds:
     get:
       tags:

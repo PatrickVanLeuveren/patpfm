@@ -15,6 +15,9 @@ import { recompute } from './budget.js';
 import { addDays, today as todayIs, type Day } from './dates.js';
 import { pool, tx, type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
+import { publish } from './runlog.js';
+import { config } from './config.js';
+import { operateLink, processAgrees } from './camunda.js';
 import { closePaydayByTransfer } from './setaside.js';
 
 export const TRANSFER_TOPICS = { requests: 'pfm.transfer-requests.v1', results: 'pfm.transfer-results.v1' };
@@ -80,13 +83,15 @@ export const TRANSFER_FAILED_RULE: RuleInput = {
 };
 
 /** Moves a request to a new status and does what follows from it. Returns false when nothing changed. */
-async function moveTo(c: Client, userId: string, requestId: string, incoming: TransferStatus, today: Day, o: { reason?: string | null; by: string; bankReference?: string | null }) {
+async function moveTo(c: Client, userId: string, requestId: string, incoming: TransferStatus, today: Day, o: { reason?: string | null; reasonCode?: string | null; by: string; bankReference?: string | null }) {
   const r = (await c.query(`SELECT status, payday_id, purpose, amount::float8 AS amount, commitment_id FROM transfer_request WHERE id = $1 AND user_id = $2 FOR UPDATE`, [requestId, userId])).rows[0];
   if (!r) return false;
   const next = nextStatus(r.status, incoming);
   if (!next) return false;
   await c.query(`UPDATE transfer_request SET status = $2, status_reason = $3, confirmed_by = $4, bank_reference = coalesce($5, bank_reference), updated_at = now() WHERE id = $1`,
     [requestId, next, o.reason ?? null, o.by, o.bankReference ?? null]);
+  // Every change of status is an event too, written in the same transaction: the processes in Camunda follow these.
+  await publish(c, userId, 'transfer.status_changed', { requestId, status: next, previous: r.status, confirmedBy: o.by, reasonCode: o.reasonCode ?? null });
   if (next === 'executed' && r.payday_id) await closePaydayByTransfer(c, userId, r.payday_id, today);
   if (next === 'executed' && r.commitment_id) await (await import('./scheduled.js')).scheduledOutcome(c, userId, requestId, today, 'done');
   if (next === 'rejected' || next === 'failed' || next === 'expired') {
@@ -125,7 +130,9 @@ export async function expireTransfers(c: Client, userId: string, today: Day): Pr
 const REQUEST_COLS = `r.id, r.purpose, r.amount::float8 AS amount, r.currency, r.status, r.status_reason AS reason, r.confirmed_by AS "confirmedBy", r.description, r.created_at AS "requestedAt",
   r.updated_at AS "updatedAt", r.expires_on AS "expiresOn", r.payday_id AS "paydayId", f.name AS "fromAccount", coalesce(t.name, r.creditor_name) AS "toAccount",
   r.creditor_ref AS "toRef", (r.to_account_id IS NULL) AS "toSomeoneElse", r.name_check AS "nameCheck", r.bank_reference AS "bankReference", r.commitment_id AS "scheduledId", r.due_on AS "dueOn",
-  (SELECT o.published_at FROM outbox o WHERE o.topic = '${TRANSFER_TOPICS.requests}' AND o.payload->>'requestId' = r.id::text LIMIT 1) AS "publishedAt"`;
+  (SELECT o.published_at FROM outbox o WHERE o.topic = '${TRANSFER_TOPICS.requests}' AND o.payload->>'requestId' = r.id::text LIMIT 1) AS "publishedAt",
+  r.process_instance_key AS "processInstanceKey",
+  (SELECT p.outcome FROM process_trace p WHERE p.process_id = 'pfm-transfer-request' AND p.subject_id = r.id ORDER BY p.reported_at DESC LIMIT 1) AS "processOutcome"`;
 export const loadTransfers = async (c: Pick<Client, 'query'>, userId: string, paydayId?: string) =>
   (await c.query(
     `SELECT ${REQUEST_COLS} FROM transfer_request r JOIN account f ON f.id = r.from_account_id LEFT JOIN account t ON t.id = r.to_account_id
@@ -144,11 +151,18 @@ export async function applyResult(c: Client, userId: string, rec: Record<string,
     [rec.requestId, rec.eventId.trim(), status, rec.reasonCode ?? null, rec.reasonText ?? null, typeof rec.occurredAt === 'string' && !Number.isNaN(Date.parse(rec.occurredAt)) ? rec.occurredAt : new Date().toISOString(), JSON.stringify(rec)])).rowCount;
   if (!fresh) return 'duplicate';
   const reason = typeof rec.reasonText === 'string' ? rec.reasonText.slice(0, 200) : typeof rec.reasonCode === 'string' ? `Reason: ${rec.reasonCode.slice(0, 60)}` : null;
-  return (await moveTo(c, userId, rec.requestId, status, today, { reason, by: 'result event', bankReference: typeof rec.bankReference === 'string' ? rec.bankReference.slice(0, 100) : null })) ? 'applied' : 'ignored';
+  return (await moveTo(c, userId, rec.requestId, status, today, { reason, reasonCode: typeof rec.reasonCode === 'string' ? rec.reasonCode.slice(0, 60) : null, by: 'result event', bankReference: typeof rec.bankReference === 'string' ? rec.bankReference.slice(0, 100) : null })) ? 'applied' : 'ignored';
 }
 
 export async function transferRoutes(api: FastifyInstance) {
-  api.get('/api/transfers', async (req) => ({ topics: TRANSFER_TOPICS, transfers: await loadTransfers(pool, req.userId) }));
+  api.get('/api/transfers', async (req) => {
+    const transfers = await loadTransfers(pool, req.userId);
+    // What the process in Camunda concluded, and whether that matches: for administrators, when Camunda is set up.
+    const camunda = req.role === 'administrator' && config.camunda.url
+      ? { operateUrl: config.camunda.operateUrl, transfers: transfers.map((t) => ({ ...t, processLink: operateLink(t.processInstanceKey), processAgrees: processAgrees(t.status, t.processOutcome) })) }
+      : null;
+    return { topics: TRANSFER_TOPICS, camunda: camunda && { operateUrl: camunda.operateUrl }, transfers: camunda?.transfers ?? transfers };
+  });
 
   /**
    * Stand-in for the result topic. A record: requestId, status (ACCEPTED, EXECUTED, REJECTED, FAILED), eventId;

@@ -146,7 +146,7 @@ function Transfers({ role }: { role: string }) {
       <p className="muted small">The app never moves money. It publishes a request on <code>{data.topics.requests}</code> and hears the outcome on <code>{data.topics.results}</code> (<code>POST /api/feeds/transfer-results</code>).{admin && ' The buttons here stand in for the relay and for the bank.'}</p>
       {!data.transfers.length ? <p className="muted">No transfers asked yet. On payday, "Move it for me" under Goals makes one.</p> : (
         <table className="tx admin labelled transfers">
-          <thead><tr><th>Transfer</th><th>Asked</th><th className="num">Amount</th><th>Status</th>{admin && <th>Answer as the bank</th>}</tr></thead>
+          <thead><tr><th>Transfer</th><th>Asked</th><th className="num">Amount</th><th>Status</th>{data.camunda && <th>Process</th>}{admin && <th>Answer as the bank</th>}</tr></thead>
           <tbody>
             {data.transfers.map((t: any) => {
               const live = t.status === 'requested' || t.status === 'accepted';
@@ -156,6 +156,7 @@ function Transfers({ role }: { role: string }) {
                   <td data-label="Asked">{day(t.requestedAt.slice(0, 10))}</td>
                   <td data-label="Amount" className="num">{money(t.amount)}</td>
                   <td data-label="Status"><span className={`status ${T_STATUS[t.status][1]}`}>{T_STATUS[t.status][0]}</span></td>
+                  {data.camunda && <td data-label="Process"><Process t={t} /></td>}
                   {admin && <td data-label="Answer as the bank">{live && t.publishedAt ? (
                     <div className="row wrap">
                       {t.status === 'requested' && <button onClick={() => result(t, 'ACCEPTED')}>Accept</button>}
@@ -173,6 +174,64 @@ function Transfers({ role }: { role: string }) {
   );
 }
 
+const P_OUTCOME: Record<string, string> = { executed: 'Money moved', executed_late: 'Moved after all', not_carried_out: 'Not carried out' };
+
+/** What the process in Camunda concluded about one transfer, and whether the app agrees. */
+function Process({ t }: { t: any }) {
+  if (!t.processLink) return <span className="muted small">{t.status === 'requested' || t.status === 'accepted' ? 'following' : 'not reported'}</span>;
+  return (
+    <div>
+      {t.processOutcome ? <span className={`status ${t.processAgrees === false ? 'bad' : t.processOutcome === 'not_carried_out' ? '' : 'good'}`} title={t.processAgrees === false ? 'Camunda concluded something else than the app' : 'Camunda agrees with the app'}>{P_OUTCOME[t.processOutcome] ?? t.processOutcome}{t.processAgrees === false ? ' ≠ app' : ''}</span> : <span className="muted small">following</span>}
+      <div className="small"><a href={t.processLink} target="_blank" rel="noreferrer">Open in Operate</a></div>
+    </div>
+  );
+}
+
+const PROCESS_NAMES: Record<string, string> = { 'pfm-transfer-request': 'Transfer request', 'pfm-bill-cover': 'Bill cover', 'pfm-scheduled-payment': 'Scheduled payment' };
+const R_OUTCOME: Record<string, string> = {
+  executed: 'money moved', executed_late: 'moved after all', not_carried_out: 'not carried out', covered: 'bill covered', cover_failed: 'cover failed',
+  not_possible: 'could not cover', date_paid: 'date paid', date_skipped: 'date skipped', ended: 'order ended',
+};
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+
+/** The connection with Camunda: which processes are deployed, what is waiting, what came back. Administrators only. */
+function Camunda() {
+  const { data, reload } = useData<any>('/admin/camunda');
+  const [note, setNote] = useState('');
+  if (!data || !data.enabled) return null;
+  const send = () => api('/admin/camunda/relay', { method: 'POST', body: {} }).then((r: any) => { setNote(r.sent ? `${r.sent} message${r.sent > 1 ? 's' : ''} sent` : r.waiting ? 'Camunda could not take them now; the relay keeps trying' : 'Nothing was waiting'); reload(); }).catch((e) => setNote(e.message));
+  const problem = data.deployError || data.relay.error || data.worker.error;
+  return (
+    <section className="card">
+      <div className="row between"><h2>Processes in Camunda</h2><div className="row"><button onClick={reload}>Refresh</button><button onClick={send} disabled={!data.waiting}>Send now{data.waiting ? ` (${data.waiting})` : ''}</button></div></div>
+      <p className="muted small">Camunda follows transfers, bill cover and scheduled payments as processes. The app stays in charge: if Camunda is away, events wait here and are sent when it is back. <a href={data.operateUrl} target="_blank" rel="noreferrer">Open Operate</a></p>
+      <table className="tx admin labelled">
+        <tbody>
+          <tr><td>Processes</td><td>{data.deployed ? data.deployed.processes.map((p: any) => `${PROCESS_NAMES[p.id] ?? p.id} v${p.version}`).join(', ') : <span className="status bad">not deployed</span>}</td></tr>
+          <tr><td>Events to send</td><td>{data.waiting ? <span className="status warn">{data.waiting} waiting since {when(data.oldestWaiting)}</span> : <span className="status good">none waiting</span>}<span className="muted small"> · last round {when(data.relay.at)}, {data.relay.sent} sent since start</span></td></tr>
+          <tr><td>Reports back</td><td>{data.worker.reported} since start<span className="muted small"> · last asked {when(data.worker.at)}</span></td></tr>
+          <tr><td>Sign-in</td><td>{data.auth === 'oauth' ? 'OAuth client' : data.auth === 'basic' ? 'User and password' : 'none'} at <code>{data.url}</code></td></tr>
+        </tbody>
+      </table>
+      {problem && <p className="error small" role="alert">{problem}</p>}
+      {data.parked.length > 0 && (<>
+        <h3>Parked: Camunda kept refusing these</h3>
+        <ul className="small">{data.parked.map((p: any) => <li key={p.outboxId}><code>{p.message}</code> (outbox {p.outboxId}, {when(p.parkedAt)}): {p.error}</li>)}</ul>
+      </>)}
+      <h3>Last reported</h3>
+      {!data.recent.length ? <p className="muted small">Nothing reported yet. A transfer, a covered bill or a scheduled payment starts a process.</p> : (
+        <table className="tx admin labelled">
+          <thead><tr><th>Process</th><th>Outcome</th><th>When</th><th></th></tr></thead>
+          <tbody>{data.recent.map((r: any, i: number) => (
+            <tr key={i}><td>{PROCESS_NAMES[r.processId] ?? r.processId}</td><td data-label="Outcome">{R_OUTCOME[r.outcome] ?? r.outcome}</td><td data-label="When">{when(r.reportedAt)}</td><td>{r.link && <a href={r.link} target="_blank" rel="noreferrer">Operate</a>}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+      {note && <p className="muted small" role="status">{note}</p>}
+    </section>
+  );
+}
+
 export function Admin({ role }: { role: string }) {
   return (
     <>
@@ -180,6 +239,7 @@ export function Admin({ role }: { role: string }) {
       <AdminNote />
       {role === 'administrator' && <Users />}
       <Transfers role={role} />
+      {role === 'administrator' && <Camunda />}
       <Feeds />
     </>
   );
