@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { today as todayIs } from '../dates.js';
-import { pool, tx } from '../db.js';
+import { pool, txAnswer } from '../db.js';
 import { loadPreferences, PREFERENCES, showPreference, preferenceByKey, changePreferences } from '../preferences.js';
 import { recompute } from '../recompute.js';
 
@@ -37,7 +37,7 @@ export async function preferenceRoutes(api: FastifyInstance) {
     const b = req.body;
     if (!b || typeof b !== 'object' || Array.isArray(b) || !Object.keys(b).length)
       return reply.code(400).send({ error: 'Send the preferences to change, for example {"safetyBuffer": 25000}' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const r = await changePreferences(c, req.userId, b as Record<string, unknown>, todayIs(), recompute);
       return 'error' in r ? reply.code(400).send(r) : { ok: true, ...r };
     });

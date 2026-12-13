@@ -5,7 +5,7 @@ import { recompute } from '../recompute.js';
 import { evaluateGraph } from '../calc.js';
 import { dataResolver } from '../calcdata.js';
 import { today } from '../dates.js';
-import { tx, pool } from '../db.js';
+import { pool, tx, txAnswer } from '../db.js';
 import { formatValue } from '../nudges.js';
 import { prototype, loadPrototype } from '../prototypes.js';
 import { isUuid } from '../values.js';
@@ -36,7 +36,7 @@ export async function adminRoutes(api: FastifyInstance) {
       return reply.code(400).send({ error: 'The balance must be an amount' });
     const extra = accountExtras(b);
     if ('error' in extra) return reply.code(400).send(extra);
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       // Unique per person: the other holder of a joint account adds the same number in their own app.
       if ((await c.query(`SELECT 1 FROM account WHERE user_id = $1 AND external_ref = $2`, [req.userId, ref])).rowCount)
         return reply.code(409).send({ error: 'You already have an account with this number' });
@@ -102,7 +102,7 @@ export async function adminRoutes(api: FastifyInstance) {
     if (b.role !== 'user' && b.role !== 'administrator') return reply.code(400).send({ error: 'Choose a role' });
     const proto = b.prototype == null || b.prototype === '' ? null : prototype(b.prototype);
     if (proto === undefined) return reply.code(400).send({ error: 'That example data does not exist' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       if ((await c.query(`SELECT 1 FROM app_user WHERE lower(login) = $1`, [login])).rowCount)
         return reply.code(409).send({ error: 'That sign-in name is taken' });
       const id = (
@@ -138,7 +138,7 @@ export async function adminRoutes(api: FastifyInstance) {
     if (pw === false) return reply.code(400).send({ error: 'The password needs at least 10 characters' });
     if (id === req.userId && (role === 'user' || status === 'suspended'))
       return reply.code(400).send({ error: 'You cannot take away your own access' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const u = (await c.query(`SELECT login FROM app_user WHERE id = $1 FOR UPDATE`, [id])).rows[0];
       if (!u) return reply.code(404).send({ error: 'Not found' });
       if (pw && !u.login)
@@ -187,7 +187,7 @@ export async function adminRoutes(api: FastifyInstance) {
     const slots = (req.body as { slots?: unknown } | null)?.slots;
     if (!isUuid(id) || !Array.isArray(slots) || slots.some((s) => !(s in SLOTS)))
       return reply.code(400).send({ error: `slots is a list of: ${Object.keys(SLOTS).join(', ')}` });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const k = (
         await c.query(
           `SELECT 1 FROM calculation WHERE id = $1 AND status = 'active' AND (owner_user_id = $2 OR owner_user_id IS NULL)`,

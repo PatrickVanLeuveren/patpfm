@@ -29,6 +29,35 @@ export async function tx<T>(fn: (c: Client) => Promise<T>): Promise<T> {
   }
 }
 
+/** The part of a route's reply that a transaction answers with. */
+type Answer = { code(statusCode: number): unknown; send(payload?: unknown): unknown };
+
+/**
+ * A transaction for a route that answers from inside it. The answer goes out after the commit, so
+ * a client that hears "done" finds the change in its next request; with `tx` the reply would leave
+ * before the commit. The callback gets a stand-in for the reply that keeps the status and the body;
+ * they go to the real reply once the transaction is committed, and not at all when it fails (the
+ * error then answers, as anywhere else).
+ */
+export async function txAnswer<R extends Answer, T>(reply: R, fn: (c: Client, reply: R) => Promise<T>): Promise<T> {
+  let status: number | undefined;
+  let answer: { payload: unknown } | undefined;
+  const standIn = {
+    code(statusCode: number) {
+      status = statusCode;
+      return standIn;
+    },
+    send(payload?: unknown) {
+      answer = { payload };
+      return standIn;
+    },
+  };
+  const out = await tx((c) => fn(c, standIn as unknown as R));
+  if (!answer) return out;
+  if (status !== undefined) reply.code(status);
+  return reply.send(answer.payload) as T;
+}
+
 /** Changes since the first schema. Every statement can run again safely; they run at each start. */
 const UPGRADES = `
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS login text;

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { today as todayIs, diffDays } from '../dates.js';
-import { pool, tx } from '../db.js';
+import { pool, txAnswer } from '../db.js';
 import { loadFinancialMonths, ordinal, type Review } from '../finmonth.js';
 import { changePreferences } from '../preferences.js';
 import { recompute } from '../recompute.js';
@@ -43,7 +43,7 @@ export async function financialMonthRoutes(api: FastifyInstance) {
   api.post('/api/financial-months/review', async (req, reply) => {
     const action = (req.body as { action?: string } | null)?.action;
     if (action !== 'apply' && action !== 'dismiss') return reply.code(400).send({ error: 'Choose apply or dismiss' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const review = (
         await c.query(`SELECT fin_month_review AS r FROM budget_settings WHERE user_id = $1 FOR UPDATE`, [req.userId])
       ).rows[0]?.r as Review | null;

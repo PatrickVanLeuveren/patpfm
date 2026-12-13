@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { today } from '../dates.js';
-import { pool, tx } from '../db.js';
+import { pool, tx, txAnswer } from '../db.js';
 import { cleanDescriptor } from '../enrich.js';
 import { recategorise } from '../ledger.js';
 import { CADENCES, UNKNOWN_MERCHANT, cleanTags } from '../plans.js';
@@ -37,7 +37,7 @@ export async function planRoutes(api: FastifyInstance) {
       return reply.code(400).send({ error: 'Unknown category' });
     const account = await ownAccount(req.userId, b.accountId);
     if (!account) return reply.code(400).send({ error: 'Choose one of your accounts' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const id = (
         await c.query(
           `INSERT INTO recurring_series (user_id, account_id, merchant_id, label, category_id, type, direction, cadence, amount_expected, amount_min, amount_max,
@@ -87,7 +87,7 @@ export async function planRoutes(api: FastifyInstance) {
     if (!isDay(b.date) || b.date < today()) return reply.code(400).send({ error: 'Choose a date, today or later' });
     const account = await ownAccount(req.userId, b.accountId);
     if (!account) return reply.code(400).send({ error: 'Choose one of your accounts' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const id = (
         await c.query(
           `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source, certainty, status, label)

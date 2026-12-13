@@ -2,7 +2,7 @@ import { Goals, type ContractTypes, type GoalView } from '@patpfm/api-contract';
 import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { type Day, today as todayIs } from '../dates.js';
-import { pool, tx } from '../db.js';
+import { pool, txAnswer } from '../db.js';
 import {
   checkMilestones,
   COLS,
@@ -53,7 +53,7 @@ export async function goalRoutes(base: FastifyInstance) {
     const start = b.startDate ?? today;
     if (b.targetDate <= start)
       return reply.code(400).send({ error: 'The target date must be after the start date', field: 'targetDate' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const first = !(await c.query(`SELECT 1 FROM goal WHERE user_id = $1 LIMIT 1`, [req.userId])).rowCount;
       const balance = b.balance ?? 0;
       // A goal that starts now starts from what is already there; for a start in the past that amount is not known, so the line starts at zero.
@@ -101,7 +101,7 @@ export async function goalRoutes(base: FastifyInstance) {
       return reply
         .code(400)
         .send({ error: 'Send either a new balance or an amount to add, not both', field: 'deposit' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const g = isUuid(id)
         ? ((
             await c.query(`SELECT ${COLS} FROM goal WHERE user_id = $1 AND id = $2 AND status = 'active' FOR UPDATE`, [
@@ -147,7 +147,7 @@ export async function goalRoutes(base: FastifyInstance) {
 
   api.delete('/api/goals/:id', { schema: Goals.remove.schema }, async (req, reply) => {
     const { id } = req.params;
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const r = isUuid(id)
         ? (
             await c.query(

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { customWidgets } from '../customwidgets.js';
 import { today as todayIs } from '../dates.js';
-import { tx } from '../db.js';
+import { tx, txAnswer } from '../db.js';
 import { extraRepayOffer } from '../extra.js';
 import { patternWidget } from '../finmonth.js';
 import { MEASURES, MOVABLE, offerPeriod, visual, REPAYABLE } from '../measures.js';
@@ -106,7 +106,7 @@ export async function measureRoutes(api: FastifyInstance) {
       return reply.code(400).send({ error: 'Choose transfer, repay or skip' });
     if (action === 'repay' && key !== 'windfall' && !(key in REPAYABLE))
       return reply.code(400).send({ error: 'This offer can only go to savings' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const today = todayIs();
       const wf = key === 'windfall' ? await windfallOffer(c, req.userId) : null;
       if (key === 'windfall' && !wf) return reply.code(409).send({ error: 'You already answered this one' });
