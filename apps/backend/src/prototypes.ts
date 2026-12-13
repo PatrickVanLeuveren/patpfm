@@ -59,7 +59,7 @@ export interface Prototype {
   /** Recent card payments split with others, and the repayments that already came in. */
   splits?: SplitSample[];
   /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind (a mortgage of a type, or an investment plan). */
-  products?: ({ counterparty: string; type: MortgageType } | { counterparty: string; investment: true } | { counterparty: string; insurance: Partial<InsuranceFacts> } | { counterparty: string; loan: Partial<LoanFacts> })[];
+  products?: ({ counterparty: string; type: MortgageType } | { counterparty: string; investment: true; funds?: { fund: string; weight: number }[] } | { counterparty: string; insurance: Partial<InsuranceFacts> } | { counterparty: string; loan: Partial<LoanFacts> })[];
   /** What the user wrote on a pattern: what it is for, and the last payment in months from today. */
   details?: { counterparty: string; purpose: string; endInMonths?: number }[];
   /** The home the mortgage is secured on, valued this many months ago. */
@@ -263,7 +263,7 @@ export const PROTOTYPES: Prototype[] = [
     },
     orders: [{ counterparty: 'INDEXFONDS DIRECT', description: 'PERIODIEKE INLEG 4471', euros: 250, dayOfMonth: 2 }],
     // The health insurer's letter for next year and the car insurance's renewal; the home insurance is left for the app to ask about.
-    products: [{ counterparty: 'INDEXFONDS DIRECT', investment: true }, { counterparty: 'ZORGZEKER', insurance: { newPremium: 15995 } }, { counterparty: 'AUTOPOLIS DIRECT', insurance: { renewsOn: '2027-03-01' as Day } }],
+    products: [{ counterparty: 'INDEXFONDS DIRECT', investment: true, funds: [{ fund: 'world', weight: 70 }, { fund: 'emerging', weight: 10 }, { fund: 'globalbond', weight: 20 }] }, { counterparty: 'ZORGZEKER', insurance: { newPremium: 15995 } }, { counterparty: 'AUTOPOLIS DIRECT', insurance: { renewsOn: '2027-03-01' as Day } }],
     habits: () => ({ shop: [72, 125], midweek: [0.75, 22, 48], small: [0.16, 6, 22], coffee: 0.18, eatOut: [0.32, 40, 95], takeaway: [0.1, 22, 40], nights: [0.1, 15, 40], fuel: 0.075, parking: 0.05, ov: [0.04, 4, 18], clothes: [0.04, 30, 140], online: [0.06, 12, 85], electronics: 0.01, drugstore: 0.04, cash: 0.015, requests: 0.01, home: 0.02 }),
   },
   {
@@ -479,7 +479,7 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
       const jan = `${day.slice(0, 4)}-01-01` as Day;
       const atJan = await investmentView(c, userId, s.id, { value: 0, valueOn: jan, history: [] }, day);
       const now = await exampleInvestment(c, userId, s.id, day);
-      facts = { ...now, history: atJan.netAtValue ? [{ on: jan, value: Math.round((atJan.netAtValue * 1.04) / 1000) * 1000 }] : [] };
+      facts = { ...now, history: atJan.netAtValue ? [{ on: jan, value: Math.round((atJan.netAtValue * 1.04) / 1000) * 1000 }] : [], funds: x.funds ?? null };
     } else facts = examplesFor(s.amount, day)[x.type];
     await c.query(`INSERT INTO financial_product (user_id, series_id, kind, facts, example) VALUES ($1,$2,$3,$4,true) ON CONFLICT (user_id, series_id) DO NOTHING`,
       [userId, s.id, 'investment' in x ? 'investment' : 'insurance' in x ? 'insurance' : 'loan' in x ? 'loan' : 'mortgage', JSON.stringify(facts)]);

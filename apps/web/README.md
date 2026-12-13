@@ -10,6 +10,7 @@ shared tokens from `packages/design-tokens` are planned.
 | `pages.tsx`, `widgets.tsx`, `charts.tsx`, `explain.tsx` | Home, Insights, Outlook, Transactions, Recurring; widgets; charts; free to spend explained |
 | `picture.tsx` | Picture: the financial situation over time |
 | `mortgagepage.tsx` | Mortgage: every loan part, the totals and how it comes down per year |
+| `investmentspage.tsx` | Investments: the index funds behind the plans, the split of each deposit, worth against put in, the spread by fund, asset class and region, and the value over time against what was put in |
 | `tx.tsx`, `merchant.tsx`, `prediction.tsx` | Details of a transaction, a merchant and a prediction |
 | `goals.tsx`, `budgets.tsx`, `nudges.tsx` | Goals, budgets per category, nudges and nudge rules |
 | `art.tsx` | Pictures: illustrations for nudges and empty screens (`public/images/illustrations`), the photos of *Your month in moments* in Insights (`public/images/moments`), the example households in Preferences (`public/images/profiles`), and the bike on a recurring payment for a bike (`public/images/products`) |
