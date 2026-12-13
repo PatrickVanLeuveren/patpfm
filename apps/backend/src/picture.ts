@@ -21,7 +21,10 @@ export interface Picture {
   /** Month starts, oldest first; the last one is the current month, which is not complete. */
   months: Day[];
   /** What the accounts held at the end of each month; the last value is today. */
-  worth: { payment: number[]; savings: number[]; other: number[]; total: number[] };
+  /** What the accounts held at the end of each month, plus what was put into investments (net, from the bank); the last value is today. */
+  worth: { payment: number[]; savings: number[]; other: number[]; invested: number[]; total: number[] };
+  /** The latest values the user entered for their investment plans, with the day they read them. */
+  investments: { name: string; value: number; valueOn: Day }[];
   income: number[]; spending: number[];
   /** The part of spending that belongs to a recurring pattern. */
   fixed: number[];
@@ -56,7 +59,11 @@ export function observations(p: Omit<Picture, 'facts'>, sub: { name: string; spe
   const yearAgo = last - 12 >= 0 ? last - 12 : 0;
   const since = last - 12 >= 0 ? 'A year ago' : `At the end of ${monthName(p.months[0])}`;
   const dw = p.worth.total[last] - p.worth.total[yearAgo];
-  out.push(`Together your accounts hold ${money(p.worth.total[last])} today. ${since} that was ${money(p.worth.total[yearAgo])}: ${money(Math.abs(dw))} ${dw >= 0 ? 'more' : 'less'} now.`);
+  out.push(`Together ${p.worth.invested[last] > 0 ? 'your accounts and investments' : 'your accounts'} hold ${money(p.worth.total[last])} today. ${since} that was ${money(p.worth.total[yearAgo])}: ${money(Math.abs(dw))} ${dw >= 0 ? 'more' : 'less'} now.`);
+  if (p.worth.invested[last] > 0) {
+    const values = p.investments.map((x) => `${x.name} was worth ${money(x.value)} on ${new Date(`${x.valueOn}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}, by your own figure`);
+    out.push(`You have put ${money(p.worth.invested[last])} into investments, after what came back; ${since.toLowerCase()} that was ${money(p.worth.invested[yearAgo])}. What you have counts it at what you put in, because the bank does not show its value${values.length ? `. ${values.join('. ')}` : ''}.`);
+  }
   if (p.worth.savings.some((v) => v !== 0)) {
     out.push(`Savings went from ${money(p.worth.savings[yearAgo])} to ${money(p.worth.savings[last])} in that time; about ${money(Math.abs(avg(recent(p.saved))))} a month ${avg(recent(p.saved)) >= 0 ? 'went into' : 'came out of'} savings over ${span}.`);
   }
@@ -118,7 +125,7 @@ export async function loadPicture(c: Pick<Client, 'query'>, userId: string, day:
   const zeros = () => months.map(() => 0);
 
   // Balances: today's balance minus everything booked after the end of each month.
-  const worth = { payment: zeros(), savings: zeros(), other: zeros(), total: zeros() };
+  const worth = { payment: zeros(), savings: zeros(), other: zeros(), invested: zeros(), total: zeros() };
   const saved = zeros();
   const accounts = (await c.query(`SELECT id, type, coalesce(balance, 0)::float8 AS balance FROM account WHERE user_id = $1 AND status = 'active'`, [userId])).rows;
   const flows = (await c.query(
@@ -134,6 +141,22 @@ export async function loadPicture(c: Pick<Client, 'query'>, userId: string, day:
       balance -= flow[i];
     }
   }
+
+  // Investments: what went to investment providers minus what came back, up to the end of each month.
+  // The bank shows the deposits, not the value, so this is what was put in.
+  const inv = (await c.query(
+    `SELECT CASE WHEN t.booking_date < $2 THEN NULL ELSE date_trunc('month', t.booking_date)::date END AS month, -sum(t.amount)::float8 AS net
+     FROM transaction t JOIN category k ON k.id = t.category_id AND k.path <@ 'investing'
+     WHERE t.user_id = $1 AND t.status = 'booked' GROUP BY 1`, [userId, start])).rows;
+  let put = inv.find((r) => r.month === null)?.net ?? 0;
+  for (let i = 0; i < months.length; i++) {
+    put += inv.find((r) => r.month === months[i])?.net ?? 0;
+    worth.invested[i] = put; worth.total[i] += put;
+  }
+  const investments = (await c.query(
+    `SELECT coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Investments') AS name, (p.facts->>'value')::float8 AS value, p.facts->>'valueOn' AS "valueOn"
+     FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
+     WHERE p.user_id = $1 AND p.kind = 'investment' AND p.status = 'active' AND p.facts->>'value' IS NOT NULL ORDER BY 1`, [userId])).rows;
 
   // In and out per month and per category, from the monthly rollup; money between own accounts never counts.
   const income = zeros(), spending = zeros(), fixed = zeros();
@@ -151,7 +174,8 @@ export async function loadPicture(c: Pick<Client, 'query'>, userId: string, day:
   }
   for (const r of (await c.query(
     `SELECT date_trunc('month', booking_date)::date AS month, -sum(amount)::float8 AS amount FROM transaction
-     WHERE user_id = $1 AND booking_date >= $2 AND amount < 0 AND recurring_series_id IS NOT NULL AND NOT is_internal_transfer GROUP BY 1`, [userId, start])).rows)
+     WHERE user_id = $1 AND booking_date >= $2 AND amount < 0 AND recurring_series_id IS NOT NULL AND NOT is_internal_transfer
+       AND NOT EXISTS (SELECT 1 FROM category k WHERE k.id = transaction.category_id AND k.kind = 'transfer') GROUP BY 1`, [userId, start])).rows)
     if (at.has(r.month)) fixed[at.get(r.month)!] = r.amount;
   const named = (map: Map<string, number[]>) => [...map].map(([id, series]) => ({ id, name: categoryById(id)?.name ?? 'Other', icon: categoryIcon(id), spending: series }))
     .sort((a, b) => sum(b.spending) - sum(a.spending));
@@ -161,7 +185,7 @@ export async function loadPicture(c: Pick<Client, 'query'>, userId: string, day:
     return { id: g.id, name: g.name, target: g.target, balance: g.balance, startDate: g.startDate, targetDate: g.targetDate, progress: Math.round(s.progress * 10) / 10, expectedByNow: s.expectedByNow, neededPerMonth: s.neededPerMonth, daysLeft: s.daysLeft };
   });
   const goalTotals = { target: sum(goals.map((g) => g.target)), balance: sum(goals.map((g) => g.balance)), neededPerMonth: sum(goals.map((g) => g.neededPerMonth)) };
-  const picture = { today: day, months, worth, income, spending, fixed, saved, categories: named(l1), goals, goalTotals };
+  const picture = { today: day, months, worth, investments, income, spending, fixed, saved, categories: named(l1), goals, goalTotals };
   return { ...picture, facts: observations(picture, named(l2)) };
 }
 

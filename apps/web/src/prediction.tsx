@@ -2,6 +2,7 @@ import { Amount, CADENCE, Loading } from './pages';
 import { day, dayLong, money, money0 } from './api';
 import { useData } from './main';
 import { MortgagePanel } from './mortgage';
+import { InvestmentPanel } from './investment';
 import { PatternDetails } from './details';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
@@ -30,6 +31,7 @@ export function Prediction({ id }: { id: string }) {
       {s.otherSide && <p className="muted small" data-other-side>Between your own accounts: {out ? 'it arrives on' : 'it comes from'} your <a className="link" href={`#recurring/${s.otherSide.id}`}>{s.otherSide.account}</a>, and is predicted there too.</p>}
       <PatternDetails key={`${s.purpose}|${s.endDate}`} s={s} reload={reload} />
       <MortgagePanel s={s} reload={reload} />
+      <InvestmentPanel s={s} reload={reload} />
       <div className="grid2">
         <section className="card">
           <h2>{out ? 'Next payment' : 'Next income'}</h2>

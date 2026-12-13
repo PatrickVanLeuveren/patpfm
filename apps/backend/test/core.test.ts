@@ -622,7 +622,7 @@ test('picture: observations state numbers and compare with the same months a yea
   income[5] = 550_000; income[17] = 550_000;                     // holiday pay in the same month of both years
   const savings = months.map((_, i) => 500_000 + i * 20_000);
   const childcare = months.map((_, i) => (i >= 20 ? 100_000 : 0));
-  const p = { today: '2026-12-10' as never, months, worth: { payment: flat(100_000), savings, other: flat(0), total: savings.map((v) => v + 100_000) }, income, spending, fixed: flat(150_000), saved: flat(20_000),
+  const p = { today: '2026-12-10' as never, months, worth: { payment: flat(100_000), savings, other: flat(0), invested: flat(0), total: savings.map((v) => v + 100_000) }, investments: [], income, spending, fixed: flat(150_000), saved: flat(20_000),
     categories: [], goals: [{ id: 'g', name: 'Car', target: 900_000, balance: 180_000, startDate: '2026-07-01' as never, targetDate: '2028-08-01' as never, progress: 20, expectedByNow: 190_000, neededPerMonth: 36_000, daysLeft: 600 }],
     goalTotals: { target: 900_000, balance: 180_000, neededPerMonth: 36_000 } };
   const facts = observations(p, [{ name: 'Childcare', spending: childcare }, { name: 'Groceries', spending: flat(60_000) }]);
@@ -977,4 +977,22 @@ test('pattern details: purpose and last payment, and the forecast stops after it
   const items = [{ date: '2027-01-28' }, { date: '2027-02-28' }, { date: '2027-03-28' }];
   assert.deepEqual(untilEnd(items, '2027-02-28').map((i) => i.date), ['2027-01-28', '2027-02-28'], 'the end date itself still counts');
   assert.equal(untilEnd(items, null).length, 3);
+});
+
+test('an investment value is checked, and the earlier one goes into the history', async () => {
+  const { readInvestmentFacts, exampleFrom, looksLikeInvestment, InvestmentError } = await import('../src/investments.js');
+  const t = '2026-12-13' as never;
+  assert.deepEqual(readInvestmentFacts({}, t), { value: null, valueOn: null, history: [] }, 'no value yet: the deposits alone');
+  const first = readInvestmentFacts({ value: 742_000, valueOn: '2026-12-01' }, t);
+  assert.deepEqual(first, { value: 742_000, valueOn: '2026-12-01', history: [] });
+  const next = readInvestmentFacts({ value: 760_000, valueOn: '2026-12-13' }, t, first);
+  assert.deepEqual(next.history, [{ on: '2026-12-01', value: 742_000 }], 'the earlier value is kept');
+  assert.deepEqual(readInvestmentFacts({ value: 750_000, valueOn: '2026-12-01' }, t, first).history, [], 'a new figure for the same day replaces it');
+  for (const [facts, field] of [[{ value: -1, valueOn: '2026-12-01' }, 'value'], [{ value: 12.5, valueOn: '2026-12-01' }, 'value'], [{ value: 100 }, 'valueOn'],
+    [{ value: 100, valueOn: '2026-12-14' }, 'valueOn'], [{ value: 100, valueOn: '2020-01-01' }, 'valueOn']] as const)
+    assert.throws(() => readInvestmentFacts(facts, t), (e: unknown) => e instanceof InvestmentError && e.field === field, JSON.stringify(facts));
+  assert.deepEqual(exampleFrom(650_000, '2026-12-01' as never), { value: 702_000, valueOn: '2026-12-01', history: [] }, '8% over what was put in up to that day');
+  assert.equal(looksLikeInvestment({ direction: 'out', name: 'Flux Beleggen' }), true);
+  assert.equal(looksLikeInvestment({ direction: 'in', name: 'Flux Beleggen' }), false, 'money coming back is not the plan');
+  assert.equal(looksLikeInvestment({ direction: 'out', name: 'Albert Heijn' }), false);
 });

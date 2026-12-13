@@ -118,6 +118,7 @@ export function Picture() {
   const cats = data.categories.map((c: any) => ({ ...c, s: flow(c.spending) })).filter((c: any) => c.s.some((v: number) => v > 0))
     .map((c: any) => ({ ...c, now: late(c.s), was: early(c.s) })).sort((a: any, b: any) => b.now - a.now);
   const other = level(w.other).some((v: number) => v !== 0);
+  const invested = (level(w.invested ?? []) as number[]).some((v) => v !== 0);
   const g = data.goalTotals;
   const savedLately = avg(flow<number>(data.saved).slice(-Math.min(6, span)));
   const savingsNow = w.savings[total - 1];
@@ -138,10 +139,10 @@ export function Picture() {
 
       <section className="card">
         <h2>What you have</h2>
-        <p className="muted small">The balance of your accounts at the end of each month, up to today.</p>
-        <Trend months={lMonths} label="Balance of your accounts at the end of each month" note="Worked back from today's balances and your transactions."
+        <p className="muted small">The balance of your accounts at the end of each month, up to today.{invested ? ' Investments count at what you put in, because the bank shows the deposits and not their value.' : ''}</p>
+        <Trend months={lMonths} label="Balance of your accounts at the end of each month" note={`Worked back from today's balances and your transactions.${invested ? ' Investments: what went to the provider minus what came back.' : ''}`}
           series={[{ name: 'Everything together', color: 'var(--text)', values: level(w.total), strong: true }, { name: 'Savings accounts', color: 'var(--s1)', values: level(w.savings) },
-            { name: 'Payment accounts', color: 'var(--s2)', values: level(w.payment) }, ...(other ? [{ name: 'Cards and other', color: 'var(--muted)', values: level(w.other) }] : [])]} />
+            { name: 'Payment accounts', color: 'var(--s2)', values: level(w.payment) }, ...(invested ? [{ name: 'Investments (put in)', color: 'var(--s3)', values: level(w.invested) }] : []), ...(other ? [{ name: 'Cards and other', color: 'var(--muted)', values: level(w.other) }] : [])]} />
       </section>
 
       <div className="grid2">
