@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### What stops when the savings of a savings mortgage pay out
+- When the blocked savings pay off the loan, the predicted payments drop the deposit and the
+  interest on the part that was paid off. What remains is interest on whatever the savings did not
+  cover, or nothing at all.
+- The card shows **After the payout**: from which month, what is left to pay and how much less that
+  is. Under the next payment, **Changes ahead** lists each coming change with the amount before and
+  after, also when it is years away: the end of the fixed rate and the payout.
+
 ### Savings mortgages (ROH + ROS)
 - A mortgage can now also be **interest only, with a blocked savings account** (a bank savings
   mortgage). Next to the loan and its rate you add the savings now, their rate, the target amount

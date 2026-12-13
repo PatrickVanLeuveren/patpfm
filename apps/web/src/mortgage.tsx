@@ -77,6 +77,8 @@ function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onFo
         <tr><td>What it really costs</td><td className="right"><b>{money0(sv.netCost)}</b> a month <span className="muted small">(interest paid minus interest earned)</span></td></tr>
         <tr><td>On {dateYear(sv.targetDate)}</td><td className="right">expected <b>{money0(sv.projected)}</b> of the {money0(sv.target)} target <span className="muted small">({years} years{months ? ` ${months} months` : ''} to go)</span></td></tr>
         <tr><td>Mortgage-free</td><td className="right">{sv.loanLeft === 0 ? <>{monthYear(sv.targetDate)} <span className="muted small">the savings pay off the loan</span></> : <>not yet: {money0(sv.loanLeft)} stays a loan</>}</td></tr>
+        <tr data-payout><td>After the payout</td><td className="right">from {monthYear(sv.payoutFrom)}: <b>{sv.paymentAfter === 0 ? 'nothing to pay' : `${money0(sv.paymentAfter)} a month`}</b>
+          <div className="muted small">{sv.loanLeft === 0 ? `the ${money0(sv.depositStops)} deposit and the ${money0(sv.interestBefore)} interest stop` : `the ${money0(sv.depositStops)} deposit stops, the interest drops by ${money0(sv.interestStops)}`}: {money0(sv.paymentBefore - sv.paymentAfter)} a month less</div></td></tr>
         {v.ltv != null && <tr><td>Loan to value</td><td className="right"><b>{v.ltv}%</b> <span className="muted small">· loan minus savings · {money0(v.equity)} of the home is yours</span></td></tr>}
       </tbody></table>
       <div className="progress-bar" role="img" aria-label={`Savings ${Math.round((sv.balance / sv.target) * 100)}% of the target`}><span style={{ width: `${Math.min(100, (sv.balance / sv.target) * 100)}%` }} /></div>

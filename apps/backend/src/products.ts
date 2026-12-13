@@ -111,6 +111,10 @@ export interface SavingsView {
   depositNeeded: number;
   /** What the savings pay off at the target date, the loan left after that, and the payment after that. */
   paysOff: number; loanLeft: number; paymentAfter: number;
+  /** The payment just before the payout (interest at the rate then, plus the deposit), and what stops at the payout. */
+  interestBefore: number; paymentBefore: number; depositStops: number; interestStops: number;
+  /** The first day without the deposit and with less (or no) interest: the month after the target date. */
+  payoutFrom: Day;
 }
 
 /** What a balance grows to with a deposit at the end of each month, after a number of months. */
@@ -140,6 +144,8 @@ export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: 
   const newPayment = rateEnded || f.fixedUntil >= sv.targetDate ? null : Math.round((f.balance * newRatePct) / 1200) + deposit;
   const earned = Math.round(sv.balance * r);
   const net = f.balance - sv.balance;
+  const interestBefore = Math.round((f.balance * rateAfter(sv.targetDate)) / 1200);
+  const paymentAfter = Math.round((loanLeft * rateAfter(sv.targetDate)) / 1200);
   return {
     payment, interest, repayment: deposit,
     monthsLeft: n, payoffDate: loanLeft === 0 ? sv.targetDate : null,
@@ -147,7 +153,8 @@ export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: 
     newRatePct, newRateIsExample: f.newRatePct == null, balanceAtRateEnd: f.balance, newPayment, change: newPayment === null ? null : newPayment - payment,
     ltv: f.homeValue ? Math.round((net / f.homeValue) * 100) : null, equity: f.homeValue ? f.homeValue - net : null,
     savings: { ...sv, deposit, earned, netCost: interest - earned, monthsToTarget: n, projected, shortfall: sv.target - projected, depositNeeded,
-      paysOff, loanLeft, paymentAfter: Math.round((loanLeft * rateAfter(sv.targetDate)) / 1200) },
+      paysOff, loanLeft, paymentAfter, interestBefore, paymentBefore: interestBefore + deposit, depositStops: deposit, interestStops: interestBefore - paymentAfter,
+      payoutFrom: addMonths(monthStart(sv.targetDate), 1) },
   };
 }
 
@@ -211,11 +218,16 @@ export function mortgageChanges(f: MortgageFacts, payment: number, nextDue: Day,
   const v = viewOf(f, payment, nextDue, t), out: AmountChange[] = [];
   if (v.newPayment !== null) out.push({ from: f.fixedUntil, amount: v.newPayment, kind: 'rate', note: `at ${pct(v.newRatePct)} after the fixed rate ends, an estimate` });
   const sv = v.savings;
-  // The first payment after the target date: the savings paid off the loan, so the payment stops or is interest on what is left.
-  if (sv && sv.targetDate > t) out.push({ from: addMonths(nextDue, sv.monthsToTarget), amount: sv.paymentAfter, kind: 'payoff',
-    note: sv.loanLeft === 0 ? 'paid off with the savings' : `interest only on the ${money0(sv.loanLeft)} the savings did not pay off` });
+  // From the month after the target date the savings have paid off the loan: the deposit stops, and so does
+  // the interest on what they paid off. What is left of the payment is interest on the loan they did not cover.
+  if (sv && sv.targetDate > t) out.push({ from: sv.payoutFrom, amount: sv.paymentAfter, kind: 'payoff', note: payoutNote(sv) });
   return out;
 }
+
+/** What stops when the savings pay out, in words. */
+export const payoutNote = (sv: SavingsView) => sv.loanLeft === 0
+  ? `the savings paid off the loan: the ${money0(sv.depositStops)} deposit and ${money0(sv.interestBefore)} interest stop`
+  : `the savings paid off ${money0(sv.paysOff)}: the ${money0(sv.depositStops)} deposit stops and the interest drops by ${money0(sv.interestStops)} to ${money0(sv.paymentAfter)} on the ${money0(sv.loanLeft)} left`;
 
 /** The changes per pattern, for the forecast. */
 export async function amountChanges(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<Map<string, AmountChange[]>> {
