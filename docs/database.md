@@ -495,7 +495,7 @@ These came with features built after the draft. All user-owned ones carry `user_
 | `preference_change` | Every change of a preference, for the history in Preferences and for nudge rules | `key`, `old_value`, `new_value`, `changed_by`, `changed_at` |
 | `category_budget` | A budget per category for the financial month | `category_id`, `amount` |
 | `custom_widget` | A widget on a screen, built on a calculation and its named outputs | `calculation_id`, `screen`, `title`, `body`, `visual`, `fields`, `show_when` |
-| `measure_action` | What the user did with a measure in a period (moved money, dismissed) | `key`, `period`, `action`, `amount`, `transfer_id` |
+| `measure_action` | What the user did with a measure in a period (moved money, chose to repay a debt extra, dismissed) | `key`, `period`, `action` (`transfer`, `repay` or `skip`), `amount`, `transfer_id`, `series_id` (with `repay`: the loan or mortgage) |
 | `payday` | An income that starts *pay yourself first*, with the plan and the decision | `transaction_id`, `pay_date`, `income`, `plan`, `total`, `status`, `decided_by` |
 | `payment_commitment` | Announced direct debits and scheduled payment orders from the feeds, and payments scheduled on the Pay page (`origin` app) | `kind`, `origin`, `external_id`, `amount`, `due_date`, `cadence`, `status`, `paused_at`, `to_account_id`, `replaces_series_id` |
 | `commitment_settlement` | Which transaction settled which due date of a commitment | `commitment_id`, `transaction_id`, `due_date` |

@@ -1112,11 +1112,15 @@ and `product.view`:
 { "kind": "personal", "balance": 496800, "payment": 19490, "cadence": "monthly", "ratePct": 7.9,
   "interest": 3271, "repayment": 16219, "paymentsLeft": 28, "lastPayment": "2029-03-21", "lastAmount": 19384,
   "lastSource": "computed", "interestLeft": 48814, "leftAtEnd": 0,
-  "paid": { "count": 19, "amount": 370310, "since": "2025-05-20" }, "limit": null, "available": null, "note": null }
+  "paid": { "count": 19, "amount": 370310, "since": "2025-05-20" }, "extra": { "count": 0, "amount": 0, "last": null },
+  "limit": null, "available": null, "note": null }
 ```
 
 - `balance`: `facts.balance` less each booked repayment of the pattern after `balanceOn`, each less
   a period's interest on what was left. The server sets `balanceOn` to the day the facts are saved.
+- `extra`: extra repayments, other booked payments to the same account of the lender (the latest
+  `counterparty_account` of the pattern) that are not part of it. After `balanceOn`, or on that day
+  when booked after the facts were saved, each comes off `balance` in full.
 - `lastPayment`: with an end date on the pattern (bank order or user), the last expected payment on
   or before it (`lastSource: "end_date"`). `leftAtEnd` is then what the payments up to that date do
   not repay. Without an end date it is worked out from the balance, the rate and the payment
@@ -1303,6 +1307,22 @@ Goals includes a widget with key `windfall` that offers to move the share set in
 `windfallShare` (default 50%) to savings. `POST /api/measures/windfall/answer` with
 `{ "action": "transfer" | "skip" }` works as for the other measures that move money.
 
+**Extra repayment.** The widgets `windfall` and `sweep_spare` carry `data.repay` when the same
+amount could go to a debt instead ([design](designs/extra-repayment.md)); null otherwise, or when
+the preference `offerExtraRepay` is off. It names the debt with the highest rate among the loans,
+then the mortgages, whose rate is at least one percentage point above what savings earn (about
+1.5%), leaving out study debt, interest-free loans and savings mortgages; a mortgage only up to 10% of
+its balance a calendar year, less what was repaid extra this year. Fields: `seriesId`, `name`,
+`product` (`loan` or `mortgage`), `kind`, `ratePct`, `savingsPct`, `balance`, `amount`,
+`monthlyLess` (interest a month), `interestSaved` and `paymentsSooner` (keeping the same payment;
+null when it can't be said), `maxFee` (a personal loan: 1%, or 0.5% in its last year), `freeLeft`
+(a mortgage's fee-free part left this year), `iban` (the lender's account from the bank data, or
+null) and `note`. `POST /api/measures/{windfall|sweep_spare}/answer` with `{ "action": "repay" }`
+works the debt and amount out again, notes the answer (it counts as answered, like `transfer`) and
+returns `repay` and `pay` (`iban`, `name`, `amount`, `desc`) to fill in Pay. Nothing is paid until
+the user confirms the payment. 409 when no debt is worth it now; 400 for a measure that only goes
+to savings.
+
 Both are only checked for new transactions, not while history is loaded.
 
 ![Subscriptions on Recurring](app/subscriptions.png)
@@ -1323,6 +1343,7 @@ describes every field; the screen, the validation, the calculation block and the
 | `smoothBills` | on/off | Bill smoothing |
 | `savingsRateTarget` | percentage | The savings rate the user aims for (default 10) |
 | `windfallShare` | percentage | The part of extra money the app offers to move to savings (default 50) |
+| `offerExtraRepay` | on/off | Also offer to repay extra money on the costliest debt (default on) |
 | `missedGraceDays` | number, 0 to 14 | Days an expected payment may be late before it is reported as missed |
 | `financialMonth` | `income`, `fixed_day` or `calendar` | When the financial month starts (default `income`) |
 | `financialMonthDay` | number, 1 to 28 | The day it starts with `fixed_day`, and when it cannot follow the income |

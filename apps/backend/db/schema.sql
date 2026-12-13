@@ -466,6 +466,7 @@ CREATE TABLE budget_settings (
     period_anchor         text NOT NULL DEFAULT 'main_income', -- or 'calendar_month'
     missed_grace_days     smallint NOT NULL DEFAULT 3,
     smooth_bills          boolean NOT NULL DEFAULT false,      -- build up a reserve for quarterly to yearly bills
+    offer_extra_repay     boolean NOT NULL DEFAULT true,       -- offer an extra repayment on a debt next to moving money to savings
     measures_added        boolean NOT NULL DEFAULT false,      -- the example measures were added once
     measures_keys         text[] NOT NULL DEFAULT '{}',        -- which measures were added; each is added once
     rules_added           text[] NOT NULL DEFAULT '{}',        -- event rules that were added on their first event; each once
@@ -906,9 +907,10 @@ CREATE TABLE measure_action (           -- what the user did with a measure's of
     user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
     key         text NOT NULL,                        -- the measure
     period      text NOT NULL,                        -- the period the offer was for
-    action      text NOT NULL,                        -- transfer | skip
+    action      text NOT NULL,                        -- transfer | skip | repay
     amount      bigint NOT NULL DEFAULT 0,
     transfer_id uuid,
+    series_id   uuid,                                 -- repay: the loan or mortgage (its recurring pattern) repaid extra
     created_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, key, period)
 );

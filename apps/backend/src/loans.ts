@@ -108,11 +108,13 @@ export const presentValue = (payment: number, ratePct: number, n: number, perYea
   return Math.round(r === 0 ? payment * n : payment * (1 - (1 + r) ** -n) / r);
 };
 
-/** The balance on a later day: each repayment after balanceOn takes off what it pays over the interest. */
-export function rollBalance(f: LoanFacts, payments: { date: Day; amount: number }[], perYear: number): number {
+/** The balance on a later day: each repayment after balanceOn takes off what it pays over the interest, an extra repayment all of it. */
+export function rollBalance(f: LoanFacts, payments: { date: Day; amount: number; extra?: boolean; afterFacts?: boolean }[], perYear: number): number {
   const r = f.ratePct / 100 / perYear;
   let b = f.balance;
-  for (const p of payments) if (p.date > f.balanceOn) b = Math.max(0, b + b * r - Math.abs(p.amount));
+  // A regular payment pays a period's interest first; an extra repayment comes off in full.
+  // An extra repayment on the day the balance was given counts when it came in after the balance was filled in.
+  for (const p of payments) if (p.date > f.balanceOn || (p.extra && p.afterFacts && p.date === f.balanceOn)) b = Math.max(0, (p.extra ? b : b + b * r) - Math.abs(p.amount));
   return Math.round(b);
 }
 
@@ -127,6 +129,8 @@ export interface LoanView {
   /** With an end date: what would still be left after the last payment. */
   leftAtEnd: number;
   paid: { count: number; amount: number; since: Day | null };
+  /** Extra repayments: other payments to the same account of the lender; after balanceOn they come off the balance too. */
+  extra: { count: number; amount: number; last: Day | null };
   limit: number | null; available: number | null;
   note: string | null;
 }
@@ -134,10 +138,17 @@ export interface LoanView {
 /** What is left now, the split of a payment, the last payment and the interest still to pay, of a loan on a pattern. */
 export async function loanView(c: Pick<Client, 'query'>, userId: string, s: { id: string; amount: number; cadence: string; nextExpected: Day | null; endDate?: Day | null }, f: LoanFacts, t: Day): Promise<LoanView> {
   const pay = Number(s.amount), perYear = PER_YEAR[s.cadence] ?? 12;
-  const own = (await c.query(
-    `SELECT booking_date AS date, -amount::float8 AS amount FROM transaction WHERE user_id = $1 AND recurring_series_id = $2 AND status = 'booked' AND amount < 0 ORDER BY booking_date`,
-    [userId, s.id])).rows as { date: Day; amount: number }[];
-  const balance = rollBalance(f, own, perYear);
+  // The repayments of the pattern, and extra repayments: other payments to the same account of the lender.
+  const all = (await c.query(
+    `SELECT booking_date AS date, -amount::float8 AS amount, recurring_series_id IS NULL AS extra,
+            created_at > coalesce((SELECT p.updated_at FROM financial_product p WHERE p.user_id = $1 AND p.series_id = $2), now()) AS "afterFacts" FROM transaction
+     WHERE user_id = $1 AND status = 'booked' AND amount < 0
+       AND (recurring_series_id = $2 OR (recurring_series_id IS NULL AND NOT is_internal_transfer AND counterparty_account = (
+         SELECT counterparty_account FROM transaction WHERE user_id = $1 AND recurring_series_id = $2 AND counterparty_account IS NOT NULL ORDER BY booking_date DESC LIMIT 1)))
+     ORDER BY booking_date`,
+    [userId, s.id])).rows as { date: Day; amount: number; extra: boolean; afterFacts: boolean }[];
+  const own = all.filter((p) => !p.extra), extra = all.filter((p) => p.extra);
+  const balance = rollBalance(f, all, perYear);
   const r = f.ratePct / 100 / perYear;
   const interest = Math.round(balance * r), repayment = Math.max(0, Math.min(balance, pay - interest));
   let paymentsLeft: number | null = null, lastPayment: Day | null = null, lastAmount: number | null = null, lastSource: LoanView['lastSource'] = null, interestLeft: number | null = null, leftAtEnd = 0;
@@ -169,6 +180,7 @@ export async function loanView(c: Pick<Client, 'query'>, userId: string, s: { id
   return {
     kind: f.kind, balance, payment: pay, cadence: s.cadence, ratePct: f.ratePct, interest, repayment, paymentsLeft, lastPayment, lastAmount, lastSource, interestLeft, leftAtEnd,
     paid: { count: own.length, amount: Math.round(own.reduce((x, p) => x + p.amount, 0)), since: own[0]?.date ?? null },
+    extra: { count: extra.length, amount: Math.round(extra.reduce((x, p) => x + p.amount, 0)), last: extra[extra.length - 1]?.date ?? null },
     limit, available: limit !== null ? Math.max(0, limit - balance) : null, note,
   };
 }

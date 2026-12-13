@@ -1420,8 +1420,9 @@ paths:
                   type: string
                   enum:
                   - transfer
+                  - repay
                   - skip
-                  description: 'transfer: ask the bank to move the amount; skip: leave it for this period'
+                  description: 'transfer: ask the bank to move the amount; repay (windfall and sweep_spare): note an extra repayment on the debt in data.repay and get the payment to fill in Pay with; skip: leave it for this period'
               required:
               - action
       responses:
@@ -7864,6 +7865,19 @@ components:
             amount:
               type: integer
             since:
+              type:
+              - string
+              - 'null'
+              format: date
+        extra:
+          type: object
+          description: Extra repayments, other payments to the same account of the lender; they come off the balance in full
+          properties:
+            count:
+              type: integer
+            amount:
+              type: integer
+            last:
               type:
               - string
               - 'null'
