@@ -33,7 +33,7 @@ export function MortgagePanel({ s, reload }: { s: any; reload: () => void }) {
   const forget = () => api(`/recurring/${s.id}/product`, { method: 'DELETE' }).then(reload);
   const dismiss = () => api(`/recurring/${s.id}/product`, { method: 'PUT', body: { kind: 'mortgage', dismissed: true } }).then(reload);
   if (editing) return <MortgageForm s={s} onDone={() => { setEditing(false); reload(); }} onBack={() => setEditing(false)} />;
-  if (s.product?.kind === 'mortgage' && s.product.view) return <MortgageCard s={s} onEdit={() => setEditing(true)} onForget={forget} />;
+  if (s.product?.kind === 'mortgage' && s.product.view) return <MortgageCard s={s} onEdit={() => setEditing(true)} onForget={forget} reload={reload} />;
   if (s.dismissed && (s.dismissedKind ?? 'mortgage') === 'mortgage') return <p className="muted small" data-mortgage="dismissed">You said this is not a mortgage, so it stays an ordinary recurring payment. <button className="link" onClick={forget}>Undo</button></p>;
   if (s.suggest === 'mortgage') return (
     <section className="card mortgage-ask" data-mortgage="ask">
@@ -45,18 +45,21 @@ export function MortgagePanel({ s, reload }: { s: any; reload: () => void }) {
   return null;
 }
 
-function MortgageCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForget: () => void }) {
-  const f = s.product.facts, v = s.product.view;
+function MortgageCard({ s, onEdit, onForget, reload }: { s: any; onEdit: () => void; onForget: () => void; reload: () => void }) {
+  const f = s.product.facts, v = s.product.view, sim = s.product.simulation;
   if (v.savings) return <SavingsCard s={s} onEdit={onEdit} onForget={onForget} />;
+  // With the switch on, the card shows the mortgage as if the lender had processed what was paid extra.
+  const simOn = !!(sim?.on && sim.possible && sim.after);
+  const balance = simOn ? sim.after.balance : f.balance;
   const type: MType = f.type ?? 'annuity', io = v.interestOnly;
   const years = v.monthsLeft ? Math.floor(v.monthsLeft / 12) : 0, months = v.monthsLeft ? v.monthsLeft % 12 : 0;
   const togo = <span className="muted small">({years} years{months ? ` ${months} months` : ''} to go)</span>;
   const soon = v.newPayment != null && v.monthsToRateEnd <= 12;
   return (
     <section className="card mortgage" data-mortgage="card" data-mortgage-type={type}>
-      <div className="card-head"><h2>Your mortgage <span className="muted small">· {TYPE_NAME[type]}</span></h2><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span></div>
+      <div className="card-head"><h2>Your mortgage <span className="muted small">· {TYPE_NAME[type]}</span></h2><span><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span>{simOn && <span className="tag sim-tag" data-sim-tag>simulated</span>}</span></div>
       <table className="facts-table"><tbody>
-        <tr><td>{io ? 'The loan' : 'Still to repay'}</td><td className="right"><b>{money0(f.balance)}</b></td></tr>
+        <tr><td>{io ? 'The loan' : 'Still to repay'}</td><td className="right"><b>{money0(balance)}</b>{simOn && <div className="muted small">{money0(f.balance)} as you filled it in, minus {money0(sim.total)} paid extra</div>}</td></tr>
         <tr><td>Of each payment</td><td className="right">{io ? <>{money0(v.interest)} interest, nothing is repaid</> : <>{money0(v.interest)} interest, {money0(v.repayment)} repayment</>}
           {type === 'linear' && v.monthlyDrop > 0 && <div className="muted small">the repayment stays the same; the payment falls by about {money(v.monthlyDrop)} a month</div>}</td></tr>
         <tr><td>Rate</td><td className="right">{pct(f.ratePct)}, {v.rateEnded ? 'the fixed period ended on' : 'fixed until'} {dateYear(f.fixedUntil)}</td></tr>
@@ -74,9 +77,51 @@ function MortgageCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onF
         <p>An interest-only loan is not repaid along the way. To have the whole amount by then you would set aside about <b>{money0(io.saveMonthly)}</b> a month from now; otherwise arrange a new mortgage with your lender in time. Your outlook counts with the full amount in that month, and a nudge comes two years, one year and three months before.</p>
       </div>}
       {v.rateEnded && <div className="notice"><p>Your fixed period ended. Enter the rate your lender gave you, so the figures and the outlook stay right.</p></div>}
+      {sim?.total > 0 && <SimulateBlock id={s.id} sim={sim} type={type} onEdit={onEdit} reload={reload} />}
       <p className="muted small">Worked out from the facts you entered and the payment in your transactions, as {type === 'annuity' ? 'an annuity' : type === 'linear' ? 'a linear mortgage' : 'an interest-only loan'}. Calculations, not advice: your lender's offer decides.</p>
       <div className="row"><button onClick={onEdit}>Change the figures</button><button className="link" onClick={() => confirm('Forget the mortgage facts? It stays an ordinary recurring payment.') && onForget()}>Not a mortgage</button></div>
     </section>
+  );
+}
+
+const monthsText = (n: number | null) => (n == null ? 'never' : n === 0 ? 'now' : `${Math.floor(n / 12) ? `${Math.floor(n / 12)} yr` : ''}${n % 12 ? ` ${n % 12} mo` : ''}`.trim());
+
+/**
+ * Extra repayments the lender has not processed yet: the app only sends payment orders, so the balance
+ * stays as filled in until the lender confirms. A switch shows it as processed, on the card and in the
+ * outlook, as a lower payment or a shorter term; the facts themselves stay as they are.
+ */
+function SimulateBlock({ id, sim, type, onEdit, reload }: { id: string; sim: any; type: MType; onEdit: () => void; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const save = (body: { on: boolean; mode?: string }) => { setBusy(true); api(`/recurring/${id}/simulate`, { method: 'PUT', body }).then(reload).finally(() => setBusy(false)); };
+  const b = sim.before, a = sim.after;
+  const rows: [string, string, string, boolean][] = a ? [
+    ['Still to repay', money0(b.balance), money0(a.balance), a.balance !== b.balance],
+    ['Each month', money0(b.payment), a.payment === 0 ? 'nothing' : money0(a.payment), a.payment !== b.payment],
+    ['Of which interest', money0(b.interest), money0(a.interest), a.interest !== b.interest],
+    [type === 'interest_only' ? 'Payments to go' : 'Mortgage-free', type === 'interest_only' ? monthsText(b.monthsLeft) : b.payoffDate ? monthYear(b.payoffDate) : 'never', a.balance === 0 ? 'paid off' : type === 'interest_only' ? monthsText(a.monthsLeft) : a.payoffDate ? monthYear(a.payoffDate) : 'never', a.payoffDate !== b.payoffDate],
+    ['Interest still to pay', b.interestLeft == null ? '—' : money0(b.interestLeft), a.interestLeft == null ? '—' : money0(a.interestLeft), b.interestLeft != null && a.interestLeft != null && a.interestLeft !== b.interestLeft],
+  ] : [];
+  const saved = a && b.interestLeft != null && a.interestLeft != null ? b.interestLeft - a.interestLeft : null;
+  return (
+    <div className="mortgage-sim" data-mortgage-sim data-on={String(!!sim.on)}>
+      <h3>Paid extra: {money0(sim.total)}</h3>
+      <p className="muted small">{sim.extras.length === 1 ? 'A payment' : `${sim.extras.length} payments`} to your lender since you filled in the balance: {sim.extras.map((e: any) => `${dateYear(e.date)} ${money0(e.amount)}`).join(', ')}. The app only sends the order; your lender takes it off the balance once it is in.</p>
+      {!sim.possible ? <p className="small" data-sim-reason>{sim.reason}</p> : <>
+        <label className="count-switch sim-switch"><span>Show it as processed by your lender</span>
+          <button className={`switch ${sim.on ? 'on' : ''}`} role="switch" aria-checked={!!sim.on} aria-label="Show the extra repayment as processed by your lender" disabled={busy} onClick={() => save({ on: !sim.on })} data-sim-switch><i /></button></label>
+        {sim.modeMatters && <div className="sim-mode"><span className="muted small">Your lender</span>
+          <div className="seg" role="group" aria-label="What your lender does with it">
+            <button className={sim.mode === 'payment' ? 'on' : ''} aria-pressed={sim.mode === 'payment'} disabled={busy} onClick={() => save({ on: sim.on, mode: 'payment' })} data-sim-mode="payment">lowers the payment</button>
+            <button className={sim.mode === 'term' ? 'on' : ''} aria-pressed={sim.mode === 'term'} disabled={busy} onClick={() => save({ on: sim.on, mode: 'term' })} data-sim-mode="term">shortens the term</button>
+          </div></div>}
+        <table className="facts-table sim-table"><thead><tr><th></th><th className="right">as filled in</th><th className="right">processed</th></tr></thead><tbody>
+          {rows.map(([l, x, y, changed]) => <tr key={l}><td>{l}</td><td className="right muted">{x}</td><td className="right">{changed ? <b>{y}</b> : y}</td></tr>)}
+        </tbody></table>
+        {saved != null && saved > 0 && <p className="good small" data-sim-saved>✓ About {money0(saved)} less interest in total{sim.mode === 'term' && sim.modeMatters ? ', and done sooner' : ''}.</p>}
+        <p className="muted small">{sim.on ? 'Simulated: the card and your outlook count with it from your next payment. ' : 'Switch it on to see it on the card and in your outlook now. '}When your lender confirms the new balance, <button className="link" onClick={onEdit}>fill it in</button>: the simulation then ends by itself.</p>
+      </>}
+    </div>
   );
 }
 
@@ -134,6 +179,7 @@ function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onFo
         <h3>Your fixed rate ends {v.monthsToRateEnd <= 1 ? 'next month' : `in ${v.monthsToRateEnd} months`}.</h3>
         <p>At {pct(v.newRatePct)}{v.newRateIsExample ? ' (what a new 10-year fixed rate costs in this example)' : ' (the rate you expect)'} the interest changes and your payment would be about <b>{money0(v.newPayment)}</b>: <b>{v.change >= 0 ? '+' : '−'}{money0(Math.abs(v.change))}</b> a month. Ask your lender whether the savings rate changes with it.</p>
       </div>}
+      {s.product.simulation?.total > 0 && <p className="small" data-sim-reason>You paid {money0(s.product.simulation.total)} extra to your lender. {s.product.simulation.reason}</p>}
       {sv.taxView ? <KewBlock k={sv.taxView} onEdit={onEdit} />
         : <p className="muted small" data-kew-ask>Taken out before 2013? Then it is probably a KEW or SEW, and the payout can be tax-free. <button className="link" onClick={onEdit}>Add the tax facts</button> to see it.</p>}
       <p className="muted small">Worked out from the facts you entered and the payment in your transactions: interest on the loan, the rest into the savings with monthly interest. Calculations, not advice: your lender's figures decide.</p>

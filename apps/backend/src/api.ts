@@ -8,7 +8,7 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { paymentRoutes } from './payments.js';
 import { scheduledRoutes } from './scheduled.js';
-import { insuranceChanges, looksLikeMortgage, mortgageChanges, outlookEvents, productFor, productRoutes } from './products.js';
+import { insuranceChanges, looksLikeMortgage, mortgageChangesFor, outlookEvents, productFor, productRoutes } from './products.js';
 import { looksLikeInsurance } from './insurance.js';
 import { loanChanges, loansOf, looksLikeLoan } from './loans.js';
 import { applyChange } from './forecast.js';
@@ -412,7 +412,7 @@ export async function routes(app: FastifyInstance) {
           offDay: !!s.dayOfMonth && !nominal, usedForAmount: !s.manual && i < forAmount };
       });
       const product = await productFor(pool, req.userId, s, t);
-      const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChanges(product.product.facts, s.amount, s.nextExpected, t)
+      const change = product.product?.kind === 'mortgage' && s.nextExpected ? await mortgageChangesFor(pool, req.userId, s.id, product.product.facts, s.amount, s.nextExpected, t, product.product.simulation)
         : product.product?.kind === 'insurance' ? insuranceChanges(product.product.facts)
         : product.product?.kind === 'loan' ? (await loanChanges(pool, req.userId, t)).get(s.id) : undefined;
       // A payment order at the bank comes before the detection: its own dates and amount.

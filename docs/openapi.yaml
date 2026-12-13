@@ -2798,6 +2798,54 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/recurring/{id}/simulate:
+    put:
+      tags:
+      - Recurring and expected
+      summary: Show extra repayments on a mortgage as processed by the lender, or not
+      description: The facts stay as filled in, and so does the time they were filled in; extra repayments count from
+        then. The outlook is worked out again.
+      operationId: put_recurring_id_simulate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                'on':
+                  type: boolean
+                mode:
+                  type: string
+                  enum:
+                  - payment
+                  - term
+                  description: Left out keeps the mode as it was
+              required:
+              - 'on'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/recurring/{id}:
     patch:
       tags:
@@ -7608,6 +7656,71 @@ components:
         createdAt:
           type: string
           format: date-time
+    MortgageSimFigures:
+      description: The figures of a mortgage, in cents
+      type: object
+      properties:
+        balance:
+          type: integer
+        payment:
+          type: integer
+        interest:
+          type: integer
+        monthsLeft:
+          type:
+          - integer
+          - 'null'
+        payoffDate:
+          type:
+          - string
+          - 'null'
+          format: date
+        interestLeft:
+          type:
+          - integer
+          - 'null'
+          description: Interest still to pay until it is repaid (at the expected rate after the fixed period); null when it is never repaid
+    MortgageSimulation:
+      type: object
+      description: 'Mortgage only: extra repayments to the lender made after the balance was filled in, and the figures
+        before and after the lender processes them. With on, the view and the outlook use the figures after.'
+      properties:
+        'on':
+          type: boolean
+        mode:
+          type: string
+          enum:
+          - payment
+          - term
+          description: 'payment: a lower payment over the same term; term: the same payment, repaid sooner'
+        extras:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              amount:
+                type: integer
+        total:
+          type: integer
+        possible:
+          type: boolean
+          description: There is something to simulate, and it is not a savings mortgage
+        reason:
+          type:
+          - string
+          - 'null'
+        modeMatters:
+          type: boolean
+          description: False for interest only, where the payment falls either way
+        before:
+          $ref: '#/components/schemas/MortgageSimFigures'
+        after:
+          anyOf:
+          - $ref: '#/components/schemas/MortgageSimFigures'
+          - type: 'null'
     FinancialProduct:
       type: object
       description: The product behind a recurring pattern with what follows from its facts
@@ -7627,6 +7740,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+        simulation:
+          $ref: '#/components/schemas/MortgageSimulation'
         facts:
           oneOf:
           - $ref: '#/components/schemas/MortgageFacts'

@@ -5,6 +5,19 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### See an extra mortgage repayment as processed
+- The app only sends payment orders; your lender takes an extra repayment off the balance later.
+  Until you fill in the new balance, the mortgage card now lists what you paid extra since.
+- Switch on *Show it as processed by your lender* to see the mortgage as if it were: what is still
+  to repay, the monthly payment, the interest, when you are mortgage-free and the interest still to
+  pay, next to the figures as you filled them in. Choose whether your lender *lowers the payment*
+  or *shortens the term*.
+- With the switch on, the card is marked *simulated* and your outlook counts with the new payment
+  from the next one. Your own figures stay as they are; fill in the lender's new balance and the
+  simulation ends by itself.
+- A savings mortgage is not simulated: the lender puts extra money in the blocked savings by its
+  own rules.
+
 ### Your own savings rate in the extra repayment offer
 - The offer to repay a debt extra now compares it with what your own savings earn. Fill in your
   rate in the offer itself (the pencil) or under Preferences → Saving.

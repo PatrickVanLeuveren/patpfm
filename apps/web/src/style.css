@@ -721,3 +721,9 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .kew-conditions { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; } .kew-conditions li { display:flex; gap:8px; } .kew-conditions li span { width:1.2em; flex:none; font-weight:700; } .kew-conditions li[data-ok=true] span { color:var(--good, #1a8f4a); } .kew-conditions li[data-ok=false] span { color:var(--bad, #d13a3a); } .kew-conditions li[data-ok=null] span { color:var(--muted); }
 
 .repay-choice { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; } .repay-choice p { margin-bottom:6px; }
+
+/* A mortgage's extra repayment, shown as processed by the lender or not */
+.mortgage-sim { margin:14px 0 10px; padding:12px 14px; border:1px dashed var(--line); border-radius:12px; } .mortgage-sim[data-on="true"] { border-style:solid; border-color:var(--accent); }
+.mortgage-sim h3 { margin:0 0 4px; } .sim-switch { justify-content:space-between; flex-basis:auto; margin:8px 0; }
+.sim-mode { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:4px 0 8px; } .sim-mode .seg button { padding:6px 12px; font-size:13px; }
+.sim-table th { white-space:nowrap; font-size:12px; font-weight:600; color:var(--muted); padding-bottom:4px; } .sim-table td { font-variant-numeric:tabular-nums; } .sim-tag { background:var(--accent); color:#fff; }

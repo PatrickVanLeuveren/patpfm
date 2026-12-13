@@ -372,6 +372,7 @@ CREATE TABLE financial_product (
     status      text NOT NULL DEFAULT 'active' CHECK (status IN ('active','dismissed')),  -- dismissed: "it is not", so the app stops asking
     facts       jsonb NOT NULL DEFAULT '{}',
     example     boolean NOT NULL DEFAULT false,   -- filled with example figures, not the user's own papers
+    simulate    jsonb NOT NULL DEFAULT '{"on": false, "mode": "payment"}',  -- mortgage: show extra repayments as processed by the lender (on), as a lower payment or a shorter term (mode)
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
