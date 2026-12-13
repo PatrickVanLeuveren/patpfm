@@ -813,6 +813,11 @@ paths:
                         change:
                           type: integer
                           description: New payment minus the current one, in cents
+                  elsewhere:
+                    type: array
+                    description: Expected items on accounts outside free to spend (such as the arriving side of a transfer to savings), in the same shape as items; not in totals or the projection
+                    items:
+                      type: object
                   items:
                     type: array
                     items:
@@ -831,6 +836,22 @@ paths:
                           - string
                           - 'null'
                           description: What a recurring item is for, as the user named it
+                        account:
+                          type: string
+                          description: The account it is expected on
+                        counts:
+                          type: boolean
+                          description: Whether that account counts in free to spend
+                        between:
+                          type:
+                          - object
+                          - 'null'
+                          description: For a transfer between your own accounts, where it leaves and where it arrives
+                          properties:
+                            from:
+                              type: string
+                            to:
+                              type: string
                         min:
                           type: integer
                         max:
@@ -2348,8 +2369,21 @@ paths:
             application/json:
               schema:
                 type: object
-                description: Also carries the PatternDetails fields purpose, endDate, endSource and bankOrder; upcoming stops at endDate
+                description: Also carries purpose, endDate, endSource and bankOrder; upcoming stops at endDate and, for a payment order, lists the order's dates
                 properties:
+                  otherSide:
+                    type:
+                    - object
+                    - 'null'
+                    description: For a transfer between your own accounts, the pattern of the same money on the other account
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      account:
+                        type: string
+                      direction:
+                        type: string
                   purpose:
                     type:
                     - string
@@ -7173,6 +7207,16 @@ components:
           type:
           - string
           - 'null'
+        fromAccount:
+          type:
+          - string
+          - 'null'
+          description: The account it leaves
+        toAccount:
+          type:
+          - string
+          - 'null'
+          description: The own account it arrives on, for a transfer between your own accounts
     PaymentOrder:
       type: object
       description: Pay from one of your accounts to another of your accounts (toAccountId), to a payee (payeeId), or to a name and IBAN

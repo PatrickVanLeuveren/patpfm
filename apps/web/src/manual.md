@@ -159,6 +159,8 @@ Your bank shows who you pay, not what for or until when. Open a pattern and choo
 
 **A scheduled payment comes first.** When a pattern is a payment order at your bank, or a payment you scheduled under Pay, the order counts instead of what the app found in your transactions: its amount, its dates and its last date. *How this is predicted* then says so. You can still say what it is for; the last date you change where the order is. A standing order that ran out or that you cancelled ends the pattern too.
 
+**Between your own accounts.** A transfer to your savings, whether scheduled at your bank, under Pay, or found as a pattern, is predicted on both sides: going out of the account it leaves and coming in on the one it arrives on. Rows show *Current account → Savings account*. What arrives on an account that does not count in free to spend is listed in the Outlook under **On your other accounts**, outside the totals. On the pattern, a link takes you to the other side.
+
 In the month before the last payment you get a nudge, such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*, with what stays with you each month after it.
 
 ### Your mortgage

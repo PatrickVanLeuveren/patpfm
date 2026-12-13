@@ -27,6 +27,7 @@ export function Prediction({ id }: { id: string }) {
           <p className="muted">{s.category} · {s.account} · {s.manual ? 'a pattern you added yourself' : `found in ${s.occurrences} transactions`}</p></div>
         <a className="button" href={`#transactions?series=${s.id}`}>All its transactions</a>
       </div>
+      {s.otherSide && <p className="muted small" data-other-side>Between your own accounts: {out ? 'it arrives on' : 'it comes from'} your <a className="link" href={`#recurring/${s.otherSide.id}`}>{s.otherSide.account}</a>, and is predicted there too.</p>}
       <PatternDetails key={`${s.purpose}|${s.endDate}`} s={s} reload={reload} />
       <MortgagePanel s={s} reload={reload} />
       <div className="grid2">

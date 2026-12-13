@@ -55,7 +55,7 @@ async function demoUserId() {
 
 /** Why a date is not a banking day, in words. */
 const whyNoBanking = (d: Day) => { const w = toDate(d).getUTCDay(); return w === 6 ? 'a Saturday' : w === 0 ? 'a Sunday' : 'a bank holiday'; };
-const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN 'Transfer to own account' WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
+const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN (CASE WHEN s.direction = 'in' THEN 'Transfer from own account' ELSE 'Transfer to own account' END) WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
 
 /** The colour themes the web app knows; the colours themselves are in its style sheet. */
 export const COLOR_THEMES = ['violet', 'ocean', 'forest', 'sunset', 'rose', 'slate'];
@@ -151,16 +151,27 @@ export async function routes(app: FastifyInstance) {
       return r.rows[0] ? { ...r.rows[0].value, computedAt: r.rows[0].computed_at } : null;
     };
 
-    const forecastItems = async (userId: string, until: Day) =>
+    /** Expected items on the accounts that count in free to spend, or with all, on every account. */
+    const forecastItems = async (userId: string, until: Day, all = false) =>
       (await pool.query(
         `SELECT f.id, f.expected_date AS date, f.amount_expected AS amount, f.amount_min AS min, f.amount_max AS max, f.certainty, f.status,
+                coalesce(nullif(a.brand_name, ''), a.name) AS account, a.in_free_to_spend AS counts,
+                (SELECT json_build_object('from', coalesce(nullif(fa.brand_name, ''), fa.name), 'to', coalesce(nullif(ta.brand_name, ''), ta.name))
+                   FROM payment_commitment k JOIN account fa ON fa.id = k.account_id JOIN account ta ON ta.id = k.to_account_id WHERE k.id = f.commitment_id) AS between,
+                CASE WHEN f.commitment_id IS NULL AND s.type = 'transfer' THEN
+                  (SELECT coalesce(nullif(o.brand_name, ''), o.name) FROM transaction t JOIN account o ON o.user_id = t.user_id AND o.id <> t.account_id
+                     AND upper(replace(o.external_ref, ' ', '')) = upper(replace(t.counterparty_account, ' ', ''))
+                   WHERE t.user_id = f.user_id AND t.recurring_series_id = s.id ORDER BY t.booking_date DESC LIMIT 1) END AS other,
                 CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.purpose, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal, f.note,
                 (SELECT k.origin FROM payment_commitment k WHERE k.id = f.commitment_id) AS origin
          FROM forecast_item f LEFT JOIN recurring_series s ON s.id = f.recurring_series_id
-         JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
+         JOIN account a ON a.id = f.account_id AND a.status = 'active' AND (a.in_free_to_spend OR $3)
          LEFT JOIN merchant m ON m.id = s.merchant_id
-         WHERE f.user_id = $1 AND f.expected_date <= $2 ORDER BY f.expected_date, f.amount_expected`, [userId, until])
-      ).rows.map((r) => ({ ...r, why: r.nominal ? whyNoBanking(r.nominal) : null, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) }));
+         WHERE f.user_id = $1 AND f.expected_date <= $2 ORDER BY f.expected_date, f.amount_expected`, [userId, until, all])
+      ).rows.map(({ other, ...r }) => ({ ...r,
+        // A transfer between your own accounts: where it leaves and where it arrives.
+        between: r.between ?? (other ? (r.amount < 0 ? { from: r.account, to: other } : { from: other, to: r.account }) : null),
+        why: r.nominal ? whyNoBanking(r.nominal) : null, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) }));
 
     api.get('/api/home', async (req) => {
       const t = today();
@@ -276,6 +287,8 @@ export async function routes(app: FastifyInstance) {
       return {
         today: t, days, balance, buffer: fts?.breakdown.buffer ?? 0, dayToDayPerDay: perDay, periodEnd: fts?.periodEnd, items: open, missed: items.filter((i) => i.status === 'missed'),
         projection, lowPoint: low, trend, events: await outlookEvents(pool, req.userId, t, addDays(t, days)),
+        // What is expected on the accounts outside free to spend, such as the arriving side of a transfer to savings. Not in the totals.
+        elsewhere: (await forecastItems(req.userId, addDays(t, days), true)).filter((i) => !i.counts && i.status === 'expected'),
         totals: { income: open.filter((i) => i.amount > 0).reduce((s, i) => s + i.amount, 0), payments: -open.filter((i) => i.amount < 0).reduce((s, i) => s + i.amount, 0) },
       };
     });
@@ -342,7 +355,9 @@ export async function routes(app: FastifyInstance) {
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
                 s.next_expected AS "nextExpected", s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status,
                 s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
-                (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder",
+                (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name,
+                  'fromAccount', (SELECT coalesce(nullif(fa.brand_name, ''), fa.name) FROM account fa WHERE fa.id = k.account_id),
+                  'toAccount', (SELECT coalesce(nullif(ta.brand_name, ''), ta.name) FROM account ta WHERE ta.id = k.to_account_id)) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder",
                 (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active') AS product
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
@@ -356,7 +371,9 @@ export async function routes(app: FastifyInstance) {
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
                 s.next_expected AS "nextExpected", s.next_nominal AS "nextNominal", s.day_of_month AS "dayOfMonth", s.day_rule AS "dayRule",
                 s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status, s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
-                (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder"
+                (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name,
+                  'fromAccount', (SELECT coalesce(nullif(fa.brand_name, ''), fa.name) FROM account fa WHERE fa.id = k.account_id),
+                  'toAccount', (SELECT coalesce(nullif(ta.brand_name, ''), ta.name) FROM account ta WHERE ta.id = k.to_account_id)) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder"
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id WHERE s.user_id = $1 AND s.id = $2`, [req.userId, id])).rows[0];
       if (!s) return reply.code(404).send({ error: 'Not found' });
       const t = today();
@@ -376,7 +393,7 @@ export async function routes(app: FastifyInstance) {
       const order = s.bankOrder?.kind === 'payment_order' ? s.bankOrder : null;
       const upcoming = order ? (order.status === 'open' && order.cadence
           ? dueDates(order.nextDate, order.cadence, order.endDate, addDays(t, 400)).slice(0, 4)
-              .map((d) => ({ date: d, nominal: null, why: null, amount: -order.amount, overdue: d < t, note: null }))
+              .map((d) => ({ date: d, nominal: null, why: null, amount: s.direction === 'in' ? order.amount : -order.amount, overdue: d < t, note: null }))
           : [])
         : s.status === 'active' && s.nextExpected
         ? applyChange(projectSeries({ id: s.id, accountId: '', cadence: s.cadence, direction: s.direction, amountExpected: s.amount, amountMin: s.min, amountMax: s.max,
@@ -388,7 +405,16 @@ export async function routes(app: FastifyInstance) {
       let before = s.amount;
       const changes: { from: string; kind: string; before: number; amount: number; note: string }[] = [];
       for (const c of change ?? []) { if (c.kind !== 'step') changes.push({ from: c.from, kind: c.kind, before, amount: c.amount, note: c.note }); before = c.amount; }
-      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, changes, ...product };
+      // A transfer between your own accounts: the pattern of the same money on the other account.
+      const otherSide = (await pool.query(
+        `SELECT o.id, coalesce(nullif(a.brand_name, ''), a.name) AS account, o.direction FROM recurring_series me
+           JOIN recurring_series o ON o.user_id = me.user_id AND o.id <> me.id AND o.account_id <> me.account_id AND o.direction <> me.direction AND o.status = 'active'
+           JOIN account a ON a.id = o.account_id
+         WHERE me.user_id = $1 AND me.id = $2
+           AND ((me.commitment_id IS NOT NULL AND o.commitment_id = me.commitment_id)
+                OR (me.type = 'transfer' AND o.type = 'transfer' AND o.cadence = me.cadence AND abs(o.amount_expected) = abs(me.amount_expected)))
+         ORDER BY (o.commitment_id IS NOT DISTINCT FROM me.commitment_id) DESC LIMIT 1`, [req.userId, id])).rows[0] ?? null;
+      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, changes, otherSide, ...product };
     });
 
     api.patch('/api/recurring/:id', async (req, reply) => {

@@ -27,16 +27,19 @@ function Delta({ now, before, moreIsBad = true }: { now: number; before: number;
   return <span className={`delta ${c.up === moreIsBad ? 'bad' : 'good'}`}>{c.up ? '▲' : '▼'} {c.text.replace(/^[+-]/, '')}</span>;
 }
 
+/** An expected item that belongs to a pattern, also when a payment order at the bank stands in for it. */
+const toPattern = (i: any) => !!i.seriesId && i.origin !== 'app';
+
 function Items({ items, empty }: { items: any[]; empty: string }) {
   if (!items.length) return <p className="muted">{empty}</p>;
   return (
     <table>
       <tbody>
         {items.map((i) => (
-          <tr key={i.id} className={i.source === 'recurring' || i.origin === 'app' || i.source === 'payment_request' ? 'click' : ''} title={i.source === 'recurring' ? 'Show how this is predicted' : i.origin === 'app' ? 'Scheduled by you: pause, change or cancel it under Pay' : i.source === 'payment_request' ? 'Your share of a split payment: remind or settle it under Pay → Owed to you' : undefined}
-            onClick={() => { if (i.source === 'recurring') location.hash = `#recurring/${i.seriesId}`; else if (i.origin === 'app' || i.source === 'payment_request') location.hash = '#pay'; }}>
+          <tr key={i.id} className={toPattern(i) || i.origin === 'app' || i.source === 'payment_request' ? 'click' : ''} title={toPattern(i) ? 'Show how this is predicted' : i.origin === 'app' ? 'Scheduled by you: pause, change or cancel it under Pay' : i.source === 'payment_request' ? 'Your share of a split payment: remind or settle it under Pay → Owed to you' : undefined}
+            onClick={() => { if (toPattern(i)) location.hash = `#recurring/${i.seriesId}`; else if (i.origin === 'app' || i.source === 'payment_request') location.hash = '#pay'; }}>
             <td className="ava-cell"><span className="ava">{i.icon}</span></td>
-            <td>{i.source === 'recurring' ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{i.purpose && <span className="tag purpose">{i.purpose}</span>}{i.origin === 'app' ? <span className="tag">scheduled by you</span> : SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}{i.note ? ` · ${i.note}` : ''}</div></td>
+            <td>{toPattern(i) ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{i.purpose && <span className="tag purpose">{i.purpose}</span>}{i.origin === 'app' ? <span className="tag">scheduled by you</span> : SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}{i.note ? ` · ${i.note}` : ''}{i.between ? <span data-between> · {i.between.from} → {i.between.to}</span> : ''}</div></td>
             <td className="right"><Amount v={i.amount} /></td>
           </tr>
         ))}
@@ -301,6 +304,11 @@ export function Outlook() {
         <h2>Expected payments and incomes</h2>
         <Items items={data.items} empty="Nothing expected." />
       </section>
+      {data.elsewhere?.length > 0 && <section className="card" data-elsewhere>
+        <h2>On your other accounts</h2>
+        <p className="muted small">What is expected on accounts that don't count in free to spend, such as the arriving side of a transfer to your savings. Not in the totals above.</p>
+        <Items items={data.elsewhere} empty="" />
+      </section>}
       <Seasonal />
     </>
   );
