@@ -12,7 +12,9 @@ import { categoryById } from './reference.js';
  * the facts turn the payment into what is left to repay and what happens when the fixed rate ends.
  */
 export interface MortgageFacts {
-  /** Still to repay now, in cents. */
+  /** How it is repaid: an annuity (the default), or interest only with a blocked savings account (ROH + ROS). */
+  type?: 'annuity' | 'savings';
+  /** Still to repay now, in cents. With a savings mortgage: the loan, which stays the same until the savings pay it off. */
   balance: number;
   /** The interest rate now, in percent a year. */
   ratePct: number;
@@ -22,6 +24,19 @@ export interface MortgageFacts {
   homeValue?: number | null;
   /** The rate expected after the fixed period (optional): the example rate when left out. */
   newRatePct?: number | null;
+  /** The blocked savings account of a savings mortgage. */
+  savings?: SavingsPart | null;
+}
+
+/** A blocked savings account next to an interest-only loan: at the target date its value pays off the loan. */
+export interface SavingsPart {
+  /** What is in it now, in cents. */
+  balance: number;
+  /** The interest it earns, in percent a year. */
+  ratePct: number;
+  /** What it should hold at the target date, in cents (usually the loan). */
+  target: number;
+  targetDate: Day;
 }
 
 /** What a new 10-year fixed rate costs in the example: used when the user does not say what to expect. */
@@ -45,8 +60,17 @@ export function readMortgageFacts(v: unknown, t: Day): MortgageFacts {
   if (!isDay(b.fixedUntil) || b.fixedUntil > addMonths(t, 360)) throw new FactsError('Rate fixed until must be a date within 30 years', 'fixedUntil');
   if (b.homeValue != null && !cents(b.homeValue)) throw new FactsError('The home value must be more than €0', 'homeValue');
   if (b.newRatePct != null && !rate(b.newRatePct)) throw new FactsError('The rate after that must be between 0 and 15%', 'newRatePct');
-  return { balance: b.balance as number, ratePct: Math.round((b.ratePct as number) * 100) / 100, fixedUntil: b.fixedUntil,
+  const base: MortgageFacts = { type: 'annuity', balance: b.balance as number, ratePct: Math.round((b.ratePct as number) * 100) / 100, fixedUntil: b.fixedUntil,
     homeValue: (b.homeValue as number | null | undefined) ?? null, newRatePct: b.newRatePct == null ? null : Math.round((b.newRatePct as number) * 100) / 100 };
+  if (b.type === undefined || b.type === 'annuity') return base;
+  if (b.type !== 'savings') throw new FactsError('How it is repaid must be annuity or savings', 'type');
+  const v2 = (b.savings ?? {}) as Record<string, unknown>;
+  if (!(typeof v2.balance === 'number' && Number.isInteger(v2.balance) && v2.balance >= 0 && v2.balance <= 5_000_000_000)) throw new FactsError('The savings now must be €0 or more', 'savings.balance');
+  if (!rate(v2.ratePct)) throw new FactsError('The savings rate must be between 0 and 15%', 'savings.ratePct');
+  if (!cents(v2.target)) throw new FactsError('The target amount must be more than €0', 'savings.target');
+  if ((v2.balance as number) > (v2.target as number)) throw new FactsError('The savings now are more than the target: the loan would be paid off already', 'savings.balance');
+  if (!isDay(v2.targetDate) || v2.targetDate <= t || v2.targetDate > addMonths(t, 360)) throw new FactsError('The target date must be a date within 30 years from today', 'savings.targetDate');
+  return { ...base, type: 'savings', savings: { balance: v2.balance as number, ratePct: Math.round((v2.ratePct as number) * 100) / 100, target: v2.target as number, targetDate: v2.targetDate } };
 }
 
 /** The monthly payment that repays a balance in a number of months (an annuity). */
@@ -69,7 +93,67 @@ export interface MortgageView {
   rateEnded: boolean; monthsToRateEnd: number;
   newRatePct: number; newRateIsExample: boolean; balanceAtRateEnd: number; newPayment: number | null; change: number | null;
   ltv: number | null; equity: number | null;
+  /** Only for a savings mortgage. */
+  savings?: SavingsView;
 }
+
+export interface SavingsView {
+  balance: number; ratePct: number; target: number; targetDate: Day;
+  /** Of each payment, what goes into the blocked savings. */
+  deposit: number;
+  /** What the savings earn this month, and what the mortgage really costs: interest paid minus interest earned. */
+  earned: number; netCost: number;
+  /** Payments still to go into the savings until the target date, and what the savings will hold then. */
+  monthsToTarget: number; projected: number;
+  /** Positive: short of the target; negative: more than it. */
+  shortfall: number;
+  /** The deposit a month that reaches the target exactly. */
+  depositNeeded: number;
+  /** What the savings pay off at the target date, the loan left after that, and the payment after that. */
+  paysOff: number; loanLeft: number; paymentAfter: number;
+}
+
+/** What a balance grows to with a deposit at the end of each month, after a number of months. */
+export const grow = (start: number, deposit: number, ratePct: number, months: number) => {
+  const r = ratePct / 1200, g = (1 + r) ** months;
+  return start * g + (r === 0 ? deposit * months : (deposit * (g - 1)) / r);
+};
+/** The number of monthly payments from nextDue up to and including the month of the target date (a payment moved past a weekend still counts). */
+const paymentsUntil = (nextDue: Day, until: Day) => { let n = 0; while (n < 720 && addMonths(nextDue, n).slice(0, 7) <= until.slice(0, 7)) n++; return n; };
+
+/**
+ * A savings mortgage (ROH + ROS): the loan is interest only, the rest of the payment goes into a
+ * blocked savings account that earns interest. At the target date the savings pay off the loan.
+ */
+export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: Day, t: Day): MortgageView {
+  const sv = f.savings!;
+  const interest = Math.round((f.balance * f.ratePct) / 1200);
+  const deposit = Math.max(0, payment - interest);
+  const n = paymentsUntil(nextDue, sv.targetDate);
+  const projected = Math.round(grow(sv.balance, deposit, sv.ratePct, n));
+  const r = sv.ratePct / 1200, g = (1 + r) ** n;
+  const depositNeeded = n === 0 ? 0 : Math.max(0, Math.round(r === 0 ? (sv.target - sv.balance) / n : ((sv.target - sv.balance * g) * r) / (g - 1)));
+  const paysOff = Math.min(f.balance, projected), loanLeft = f.balance - paysOff;
+  const newRatePct = f.newRatePct ?? EXAMPLE_NEW_RATE;
+  const rateEnded = f.fixedUntil <= t;
+  const rateAfter = (d: Day) => (d >= f.fixedUntil ? newRatePct : f.ratePct);
+  const newPayment = rateEnded || f.fixedUntil >= sv.targetDate ? null : Math.round((f.balance * newRatePct) / 1200) + deposit;
+  const earned = Math.round(sv.balance * r);
+  const net = f.balance - sv.balance;
+  return {
+    payment, interest, repayment: deposit,
+    monthsLeft: n, payoffDate: loanLeft === 0 ? sv.targetDate : null,
+    rateEnded, monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, t) / 30.44)),
+    newRatePct, newRateIsExample: f.newRatePct == null, balanceAtRateEnd: f.balance, newPayment, change: newPayment === null ? null : newPayment - payment,
+    ltv: f.homeValue ? Math.round((net / f.homeValue) * 100) : null, equity: f.homeValue ? f.homeValue - net : null,
+    savings: { ...sv, deposit, earned, netCost: interest - earned, monthsToTarget: n, projected, shortfall: sv.target - projected, depositNeeded,
+      paysOff, loanLeft, paymentAfter: Math.round((loanLeft * rateAfter(sv.targetDate)) / 1200) },
+  };
+}
+
+/** The view of either kind of mortgage. */
+export const viewOf = (f: MortgageFacts, payment: number, nextDue: Day, t: Day) =>
+  f.type === 'savings' && f.savings ? savingsMortgageView(f, payment, nextDue, t) : mortgageView(f, payment, nextDue, t);
 
 /**
  * Works out a mortgage from its facts and the payment the bank data shows. The payment is taken as
@@ -101,24 +185,45 @@ export function exampleMortgage(payment: number, t: Day): MortgageFacts {
   return { balance, ratePct: 1.9, fixedUntil: addMonths(monthStart(t), 3), homeValue: Math.round((balance * 1.24) / 100_000) * 100_000, newRatePct: null };
 }
 
+/**
+ * Example figures for a savings mortgage that fit the payment: 3.9% on the loan and on the savings,
+ * fixed for two more years, the savings at 45% of the loan and twelve years to go, on track.
+ */
+export function exampleSavingsMortgage(payment: number, t: Day): MortgageFacts {
+  const ratePct = 3.9, months = 144, r = ratePct / 1200, g = (1 + r) ** months, share = 0.45;
+  // Loan B with savings 0.45·B now and deposit (payment − B·r) grows to exactly B at the target.
+  const balance = Math.round((payment * (g - 1)) / (r * (1 - share) * g) / 10_000) * 10_000;
+  // The savings now that reach the loan exactly, rounded up to whole hundreds of euros so the example is on track.
+  const deposit = payment - Math.round(balance * r);
+  const saved = Math.ceil((balance - (deposit * (g - 1)) / r) / g / 10_000) * 10_000;
+  const targetDate = addMonths(monthStart(t), months);
+  return { type: 'savings', balance, ratePct, fixedUntil: addMonths(monthStart(t), 24), homeValue: Math.round((balance * 1.6) / 100_000) * 100_000, newRatePct: null,
+    savings: { balance: saved, ratePct, target: balance, targetDate } };
+}
+
 /** A payment that looks like a mortgage: in the Mortgage category, or to a lender with mortgage in its name. */
 export const looksLikeMortgage = (s: { direction: string; categoryId?: string | null; name?: string | null }) =>
   s.direction === 'out' && (!!s.categoryId && categoryById(s.categoryId)?.path === 'living.housing.mortgage' || /hypothe|mortgage/i.test(s.name ?? ''));
 
 /** From when a pattern's amount changes, and to what: a mortgage whose fixed rate ends within the forecast. */
-export interface AmountChange { from: Day; amount: number; note: string }
-export function mortgageChange(f: MortgageFacts, payment: number, nextDue: Day, t: Day): AmountChange | null {
-  const v = mortgageView(f, payment, nextDue, t);
-  return v.newPayment === null ? null : { from: f.fixedUntil, amount: v.newPayment, note: `at ${pct(v.newRatePct)} after the fixed rate ends, an estimate` };
+export interface AmountChange { from: Day; amount: number; note: string; kind: 'rate' | 'payoff' }
+export function mortgageChanges(f: MortgageFacts, payment: number, nextDue: Day, t: Day): AmountChange[] {
+  const v = viewOf(f, payment, nextDue, t), out: AmountChange[] = [];
+  if (v.newPayment !== null) out.push({ from: f.fixedUntil, amount: v.newPayment, kind: 'rate', note: `at ${pct(v.newRatePct)} after the fixed rate ends, an estimate` });
+  const sv = v.savings;
+  // The first payment after the target date: the savings paid off the loan, so the payment stops or is interest on what is left.
+  if (sv && sv.targetDate > t) out.push({ from: addMonths(nextDue, sv.monthsToTarget), amount: sv.paymentAfter, kind: 'payoff',
+    note: sv.loanLeft === 0 ? 'paid off with the savings' : `interest only on the ${money0(sv.loanLeft)} the savings did not pay off` });
+  return out;
 }
 
 /** The changes per pattern, for the forecast. */
-export async function amountChanges(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<Map<string, AmountChange>> {
+export async function amountChanges(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<Map<string, AmountChange[]>> {
   const rows = (await c.query(
     `SELECT p.series_id, p.facts, s.amount_expected::float8 AS payment, s.next_expected AS next FROM financial_product p JOIN recurring_series s ON s.id = p.series_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.next_expected IS NOT NULL`, [userId])).rows;
-  const out = new Map<string, AmountChange>();
-  for (const r of rows) { const ch = mortgageChange(r.facts, r.payment, r.next, t); if (ch) out.set(r.series_id, ch); }
+  const out = new Map<string, AmountChange[]>();
+  for (const r of rows) { const ch = mortgageChanges(r.facts, r.payment, r.next, t); if (ch.length) out.set(r.series_id, ch); }
   return out;
 }
 
@@ -137,15 +242,50 @@ export async function warnMortgages(c: Client, userId: string, t: Day) {
   for (const r of rows) {
     const days = diffDays(r.facts.fixedUntil, t);
     const stage = days <= 31 ? '1m' : days <= 92 ? '3m' : days <= 183 ? '6m' : null;
-    const v = mortgageView(r.facts, r.payment, r.next, t);
+    const v = viewOf(r.facts, r.payment, r.next, t);
     if (!stage || v.change === null) continue;
     // The pattern is the subject, so entering the facts again does not nudge a second time.
     subjects.push({ id: r.series_id, name: r.name, amount: v.newPayment!, date: r.facts.fixedUntil as Day, key: stage,
       vars: { new_rate: pct(v.newRatePct), new_payment: money0(v.newPayment!), change: `${v.change >= 0 ? '+' : '−'}${money0(Math.abs(v.change))}` } });
   }
+  let n = 0;
+  if (subjects.length) {
+    await ensureRule(c, userId, 'mortgage_rate_ending', MORTGAGE_RATE_RULE);
+    n += await evaluateRules(c, userId, t, 'mortgage_rate_ending', subjects);
+  }
+  return n + await warnSavingsTargets(c, userId, t);
+}
+
+export const MORTGAGE_SAVINGS_RULE: RuleInput = {
+  name: 'Your mortgage savings reach their target date', trigger: { type: 'event', event: 'mortgage_savings_target' }, condition: null, firingMode: 'level', cooldownDays: 0,
+  message: { title: '{{headline}} 🏠', body: 'On {{date}} the blocked savings are expected to hold {{projected}}. {{verdict}}' },
+};
+
+/** Nudges a year and a month before the savings of a savings mortgage pay off the loan, saying whether they will be enough. */
+export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
+  const rows = (await c.query(
+    `SELECT p.series_id, p.facts, s.amount_expected::float8 AS payment, s.next_expected AS next, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your mortgage') AS name
+     FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
+     WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.next_expected IS NOT NULL AND p.facts->>'type' = 'savings'
+       AND (p.facts#>>'{savings,targetDate}')::date > $2`, [userId, t])).rows;
+  const subjects = [];
+  for (const r of rows) {
+    const sv = viewOf(r.facts, r.payment, r.next, t).savings!;
+    const days = diffDays(sv.targetDate, t);
+    const stage = days <= 31 ? '1m' : days <= 366 ? '12m' : null;
+    if (!stage) continue;
+    const short = sv.shortfall > 0;
+    subjects.push({ id: r.series_id, name: r.name, amount: sv.projected, date: sv.targetDate, key: stage, vars: {
+      headline: short ? `Your mortgage savings fall ${money0(sv.shortfall)} short` : 'Your savings will pay off your mortgage',
+      projected: money0(sv.projected),
+      verdict: short
+        ? `That is ${money0(sv.shortfall)} less than the target of ${money0(sv.target)}${sv.loanLeft ? `, so ${money0(sv.loanLeft)} of the loan stays` : ''}. Ask your lender in time: a higher deposit (about ${money0(sv.depositNeeded)} a month) or keeping the rest as a loan.`
+        : `Enough for the target of ${money0(sv.target)}: ${sv.loanLeft ? `the loan goes down to ${money0(sv.loanLeft)}` : 'the loan is paid off and the monthly payment stops'}. Your outlook already counts with it.`,
+    } });
+  }
   if (!subjects.length) return 0;
-  await ensureRule(c, userId, 'mortgage_rate_ending', MORTGAGE_RATE_RULE);
-  return evaluateRules(c, userId, t, 'mortgage_rate_ending', subjects);
+  await ensureRule(c, userId, 'mortgage_savings_target', MORTGAGE_SAVINGS_RULE);
+  return evaluateRules(c, userId, t, 'mortgage_savings_target', subjects);
 }
 
 /** The product behind a pattern as the app shows it, or what the app suggests it might be. */
@@ -153,10 +293,11 @@ export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { 
   const p = (await c.query(`SELECT id, kind, status, facts, example, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`, [userId, s.id])).rows[0];
   const monthly = s.cadence === 'monthly' && !!s.nextExpected;
   const suggest = !p && monthly && looksLikeMortgage(s) ? 'mortgage' : null;
-  const example = (suggest || p?.kind === 'mortgage') && monthly ? exampleMortgage(s.amount, t) : null;
-  if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', suggest, example, exampleNewRate: EXAMPLE_NEW_RATE };
-  const view = monthly ? mortgageView(p.facts, s.amount, s.nextExpected!, t) : null;
-  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, suggest: null, example, exampleNewRate: EXAMPLE_NEW_RATE };
+  const can = (suggest || p?.kind === 'mortgage') && monthly;
+  const example = can ? exampleMortgage(s.amount, t) : null, exampleSavings = can ? exampleSavingsMortgage(s.amount, t) : null;
+  if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', suggest, example, exampleSavings, exampleNewRate: EXAMPLE_NEW_RATE };
+  const view = monthly ? viewOf(p.facts, s.amount, s.nextExpected!, t) : null;
+  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, suggest: null, example, exampleSavings, exampleNewRate: EXAMPLE_NEW_RATE };
 }
 
 /** Date markers for the outlook: the days a payment changes. */
@@ -164,10 +305,13 @@ export async function outlookEvents(c: Pick<Client, 'query'>, userId: string, t:
   const names = new Map((await c.query(
     `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Mortgage') AS name FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id WHERE s.user_id = $1`, [userId])).rows.map((r) => [r.id, r.name]));
   const out: { date: Day; text: string; name: string; seriesId: string; change: number }[] = [];
-  for (const [seriesId, ch] of await amountChanges(c, userId, t)) {
-    if (ch.from > until) continue;
-    const pay = (await c.query(`SELECT amount_expected::float8 AS a FROM recurring_series WHERE id = $1`, [seriesId])).rows[0].a;
-    out.push({ date: ch.from, seriesId, change: ch.amount - pay, text: `Rate ends ${ch.amount >= pay ? '+' : '−'}${money0(Math.abs(ch.amount - pay))}/mo`, name: names.get(seriesId) ?? 'Mortgage' });
+  for (const [seriesId, changes] of await amountChanges(c, userId, t)) {
+    let pay = (await c.query(`SELECT amount_expected::float8 AS a FROM recurring_series WHERE id = $1`, [seriesId])).rows[0].a;
+    for (const ch of changes) {
+      if (ch.from <= until) out.push({ date: ch.from, seriesId, change: ch.amount - pay, name: names.get(seriesId) ?? 'Mortgage',
+        text: ch.kind === 'payoff' ? (ch.amount === 0 ? 'Paid off by savings' : `Savings pay off −${money0(pay - ch.amount)}/mo`) : `Rate ends ${ch.amount >= pay ? '+' : '−'}${money0(Math.abs(ch.amount - pay))}/mo` });
+      pay = ch.amount;
+    }
   }
   return out;
 }

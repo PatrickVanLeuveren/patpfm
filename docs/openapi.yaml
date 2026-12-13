@@ -2453,6 +2453,11 @@ paths:
                     - $ref: '#/components/schemas/MortgageFacts'
                     - type: 'null'
                     description: Example figures that fit the payment
+                  exampleSavings:
+                    oneOf:
+                    - $ref: '#/components/schemas/MortgageFacts'
+                    - type: 'null'
+                    description: Example figures for a savings mortgage that fit the payment and are on track
                   exampleNewRate:
                     type: number
                     description: The rate after the fixed period used when the user gives none, in percent
@@ -7092,9 +7097,16 @@ components:
       type: object
       description: The facts of a mortgage from the user's papers; amounts in cents, rates in percent a year
       properties:
+        type:
+          type: string
+          enum:
+          - annuity
+          - savings
+          default: annuity
+          description: How it is repaid; savings is an interest-only loan with a blocked savings account that pays it off (ROH + ROS)
         balance:
           type: integer
-          description: Still to repay
+          description: Still to repay; with type savings the loan, which stays the same
         ratePct:
           type: number
           minimum: 0
@@ -7111,6 +7123,25 @@ components:
           - number
           - 'null'
           description: The rate expected after the fixed period; the example rate when null
+        savings:
+          type:
+          - object
+          - 'null'
+          description: The blocked savings account; required with type savings
+          properties:
+            balance:
+              type: integer
+              description: In it now, 0 or more, not more than the target
+            ratePct:
+              type: number
+              minimum: 0
+              maximum: 15
+            target:
+              type: integer
+            targetDate:
+              type: string
+              format: date
+              description: After today and within 30 years
       required:
       - balance
       - ratePct
@@ -7220,6 +7251,45 @@ components:
               type:
               - integer
               - 'null'
+            savings:
+              type: object
+              description: Only for a savings mortgage; repayment is then the deposit into the savings and monthsLeft the payments to the target date
+              properties:
+                balance:
+                  type: integer
+                ratePct:
+                  type: number
+                target:
+                  type: integer
+                targetDate:
+                  type: string
+                  format: date
+                deposit:
+                  type: integer
+                earned:
+                  type: integer
+                  description: Interest the savings earn this month
+                netCost:
+                  type: integer
+                  description: Interest paid minus interest earned, a month
+                monthsToTarget:
+                  type: integer
+                projected:
+                  type: integer
+                  description: What the savings hold at the target date
+                shortfall:
+                  type: integer
+                  description: Positive when short of the target, negative when above it
+                depositNeeded:
+                  type: integer
+                  description: The deposit a month that reaches the target exactly
+                paysOff:
+                  type: integer
+                loanLeft:
+                  type: integer
+                paymentAfter:
+                  type: integer
+                  description: The payment after the target date (interest on what is left), 0 when paid off
     ScheduledPayment:
       type: object
       description: A payment for a later date, once or repeating; made in the app (origin app) or a payment order your bank told about (origin bank)

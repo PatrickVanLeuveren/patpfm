@@ -158,9 +158,10 @@ Your bank shows the monthly payment to your lender, not the mortgage itself. Ope
 - **Yes, add the facts** asks for three facts from your lender's yearly statement: what is still to repay, the interest rate and the date it is fixed until. The home value and the rate you expect afterwards are optional. No papers at hand? **Fill in example figures** gives figures that fit your payment.
 - The pattern then shows what is still to repay, how much of each payment is interest and how much repayment, when you are mortgage-free at this payment and, with a home value, the loan to value.
 - **When the fixed rate ends** your payment changes. From that day the outlook counts with the new payment, an estimate at the rate you expect (or 3.8% when you leave it empty), and the chart marks the day. Six, three and one month before, a nudge tells you the new amount.
+- **A savings mortgage?** Under *How is it repaid?* choose **Interest only, with a blocked savings account**. Then add what is in the savings account now, its rate, the target amount and the target date. The pattern shows how much of each payment is interest and how much goes into the savings, what the savings earn, what the mortgage really costs (interest paid minus interest earned), and whether the savings will reach the target. When they fall short, it says what deposit would reach it. From the target date the outlook counts without the payment, or with interest on what the savings did not pay off. A nudge comes a year and a month before.
 - **It is not** stops the question; **Not a mortgage** forgets the facts. Is your mortgage payment not recognised? Give it the category *Mortgage* and open its pattern.
 
-These are calculations with your figures, not advice: your lender's offer decides. The example family (*Married, a baby, own house*, under Preferences → Start again) has a mortgage to try it with.
+These are calculations with your figures, not advice: your lender's offer decides. The example family (*Married, a baby, own house*, under Preferences → Start again) has two loan parts to try it with, an annuity and a savings mortgage, filled in with example figures.
 
 ## Goals
 
@@ -201,7 +202,7 @@ Nudges are short messages from the app. The number on the bell shows how many ar
 - Each nudge says which rule sent it.
 - **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox.
 
-Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, someone paid back their share of a split payment or has not yet.
+Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, your fixed mortgage rate ends or your mortgage savings reach their target date, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, someone paid back their share of a split payment or has not yet.
 
 ## Preferences
 

@@ -7,7 +7,7 @@ import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
 import { paymentRoutes } from './payments.js';
 import { scheduledRoutes } from './scheduled.js';
-import { mortgageChange, outlookEvents, productFor, productRoutes } from './products.js';
+import { mortgageChanges, outlookEvents, productFor, productRoutes } from './products.js';
 import { applyChange } from './forecast.js';
 import { shareRoutes } from './shares.js';
 import { measureRoutes } from './measures.js';
@@ -367,7 +367,7 @@ export async function routes(app: FastifyInstance) {
           offDay: !!s.dayOfMonth && !nominal, usedForAmount: !s.manual && i < forAmount };
       });
       const product = await productFor(pool, req.userId, s, t);
-      const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChange(product.product.facts, s.amount, s.nextExpected, t) ?? undefined : undefined;
+      const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChanges(product.product.facts, s.amount, s.nextExpected, t) : undefined;
       const upcoming = s.status === 'active' && s.nextExpected
         ? applyChange(projectSeries({ id: s.id, accountId: '', cadence: s.cadence, direction: s.direction, amountExpected: s.amount, amountMin: s.min, amountMax: s.max,
             nextExpected: s.nextExpected, confidence: s.confidence, dayRule: rule, nextNominal: s.nextNominal }, t, 9999, 400).slice(0, 4), change)
