@@ -873,6 +873,39 @@ and `/api/recurring` rows carry `product` (`mortgage` or `null`). The nudge rule
 `mortgage_rate_ending` is added the first time it applies and fires six, three and one month before
 the fixed rate ends, once each (the pattern is the subject).
 
+### Payment requests: split a payment
+
+A payment can be split over people who pay you back; only your own share counts as spending. The
+choices behind it, including reminding other patpfm users and the legal side, are in
+[designs/payment-requests.md](designs/payment-requests.md).
+
+| Call | What it does |
+|---|---|
+| `PUT /api/transactions/{id}/split` with `{ "shares": [{ "name": "Sam", "amount": 3000, "iban": null }], "expectedOn": "2026-12-20", "note": "Pizza night" }` | Splits a payment going out (409 for money coming in or between your own accounts). 1–20 people, a name of up to 60 characters, an amount in cents above 0, an optional IBAN (checked), `expectedOn` from today up to half a year ahead, a note of up to 80 characters. Together no more than the payment minus shares already paid back. A wrong value gives 400 with a sentence and `field`. Replaces the shares not paid yet; returns `shares` and `own` |
+| `DELETE /api/transactions/{id}/split` | Removes the shares not paid back yet |
+| `GET /api/payment-requests` | `open` shares with `what`, `late` (days), `payTo` (your IBAN for the reminder, when the account has a valid one) and up to five `candidates` (incoming payments of the same amount that are not linked yet); `settled` in the last 60 days; `totals` (`open`, `people`, `late`) |
+| `PATCH /api/payment-requests/{id}` with `{ "status": "paid", "transactionId": "…" }` | Paid, optionally with the incoming payment that paid it (409 if that one is linked already) |
+| `PATCH /api/payment-requests/{id}` with `{ "status": "forgiven" }` / `"open"` / `{ "expectedOn": "…" }` | Let it go (your own cost again), open again, or a new date. Unlinking a payment remembers it in `not_matches`, so it is not recognised again |
+
+`transaction.shared_out` is the sum of the open and paid shares. Rollups, budgets, tag totals and
+the day-to-day forecast count `|amount| − shared_out`. Transactions carry `sharedOut`; the detail
+also `shares` and, for a repayment, `paysBackShare`.
+
+Each recompute first links repayments: an incoming payment of exactly the amount, after the split
+payment, from the IBAN given or from a name that fits in the counterparty or the description
+(`Sam` fits `S. de Jong`). The repayment goes under `transfers.paid_back` (a transfer, so not
+income) unless the user chose its category. Open shares then become `forecast_item`s with source
+`payment_request`, `share_id` and certainty 0.6, on the expected date or today once that passed,
+for up to 14 days after it. Coming up, the Outlook and `/api/outlook` show them; free to spend,
+bill cover, explain and the *short ahead* measure leave them out.
+
+Nudge rules, added the first time they apply:
+- `payment_request_due` fires on the expected date (`r1`) and once more 7 to 14 days later (`r2`).
+- `payment_request_paid` fires when a repayment is linked.
+
+The example households *First job, sharing a flat* and *Studying, renting a room* each have a split
+payment with one share paid back and one open.
+
 ### Measures to save more and avoid running short
 
 Eight ready-made measures are added once to every household. Each is ordinary configuration: a

@@ -9,6 +9,7 @@ import { paymentRoutes } from './payments.js';
 import { scheduledRoutes } from './scheduled.js';
 import { mortgageChange, outlookEvents, productFor, productRoutes } from './products.js';
 import { applyChange } from './forecast.js';
+import { shareRoutes } from './shares.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
 import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
@@ -110,6 +111,7 @@ export async function routes(app: FastifyInstance) {
     await paymentRoutes(api);
     await scheduledRoutes(api);
     productRoutes(api);
+    shareRoutes(api);
     await measureRoutes(api);
     await customWidgetRoutes(api);
     await explainRoutes(api);
@@ -244,7 +246,7 @@ export async function routes(app: FastifyInstance) {
       if (parent) { tagArgs.push(parent.id); tagScope += ` AND k.path <@ (SELECT path FROM category WHERE id = $${tagArgs.length})`; }
       if (accounts.length) { tagArgs.push(accounts); tagScope += ` AND t.account_id = ANY($${tagArgs.length}::uuid[])`; }
       const tags = (await pool.query(
-        `SELECT tag, sum(abs(t.amount))::bigint AS amount, count(*)::int AS count FROM transaction t JOIN category k ON k.id = t.category_id, unnest(t.tags) AS tag
+        `SELECT tag, sum(abs(t.amount) - t.shared_out)::bigint AS amount, count(*)::int AS count FROM transaction t JOIN category k ON k.id = t.category_id, unnest(t.tags) AS tag
          WHERE t.user_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND t.amount ${direction === 'in' ? '>' : '<'} 0 AND k.kind <> 'transfer'
            ${tagScope} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, tagArgs)).rows;
       const trail = [];
@@ -328,7 +330,7 @@ export async function routes(app: FastifyInstance) {
       const rows = (await pool.query(
         `SELECT t.id, t.booking_date AS date, t.amount, t.description, t.counterparty_name AS counterparty, m.display_name AS merchant,
                 t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account, t.tags, t.merchant_id AS "merchantId", m.logo_url AS logo,
-                t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal
+                t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal, t.shared_out AS "sharedOut"
          ${sql} ORDER BY t.booking_date DESC, t.created_at DESC, t.id LIMIT ${limit} OFFSET ${offset}`, args)).rows;
       return { total, items: rows.map((r) => ({ ...r, category: categoryLabel(r.categoryId), icon: categoryIcon(r.categoryId) })) };
     });

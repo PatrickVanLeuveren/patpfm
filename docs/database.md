@@ -496,14 +496,17 @@ These came with features built after the draft. All user-owned ones carry `user_
 | `refresh_batch` | A round over all users (start, day changed) | `cause`, `users`, `concurrency`, `duration_ms`, `failed` |
 | `care_score` | How well the app looks after a user, per day, for the Care page | `day`, `total`, `parts`, `traits` |
 | `financial_product` | The product behind a recurring pattern (a mortgage now), with the facts the user entered, or `dismissed` when the user said it is not one | `series_id` (unique per user), `kind`, `status`, `facts` (jsonb), `example` |
+| `payment_share` | Someone's share of a payment the user made, that they pay back | `transaction_id`, `name`, `iban`, `amount`, `note`, `expected_on`, `status` (`open`, `paid`, `forgiven`), `settled_transaction_id`, `settled_on`, `not_matches` (incoming payments the user said are not this one) |
 | `bill_cover` | Each time an expected payment did not fit the balance, and what was done | `item_key`, `due_date`, `amount`, `short`, `account_id`, `from_account_id`, `outcome`, `reason`, `transfer_id` |
 
 Columns added to tables of the draft include `account.refreshed_at` and
 `account.consent_expires_at` (accounts at other banks), the brand, alias and IBAN of an account,
 the status of a recurring series, tags on transactions, and the preferences in `budget_settings`
 (buffer, financial month, bill smoothing, savings rate, grace days, share of extra money,
-covering bills from another account), and `forecast_item.note` (why an expected amount differs
-from its pattern, such as a new mortgage rate).
+covering bills from another account), `forecast_item.note` (why an expected amount differs
+from its pattern, such as a new mortgage rate), `forecast_item.share_id` with source
+`payment_request` (a share someone still has to pay back), and `transaction.shared_out` (what
+others pay back of a payment: rollups count `|amount| − shared_out`).
 `schema.sql` is the reference.
 
 ## Row-level security

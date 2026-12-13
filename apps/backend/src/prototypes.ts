@@ -11,6 +11,7 @@ import { tx, type Client } from './db.js';
 import { ensureGoalExamples, goalStatus } from './goals.js';
 import { ingest, type IncomingTransaction } from './ledger.js';
 import { rng } from './seed.js';
+import { setShared } from './shares.js';
 
 const MONTHS = 24;
 type Range = [number, number];
@@ -48,6 +49,14 @@ export interface Prototype {
   goals: [name: string, category: string | null, target: number, balance: number, startedDaysAgo: number, dueInDays: number][];
   monthly(k: Kit, m: MonthCtx): void;
   habits(d: DayCtx): Habits;
+  /** Recent card payments split with others, and the repayments that already came in. */
+  splits?: SplitSample[];
+}
+
+/** A payment request in the example data: a card payment, who owes what, and who already paid it back. */
+export interface SplitSample {
+  daysAgo: number; euros: number; merchant: string; note: string;
+  shares: { name: string; euros: number; expectedInDays: number; paidBack?: { daysAgo: number; counterparty: string; description: string } }[];
 }
 
 const FRIENDS = ['J JANSEN', 'M DE VRIES', 'S BAKKER', 'L MEIJER', 'D SMIT'];
@@ -151,6 +160,10 @@ export const PROTOTYPES: Prototype[] = [
       if (m.month === 0 || m.month === 9) k.save(m.day(19), -100);
     },
     habits: () => ({ shop: [26, 50], midweek: [0.6, 9, 22], small: [0.14, 3, 10], coffee: 0.1, eatOut: [0.06, 14, 30], takeaway: [0.09, 12, 24], nights: [0.5, 10, 32], ov: [0.05, 4, 16], clothes: [0.025, 18, 60], online: [0.035, 8, 40], games: 0.008, drugstore: 0.03, cash: 0.01, requests: 0.05 }),
+    splits: [{ daysAgo: 2, euros: 41.85, merchant: 'SUPERMARKT PLEIN', note: 'House dinner', shares: [
+      { name: 'Noa', euros: 13.95, expectedInDays: 5 },
+      { name: 'Ruben', euros: 13.95, expectedInDays: 5, paidBack: { daysAgo: 1, counterparty: 'R. VAN DAM', description: 'Huisdiner' } },
+    ] }],
   },
   {
     key: 'starter_shared', name: 'First job, sharing a flat', age: 25, home: 'A shared rented flat',
@@ -177,6 +190,10 @@ export const PROTOTYPES: Prototype[] = [
       k.save(m.day(26), 200);
     },
     habits: () => ({ shop: [38, 70], midweek: [0.7, 14, 32], small: [0.14, 4, 14], coffee: 0.22, eatOut: [0.22, 25, 55], takeaway: [0.08, 16, 30], nights: [0.22, 15, 42], ov: [0.3, 4, 13], clothes: [0.035, 25, 110], online: [0.045, 12, 70], electronics: 0.01, drugstore: 0.04, cash: 0.012, requests: 0.05, home: 0.01 }),
+    splits: [{ daysAgo: 9, euros: 96.6, merchant: 'REST DE KADE', note: 'Birthday dinner', shares: [
+      { name: 'Lotte', euros: 32.2, expectedInDays: 7, paidBack: { daysAgo: 6, counterparty: 'L. SMIT', description: 'Etentje De Kade' } },
+      { name: 'Jesse', euros: 32.2, expectedInDays: 7 },
+    ] }],
   },
   {
     key: 'couple_renting', name: 'Living together, renting', age: 28, home: 'A rented house, with a partner',
@@ -279,6 +296,10 @@ export function generate(p: Prototype, day: Day, current: string, savings: strin
     const ctx = { d, dow: t.getUTCDay(), month: t.getUTCMonth(), ago: (first.getUTCFullYear() - t.getUTCFullYear()) * 12 + first.getUTCMonth() - t.getUTCMonth() };
     everyday(k, ctx, p.habits(ctx));
   }
+  for (const s of p.splits ?? []) {
+    k.card(addDays(day, -s.daysAgo), s.euros, s.merchant);
+    for (const x of s.shares) if (x.paidBack) k.inn(addDays(day, -x.paidBack.daysAgo), x.euros, x.paidBack.description, x.paidBack.counterparty);
+  }
   return out.sort((a, b) => a.bookingDate.localeCompare(b.bookingDate));
 }
 
@@ -295,7 +316,7 @@ export function openingBalance(p: Prototype, items: IncomingTransaction[], curre
  * preferences and the sign-in stay.
  */
 export async function clearData(c: Client, userId: string, everything: boolean) {
-  for (const t of ['transfer_request', 'measure_action', 'payday', 'nudge', 'nudge_rule_user_state', 'forecast_item', 'payment_commitment', 'recurring_series',
+  for (const t of ['payment_share', 'transfer_request', 'measure_action', 'payday', 'nudge', 'nudge_rule_user_state', 'forecast_item', 'payment_commitment', 'recurring_series',
     'transaction_split', 'transaction_raw', 'transaction', 'transaction_key', 'spend_daily', 'spend_monthly', 'calculation_result', 'calculation_history', 'batch_load'])
     await c.query(`DELETE FROM ${t} WHERE user_id = $1`, [userId]);
   await c.query(`UPDATE budget_settings SET income_pattern = NULL, fin_month_review = NULL WHERE user_id = $1`, [userId]);
@@ -332,6 +353,16 @@ export async function loadPrototype(c: Client, userId: string, p: Prototype, day
       [userId, name, await cat(category), target, end, start, balance, goalStatus({ target, balance, startDate: start, targetDate: end }, day).milestone]);
   }
   await ensureGoalExamples(c, userId);
+  for (const s of p.splits ?? []) {
+    const id = (await c.query(
+      `SELECT t.id FROM transaction t JOIN account a ON a.id = t.account_id WHERE t.user_id = $1 AND a.external_ref = $2 AND t.booking_date = $3 AND t.amount = $4 AND t.counterparty_name ILIKE $5 LIMIT 1`,
+      [userId, current, addDays(day, -s.daysAgo), -Math.round(s.euros * 100), s.merchant])).rows[0]?.id;
+    if (!id) continue;
+    for (const x of s.shares)
+      await c.query(`INSERT INTO payment_share (user_id, transaction_id, name, amount, note, expected_on, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [userId, id, x.name, Math.round(x.euros * 100), s.note, addDays(day, -s.daysAgo + x.expectedInDays), addDays(day, -s.daysAgo)]);
+    await setShared(c, userId, id);
+  }
   return { accounts: 2, transactions: res.inserted, goals: p.goals.length };
 }
 

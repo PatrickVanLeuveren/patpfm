@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, day, dayLong, money } from './api';
 import { useData } from './main';
 import { sampleIban } from './iban';
+import { OwedCard } from './split';
 
 const iban4 = (s: string) => s.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
 const euros = (s: string) => Math.round(Number(s.replace(/\s/g, '').replace(',', '.')) * 100);
@@ -443,7 +444,7 @@ export function Pay() {
           {step.at === 'planned' && <Planned k={step.k} onNew={() => { setStep({ at: 'order' }); setFormKey((n) => n + 1); }} />}
           {step.at === 'sent' && <Sent t={data.transfers.find((t: any) => t.id === step.id)} onNew={() => { setStep({ at: 'order' }); setFormKey((n) => n + 1); }} />}
         </section>
-        <div className="pay-side"><Scheduled data={data} reload={reload} /><Payees data={data} reload={reload} onPay={payTo} /></div>
+        <div className="pay-side"><OwedCard /><Scheduled data={data} reload={reload} /><Payees data={data} reload={reload} onPay={payTo} /></div>
       </div>
       <section className="card"><h2>Sent lately</h2><Recent transfers={data.transfers} /></section>
     </>

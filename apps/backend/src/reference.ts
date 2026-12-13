@@ -100,6 +100,7 @@ const EXTRA_TAXONOMY: [string, string, Kind, boolean][] = [
   ['leisure.going_out', 'Going out', 'expense', false],
   ['shopping.home', 'Home and furniture', 'expense', false],
   ['finance.insurance', 'Insurance', 'expense', true],
+  ['transfers.paid_back', 'Paid back to you', 'transfer', false],
 ];
 const EXTRA_MERCHANTS: [string, string, string[], boolean?][] = [
   ['DUO Student Finance', 'income.benefits', ['DUO STUDIEFINANCIERING']],

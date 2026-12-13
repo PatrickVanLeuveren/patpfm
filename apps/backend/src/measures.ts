@@ -224,7 +224,7 @@ async function visual(c: Client, userId: string, today: Day, key: string) {
                 coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), f.label, 'A payment') AS name
          FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
          LEFT JOIN recurring_series s ON s.id = f.recurring_series_id LEFT JOIN merchant m ON m.id = s.merchant_id
-         WHERE f.user_id = $1 AND f.expected_date <= $2 ORDER BY f.expected_date`, [userId, addDays(today, 30)])).rows as { date: Day; amount: number; status: string; seriesId: string | null; name: string }[];
+         WHERE f.user_id = $1 AND f.expected_date <= $2 AND f.source <> 'payment_request' ORDER BY f.expected_date`, [userId, addDays(today, 30)])).rows as { date: Day; amount: number; status: string; seriesId: string | null; name: string }[];
       const usual = (await val('day_to_day')) ?? 0;
       const line = projectBalance(today, balance, items, usual, 30);
       const low = line.reduce((a, b) => (b.balance < a.balance ? b : a));

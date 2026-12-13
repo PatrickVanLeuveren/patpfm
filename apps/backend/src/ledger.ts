@@ -34,7 +34,8 @@ async function ensurePartitions(c: Client, from: Day, to: Day) {
 
 /**
  * Adds (sign = 1) or removes (sign = -1) the given transactions from the rollups.
- * Internal transfers are kept out: they are not spending or income.
+ * Internal transfers are kept out: they are not spending or income. Of a split payment only the
+ * user's own share counts (the amount minus what others pay back).
  */
 export async function applyRollup(c: Client, userId: string, ids: string[], sign: 1 | -1) {
   if (!ids.length) return;
@@ -51,7 +52,7 @@ export async function applyRollup(c: Client, userId: string, ids: string[], sign
               (SELECT id FROM category WHERE nlevel(k.path) >= 2 AND path = subpath(k.path, 0, 2) AND owner_user_id IS NULL),
               (SELECT id FROM category WHERE nlevel(k.path) >= 3 AND path = subpath(k.path, 0, 3) AND owner_user_id IS NULL),
               (SELECT id FROM category WHERE nlevel(k.path) >= 4 AND path = subpath(k.path, 0, 4) AND owner_user_id IS NULL),
-              $3 * sum(abs(t.amount)), $3 * count(*)
+              $3 * sum(abs(t.amount) - t.shared_out), $3 * count(*)
        FROM transaction t JOIN category k ON k.id = t.category_id
        WHERE t.user_id = $1 AND t.id = ANY($2::uuid[]) AND NOT t.is_internal_transfer AND t.status = 'booked'
        GROUP BY 1, 2, 3, 4, 5, 6, 7, k.path

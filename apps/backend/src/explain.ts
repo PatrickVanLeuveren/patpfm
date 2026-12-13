@@ -35,7 +35,7 @@ export async function explainRoutes(api: FastifyInstance) {
                 CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES} END AS name
          FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
          LEFT JOIN recurring_series s ON s.id = f.recurring_series_id LEFT JOIN merchant m ON m.id = s.merchant_id
-         WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date < $2 ORDER BY f.expected_date, f.amount_expected`, [req.userId, end])).rows
+         WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date < $2 AND f.source <> 'payment_request' ORDER BY f.expected_date, f.amount_expected`, [req.userId, end])).rows
         .map((r) => ({ ...r, icon: categoryIcon(r.categoryId) }));
 
       const months = await dayToDayMonths(c, req.userId, today);
