@@ -1,0 +1,34 @@
+# Working on this repository
+
+## "Ship it"
+
+When the owner says **ship it** (or "ship het", "zet het live"), take the change all the way to
+production without asking again in between:
+
+1. **Build and test** what you changed, the same steps CI runs:
+   `pnpm --filter @patpfm/backend build`, `pnpm --filter @patpfm/backend test` (needs PostgreSQL)
+   and `pnpm --filter @patpfm/web build`. For a change people see, look at it in a browser as well.
+2. **Commit on a feature branch with a readable name**: `claude/<what-it-does>`, for example
+   `claude/nudge-illustrations`. Use this name instead of a generated session branch name (such
+   as `claude/gifted-rubin-bfhrsn`); the owner has allowed pushing to such a branch.
+3. **Open a pull request to `main`**, with *What*, *Choice* (when there were options) and *Checks*
+   (what you ran and saw, and what you did not run).
+4. **Wait until CI is green** on the PR's current head and there is no merge conflict. Fix a red
+   CI at its root cause and push again; never skip or disable a test to get green.
+5. **Merge** the PR (a merge commit, as the earlier PRs). The *deploy-vps* workflow deploys `main`
+   after CI succeeds on it; only commits from a merged PR are deployed.
+6. **Report** in one short message: the PR link, that it is merged and on its way live.
+
+Stop and ask the owner instead of merging when CI stays red after a real fix attempt, a reviewer
+asked for changes, the change turned out bigger than what was asked, or it touches data in a way
+that cannot be undone (a destructive migration, deleting user data).
+
+Without "ship it", stop after step 3 and ask whether to merge.
+
+## Conventions
+
+- Every release to `main` gets an entry in `RELEASENOTES.md`, newest first, written for the
+  people using the app (not technical).
+- Update the docs that describe what you changed: `docs/api.md` and `docs/openapi.yaml` for the
+  API, `apps/web/src/manual.md` for what users see, `apps/web/README.md` for new web files.
+- The app's text is in English.
