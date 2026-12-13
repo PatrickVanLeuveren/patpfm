@@ -74,6 +74,7 @@ target surface (calculations, nudges, screen placements) is in
                  "categoryId": "…", "category": "Leisure › Subscriptions" }],
   "missed": [{ "date": "2026-12-05", "amount": -2995, "status": "missed", "name": "FitPoint", "…": "…" }],
   "billDays": [{ "date": "2026-12-15", "total": 2140, "items": [{ "name": "WaterNet Regio", "amount": 2140 }] }],
+  "incomeDays": [{ "date": "2026-12-20", "total": 29150, "items": [{ "name": "Child Benefit Office", "amount": 29150 }] }],
   "months": [{ "month": "2026-01-01", "spent": 366767, "income": 332173 }],
   "monthToDate": { "now": 149138, "before": 187600 },
   "history": [{ "at": "…", "previous": null, "value": 116392, "cause": "forecast_missed", "detail": {} }]
@@ -83,11 +84,12 @@ target surface (calculations, nudges, screen placements) is in
 `freeToSpend` is the stored result of the system calculation `sys.free_to_spend`; `history` is its
 change log with the cause of each change (`transaction`, `recurring_detected`, `forecast_missed`,
 `day_passed`, `settings`). `monthToDate` compares this month so far with the same days last month.
-`billDays` are the days from today until `periodEnd` on which money goes out, for the dots in the
-per-day view: the expected payments that free to spend takes off as `expectedPayments` (accounts
-that count, not the shares others pay back), grouped per day, largest first, amounts positive.
-A payment that is late but still expected is on today. Together they add up to
-`breakdown.expectedPayments`.
+`billDays` and `incomeDays` are the days from today until `periodEnd` on which money goes out or
+comes in, for the marks in the per-day view: the expected items that free to spend counts as
+`expectedPayments` and `expectedIncome` (accounts that count, not the shares others pay back),
+grouped per day, largest first, amounts positive. One that is late but still expected is on today;
+the income on `periodEnd` itself is the next income and not in the list. Together they add up to
+`breakdown.expectedPayments` and `breakdown.expectedIncome`.
 
 ### `GET /api/free-to-spend/explain`
 

@@ -428,6 +428,27 @@ paths:
                                 type: string
                               amount:
                                 type: integer
+                  incomeDays:
+                    type: array
+                    description: The days until the next income on which money comes in (not the next income itself), for the per-day view. Together they add up to breakdown.expectedIncome.
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        total:
+                          type: integer
+                          description: Cents coming in that day, positive
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              amount:
+                                type: integer
                   months:
                     type: array
                     items:

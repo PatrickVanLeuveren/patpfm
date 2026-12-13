@@ -72,21 +72,31 @@ export function Steps({ lines, result }: { lines: [string, number][]; result: nu
   );
 }
 
-export interface BillDay { date: string; total: number; items: { name: string; amount: number }[] }
-const payments = (n: number) => `${n} ${n === 1 ? 'payment' : 'payments'}`;
+export interface MoneyDay { date: string; total: number; items: { name: string; amount: number }[] }
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const onDays = (list: MoneyDay[]) => count(list.length, 'day', 'days');
 
 /**
  * Free to spend over the days that are left: per day, per week, and the days until the next income.
- * The days on which bills go out carry a dot; choose one to see what goes out.
+ * A dot marks a day on which bills go out, a plus a day on which money comes in; choose the day
+ * to see what.
  */
-export function PerDay({ today, f, bills = [] }: { today: string; f: any; bills?: BillDay[] }) {
+export function PerDay({ today, f, bills = [], incomes = [] }: { today: string; f: any; bills?: MoneyDay[]; incomes?: MoneyDay[] }) {
   const days = Array.from({ length: Math.max(0, f.daysLeft) }, (_, i) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + i); return { date: iso(d), dow: d.getUTCDay() }; });
   const short = f.amount <= 0;
-  const billOn = new Map(bills.map((b) => [b.date, b]));
+  const outOn = new Map(bills.map((b) => [b.date, b])), inOn = new Map(incomes.map((b) => [b.date, b]));
   const [picked, setPicked] = useState<string | null>(null);
-  const open = picked ? billOn.get(picked) : undefined;
-  const total = bills.reduce((s, b) => s + b.total, 0);
-  const label = `${f.daysLeft} days from today until your next income on ${day(f.periodEnd)}${bills.length ? `. Bills go out on ${bills.length === 1 ? '1 day' : `${bills.length} days`}: ${bills.map((b) => day(b.date)).join(', ')}` : ''}`;
+  const sum = (list: MoneyDay[]) => list.reduce((s, b) => s + b.total, 0);
+  const label = [
+    `${f.daysLeft} days from today until your next income on ${day(f.periodEnd)}`,
+    bills.length ? `Bills go out on ${onDays(bills)}: ${bills.map((b) => day(b.date)).join(', ')}` : '',
+    incomes.length ? `Money comes in on ${onDays(incomes)}: ${incomes.map((b) => day(b.date)).join(', ')}` : '',
+  ].filter(Boolean).join('. ');
+  const what = (date: string) => {
+    const o = outOn.get(date), n = inOn.get(date);
+    return [n && `${count(n.items.length, 'income', 'incomes')} of ${money(n.total)} ${n.items.length === 1 ? 'comes' : 'come'} in`, o && `${count(o.items.length, 'payment', 'payments')} of ${money(o.total)} ${o.items.length === 1 ? 'goes' : 'go'} out`].filter(Boolean).join(', ');
+  };
+  const lines = picked ? [...(inOn.get(picked)?.items.map((x) => ({ ...x, sign: '+' })) ?? []), ...(outOn.get(picked)?.items.map((x) => ({ ...x, sign: '−' })) ?? [])] : [];
   return (
     <div className="perday">
       <div className="perday-figs">
@@ -98,19 +108,23 @@ export function PerDay({ today, f, bills = [] }: { today: string; f: any; bills?
         {days.map((d, i) => {
           const cls = `${i === 0 ? 'today' : ''} ${d.dow === 0 || d.dow === 6 ? 'weekend' : ''}`;
           const inner = <><small>{'SMTWTFS'[d.dow]}</small>{Number(d.date.slice(8))}</>;
-          const b = billOn.get(d.date);
-          if (!b) return <span key={d.date} className={cls} aria-hidden="true" title={`${dayLong(d.date)}${short ? '' : `: ${money(f.perDay)}`}`}>{inner}</span>;
-          return <button key={d.date} type="button" className={`${cls} bill`} data-bill-day={d.date} aria-pressed={picked === d.date}
-            aria-label={`${dayLong(d.date)}: ${payments(b.items.length)} go out, ${money(b.total)}`} title={`${dayLong(d.date)}: ${b.items.map((x) => x.name).join(', ')} (${money(b.total)})`}
-            onClick={() => setPicked(picked === d.date ? null : d.date)}>{inner}</button>;
+          const o = outOn.get(d.date), n = inOn.get(d.date);
+          if (!o && !n) return <span key={d.date} className={cls} aria-hidden="true" title={`${dayLong(d.date)}${short ? '' : `: ${money(f.perDay)}`}`}>{inner}</span>;
+          return <button key={d.date} type="button" className={`${cls} marked`} data-money-day={d.date} data-bill={!!o} data-income={!!n} aria-pressed={picked === d.date}
+            aria-label={`${dayLong(d.date)}: ${what(d.date)}`} title={`${dayLong(d.date)}: ${what(d.date)}`}
+            onClick={() => setPicked(picked === d.date ? null : d.date)}>{inner}<i className="marks" aria-hidden="true">{n && <b className="m-in">+</b>}{o && <b className="m-out" />}</i></button>;
         })}
         <span className="payday" aria-hidden="true" title={`Next income: ${dayLong(f.periodEnd)}`}><small>in</small>💰</span>
       </div>
-      {bills.length > 0 && (
-        <p className="small perday-bills" aria-live="polite" data-bills-open={open?.date ?? ''}>
-          {open
-            ? <><b>{dayLong(open.date)}</b>: {open.items.map((x, i) => <span key={i}>{i > 0 && ' · '}{x.name} {money(x.amount)}</span>)}</>
-            : <><i className="dot" aria-hidden="true" /> Bills go out on {bills.length === 1 ? '1 day' : `${bills.length} days`}, {money(total)} in all. Tap a day to see them.</>}
+      {(bills.length > 0 || incomes.length > 0) && (
+        <p className="small perday-bills" aria-live="polite" data-day-open={picked ?? ''}>
+          {picked
+            ? <><b>{dayLong(picked)}</b>: {lines.map((x, i) => <span key={i}>{i > 0 && ' · '}{x.name} <span className="num nowrap">{x.sign}{money(x.amount)}</span></span>)}</>
+            : <>
+                {incomes.length > 0 && <span className="nowrap-ok"><b className="m-in" aria-hidden="true">+</b> Money comes in on {onDays(incomes)}, {money(sum(incomes))}. </span>}
+                {bills.length > 0 && <span className="nowrap-ok"><b className="m-out" aria-hidden="true" /> Bills go out on {onDays(bills)}, {money(sum(bills))}. </span>}
+                Tap a day to see what.
+              </>}
         </p>
       )}
       <p className="small perday-note">{short
