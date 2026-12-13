@@ -1,9 +1,26 @@
+import { config } from './config.js';
+
 // Business dates are plain 'YYYY-MM-DD' strings; arithmetic is done in UTC.
 export type Day = string;
 
+/** The date as a Date at midnight UTC, for date arithmetic. */
 export const toDate = (d: Day) => new Date(d + 'T00:00:00Z');
+/** Back from date arithmetic: a Date made by `toDate` (midnight UTC) to its day. Not for a moment in time: use `dayIn`. */
 export const toDay = (d: Date): Day => d.toISOString().slice(0, 10);
-export const today = (): Day => toDay(new Date());
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+/**
+ * The calendar day of a moment in time in a time zone, by default the app's (Dutch time). At 00:30
+ * in Amsterdam it is already the next day there, while UTC still says the day before.
+ */
+export function dayIn(moment: Date, timeZone = config.timeZone): Day {
+  let f = formats.get(timeZone);
+  if (!f) formats.set(timeZone, (f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })));
+  const part = (type: string) => f.formatToParts(moment).find((p) => p.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+/** Today in the app's time zone. */
+export const today = (): Day => dayIn(new Date());
 
 export function addDays(d: Day, n: number): Day {
   const x = toDate(d);

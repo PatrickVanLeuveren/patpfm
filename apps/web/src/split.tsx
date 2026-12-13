@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, day, iso, money } from './api';
+import { addDaysTo, api, day, iso, money, todayIs } from './api';
 import { useData } from './main';
 import { payLink } from './pay';
 
@@ -8,7 +8,7 @@ const euros = (s: string) => {
   return Number((cents ? v.slice(0, v.length - v.split(/[.,]/).pop()!.length - 1) : v).replace(/[.,]/g, '')) * 100 + Number(cents || 0);
 };
 const asEuros = (c: number) => (c / 100).toFixed(2);
-const inDays = (n: number) => iso(new Date(Date.now() + n * 86400000));
+const inDays = (n: number) => addDaysTo(todayIs(), n);
 const STATUS: Record<string, string> = { open: 'to come', paid: 'paid back', forgiven: 'let go' };
 
 /** The text the user sends to ask for a share: the app never contacts anyone itself. */

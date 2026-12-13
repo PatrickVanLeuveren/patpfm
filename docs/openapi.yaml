@@ -157,6 +157,10 @@ paths:
                   today:
                     type: string
                     format: date
+                    description: Today in the app's time zone
+                  timeZone:
+                    type: string
+                    description: The time zone the app counts days in (APP_TIME_ZONE, default Europe/Amsterdam)
                   adminParts:
                     type: boolean
                   adminAccess:

@@ -33,6 +33,12 @@ Without "ship it", stop after step 3 and ask whether to merge.
 - Update the docs that describe what you changed: `docs/api.md` and `docs/openapi.yaml` for the
   API, `apps/web/src/manual.md` for what users see, `apps/web/README.md` for new web files.
 - The app's text is in English.
+- "Today" is the day in the app's time zone (`APP_TIME_ZONE`, default `Europe/Amsterdam`), not in
+  UTC. Get it from `today()` or `dayIn(moment)` in `apps/backend/src/dates.ts`, and in the web app
+  from `todayIs()` or `dayOf(moment)` in `apps/web/src/api.ts`. Never take a day from
+  `toISOString().slice(0, 10)` or `iso(new Date())`; `toDay`, `iso` and the `add…` helpers are
+  for counting with days that are already dates. In SQL, `current_date` is safe: each database
+  session runs in the app's time zone.
 
 ## Tests
 

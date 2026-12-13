@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, iso, money0 } from './api';
+import { api, iso, money0, todayIs } from './api';
 import { euros } from './mortgage';
 
 /** A date with its year: values are read months apart. */
@@ -59,7 +59,7 @@ function InvestmentCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; o
 function ValueForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: () => void }) {
   const f = s.product?.facts ?? {};
   const [value, setValue] = useState(f.value != null ? String(Math.round(f.value / 100)) : '');
-  const [on, setOn] = useState(iso(new Date()));
+  const [on, setOn] = useState(todayIs());
   const [example, setExample] = useState(false);
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
   const fill = () => { const e = s.exampleInvestment; setValue(String(Math.round(e.value / 100))); setOn(e.valueOn); setExample(true); setError(null); };

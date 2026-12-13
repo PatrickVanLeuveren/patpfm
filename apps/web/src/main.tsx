@@ -1,6 +1,6 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, Unauthorized } from './api';
+import { api, setTimeZone, Unauthorized } from './api';
 import '@fontsource-variable/plus-jakarta-sans';
 import { Calculations } from './calc';
 import { Nudges } from './nudges';
@@ -89,7 +89,7 @@ function App() {
   const [{ page, sub }, setRoute] = useState(route());
   const { dark } = useLook();
   useEffect(() => {
-    api('/me').then((m) => { setMe(m); adoptLook(m.look); setSignedIn(true); }).catch(() => setSignedIn(false));
+    api('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); }).catch(() => setSignedIn(false));
     const out = () => setSignedIn(false);
     const hash = () => setRoute(route());
     window.addEventListener('signed-out', out);
@@ -107,7 +107,7 @@ function App() {
     return () => window.removeEventListener('nudges-seen', load);
   }, [signedIn, page]);
   if (signedIn === null) return null;
-  if (!signedIn) return <Login onDone={() => backToRequest() || api('/me').then((m) => { setMe(m); adoptLook(m.look); setSignedIn(true); })} />;
+  if (!signedIn) return <Login onDone={() => backToRequest() || api('/me').then((m) => { setMe(m); setTimeZone(m.timeZone); adoptLook(m.look); setSignedIn(true); })} />;
   if (backToRequest()) return null;
   const showAdmin = !!me?.adminParts;
   const adminArea = isAdminPage(page, sub);

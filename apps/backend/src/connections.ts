@@ -9,7 +9,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { recompute } from './budget.js';
-import { addDays, diffDays, today, type Day } from './dates.js';
+import { addDays, dayIn, diffDays, today, type Day } from './dates.js';
 import { tx, type Client } from './db.js';
 import { ingest, type IncomingTransaction } from './ledger.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
@@ -86,7 +86,7 @@ function consentSubject(r: { id: string; name: string; balance: number; expires:
   const { daysLeft, state } = consentState(r.expires, now);
   const ended = state === 'expired';
   return {
-    id: r.id, name: r.name, amount: r.balance, date: new Date(r.expires).toISOString().slice(0, 10) as Day, key: key ?? (ended ? 'ended' : 'soon'),
+    id: r.id, name: r.name, amount: r.balance, date: dayIn(new Date(r.expires)), key: key ?? (ended ? 'ended' : 'soon'),
     vars: { when: ended ? 'has ended' : daysLeft === 1 ? 'ends tomorrow' : `ends in ${daysLeft} days`, valid: ended ? 'was valid' : 'is valid', days: String(Math.max(0, daysLeft ?? 0)) },
   };
 }
@@ -145,7 +145,7 @@ export async function connectionRoutes(api: FastifyInstance) {
       let received = 0;
       if (emulated) {
         const day = today();
-        const since = new Date(a.refreshedAt ?? a.createdAt).toISOString().slice(0, 10) as Day;
+        const since = dayIn(new Date(a.refreshedAt ?? a.createdAt));
         const res = await ingest(c, req.userId, madeUpTransactions(a.ref, a.type, diffDays(day, since) > 30 ? addDays(day, -30) : since, day), { source: 'psd2' });
         received = res.inserted;
         if (received) await recompute(c, req.userId, day, { type: 'transaction', detail: { batch: received, account: a.id } });

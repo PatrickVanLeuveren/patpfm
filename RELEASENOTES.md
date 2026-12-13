@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### The new day starts at midnight Dutch time
+- Between midnight and one o'clock (two in summer) the app still showed yesterday: it followed
+  the clock of the server, not yours. Now the day changes at midnight in the Netherlands.
+- What is due today, scheduled payments, the outlook, reminders and the dates filled in on forms
+  all follow the Dutch day.
+
 ### For developers: tests against a real database
 - The backend's tests now also run the app against PostgreSQL: transactions coming in, the totals
   per day and month, patterns, the outlook and free to spend, through the same API the app uses.

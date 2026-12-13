@@ -2,7 +2,7 @@ import { Budgets } from './budgets';
 import { InsuranceSummary } from './insurance';
 import { LoanSummary } from './loan';
 import { useEffect, useMemo, useState } from 'react';
-import { api, categoryChoices, change, day, dayLong, iso, money, money0, month, monthYear } from './api';
+import { api, categoryChoices, change, day, dayLong, iso, money, money0, month, monthYear, todayIs } from './api';
 const dayYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 import { Bars, Line, Ranked, TrendLine } from './charts';
 import { useData } from './main';
@@ -155,7 +155,7 @@ function periods(today: string, fin?: any): Period[] {
 }
 
 export function Insights() {
-  const today = iso(new Date());
+  const today = todayIs();
   const finQ = useData<any>('/financial-months?months=6');
   const fin = finQ.data;
   const finKey = fin ? `${fin.effectiveMode}:${fin.day}:${fin.shift}` : ''; // what follows the month is loaded again when its start changes
@@ -400,7 +400,7 @@ const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
 
 /** Add a pattern by hand, or plan a single payment or income. */
 function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accounts: any[]; onDone: () => void }) {
-  const [f, setF] = useState<any>({ name: '', direction: 'out', cadence: 'monthly', amount: '', date: iso(new Date()), accountId: accounts[0]?.id ?? '' });
+  const [f, setF] = useState<any>({ name: '', direction: 'out', cadence: 'monthly', amount: '', date: todayIs(), accountId: accounts[0]?.id ?? '' });
   const [error, setError] = useState('');
   const cents = euros(f.amount || '0');
   const save = () => (kind === 'pattern'
@@ -414,7 +414,7 @@ function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accoun
       <select value={f.direction} onChange={(e) => set({ direction: e.target.value })}><option value="out">I pay</option><option value="in">I receive</option></select>
       <input placeholder="Amount in €" inputMode="decimal" value={f.amount} onChange={(e) => set({ amount: e.target.value })} />
       {kind === 'pattern' && <select value={f.cadence} onChange={(e) => set({ cadence: e.target.value })}>{Object.entries(CADENCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
-      <label className="inline muted small">{kind === 'pattern' ? 'next on' : 'on'}<input type="date" min={iso(new Date())} value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
+      <label className="inline muted small">{kind === 'pattern' ? 'next on' : 'on'}<input type="date" min={todayIs()} value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
       <select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
       <button className="primary" disabled={!f.name.trim() || !(cents > 0) || !f.accountId} onClick={save}>Add</button>
       <button onClick={onDone}>Cancel</button>

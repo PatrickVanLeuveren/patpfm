@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, day, dayLong, money } from './api';
+import { addDaysTo, api, day, dayLong, dayOf, money, todayIs } from './api';
 import { useData } from './main';
 import { sampleIban } from './iban';
 import { AskedCard, OwedCard } from './split';
@@ -21,8 +21,8 @@ const CHECK: Record<string, [string, string, string]> = {
   not_possible: ['?', 'muted', 'The name could not be checked'],
 };
 
-const localDay = (d = new Date()) => d.toLocaleDateString('sv-SE');
-const plusDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return localDay(d); };
+const localDay = (d = new Date()) => dayOf(d);
+const plusDays = (n: number) => addDaysTo(todayIs(), n);
 const CADENCE: Record<string, string> = { weekly: 'Every week', four_weekly: 'Every 4 weeks', monthly: 'Every month', quarterly: 'Every quarter', half_yearly: 'Every half year', yearly: 'Every year' };
 /** "Once on 18 Dec" or "Every month from 13 Dec until 13 Mar". */
 const whenText = (w: { start?: string; nextDate?: string; cadence: string | null; end?: string | null; endDate?: string | null }, from = 'from') => {

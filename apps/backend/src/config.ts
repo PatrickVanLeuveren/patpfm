@@ -1,4 +1,13 @@
+/** The calendar the app lives by: "today", the day a payment is due, the turn of the day. Dutch time unless set. */
+const timeZone = process.env.APP_TIME_ZONE || 'Europe/Amsterdam';
+try {
+  new Intl.DateTimeFormat('en', { timeZone });
+} catch {
+  throw new Error(`APP_TIME_ZONE "${timeZone}" is not a time zone (for example Europe/Amsterdam)`);
+}
+
 export const config = {
+  timeZone,
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: process.env.DATABASE_URL ?? 'postgres://postgres@localhost:5432/patpfm',
   appPassword: process.env.APP_PASSWORD ?? '',

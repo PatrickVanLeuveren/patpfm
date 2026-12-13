@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
 import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
-import { addMonths } from '../src/dates.js';
+import { addMonths, dayIn, today } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries, untilEnd } from '../src/forecast.js';
 import { readDetails } from '../src/patterns.js';
@@ -1374,4 +1374,19 @@ test('Breaking the fixed rate: penalty by present value, pay at once or averaged
   assert.equal(comparePeriod(83), 6);
   assert.equal(comparePeriod(5), 1);
   assert.equal(exampleRate(8, 60, false), exampleRate(7, 60, false));
+});
+
+test('today is the date in Dutch time: after midnight there, while UTC still says the day before', () => {
+  assert.equal(dayIn(new Date('2026-12-13T23:30:00Z')), '2026-12-14'); // winter: UTC+1
+  assert.equal(dayIn(new Date('2026-12-13T22:59:59Z')), '2026-12-13');
+  assert.equal(dayIn(new Date('2026-07-01T22:15:00Z')), '2026-07-02'); // summer: UTC+2
+  assert.equal(dayIn(new Date('2026-07-01T21:59:00Z')), '2026-07-01');
+  assert.equal(dayIn(new Date('2026-12-13T23:30:00Z'), 'UTC'), '2026-12-13');
+  assert.equal(dayIn(new Date('2026-12-31T23:30:00Z')), '2027-01-01', 'the year turns in Dutch time');
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T23:30:00Z') });
+  try {
+    assert.equal(today(), '2026-12-14');
+  } finally {
+    mock.timers.reset();
+  }
 });
