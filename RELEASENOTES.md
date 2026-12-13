@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Incomes in the per-day view too
+- In *Free to spend → Per day* on Home, a plus under a day now means money comes in then, such as
+  child benefit, next to the dot for bills. Tap the day to see what.
+
 ### Bill days in the per-day view
 - In *Free to spend → Per day* on Home, a dot under a day means bills go out then. Tap the day to
   see which and how much. They are the bills already taken off free to spend.

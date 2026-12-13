@@ -97,7 +97,7 @@ export function Home() {
                   </tbody></table>
               ) },
               { key: 'steps', name: 'Steps', body: <Steps lines={[...lines, ['Safety buffer', -b.buffer]]} result={f.amount} /> },
-              { key: 'days', name: 'Per day', body: <PerDay today={data.today} f={f} bills={data.billDays} /> },
+              { key: 'days', name: 'Per day', body: <PerDay today={data.today} f={f} bills={data.billDays} incomes={data.incomeDays} /> },
             ]} />
             <a href="#free-to-spend">Open it up: the data behind every line ›</a>
           </details>

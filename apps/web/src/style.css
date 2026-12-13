@@ -632,14 +632,16 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .perday-strip span { display:flex; flex-direction:column; align-items:center; justify-content:center; width:30px; height:38px; border-radius:8px; background:rgba(255,255,255,.16); font-size:13px; font-weight:700; line-height:1.1; }
 .perday-strip small { font-size:9px; font-weight:600; opacity:.8; } .perday-strip .weekend { background:rgba(255,255,255,.07); } .perday-strip .today { background:#fff; color:#3b1d8f; } .perday-strip .payday { background:none; outline:1px dashed rgba(255,255,255,.6); outline-offset:-1px; }
 .perday-note { margin:0; color:rgba(255,255,255,.88); }
-.perday-strip button.bill { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; width:30px; height:38px; margin:0; padding:0 0 5px; border:0; box-shadow:none; border-radius:8px; background:rgba(255,255,255,.16); color:inherit; font:inherit; font-size:13px; font-weight:700; line-height:1.1; cursor:pointer; min-height:0; }
-.perday-strip button.bill.weekend { background:rgba(255,255,255,.07); } .perday-strip button.bill.today { background:#fff; color:#3b1d8f; }
-.perday-strip button.bill::after, .perday-bills .dot { content:''; display:inline-block; width:5px; height:5px; border-radius:50%; background:currentColor; }
-.perday-strip button.bill::after { position:absolute; bottom:3px; left:50%; width:4px; height:4px; margin-left:-2px; }
-.perday-strip button.bill[aria-pressed=true] { outline:2px solid #fff; outline-offset:1px; }
-.perday-strip button.bill:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-.perday-bills { margin:0 0 8px; color:rgba(255,255,255,.92); } .perday-bills .dot { vertical-align:middle; margin-right:2px; }
-@media (max-width:420px) { .perday-figs b { font-size:17px; } .perday-strip span, .perday-strip button.bill { width:27px; } }
+.perday-strip button.marked { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; width:30px; height:38px; margin:0; padding:0 0 5px; border:0; box-shadow:none; border-radius:8px; background:rgba(255,255,255,.16); color:inherit; font:inherit; font-size:13px; font-weight:700; line-height:1.1; cursor:pointer; min-height:0; }
+.perday-strip button.marked.weekend { background:rgba(255,255,255,.07); } .perday-strip button.marked.today { background:#fff; color:#3b1d8f; }
+.perday-strip .marks { position:absolute; bottom:2px; left:0; right:0; display:flex; justify-content:center; align-items:center; gap:3px; height:7px; font-style:normal; }
+.perday .m-out { display:inline-block; width:4px; height:4px; border-radius:50%; background:currentColor; }
+.perday .m-in { display:inline-block; font-size:10px; font-weight:800; line-height:7px; }
+.perday-bills .m-out { width:5px; height:5px; vertical-align:middle; margin:0 2px; } .perday-bills .m-in { font-size:13px; line-height:1; margin:0 1px; }
+.perday-strip button.marked[aria-pressed=true] { outline:2px solid #fff; outline-offset:1px; }
+.perday-strip button.marked:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.perday-bills { margin:0 0 8px; color:rgba(255,255,255,.92); } 
+@media (max-width:420px) { .perday-figs b { font-size:17px; } .perday-strip span, .perday-strip button.marked { width:27px; } }
 
 /* Pay and transfer */
 .neg { color:var(--bad); } .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.02em; } input.invalid { border-color:var(--bad); box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 18%,transparent); }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { billDays, projectBalance } from '../src/budget.js';
+import { moneyDays, projectBalance } from '../src/budget.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
@@ -1257,7 +1257,7 @@ test('Request links: the token opens only its own request, and the page escapes 
   assert.equal(c(null, null), 'Noor removed the request');
 });
 
-test('Bill days: payments going out until the next income, late ones on today, largest first', () => {
+test('Money days: bills and incomes until the next income, late ones on today, largest first', () => {
   const items = [
     { date: '2026-12-10', amount: -2995, status: 'expected', source: 'recurring', name: 'FitPoint' },
     { date: '2026-12-15', amount: -1399, status: 'expected', source: 'recurring', name: 'StreamMax' },
@@ -1267,7 +1267,12 @@ test('Bill days: payments going out until the next income, late ones on today, l
     { date: '2026-12-18', amount: -2000, status: 'expected', source: 'payment_request', name: 'Not ours' },
     { date: '2026-12-24', amount: -800, status: 'expected', source: 'recurring', name: 'On payday' },
   ];
-  assert.deepEqual(billDays(items, '2026-12-12', '2026-12-24'), [
+  items.push({ date: '2026-12-20', amount: 29150, status: 'expected', source: 'recurring', name: 'Child benefit' },
+    { date: '2026-12-24', amount: 328000, status: 'expected', source: 'recurring', name: 'Employer' });
+  assert.deepEqual(moneyDays(items, '2026-12-12', '2026-12-24', 'in'), [
+    { date: '2026-12-20', total: 29150, items: [{ name: 'Child benefit', amount: 29150 }] },
+  ]);
+  assert.deepEqual(moneyDays(items, '2026-12-12', '2026-12-24', 'out'), [
     { date: '2026-12-12', total: 2995, items: [{ name: 'FitPoint', amount: 2995 }] },
     { date: '2026-12-15', total: 96399, items: [{ name: 'Rent', amount: 95000 }, { name: 'StreamMax', amount: 1399 }] },
   ]);
