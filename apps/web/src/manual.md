@@ -226,7 +226,7 @@ These are your own numbers, not advice: the app does not say what to invest in o
 - **How the value developed**: a line for what it was worth each week against a line for what you put in, for the last year or since the start. Point at a week, or use the arrow keys, to read it. Above it: worth against put in, the change in value over the last 12 months (not counting what you put in) and the **return a year**, money-weighted: it counts when each deposit went in, and shows after a year of deposits. Your split counts for every deposit, also the earlier ones.
 - Per plan, each fund with its share of a deposit, the units, the price, what it is worth, what you put in and the result. **Change the split** when your plan changes.
 
-The funds are those of a made-up fund house and the prices come from an **emulated price feed**, not from the market: the page shows how it works, not what your funds are really worth. Your provider's app has the real value; the page shows the last one you noted. These are your own numbers, not advice. The example couple's plan buys a world fund, an emerging markets fund and a bond fund.
+The funds are those of a made-up fund house and the prices come from an **emulated price feed**, not from the market: the page shows how it works, not what your funds are really worth. The example prices grow over the years with ups and downs along the way; that says nothing about what real funds will do. Your provider's app has the real value; the page shows the last one you noted. These are your own numbers, not advice. The example couple's plan buys a world fund, an emerging markets fund and a bond fund.
 
 ### Your insurance
 

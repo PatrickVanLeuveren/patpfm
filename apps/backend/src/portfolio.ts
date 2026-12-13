@@ -3,7 +3,7 @@
  * bought at each day's price, and what that is worth now, by fund, asset class and region.
  *
  * The bank shows the deposits; the split is the user's; the prices come from an emulated price feed
- * (a fixed random walk per fund), not from a market. No advice: the app shows the user's own spread
+ * (a growth line per fund with swings around it, the same on every run), not from a market. No advice: the app shows the user's own spread
  * and makes no suggestion about it.
  */
 import { type Client } from './db.js';
@@ -19,18 +19,21 @@ export interface Fund {
   id: string; name: string; asset: AssetClass; regions: Record<Region, number>;
   /** Ongoing charges, percent a year. */
   ter: number;
-  /** The emulated price walk: drift and volatility a year, and the price on the start day, in cents. */
-  drift: number; vol: number; start: number;
+  /**
+   * The emulated price: growth a year (log), how far the price typically swings around that line,
+   * and the price on the start day, in cents.
+   */
+  drift: number; swing: number; start: number;
 }
 /** Index funds of a made-up fund house, as a provider would offer them. */
 export const FUNDS: Fund[] = [
-  { id: 'world', name: 'Kompasroos World Equity Index', asset: 'shares', regions: { north_america: 74, europe: 15, asia_pacific: 11, emerging: 0 }, ter: 0.12, drift: 0.07, vol: 0.14, start: 100_00 },
-  { id: 'emerging', name: 'Kompasroos Emerging Markets Equity Index', asset: 'shares', regions: { north_america: 0, europe: 0, asia_pacific: 0, emerging: 100 }, ter: 0.2, drift: 0.05, vol: 0.18, start: 40_00 },
-  { id: 'europe', name: 'Kompasroos Europe Equity Index', asset: 'shares', regions: { north_america: 0, europe: 100, asia_pacific: 0, emerging: 0 }, ter: 0.1, drift: 0.06, vol: 0.15, start: 50_00 },
-  { id: 'smallcap', name: 'Kompasroos Global Small Cap Index', asset: 'shares', regions: { north_america: 62, europe: 20, asia_pacific: 12, emerging: 6 }, ter: 0.25, drift: 0.065, vol: 0.18, start: 25_00 },
-  { id: 'globalbond', name: 'Kompasroos Global Bond Index (euro hedged)', asset: 'bonds', regions: { north_america: 45, europe: 32, asia_pacific: 15, emerging: 8 }, ter: 0.1, drift: 0.02, vol: 0.04, start: 10_00 },
-  { id: 'eurogov', name: 'Kompasroos Euro Government Bond Index', asset: 'bonds', regions: { north_america: 0, europe: 100, asia_pacific: 0, emerging: 0 }, ter: 0.08, drift: 0.015, vol: 0.05, start: 20_00 },
-  { id: 'property', name: 'Kompasroos Global Property Index', asset: 'property', regions: { north_america: 60, europe: 15, asia_pacific: 22, emerging: 3 }, ter: 0.18, drift: 0.045, vol: 0.17, start: 30_00 },
+  { id: 'world', name: 'Kompasroos World Equity Index', asset: 'shares', regions: { north_america: 74, europe: 15, asia_pacific: 11, emerging: 0 }, ter: 0.12, drift: 0.075, swing: 0.05, start: 100_00 },
+  { id: 'emerging', name: 'Kompasroos Emerging Markets Equity Index', asset: 'shares', regions: { north_america: 0, europe: 0, asia_pacific: 0, emerging: 100 }, ter: 0.2, drift: 0.06, swing: 0.07, start: 40_00 },
+  { id: 'europe', name: 'Kompasroos Europe Equity Index', asset: 'shares', regions: { north_america: 0, europe: 100, asia_pacific: 0, emerging: 0 }, ter: 0.1, drift: 0.065, swing: 0.055, start: 50_00 },
+  { id: 'smallcap', name: 'Kompasroos Global Small Cap Index', asset: 'shares', regions: { north_america: 62, europe: 20, asia_pacific: 12, emerging: 6 }, ter: 0.25, drift: 0.07, swing: 0.07, start: 25_00 },
+  { id: 'globalbond', name: 'Kompasroos Global Bond Index (euro hedged)', asset: 'bonds', regions: { north_america: 45, europe: 32, asia_pacific: 15, emerging: 8 }, ter: 0.1, drift: 0.025, swing: 0.015, start: 10_00 },
+  { id: 'eurogov', name: 'Kompasroos Euro Government Bond Index', asset: 'bonds', regions: { north_america: 0, europe: 100, asia_pacific: 0, emerging: 0 }, ter: 0.08, drift: 0.02, swing: 0.02, start: 20_00 },
+  { id: 'property', name: 'Kompasroos Global Property Index', asset: 'property', regions: { north_america: 60, europe: 15, asia_pacific: 22, emerging: 3 }, ter: 0.18, drift: 0.05, swing: 0.06, start: 30_00 },
 ];
 const FUND = new Map(FUNDS.map((f) => [f.id, f]));
 export const fundById = (id: string) => FUND.get(id);
@@ -42,15 +45,29 @@ export const PRICES_FROM = '2015-01-01' as Day;
 const seedOf = (s: string) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const normal = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
-/** Weekly log prices from the start day, per fund, built once. */
+/**
+ * Weekly log prices from the start day, per fund, built once: the growth line plus a swing that is
+ * pulled back towards it (half of it gone in about four months). So prices go up and down from week
+ * to week, but over a few years the growth wins, as an example should show without promising it.
+ */
 const walks = new Map<string, number[]>();
 const WEEKS = 52 * 30;
+/**
+ * Picked from sixty so an example plan (€250 a month for two years, 70% world, 10% emerging, 20% bonds)
+ * stays above what was put in for every day from 2026 to 2030: 1.6% to 13.4% a year, money-weighted.
+ */
+const SEED = 's51:';
+const PULL = Math.exp(-1 / 52 / 0.5);
 function walk(f: Fund): number[] {
   let w = walks.get(f.id);
   if (w) return w;
-  const r = mulberry(seedOf(f.id)), dt = 1 / 52;
-  w = [Math.log(f.start)];
-  for (let i = 1; i <= WEEKS; i++) w.push(w[i - 1] + (f.drift - (f.vol * f.vol) / 2) * dt + f.vol * Math.sqrt(dt) * normal(r));
+  const r = mulberry(seedOf(SEED + f.id)), shock = f.swing * Math.sqrt(1 - PULL * PULL);
+  let x = 0;
+  w = [];
+  for (let i = 0; i <= WEEKS; i++) {
+    if (i) x = x * PULL + shock * normal(r);
+    w.push(Math.log(f.start) + (f.drift * i) / 52 + x);
+  }
   walks.set(f.id, w);
   return w;
 }
