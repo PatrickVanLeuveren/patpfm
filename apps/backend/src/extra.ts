@@ -14,6 +14,7 @@ import type { Client } from './db.js';
 import { diffDays, type Day } from './dates.js';
 import { loansOf, payoff, PER_YEAR, type LoanKind } from './loans.js';
 import { viewOf, type MortgageFacts, type MortgageType } from './products.js';
+import { effectiveMortgage } from './simulate.js';
 
 /** About what an instant-access savings account in the Netherlands earns now, in percent a year: used only when the user's own rate is unknown. */
 export const SAVINGS_EARN_PCT = 1.5;
@@ -143,19 +144,24 @@ export async function debtsOf(c: Pick<Client, 'query'>, userId: string, t: Day):
     seriesId: l.id, name: l.name, product: 'loan', kind: l.facts.kind, ratePct: l.view.ratePct, balance: l.view.balance, payment: l.view.payment, cadence: l.view.cadence, paymentsLeft: l.view.paymentsLeft,
   }));
   const rows = (await c.query(
-    `SELECT p.series_id AS id, p.facts, s.amount_expected::float8 AS amount, s.next_expected AS "nextExpected", coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your mortgage') AS name,
+    `SELECT p.series_id AS id, p.facts, p.simulate, s.amount_expected::float8 AS amount, s.next_expected AS "nextExpected", coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your mortgage') AS name,
             (SELECT coalesce(sum(a.amount), 0)::float8 FROM measure_action a WHERE a.user_id = p.user_id AND a.series_id = p.series_id AND a.action = 'repay' AND a.created_at >= date_trunc('year', $2::date)) AS repaid
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.status = 'active' AND s.cadence = 'monthly' AND s.next_expected IS NOT NULL`, [userId, t])).rows;
-  const mortgages: Debt[] = rows.map((r) => {
-    const f = r.facts as MortgageFacts, type = f.type ?? 'annuity', v = viewOf(f, r.amount, r.nextExpected, t);
-    return {
-      seriesId: r.id, name: r.name, product: 'mortgage' as const, kind: type, ratePct: f.ratePct, balance: f.balance, payment: r.amount, cadence: 'monthly', paymentsLeft: v.monthsLeft,
+  const mortgages: Debt[] = [];
+  for (const r of rows) {
+    // With the switch on, what was paid extra is already off the balance.
+    const e = await effectiveMortgage(c, userId, r.id, r.facts as MortgageFacts, r.amount, r.simulate);
+    const f = e.facts, type = f.type ?? 'annuity';
+    if (f.balance <= 0) continue;
+    const v = viewOf(f, e.payment, r.nextExpected, t);
+    mortgages.push({
+      seriesId: r.id, name: r.name, product: 'mortgage' as const, kind: type, ratePct: f.ratePct, balance: f.balance, payment: e.payment, cadence: 'monthly', paymentsLeft: v.monthsLeft,
       linearRepayment: type === 'linear' ? v.repayment : undefined,
       monthsToEnd: type === 'interest_only' && f.endDate ? Math.max(0, Math.round(diffDays(f.endDate, t) / 30.44)) : null,
-      freeLeft: Math.max(0, Math.round(f.balance * MORTGAGE_FREE_SHARE) - r.repaid),
-    };
-  });
+      freeLeft: Math.max(0, Math.round((r.facts as MortgageFacts).balance * MORTGAGE_FREE_SHARE) - r.repaid),
+    });
+  }
   return [...loans, ...mortgages];
 }
 

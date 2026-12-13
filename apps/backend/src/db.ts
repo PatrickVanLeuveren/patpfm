@@ -312,6 +312,7 @@ const UPGRADES = `
       updated_at  timestamptz NOT NULL DEFAULT now()
   );
   CREATE UNIQUE INDEX IF NOT EXISTS financial_product_series ON financial_product (user_id, series_id);
+  ALTER TABLE financial_product ADD COLUMN IF NOT EXISTS simulate jsonb NOT NULL DEFAULT '{"on": false, "mode": "payment"}';
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS purpose text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS end_date date;

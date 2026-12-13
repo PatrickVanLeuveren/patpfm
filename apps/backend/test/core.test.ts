@@ -1161,3 +1161,47 @@ test('Extra repayment: the savings rate is the user\'s own, else from the intere
   assert.deepEqual(checkPreference(d, null), { value: null }, 'empty: worked out or assumed');
   assert.ok('error' in checkPreference(d, 2.255) && 'error' in checkPreference(d, 11) && 'error' in checkPreference(d, '2'));
 });
+
+test('Simulated extra mortgage repayment: lower payment or shorter term, and the interest saved', async () => {
+  const { processed, simulation, interestLeft } = await import('../src/simulate.js');
+  const { annuity, monthsToRepay } = await import('../src/products.js');
+  const t = '2026-12-13', next = '2027-01-01', far = '2056-12-01';
+  // An annuity: €200,000 at 3% over 25 years; €10,000 paid extra.
+  const a = { type: 'annuity' as const, balance: 20_000_000, ratePct: 3, fixedUntil: far, newRatePct: null };
+  const pay = Math.round(annuity(a.balance, 3, 300));
+  const lower = processed(a, pay, 1_000_000, 'payment')!;
+  assert.equal(lower.facts.balance, 19_000_000);
+  assert.ok(Math.abs(lower.payment - annuity(19_000_000, 3, 300)) < 1, 'the same 300 payments, each lower');
+  assert.equal(lower.payment, Math.ceil(pay * 0.95));
+  // Example figures fit 306 payments exactly: a lower payment must not tip it into a 307th.
+  const ex = { balance: 20_480_600, ratePct: 1.9, fixedUntil: far, newRatePct: null }, exLow = processed(ex, 84_500, 500_000, 'payment')!;
+  assert.ok(monthsToRepay(exLow.facts.balance, 1.9, exLow.payment)! <= monthsToRepay(ex.balance, 1.9, 84_500)!);
+  assert.equal(monthsToRepay(19_000_000, 3, lower.payment), monthsToRepay(a.balance, 3, pay), 'the same end date');
+  const sooner = processed(a, pay, 1_000_000, 'term')!;
+  assert.equal(sooner.payment, pay, 'the same payment');
+  assert.ok(monthsToRepay(19_000_000, 3, pay)! < 300, 'done sooner');
+  assert.ok(a.balance === 20_000_000, 'the facts as filled in stay as they are');
+  const before = interestLeft(a, pay, next, t)!, afterTerm = interestLeft(sooner.facts, sooner.payment, next, t)!, afterPay = interestLeft(lower.facts, lower.payment, next, t)!;
+  assert.ok(afterPay < before && afterTerm < afterPay, `a shorter term saves the most interest: ${before} ${afterPay} ${afterTerm}`);
+  // Linear: the same repayment (term) or a lower repayment over the same number of months (payment).
+  const l = { type: 'linear' as const, balance: 12_000_000, ratePct: 2.4, fixedUntil: far, newRatePct: null };
+  assert.equal(processed(l, 64_000, 1_200_000, 'term')!.payment, 40_000 + 21_600);
+  assert.equal(processed(l, 64_000, 1_200_000, 'payment')!.payment, 36_000 + 21_600);
+  // Interest only: the interest on what was paid extra stops; the mode makes no difference.
+  const io = { type: 'interest_only' as const, balance: 30_000_000, ratePct: 3.2, fixedUntil: far, newRatePct: null, endDate: '2046-12-01' };
+  assert.equal(processed(io, 80_000, 3_000_000, 'term')!.payment, 72_000);
+  assert.equal(processed(io, 80_000, 3_000_000, 'payment')!.payment, 72_000);
+  // Paid off in full; nothing paid extra; a savings mortgage (the lender's own rules).
+  assert.deepEqual(processed(a, pay, 25_000_000, 'payment'), { facts: { ...a, balance: 0 }, payment: 0 });
+  assert.equal(processed(a, pay, 0, 'payment'), null);
+  const sv = { type: 'savings' as const, balance: 20_000_000, ratePct: 3.9, fixedUntil: far, newRatePct: null, savings: { balance: 5_000_000, ratePct: 3.9, target: 20_000_000, targetDate: '2038-12-01' } };
+  assert.equal(processed(sv, 90_000, 1_000_000, 'payment'), null);
+  const s1 = simulation(sv, 90_000, next, t, [{ date: '2026-12-12', amount: 1_000_000 }], { on: true, mode: 'payment' });
+  assert.equal(s1.possible, false); assert.match(s1.reason!, /savings/);
+  const s2 = simulation(a, pay, next, t, [], { on: true, mode: 'payment' });
+  assert.equal(s2.possible, false); assert.equal(s2.after, null); assert.match(s2.reason!, /Nothing paid extra/);
+  const s3 = simulation(a, pay, next, t, [{ date: '2026-12-10', amount: 600_000 }, { date: '2026-12-12', amount: 400_000 }], { on: false, mode: 'term' });
+  assert.equal(s3.total, 1_000_000); assert.equal(s3.possible, true); assert.equal(s3.after!.balance, 19_000_000); assert.equal(s3.after!.payment, pay);
+  assert.ok(s3.after!.monthsLeft! < s3.before.monthsLeft!);
+  assert.equal(simulation(io, 80_000, next, t, [{ date: t, amount: 3_000_000 }], { on: true, mode: 'payment' }).modeMatters, false);
+});

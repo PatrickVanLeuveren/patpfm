@@ -9,6 +9,7 @@ import { recompute } from './budget.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById } from './reference.js';
+import { effectiveMortgage, mortgageExtras, readSimulate, simulation, SIM_MODES, type SimMode } from './simulate.js';
 
 /**
  * Financial products behind a recurring payment. Bank data shows the payment, not the product: the
@@ -363,13 +364,24 @@ export const payoutNote = (sv: SavingsView) => sv.loanLeft === 0
   ? `the savings paid off the loan: the ${money0(sv.depositStops)} deposit and ${money0(sv.interestBefore)} interest stop`
   : `the savings paid off ${money0(sv.paysOff)}: the ${money0(sv.depositStops)} deposit stops and the interest drops by ${money0(sv.interestStops)} to ${money0(sv.paymentAfter)} on the ${money0(sv.loanLeft)} left`;
 
+/** The note on a payment changed by a simulated extra repayment. */
+const SIM_NOTE = 'simulated: your extra repayment as processed by your lender';
+
+/** A mortgage's changes; with the switch on, an extra repayment counts as processed by the lender from the next payment. */
+export async function mortgageChangesFor(c: Pick<Client, 'query'>, userId: string, seriesId: string, f: MortgageFacts, payment: number, next: Day, t: Day, simulate: unknown): Promise<AmountChange[]> {
+  const e = await effectiveMortgage(c, userId, seriesId, f, payment, simulate);
+  if (!e.simulated) return mortgageChanges(f, payment, next, t);
+  if (e.facts.balance === 0) return [{ from: next, amount: 0, kind: 'payoff', note: SIM_NOTE }];
+  return [...(Math.round(e.payment) !== Math.round(payment) ? [{ from: next, amount: e.payment, kind: 'step' as const, note: SIM_NOTE }] : []), ...mortgageChanges(e.facts, e.payment, next, t)];
+}
+
 /** The changes per pattern, for the forecast. */
 export async function amountChanges(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<Map<string, AmountChange[]>> {
   const rows = (await c.query(
-    `SELECT p.series_id, p.facts, s.amount_expected::float8 AS payment, s.next_expected AS next FROM financial_product p JOIN recurring_series s ON s.id = p.series_id
+    `SELECT p.series_id, p.facts, p.simulate, s.amount_expected::float8 AS payment, s.next_expected AS next FROM financial_product p JOIN recurring_series s ON s.id = p.series_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.next_expected IS NOT NULL`, [userId])).rows;
   const out = new Map<string, AmountChange[]>();
-  for (const r of rows) { const ch = mortgageChanges(r.facts, r.payment, r.next, t); if (ch.length) out.set(r.series_id, ch); }
+  for (const r of rows) { const ch = await mortgageChangesFor(c, userId, r.series_id, r.facts, r.payment, r.next, t, r.simulate); if (ch.length) out.set(r.series_id, ch); }
   for (const r of (await c.query(`SELECT series_id, facts FROM financial_product WHERE user_id = $1 AND kind = 'insurance' AND status = 'active'`, [userId])).rows) {
     const ch = insuranceChanges(r.facts); if (ch.length) out.set(r.series_id, ch);
   }
@@ -476,7 +488,7 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
 
 /** The product behind a pattern as the app shows it, or what the app suggests it might be. */
 export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { id: string; direction: string; categoryId?: string | null; name?: string | null; purpose?: string | null; amount: number; nextExpected: Day | null; endDate?: Day | null; cadence: string }, t: Day) {
-  const p = (await c.query(`SELECT id, kind, status, facts, example, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`, [userId, s.id])).rows[0];
+  const p = (await c.query(`SELECT id, kind, status, facts, example, simulate, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`, [userId, s.id])).rows[0];
   const monthly = s.cadence === 'monthly' && !!s.nextExpected;
   // Investing: the deposits come from the bank, the value from the user.
   if (p?.kind === 'investment' || (!p && looksLikeInvestment(s))) {
@@ -509,8 +521,12 @@ export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { 
   const examples = can ? examplesFor(s.amount, t) : null;
   const ex = { example: examples?.annuity ?? null, exampleSavings: examples?.savings ?? null, examples, exampleNewRate: EXAMPLE_NEW_RATE };
   if (!p || p.status === 'dismissed') return { product: null, dismissed: p?.status === 'dismissed', dismissedKind: p?.status === 'dismissed' ? p.kind : null, suggest, ...ex };
-  const view = monthly ? viewOf(p.facts, s.amount, s.nextExpected!, t) : null;
-  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
+  if (!monthly) return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view: null }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
+  // Extra repayments not yet in the balance, and the mortgage as if the lender had processed them.
+  const sim = simulation(p.facts, s.amount, s.nextExpected!, t, await mortgageExtras(c, userId, s.id), readSimulate(p.simulate));
+  const e = await effectiveMortgage(c, userId, s.id, p.facts, s.amount, p.simulate);
+  const view = e.simulated && e.facts.balance > 0 ? viewOf(e.facts, e.payment, s.nextExpected!, t) : viewOf(p.facts, s.amount, s.nextExpected!, t);
+  return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view, simulation: sim }, dismissed: false, dismissedKind: null, suggest: null, ...ex };
 }
 
 /** Date markers for the outlook: the days a payment changes. */
@@ -568,6 +584,28 @@ export function productRoutes(app: FastifyInstance) {
       if (!b.dismissed) await (b.kind === 'investment' ? warnInvestments(c, req.userId, t) : b.kind === 'insurance' ? warnInsurance(c, req.userId, t) : b.kind === 'loan' ? warnLoans(c, req.userId, t) : warnMortgages(c, req.userId, t));
     });
     return { ok: true };
+  });
+
+  /**
+   * Shows an extra repayment as processed by the lender, or not: the facts stay as the user filled them in.
+   * mode: a lower payment over the same term ('payment'), or the same payment and done sooner ('term').
+   */
+  app.put('/api/recurring/:id/simulate', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const b = (req.body ?? {}) as { on?: unknown; mode?: unknown };
+    if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
+    if (typeof b.on !== 'boolean') return reply.code(400).send({ error: 'on must be true or false', field: 'on' });
+    if (b.mode !== undefined && !SIM_MODES.includes(b.mode as SimMode)) return reply.code(400).send({ error: 'mode must be payment or term', field: 'mode' });
+    const n = await tx(async (c) => {
+      const cur = (await c.query(`SELECT simulate FROM financial_product WHERE user_id = $1 AND series_id = $2 AND kind = 'mortgage' AND status = 'active'`, [req.userId, id])).rows[0];
+      if (!cur) return 0;
+      const next = { on: b.on as boolean, mode: (b.mode as SimMode | undefined) ?? readSimulate(cur.simulate).mode };
+      // Not updated_at: that is when the facts were filled in, and extra repayments count from then.
+      await c.query(`UPDATE financial_product SET simulate = $3 WHERE user_id = $1 AND series_id = $2`, [req.userId, id, JSON.stringify(next)]);
+      await recompute(c, req.userId, today(), { type: 'settings', detail: { series: id, simulate: next } });
+      return 1;
+    });
+    return n ? { ok: true } : reply.code(404).send({ error: 'No mortgage on this pattern' });
   });
 
   /** Forgets the product behind a pattern: it is an ordinary recurring payment again, and the app may ask again. */

@@ -921,6 +921,30 @@ that fit the payment (1.9% fixed until the first of the month three months ahead
 | `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "facts": {…}, "example": false }` | Stores the facts (cents and percent a year): `balance`, `ratePct` (0–15), `fixedUntil`, optional `homeValue` and `newRatePct`. A wrong fact gives 400 with `field`. Only for a monthly payment going out (409 otherwise). A pattern that was *Not sure* becomes active |
 | `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "dismissed": true }` | *It is not*: the app stops asking |
 | `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer: an ordinary pattern again |
+| `PUT /api/recurring/{id}/simulate` with `{ "on": true, "mode": "payment" }` | Shows extra repayments as processed by the lender, or not (`on`); `mode` `payment` (a lower payment over the same term, the default) or `term` (the same payment, repaid sooner), left out keeps it. The facts and `updated_at` stay. The outlook is worked out again. 400 for a wrong value, 404 without an active mortgage |
+
+**Extra repayments, simulated as processed.** The app sends payment orders; the lender lowers the
+balance later. `product.simulation` lists the booked payments to the lender's account (the account
+of the pattern) outside the pattern, made after the facts were last saved (`updated_at`), and the
+figures before and after the lender processes them; see
+[designs/simulate-extra-repayment.md](designs/simulate-extra-repayment.md).
+
+```json
+"simulation": { "on": true, "mode": "payment", "extras": [{ "date": "2026-12-13", "amount": 500000 }], "total": 500000,
+  "possible": true, "reason": null, "modeMatters": true,
+  "before": { "balance": 20480600, "payment": 84500, "interest": 32428, "monthsLeft": 306, "payoffDate": "2052-06-04", "interestLeft": 11452201 },
+  "after":  { "balance": 19980600, "payment": 82438, "interest": 31636, "monthsLeft": 306, "payoffDate": "2052-06-04", "interestLeft": 11172637 } }
+```
+
+`possible` is false with a `reason` when nothing was paid extra or for a savings mortgage. An annuity
+in `payment` mode keeps the number of payments (the payment is rounded up so the term never grows);
+in `term` mode it keeps the payment. Linear: `payment` spreads the lower balance over the same
+months, `term` keeps the repayment. Interest only drops the interest on what was paid
+(`modeMatters` false). `interestLeft` is the interest until repaid at the expected rate after the
+fixed period, null when it is never repaid. With `on` and `possible`, `product.view`, the
+`upcoming` items, the forecast (a `step` from the next payment with the note *simulated: your extra
+repayment as processed by your lender*, then the changes of the processed mortgage) and the
+extra repayment offer use the processed figures.
 
 **Ways of repaying.** `facts.type` is one of four:
 - `annuity` (the default): the same payment every month.
