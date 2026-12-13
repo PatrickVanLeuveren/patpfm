@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_transfer_request" targetNamespace="https://patpfm.vanleuveren.nl/bpmn" exporter="patpfm" exporterVersion="1" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_transfer_request" targetNamespace="https://patpfm.vanleuveren.nl/bpmn" exporter="patpfm" exporterVersion="1" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
   <bpmn:message id="Message_Requested" name="transfer.requested" />
   <bpmn:message id="Message_Accepted" name="transfer.accepted">
     <bpmn:extensionElements>
@@ -26,6 +26,11 @@
       <zeebe:subscription correlationKey="=requestId" />
     </bpmn:extensionElements>
   </bpmn:message>
+  <bpmn:message id="Message_Answered" name="transfer.answered">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=requestId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
   <bpmn:process id="pfm-transfer-request" name="Transfer request" isExecutable="true">
     <bpmn:documentation>Mirrors the lifecycle of one transfer request of the PFM app (docs/transfer-requests.md). The app stays in charge of the money; this process follows its events, and reports each outcome back to the app through the job type pfm.report.</bpmn:documentation>
     <bpmn:startEvent id="StartRequested" name="Transfer asked">
@@ -35,6 +40,7 @@
     <bpmn:exclusiveGateway id="MergeWaiting">
       <bpmn:incoming>Flow_StartMerge</bpmn:incoming>
       <bpmn:incoming>Flow_AcceptedBack</bpmn:incoming>
+      <bpmn:incoming>Flow_BackToWaiting</bpmn:incoming>
       <bpmn:outgoing>Flow_MergeWait</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:eventBasedGateway id="WaitBank" name="Waiting for the bank">
@@ -44,6 +50,7 @@
       <bpmn:outgoing>Flow_ToRejected</bpmn:outgoing>
       <bpmn:outgoing>Flow_ToFailed</bpmn:outgoing>
       <bpmn:outgoing>Flow_ToExpired</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToStuck</bpmn:outgoing>
     </bpmn:eventBasedGateway>
     <bpmn:intermediateCatchEvent id="CatchAccepted" name="Bank accepted">
       <bpmn:incoming>Flow_ToAccepted</bpmn:incoming>
@@ -152,6 +159,57 @@
     <bpmn:sequenceFlow id="Flow_LateReport" sourceRef="CatchLateExecuted" targetRef="ReportLate" />
     <bpmn:sequenceFlow id="Flow_LateEnd" sourceRef="ReportLate" targetRef="EndLate" />
     <bpmn:sequenceFlow id="Flow_TimerEnd" sourceRef="TimerSettled" targetRef="EndNotDone" />
+    <bpmn:intermediateCatchEvent id="TimerStuck" name="No answer for a while">
+      <bpmn:incoming>Flow_ToStuck</bpmn:incoming>
+      <bpmn:outgoing>Flow_StuckCheck</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Stuck">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=if escalateAfter = null then duration("PT4H") else duration(escalateAfter)</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="CheckWithBank" name="Check the transfer with the bank">
+      <bpmn:documentation>The bank has not carried out this transfer yet. Look into it with the bank, then choose whether the user hears that it takes longer than usual. The task disappears by itself when the bank answers.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition formId="pfm-transfer-stuck" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_StuckCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckTellUser</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="BoundaryAnswered" name="Bank answered" attachedToRef="CheckWithBank">
+      <bpmn:outgoing>Flow_AnsweredBack</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_Answered" messageRef="Message_Answered" />
+    </bpmn:boundaryEvent>
+    <bpmn:exclusiveGateway id="TellUser" name="Tell the user?" default="Flow_DontTell">
+      <bpmn:incoming>Flow_CheckTellUser</bpmn:incoming>
+      <bpmn:outgoing>Flow_Tell</bpmn:outgoing>
+      <bpmn:outgoing>Flow_DontTell</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="NudgeDelayed" name="Tell the user it takes longer">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="pfm.nudge" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="nudge" value="transfer_delayed" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Tell</bpmn:incoming>
+      <bpmn:outgoing>Flow_NudgedBack</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="JoinBack">
+      <bpmn:incoming>Flow_DontTell</bpmn:incoming>
+      <bpmn:incoming>Flow_NudgedBack</bpmn:incoming>
+      <bpmn:incoming>Flow_AnsweredBack</bpmn:incoming>
+      <bpmn:outgoing>Flow_BackToWaiting</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_ToStuck" sourceRef="WaitBank" targetRef="TimerStuck" />
+    <bpmn:sequenceFlow id="Flow_StuckCheck" sourceRef="TimerStuck" targetRef="CheckWithBank" />
+    <bpmn:sequenceFlow id="Flow_CheckTellUser" sourceRef="CheckWithBank" targetRef="TellUser" />
+    <bpmn:sequenceFlow id="Flow_Tell" name="Yes" sourceRef="TellUser" targetRef="NudgeDelayed">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=decision != null and decision = "tell_user"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DontTell" name="No" sourceRef="TellUser" targetRef="JoinBack" />
+    <bpmn:sequenceFlow id="Flow_NudgedBack" sourceRef="NudgeDelayed" targetRef="JoinBack" />
+    <bpmn:sequenceFlow id="Flow_AnsweredBack" sourceRef="BoundaryAnswered" targetRef="JoinBack" />
+    <bpmn:sequenceFlow id="Flow_BackToWaiting" sourceRef="JoinBack" targetRef="MergeWaiting" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram_transfer_request">
     <bpmndi:BPMNPlane id="Plane_transfer_request" bpmnElement="pfm-transfer-request">
@@ -304,6 +362,79 @@
       <bpmndi:BPMNEdge id="Flow_TimerEnd_di" bpmnElement="Flow_TimerEnd">
         <di:waypoint x="908" y="520" />
         <di:waypoint x="1092" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="TimerStuck_di" bpmnElement="TimerStuck">
+        <dc:Bounds x="432" y="602" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="395" y="645" width="110" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckWithBank_di" bpmnElement="CheckWithBank">
+        <dc:Bounds x="520" y="580" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BoundaryAnswered_di" bpmnElement="BoundaryAnswered">
+        <dc:Bounds x="552" y="642" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="580" y="682" width="72" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TellUser_di" bpmnElement="TellUser">
+        <dc:Bounds x="665" y="595" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="655" y="565" width="70" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NudgeDelayed_di" bpmnElement="NudgeDelayed">
+        <dc:Bounds x="760" y="580" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JoinBack_di" bpmnElement="JoinBack">
+        <dc:Bounds x="232" y="735" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_ToStuck_di" bpmnElement="Flow_ToStuck">
+        <di:waypoint x="347" y="225" />
+        <di:waypoint x="347" y="620" />
+        <di:waypoint x="432" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_StuckCheck_di" bpmnElement="Flow_StuckCheck">
+        <di:waypoint x="468" y="620" />
+        <di:waypoint x="520" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CheckTellUser_di" bpmnElement="Flow_CheckTellUser">
+        <di:waypoint x="620" y="620" />
+        <di:waypoint x="665" y="620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Tell_di" bpmnElement="Flow_Tell">
+        <di:waypoint x="715" y="620" />
+        <di:waypoint x="760" y="620" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="729" y="602" width="19" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DontTell_di" bpmnElement="Flow_DontTell">
+        <di:waypoint x="690" y="645" />
+        <di:waypoint x="690" y="800" />
+        <di:waypoint x="257" y="800" />
+        <di:waypoint x="257" y="785" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="698" y="700" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NudgedBack_di" bpmnElement="Flow_NudgedBack">
+        <di:waypoint x="860" y="620" />
+        <di:waypoint x="900" y="620" />
+        <di:waypoint x="900" y="840" />
+        <di:waypoint x="200" y="840" />
+        <di:waypoint x="200" y="760" />
+        <di:waypoint x="232" y="760" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AnsweredBack_di" bpmnElement="Flow_AnsweredBack">
+        <di:waypoint x="570" y="678" />
+        <di:waypoint x="570" y="760" />
+        <di:waypoint x="282" y="760" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_BackToWaiting_di" bpmnElement="Flow_BackToWaiting">
+        <di:waypoint x="257" y="735" />
+        <di:waypoint x="257" y="225" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

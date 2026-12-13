@@ -187,10 +187,18 @@ function Process({ t }: { t: any }) {
   );
 }
 
-const PROCESS_NAMES: Record<string, string> = { 'pfm-transfer-request': 'Transfer request', 'pfm-bill-cover': 'Bill cover', 'pfm-scheduled-payment': 'Scheduled payment' };
+const PROCESS_NAMES: Record<string, string> = { 'pfm-transfer-request': 'Transfer request', 'pfm-bill-cover': 'Bill cover', 'pfm-scheduled-payment': 'Scheduled payment', 'pfm-bank-consent': 'Bank permission' };
 const R_OUTCOME: Record<string, string> = {
   executed: 'money moved', executed_late: 'moved after all', not_carried_out: 'not carried out', covered: 'bill covered', cover_failed: 'cover failed',
   not_possible: 'could not cover', date_paid: 'date paid', date_skipped: 'date skipped', ended: 'order ended',
+  renewed: 'permission renewed', stopped: 'account removed', expired: 'permission ended',
+};
+const UNITS = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second'];
+/** An ISO 8601 duration in words: PT4H → 4 hours, P1DT2H → 1 day 2 hours. */
+const inWords = (iso: string) => {
+  const m = /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso);
+  if (!m) return iso;
+  return UNITS.map((unit, i) => (m[i + 1] ? `${m[i + 1]} ${unit}${m[i + 1] === '1' ? '' : 's'}` : '')).filter(Boolean).join(' ') || iso;
 };
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
@@ -204,12 +212,13 @@ function Camunda() {
   return (
     <section className="card">
       <div className="row between"><h2>Processes in Camunda</h2><div className="row"><button onClick={reload}>Refresh</button><button onClick={send} disabled={!data.waiting}>Send now{data.waiting ? ` (${data.waiting})` : ''}</button></div></div>
-      <p className="muted small">Camunda follows transfers, bill cover and scheduled payments as processes. The app stays in charge: if Camunda is away, events wait here and are sent when it is back. <a href={data.operateUrl} target="_blank" rel="noreferrer">Open Operate</a></p>
+      <p className="muted small">Camunda follows transfers, bill cover and scheduled payments as processes, reminds people before their permission to read a bank account ends, and asks an administrator to look into a transfer the bank does not carry out. The app stays in charge: if Camunda is away, events wait here and are sent when it is back. <a href={data.operateUrl} target="_blank" rel="noreferrer">Open Operate</a></p>
       <table className="tx admin labelled">
         <tbody>
           <tr><td>Processes</td><td>{data.deployed ? data.deployed.processes.map((p: any) => `${PROCESS_NAMES[p.id] ?? p.id} v${p.version}`).join(', ') : <span className="status bad">not deployed</span>}</td></tr>
           <tr><td>Events to send</td><td>{data.waiting ? <span className="status warn">{data.waiting} waiting since {when(data.oldestWaiting)}</span> : <span className="status good">none waiting</span>}<span className="muted small"> · last round {when(data.relay.at)}, {data.relay.sent} sent since start</span></td></tr>
-          <tr><td>Reports back</td><td>{data.worker.reported} since start<span className="muted small"> · last asked {when(data.worker.at)}</span></td></tr>
+          <tr><td>Tasks for you</td><td>{data.openTasks === null ? <span className="muted">Tasklist cannot be asked now</span> : data.openTasks ? <span className="status warn">{data.openTasks} open</span> : <span className="status good">none open</span>}<span className="muted small"> · a transfer without an answer from the bank for {inWords(data.escalateAfter)} becomes a task</span> <a href={data.tasklistUrl} target="_blank" rel="noreferrer">Open Tasklist</a></td></tr>
+          <tr><td>Reports back</td><td>{data.worker.reported} since start, {data.worker.nudged} reminder{data.worker.nudged === 1 ? '' : 's'} sent<span className="muted small"> · last asked {when(data.worker.at)}</span></td></tr>
           <tr><td>Sign-in</td><td>{data.auth === 'oauth' ? 'OAuth client' : data.auth === 'basic' ? 'User and password' : 'none'} at <code>{data.url}</code></td></tr>
         </tbody>
       </table>
@@ -219,7 +228,7 @@ function Camunda() {
         <ul className="small">{data.parked.map((p: any) => <li key={p.outboxId}><code>{p.message}</code> (outbox {p.outboxId}, {when(p.parkedAt)}): {p.error}</li>)}</ul>
       </>)}
       <h3>Last reported</h3>
-      {!data.recent.length ? <p className="muted small">Nothing reported yet. A transfer, a covered bill or a scheduled payment starts a process.</p> : (
+      {!data.recent.length ? <p className="muted small">Nothing reported yet. A transfer, a covered bill, a scheduled payment or a bank account with permission to read it starts a process.</p> : (
         <table className="tx admin labelled">
           <thead><tr><th>Process</th><th>Outcome</th><th>When</th><th></th></tr></thead>
           <tbody>{data.recent.map((r: any, i: number) => (

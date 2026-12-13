@@ -11,7 +11,7 @@ import { seedReference } from './reference.js';
 import { seedDemo } from './seed.js';
 import { seedDemoGoals } from './goals.js';
 import { refreshAll } from './reporting.js';
-import { startCamunda } from './camunda.js';
+import { startCamunda } from './camunda/index.js';
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
 

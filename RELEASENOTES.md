@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### A message when a transfer takes longer
+- When the bank has not carried out a transfer after a few hours, an administrator looks into it. If
+  they think you should know, you get a message that it takes longer than usual. You don't need to
+  do anything: you hear from us when it goes through or doesn't.
+
+### Reminders before your bank permission ends, on time (administrators: Camunda)
+- The reminders that your permission to read a bank account ends (two weeks and three days before,
+  and when it has ended) are now timed by a process in Camunda, when the installation is connected
+  to it. Renewing the permission or removing the account stops them.
+- Administrators get a task in Camunda Tasklist for every transfer the bank does not answer, and
+  choose there whether the user hears about it. The task closes by itself when the bank answers.
+  *Processes in Camunda* under Admin shows the open tasks, with a link to Tasklist.
 ### Your bike, and the questions back to their icon
 - Open a payment for your bike, such as a bike plan, and a card with a photo shows what it costs in
   a year, and that it already counts in your outlook, so you do not have to put money aside for it.

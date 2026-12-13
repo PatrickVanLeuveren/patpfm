@@ -401,7 +401,7 @@ A rule says when to look, what must be true, and what to tell you.
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "consent_expiring" | "transfer_failed" | "goal_milestone" | "goal_checked" | "scheduled_payment_soon" | "scheduled_payment_done" | "scheduled_payment_failed"}` or
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "consent_expiring" | "transfer_failed" | "transfer_delayed" | "goal_milestone" | "goal_checked" | "scheduled_payment_soon" | "scheduled_payment_done" | "scheduled_payment_failed"}` or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in

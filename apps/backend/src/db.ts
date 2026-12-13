@@ -337,18 +337,26 @@ const UPGRADES = `
       updated_at              timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS payment_share_user_status ON payment_share (user_id, status);
-  CREATE INDEX IF NOT EXISTS payment_share_transaction ON payment_share (transaction_id);  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS process_instance_key text;
+  CREATE INDEX IF NOT EXISTS payment_share_transaction ON payment_share (transaction_id);
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS process_instance_key text;
   ALTER TABLE outbox ADD COLUMN IF NOT EXISTS camunda_at timestamptz;     -- forwarded to Camunda (or nothing to forward)
-  CREATE INDEX IF NOT EXISTS outbox_camunda_waiting ON outbox (id) WHERE camunda_at IS NULL
-      AND event_type IN ('transfer.requested','transfer.status_changed','bill_cover.checked','scheduled_payment.created','scheduled_payment.ended');
+  -- The events Camunda gets (PROCESS_EVENTS in camunda/messages.ts). Made again when that list grew.
+  DO $i$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'outbox_camunda_waiting' AND indexdef LIKE '%account.consent_stopped%') THEN
+      DROP INDEX IF EXISTS outbox_camunda_waiting;
+      CREATE INDEX outbox_camunda_waiting ON outbox (id) WHERE camunda_at IS NULL
+          AND event_type IN ('transfer.requested','transfer.status_changed','bill_cover.checked','scheduled_payment.created','scheduled_payment.ended',
+                             'account.consent_period','account.consent_stopped');
+    END IF;
+  END $i$;
   -- What the processes in Camunda reported back (job type pfm.report), once per job. Keys are text: they do not fit a JS number.
   CREATE TABLE IF NOT EXISTS process_trace (
       job_key              text PRIMARY KEY,
       process_instance_key text NOT NULL,
-      process_id           text NOT NULL,                  -- pfm-transfer-request | pfm-bill-cover | pfm-scheduled-payment
+      process_id           text NOT NULL,                  -- pfm-transfer-request | pfm-bill-cover | pfm-scheduled-payment | pfm-bank-consent
       element_id           text NOT NULL,
       outcome              text NOT NULL,
-      subject_id           uuid,                           -- the transfer request, bill cover or scheduled payment it is about
+      subject_id           uuid,                           -- the transfer request, bill cover, scheduled payment or account it is about
       user_id              uuid,
       variables            jsonb NOT NULL DEFAULT '{}',
       reported_at          timestamptz NOT NULL DEFAULT now()
@@ -376,6 +384,27 @@ const UPGRADES = `
   END $f$;
   DROP TRIGGER IF EXISTS scheduled_payment_event ON payment_commitment;
   CREATE TRIGGER scheduled_payment_event AFTER INSERT OR UPDATE OF status ON payment_commitment FOR EACH ROW EXECUTE FUNCTION scheduled_payment_event();
+  -- A period of permission to read an account at another bank starts (added, renewed, read again) or
+  -- stops (the account is no longer read), whichever code path changes it. Times in UTC to the second:
+  -- the same text is the process's key on both sides.
+  CREATE OR REPLACE FUNCTION account_consent_event() RETURNS trigger LANGUAGE plpgsql AS $f$
+  DECLARE fmt CONSTANT text := 'YYYY-MM-DD"T"HH24:MI:SS"Z"';
+  BEGIN
+    IF NEW.source <> 'psd2' THEN RETURN NULL; END IF;
+    IF NEW.status = 'active' AND NEW.consent_expires_at IS NOT NULL
+       AND (TG_OP = 'INSERT' OR OLD.status <> 'active' OR OLD.consent_expires_at IS DISTINCT FROM NEW.consent_expires_at) THEN
+      INSERT INTO outbox (user_id, topic, event_type, payload) VALUES (NEW.user_id, 'pfm.events.v1', 'account.consent_period',
+        jsonb_build_object('accountId', NEW.id, 'expiresAt', to_char(NEW.consent_expires_at AT TIME ZONE 'UTC', fmt),
+                           'previousExpiresAt', CASE WHEN TG_OP = 'UPDATE' AND OLD.status = 'active' THEN to_char(OLD.consent_expires_at AT TIME ZONE 'UTC', fmt) END,
+                           'historical', false));
+    ELSIF TG_OP = 'UPDATE' AND OLD.status = 'active' AND NEW.status <> 'active' AND OLD.consent_expires_at IS NOT NULL THEN
+      INSERT INTO outbox (user_id, topic, event_type, payload) VALUES (NEW.user_id, 'pfm.events.v1', 'account.consent_stopped',
+        jsonb_build_object('accountId', NEW.id, 'expiresAt', to_char(OLD.consent_expires_at AT TIME ZONE 'UTC', fmt), 'historical', false));
+    END IF;
+    RETURN NULL;
+  END $f$;
+  DROP TRIGGER IF EXISTS account_consent_event ON account;
+  CREATE TRIGGER account_consent_event AFTER INSERT OR UPDATE OF status, consent_expires_at ON account FOR EACH ROW EXECUTE FUNCTION account_consent_event();
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

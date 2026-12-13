@@ -9,6 +9,7 @@
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@camunda8/orchestration-cluster-api": "^10.4.7",
     "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^11.0.0",
     "fastify": "^5.12.8",

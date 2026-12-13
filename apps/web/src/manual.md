@@ -277,7 +277,7 @@ Nudges are short messages from the app. The number on the bell shows how many ar
 - Each nudge says which rule sent it.
 - **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox.
 
-Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, your fixed mortgage rate ends or your mortgage savings reach their target date, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, someone paid back their share of a split payment or has not yet.
+Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, your fixed mortgage rate ends or your mortgage savings reach their target date, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, a transfer takes longer than usual at the bank, someone paid back their share of a split payment or has not yet.
 
 ## Preferences
 

@@ -17,7 +17,8 @@ import { pool, tx, type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { publish } from './runlog.js';
 import { config } from './config.js';
-import { operateLink, processAgrees } from './camunda.js';
+import { operateLink } from './camunda/client.js';
+import { processAgrees } from './camunda/messages.js';
 import { closePaydayByTransfer } from './setaside.js';
 
 export const TRANSFER_TOPICS = { requests: 'pfm.transfer-requests.v1', results: 'pfm.transfer-results.v1' };
@@ -81,6 +82,27 @@ export const TRANSFER_FAILED_RULE: RuleInput = {
   name: "Transfer didn't go through", trigger: { type: 'event', event: 'transfer_failed' }, condition: null, firingMode: 'level', cooldownDays: 0,
   message: { title: "Your transfer of {{amount}} didn't go through ⚠️", body: '{{reason}} Nothing was moved. Try again, or make the transfer yourself.' },
 };
+
+export const TRANSFER_DELAYED_RULE: RuleInput = {
+  name: 'Transfer takes longer than usual', trigger: { type: 'event', event: 'transfer_delayed' }, condition: null, firingMode: 'level', cooldownDays: 0,
+  message: { title: 'Your transfer of {{amount}} takes longer than usual ⏳', body: "The bank has not carried it out yet and we are looking into it. You don't need to do anything: you'll hear from us when it goes through or doesn't." },
+};
+
+/**
+ * Tells the user a transfer takes longer than usual. Asked for by the Camunda process when an
+ * administrator chose so in Tasklist (worker pfm.nudge); only while the bank has not answered.
+ */
+export async function tellTransferDelayed(c: Client, requestId: string): Promise<{ nudged: boolean; why: string }> {
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) return { nudged: false, why: 'no such transfer' };
+  const r = (await c.query(`SELECT user_id AS "userId", status, amount::float8 AS amount FROM transfer_request WHERE id = $1`, [requestId])).rows[0];
+  if (!r) return { nudged: false, why: 'no such transfer' };
+  if (r.status !== 'requested' && r.status !== 'accepted') return { nudged: false, why: `the bank answered meanwhile (${r.status})` };
+  const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_delayed' LIMIT 1`, [r.userId])).rowCount;
+  if (!has) { await ensureDefaultRules(c, r.userId); await saveRule(c, r.userId, null, TRANSFER_DELAYED_RULE); }
+  const day = todayIs();
+  const sent = await evaluateRules(c, r.userId, day, 'transfer_delayed', [{ id: requestId, name: 'Transfer', amount: r.amount, date: day, key: 'delayed', vars: { amount: eur.format(r.amount / 100) } }]);
+  return { nudged: sent > 0, why: sent ? 'sent' : 'sent before, or the rule is off or muted' };
+}
 
 /** Moves a request to a new status and does what follows from it. Returns false when nothing changed. */
 async function moveTo(c: Client, userId: string, requestId: string, incoming: TransferStatus, today: Day, o: { reason?: string | null; reasonCode?: string | null; by: string; bankReference?: string | null }) {
