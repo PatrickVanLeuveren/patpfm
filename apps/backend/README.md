@@ -9,8 +9,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 
 | Files in `src/` | Role |
 |---|---|
-| `index.ts`, `app.ts`, `config.ts`, `db.ts` | Start-up (`index.ts`); the server with its routes and the database preparation, without side effects (`app.ts`, also used by the tests), and `connectParts`, which connects what cannot be imported (see below); settings from the environment; the database pool, the schema and its upgrades |
-| `index.ts`, `app.ts`, `config.ts`, `db.ts` | Start-up (`index.ts`); the server with its routes and the database preparation, without side effects (`app.ts`, also used by the tests); settings from the environment; the database pool, transactions (`tx`, and `txAnswer` for a route that answers from inside one, so the answer waits for the commit), the schema and its upgrades |
+| `index.ts`, `app.ts`, `config.ts`, `db.ts` | Start-up (`index.ts`); the server with its routes and the database preparation, without side effects (`app.ts`, also used by the tests), and `connectParts`, which connects what cannot be imported (see below); settings from the environment; the database pool, transactions (`tx`, and `txAnswer` for a route that answers from inside one, so the answer waits for the commit), the schema and its upgrades |
 | `auth.ts`, `admin.ts` | Sign-in and sessions; users, accounts and the feeds by hand for an administrator |
 | `api.ts` | Sign-in, the session check in front of every `/api/` route, and the registration of the route files |
 | `routes/*.ts` | The HTTP layer, one file per area (`routes/home.ts` for Home, Insights and Outlook, `routes/transactions.ts`, `routes/goals.ts`, …): reads the request, calls the logic, shapes the answer |
