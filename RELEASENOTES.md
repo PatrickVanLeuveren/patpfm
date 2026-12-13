@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Bill days in the per-day view
+- In *Free to spend → Per day* on Home, a dot under a day means bills go out then. Tap the day to
+  see which and how much. They are the bills already taken off free to spend.
+
 ### Send a link with your payment request
 - Under *Owed to you → Remind or settle* you can add a link to the reminder. It opens a plain page
   with the amount, your account number and the description, also for people who don't use this

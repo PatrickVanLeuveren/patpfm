@@ -120,6 +120,24 @@ async function recomputeNow(c: Client, userId: string, today: Day, cause: Cause)
   return fts;
 }
 
+export interface BillDay { date: Day; total: number; items: { name: string; amount: number }[] }
+/**
+ * The days until the next income on which money goes out, for the per-day strip: the same
+ * payments that free to spend takes off as *Bills on the way*. One that is late but still
+ * expected counts on today.
+ */
+export function billDays(items: { date: Day; amount: number; status: string; source?: string | null; name: string }[], today: Day, end: Day): BillDay[] {
+  const by = new Map<Day, BillDay>();
+  for (const i of items) {
+    if (i.status !== 'expected' || i.amount >= 0 || i.source === 'payment_request' || i.date >= end) continue;
+    const date = i.date < today ? today : i.date;
+    const d = by.get(date) ?? { date, total: 0, items: [] };
+    d.total += -i.amount; d.items.push({ name: i.name, amount: -i.amount });
+    by.set(date, d);
+  }
+  return [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).map((d) => ({ ...d, items: d.items.sort((a, b) => b.amount - a.amount) }));
+}
+
 /** Day-by-day balance for the outlook chart: expected items on their date, day-to-day spending every day. */
 export function projectBalance(today: Day, balance: number, items: { date: Day; amount: number; status: string }[], perDay: number, days: number) {
   const out: { date: Day; balance: number }[] = [];
