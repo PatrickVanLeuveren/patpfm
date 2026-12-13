@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { periodEnd } from '../finmonth.js';
 import { today as todayIs } from '../dates.js';
-import { pool, tx } from '../db.js';
+import { pool, tx, txAnswer } from '../db.js';
 import { loadGoals, goalStatus, checkMilestones } from '../goals.js';
 import { changePreferences } from '../preferences.js';
 import { isUuid, latestPayday, loadBills, paydayPlan, settle, smoothingOn, type PlanLine } from '../setaside.js';
@@ -48,7 +48,7 @@ export async function setAsideRoutes(base: FastifyInstance) {
   api.post('/api/set-aside/payday/:id', { schema: SetAside.payday.schema }, async (req, reply) => {
     const { id } = req.params;
     const b = req.body;
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const p = isUuid(id) ? (await c.query(`SELECT id, plan FROM payday WHERE user_id = $1 AND id = $2 AND status = 'open' FOR UPDATE`, [req.userId, id])).rows[0] : null;
       if (!p) return reply.code(404).send({ error: 'This payday is already answered' });
       let plan = p.plan as PlanLine[];

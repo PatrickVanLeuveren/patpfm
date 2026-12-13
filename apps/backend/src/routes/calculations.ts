@@ -3,7 +3,7 @@ import { SLOTS } from '../admin.js';
 import { CALENDAR, CATALOG, COVER_OUTCOMES, CalcError, INCOME_FACTS, NECESSITY, OPS, PERIODS, ROUND_STEPS, UNITS, WINDOWS, evaluateGraph, referencedCalculations, validateGraph, type Graph } from '../calc.js';
 import { dataResolver, wouldCycle } from '../calcdata.js';
 import { today } from '../dates.js';
-import { pool, tx, type Client } from '../db.js';
+import { pool, tx, txAnswer, type Client } from '../db.js';
 import { loadGoals } from '../goals.js';
 import { PREFERENCE_BLOCKS } from '../preferences.js';
 import { UNKNOWN_MERCHANT } from '../reference.js';
@@ -61,7 +61,7 @@ export async function calculationRoutes(api: FastifyInstance) {
   api.get('/api/calculations/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const r = (await c.query(
         `SELECT ${calcSummary}, v.graph FROM calculation k JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version
          WHERE ${visible} AND k.id = $2`, [req.userId, id])).rows[0];
