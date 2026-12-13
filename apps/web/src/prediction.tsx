@@ -2,6 +2,7 @@ import { Amount, CADENCE, Loading } from './pages';
 import { day, dayLong, money, money0 } from './api';
 import { useData } from './main';
 import { MortgagePanel } from './mortgage';
+import { PatternDetails } from './details';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 const EVERY: Record<string, string> = { weekly: 'every week', four_weekly: 'every four weeks', monthly: 'every month', quarterly: 'every quarter', half_yearly: 'every half year', yearly: 'every year' };
@@ -21,10 +22,11 @@ export function Prediction({ id }: { id: string }) {
     <>
       <p className="crumbs"><a className="link" href="#recurring">‹ Recurring</a></p>
       <div className="page-head">
-        <div><h1><span className="ava inline">{s.icon}</span>{s.name}</h1>
+        <div><h1><span className="ava inline">{s.icon}</span>{s.name}{s.purpose && <span className="tag purpose">{s.purpose}</span>}</h1>
           <p className="muted">{s.category} · {s.account} · {s.manual ? 'a pattern you added yourself' : `found in ${s.occurrences} transactions`}</p></div>
         <a className="button" href={`#transactions?series=${s.id}`}>All its transactions</a>
       </div>
+      <PatternDetails key={`${s.purpose}|${s.endDate}`} s={s} reload={reload} />
       <MortgagePanel s={s} reload={reload} />
       <div className="grid2">
         <section className="card">
@@ -33,7 +35,7 @@ export function Prediction({ id }: { id: string }) {
             <div className="hero small">{money(Math.abs(next.amount))}</div>
             <p><b>{dayLong(next.date)}</b>{next.overdue && <span className="status warn"> overdue</span>}</p>
             {next.nominal && <p className="muted">It is meant for {dayLong(next.nominal)}, but that is {next.why}, so it is expected on {moves}.</p>}
-            <h3>After that</h3>
+            {s.upcoming.length === 1 && s.endDate ? <p className="muted" data-last-one>That is the last one.</p> : <h3>After that</h3>}
             <table><tbody>{s.upcoming.slice(1).map((u: any) => (
               <tr key={u.date}><td>{dayLong(u.date)}{u.nominal && <div className="muted small">moved from {day(u.nominal)}: {u.why}</div>}{u.note && <div className="muted small">{u.note}</div>}</td><td className="right"><Amount v={u.amount} /></td></tr>
             ))}</tbody></table>
@@ -45,7 +47,7 @@ export function Prediction({ id }: { id: string }) {
                   <td className="right nowrap"><span className="muted small"><s>{money(c.before)}</s></span><br /><b>{c.amount === 0 ? 'nothing' : money(c.amount)}</b></td></tr>
               ))}</tbody></table>
             </>}
-          </> : <p className="muted">Nothing is expected: this pattern is {s.status}.</p>}
+          </> : <p className="muted">{s.endDate && s.status === 'active' ? `Nothing more is expected: the last one was on ${day(s.endDate)}.` : `Nothing is expected: this pattern is ${s.status}.`}</p>}
         </section>
         <section className="card">
           <h2>How this is predicted</h2>

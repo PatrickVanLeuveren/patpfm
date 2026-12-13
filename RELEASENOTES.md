@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### What a recurring payment is for, and when it stops
+- Open a pattern under Recurring and choose **Add what it is for or a last payment**. Give it your
+  own name, such as *Solar panels* for the payment to Warmtefonds, and the date of the last payment.
+- The name shows next to the payment in Recurring, Coming up and the Outlook. After the last
+  payment it no longer counts in your outlook and free to spend.
+- A pattern that matches a payment order or direct debit your bank announced takes it along: the
+  order's last date becomes the last payment, marked *from the payment order at your bank*. A date
+  of your own comes first.
+- A nudge comes in the month before the last payment, with what stays with you after it.
+- Example data: the family pays Warmtefonds for solar panels until October 2035; the shared
+  starters pay back their parents with a payment order that ends this month.
+
 ### Four ways to repay a mortgage
 - Under *How is it repaid?* choose **Annuity**, **Linear**, **Interest only** or **Savings
   mortgage**.

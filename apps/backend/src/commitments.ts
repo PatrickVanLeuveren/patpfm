@@ -137,6 +137,10 @@ export async function settleCommitments(c: Client, userId: string, today: Day): 
 export async function applyCommitments(c: Client, userId: string, today: Day, graceDays: number) {
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source IN ('direct_debit','payment_order')`, [userId]);
   await c.query(`UPDATE payment_commitment SET replaces_series_id = NULL, replaces_amount = NULL, replaces_date = NULL WHERE user_id = $1 AND status = 'open'`, [userId]);
+  // The links are made again below: a payment order that was cancelled or collected no longer sets the end of its pattern.
+  await c.query(
+    `UPDATE recurring_series SET commitment_id = NULL, end_date = CASE WHEN end_source = 'bank' THEN NULL ELSE end_date END,
+            end_source = CASE WHEN end_source = 'bank' THEN NULL ELSE end_source END WHERE user_id = $1 AND (commitment_id IS NOT NULL OR end_source = 'bank')`, [userId]);
   const open = (await c.query(
     `SELECT k.id, k.kind, k.account_id, k.amount, k.currency, k.due_date, k.cadence, k.end_date, k.merchant_id, k.category_id, k.counterparty_name,
             k.to_account_id, coalesce(nullif(a.brand_name, ''), a.name) AS from_name
@@ -149,7 +153,20 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
       `SELECT id, cadence FROM recurring_series WHERE user_id = $1 AND account_id = $2 AND direction = 'out' AND status = 'active'
          AND ((merchant_id = $3 AND $3 <> $4) OR (merchant_id = $4 AND upper(label) = $5)) LIMIT 1`,
       [userId, k.account_id, k.merchant_id, UNKNOWN_MERCHANT, counterpartyKey(k.counterparty_name)])).rows[0];
-    for (const [i, date] of dueDates(k.due_date, k.cadence, k.end_date, until).entries()) {
+    let stop: Day | null = k.end_date;
+    if (series && k.cadence) {
+      // A repeating payment order is the pattern itself, as the bank knows it: the pattern takes it along, with its last date.
+      // An end date the user gave wins.
+      const end = (await c.query(
+        `UPDATE recurring_series SET commitment_id = $2,
+                end_date = CASE WHEN end_source = 'user' THEN end_date ELSE $3::date END,
+                end_source = CASE WHEN end_source = 'user' THEN 'user' WHEN $3::date IS NULL THEN NULL ELSE 'bank' END
+         WHERE id = $1 RETURNING end_date`, [series.id, k.id, k.end_date])).rows[0].end_date;
+      if (end) await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 AND expected_date > $3`, [userId, series.id, end]);
+      // The user's last payment before the order's last date stops the order's dates too.
+      if (end && (!stop || end < stop)) stop = end;
+    }
+    for (const [i, date] of dueDates(k.due_date, k.cadence, stop, until).entries()) {
       if (series) {
         const gone = (await c.query(
           `DELETE FROM forecast_item WHERE id = (

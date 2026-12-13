@@ -826,6 +826,11 @@ paths:
                           format: date
                         amount:
                           type: integer
+                        purpose:
+                          type:
+                          - string
+                          - 'null'
+                          description: What a recurring item is for, as the user named it
                         min:
                           type: integer
                         max:
@@ -2228,6 +2233,21 @@ paths:
                       - 'null'
                       - string
                       description: The product behind the pattern, such as mortgage
+                    purpose:
+                      type:
+                      - string
+                      - 'null'
+                    endDate:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                    endSource:
+                      type:
+                      - string
+                      - 'null'
+                    bankOrder:
+                      $ref: '#/components/schemas/BankOrder'
                     nextExpected:
                       type: string
                       format: date
@@ -2328,7 +2348,23 @@ paths:
             application/json:
               schema:
                 type: object
+                description: Also carries the PatternDetails fields purpose, endDate, endSource and bankOrder; upcoming stops at endDate
                 properties:
+                  purpose:
+                    type:
+                    - string
+                    - 'null'
+                  endDate:
+                    type:
+                    - string
+                    - 'null'
+                    format: date
+                  endSource:
+                    type:
+                    - string
+                    - 'null'
+                  bankOrder:
+                    $ref: '#/components/schemas/BankOrder'
                   id:
                     type: string
                     format: uuid
@@ -2588,7 +2624,8 @@ paths:
     patch:
       tags:
       - Recurring and expected
-      summary: Pause, resume, confirm or dismiss a pattern
+      summary: Pause, resume, confirm or dismiss a pattern, or say what it is for and when it ends
+      description: Send status, purpose and/or endDate. A null purpose or endDate clears it; clearing endDate gives back the end date of a matched payment order at the bank. endDate runs from today up to 40 years ahead. A 400 names the field.
       operationId: patch_recurring_id
       parameters:
       - name: id
@@ -2610,8 +2647,16 @@ paths:
                   - active
                   - paused
                   - rejected
-              required:
-              - status
+                purpose:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 60
+                endDate:
+                  type:
+                  - string
+                  - 'null'
+                  format: date
       responses:
         '200':
           description: OK
@@ -7083,6 +7128,30 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    BankOrder:
+      type:
+      - object
+      - 'null'
+      description: The payment order or direct debit at the bank that a recurring pattern is matched to; its end date ends the pattern unless the user gave one
+      properties:
+        kind:
+          type: string
+          enum:
+          - payment_order
+          - direct_debit
+        endDate:
+          type:
+          - string
+          - 'null'
+          format: date
+        cadence:
+          type:
+          - string
+          - 'null'
+        counterparty:
+          type:
+          - string
+          - 'null'
     PaymentOrder:
       type: object
       description: Pay from one of your accounts to another of your accounts (toAccountId), to a payee (payeeId), or to a name and IBAN

@@ -288,6 +288,10 @@ erDiagram
         date next_expected
         real confidence
         text status
+        text purpose
+        date end_date
+        text end_source
+        uuid commitment_id
     }
     FORECAST_ITEM {
         uuid id PK
@@ -308,6 +312,11 @@ erDiagram
     }
 ```
 
+- `recurring_series.purpose` is what the pattern is for in the user's words (at most 60 characters,
+  such as *Solar panels*). `end_date` is the last payment; the forecast stops after it.
+  `end_source` says who gave it: `user`, or `bank` when it comes from the payment order or direct
+  debit (`payment_commitment`) the pattern is matched to, linked by `commitment_id`. The user's date
+  wins: the link and the bank's date are worked out again at every recompute, a user date is kept.
 - A `forecast_item` is ticked off (`matched`) when the real transaction arrives, or becomes
   `missed`, which is an event a nudge rule can react to.
 - Free to spend has no table of its own: it is the system calculation `sys.free_to_spend`. Its

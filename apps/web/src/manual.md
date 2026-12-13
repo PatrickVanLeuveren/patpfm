@@ -151,6 +151,16 @@ Recurring shows the patterns the app found in your transactions: rent, salary, s
 
 When an expected payment does not arrive within a few days (you choose how many under Preferences), you get a heads-up.
 
+### What a payment is for, and when it stops
+
+Your bank shows who you pay, not what for or until when. Open a pattern and choose **Add what it is for or a last payment** (or **Change** once you have):
+- **What it is for**: your own name, such as *Solar panels* for the payment to Warmtefonds. It shows next to the name in Recurring, Coming up and the Outlook.
+- **Last payment**: the date of the last one. After it, the payment no longer counts in your outlook and free to spend.
+
+When your bank told the app about a payment order or direct debit that matches the pattern, the pattern takes it along: its last date becomes the pattern's last payment, marked *from the payment order at your bank*. A date of your own comes first; leave it empty to use the bank's date again.
+
+In the month before the last payment you get a nudge, such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*, with what stays with you each month after it.
+
 ### Your mortgage
 
 Your bank shows the monthly payment to your lender, not the mortgage itself. Open the pattern of that payment and the app asks **Is this your mortgage?**

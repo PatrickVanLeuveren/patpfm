@@ -184,6 +184,10 @@ CREATE TABLE recurring_series (
     day_of_month     smallint,                         -- the fixed day it is meant for, when the dates show one
     day_rule         text NOT NULL DEFAULT 'none',     -- none | before | after: where it goes when that day is not a banking day
     next_nominal     date,                             -- the date the next one is meant for, before moving to a banking day
+    purpose          text,                             -- what it is for, in the user's words ("Solar panels")
+    end_date         date,                             -- the last payment: from the user, or from the bank's payment order it is linked to
+    end_source       text CHECK (end_source IN ('user','bank')),
+    commitment_id    uuid,                             -- the announced payment or payment order of the bank it was matched to
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now()
 );

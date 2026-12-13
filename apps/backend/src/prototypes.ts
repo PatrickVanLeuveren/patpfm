@@ -13,6 +13,8 @@ import { ingest, type IncomingTransaction } from './ledger.js';
 import { rng } from './seed.js';
 import { setShared } from './shares.js';
 import { examplesFor, warnMortgages, type MortgageType } from './products.js';
+import { upsertCommitments, type CommitmentInput } from './commitments.js';
+import { warnEndingPatterns } from './patterns.js';
 
 const MONTHS = 24;
 type Range = [number, number];
@@ -54,6 +56,10 @@ export interface Prototype {
   splits?: SplitSample[];
   /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind. */
   products?: { counterparty: string; type: MortgageType }[];
+  /** What the user wrote on a pattern: what it is for, and the last payment in months from today. */
+  details?: { counterparty: string; purpose: string; endInMonths?: number }[];
+  /** Repeating payment orders the bank knows, with their last date: the pattern of the same payment takes them along. */
+  orders?: { counterparty: string; description: string; euros: number; dayOfMonth: number; lastInMonths: number }[];
 }
 
 /** A payment request in the example data: a card payment, who owes what, and who already paid it back. */
@@ -182,6 +188,7 @@ export const PROTOTYPES: Prototype[] = [
       zorg(k, m);
       k.debit(m.day(18), 27, 'MOBITEL', 'ABONNEMENT');
       k.debit(m.day(26), 96.4, 'DUO TERUGBETALING', 'STUDIESCHULD');
+      if (m.ago <= 10) k.out(m.day(15), 150, 'TERUGBETALING LENING OUDERS', 'P DE BOER');
       k.debit(m.day(9), 13.85, 'VERZEKERAAR UNIE', 'AANSPRAKELIJKHEID EN INBOEDEL');
       k.debit(m.day(5), 29.95, 'FITPOINT', 'LIDMAATSCHAP');
       streammax(k, m);
@@ -193,6 +200,8 @@ export const PROTOTYPES: Prototype[] = [
       k.save(m.day(26), 200);
     },
     habits: () => ({ shop: [38, 70], midweek: [0.7, 14, 32], small: [0.14, 4, 14], coffee: 0.22, eatOut: [0.22, 25, 55], takeaway: [0.08, 16, 30], nights: [0.22, 15, 42], ov: [0.3, 4, 13], clothes: [0.035, 25, 110], online: [0.045, 12, 70], electronics: 0.01, drugstore: 0.04, cash: 0.012, requests: 0.05, home: 0.01 }),
+    orders: [{ counterparty: 'P DE BOER', description: 'TERUGBETALING LENING OUDERS', euros: 150, dayOfMonth: 15, lastInMonths: 0 }],
+    details: [{ counterparty: 'P DE BOER', purpose: 'Paying back my parents' }],
     splits: [{ daysAgo: 9, euros: 96.6, merchant: 'REST DE KADE', note: 'Birthday dinner', shares: [
       { name: 'Lotte', euros: 32.2, expectedInDays: 7, paidBack: { daysAgo: 6, counterparty: 'L. SMIT', description: 'Etentje De Kade' } },
       { name: 'Jesse', euros: 32.2, expectedInDays: 7 },
@@ -231,6 +240,7 @@ export const PROTOTYPES: Prototype[] = [
     summary: 'Two salaries, a mortgage, and a baby born a year ago: the partner works fewer hours since, childcare and its allowance started, eating out became rare and less can be saved.',
     low: 42_000, savings: 1_950_000, buffer: 40_000,
     goals: [['House maintenance fund', 'shopping.home', 600_000, 240_000, 300, 400], ['Family car', 'transport.car', 900_000, 180_000, 150, 600]],
+    details: [{ counterparty: 'WARMTEFONDS', purpose: 'Solar panels', endInMonths: 106 }],
     products: [{ counterparty: 'HYPOTHEEKBANK NEDERLAND', type: 'annuity' }, { counterparty: 'WONINGFONDS HYPOTHEKEN', type: 'interest_only' }, { counterparty: 'SPAARHYPOTHEEK DIRECT', type: 'savings' }],
     monthly(k, m) {
       const born = m.ago <= 13, care = m.ago <= 9;
@@ -242,6 +252,7 @@ export const PROTOTYPES: Prototype[] = [
       k.debit(m.day(1), 845, 'HYPOTHEEKBANK NEDERLAND', 'HYPOTHEEK 4471200');
       k.debit(m.day(1), 200, 'WONINGFONDS HYPOTHEKEN', 'AFLOSSINGSVRIJ 20931');
       k.debit(m.day(1), 612.4, 'SPAARHYPOTHEEK DIRECT', 'BANKSPAARHYPOTHEEK 88301');
+      if (m.ago <= 14) k.debit(m.day(28), 89.5, 'WARMTEFONDS', 'ENERGIEBESPAARLENING 55120');
       k.debit(m.day(27, 1), WINTER.includes(m.month) ? k.between(185, 240) : k.between(110, 150), 'NOORDENERGIE', 'TERMIJN');
       k.debit(m.day(15), 26.8, 'WATERNET REGIO', 'TERMIJNBEDRAG');
       k.debit(m.day(3), 55, 'GLASNET', 'INTERNET EN TV');
@@ -371,7 +382,28 @@ export async function loadPrototype(c: Client, userId: string, p: Prototype, day
         [userId, id, x.name, Math.round(x.euros * 100), s.note, addDays(day, -s.daysAgo + x.expectedInDays), addDays(day, -s.daysAgo)]);
     await setShared(c, userId, id);
   }
+  // A standing order at the bank for the next payment, with its last date.
+  const orders: CommitmentInput[] = (p.orders ?? []).map((o, i) => {
+    const thisMonth = addDays(monthStart(day), o.dayOfMonth - 1);
+    const due = thisMonth > day ? thisMonth : addMonths(thisMonth, 1);
+    return { kind: 'payment_order', externalId: `syn-order-${userId}-${i}`, accountRef: current, counterpartyName: o.counterparty, description: o.description,
+      amount: Math.round(o.euros * 100), dueDate: due, cadence: 'monthly', endDate: addMonths(due, o.lastInMonths) };
+  });
+  if (orders.length) await upsertCommitments(c, userId, orders);
   return { accounts: 2, transactions: res.inserted, goals: p.goals.length };
+}
+
+/** What the example user wrote on their patterns. Returns how many. */
+export async function sampleDetails(c: Client, userId: string, p: Prototype, day: Day) {
+  let n = 0;
+  for (const d of p.details ?? []) {
+    const r = await c.query(
+      `UPDATE recurring_series SET purpose = $3, end_date = coalesce($4::date, end_date), end_source = CASE WHEN $4::date IS NULL THEN end_source ELSE 'user' END
+       WHERE user_id = $1 AND id IN (SELECT recurring_series_id FROM transaction WHERE user_id = $1 AND counterparty_name ILIKE $2 AND recurring_series_id IS NOT NULL)`,
+      [userId, d.counterparty, d.purpose, d.endInMonths == null ? null : addMonths(monthStart(day), d.endInMonths)]);
+    n += r.rowCount ?? 0;
+  }
+  return n;
 }
 
 /** Fills in the products of a prototype with example figures, once its recurring patterns are found. Returns how many. */
@@ -402,10 +434,12 @@ export async function prototypeRoutes(api: FastifyInstance) {
       await clearData(c, req.userId, !!p);
       const loaded = p ? await loadPrototype(c, req.userId, p, today()) : { accounts: 0, transactions: 0, goals: 0 };
       await recompute(c, req.userId, today(), { type: 'initial' });
-      if (p?.products?.length && await sampleProducts(c, req.userId, p, today())) {
+      if (p && await sampleDetails(c, req.userId, p, today()) + (p.products?.length ? await sampleProducts(c, req.userId, p, today()) : 0)) {
         await recompute(c, req.userId, today(), { type: 'settings', detail: { products: 'example' } });
         await warnMortgages(c, req.userId, today());
       }
+      // After the example user's own details, so the nudge says what the payment is for.
+      if (p) await warnEndingPatterns(c, req.userId, today());
       return { prototype: p?.key ?? null, ...loaded };
     });
   });

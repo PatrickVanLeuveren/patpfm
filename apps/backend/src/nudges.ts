@@ -15,13 +15,14 @@ export const EVENTS: Record<string, string> = { transaction_received: 'A transac
   scheduled_payment_soon: 'A scheduled payment is due tomorrow and does not fit the balance', scheduled_payment_done: 'A scheduled payment was carried out', scheduled_payment_failed: 'A scheduled payment did not go through (that date is skipped)',
   mortgage_rate_ending: 'The fixed rate of your mortgage ends in six, three or one month',
   mortgage_savings_target: 'The blocked savings of a savings mortgage pay off the loan in a year or a month, enough or not',
+  pattern_ending: 'A recurring payment or income comes for the last time within a month (an end date from you or from the bank)',
   mortgage_end_date: 'The whole loan of an interest-only mortgage is due at once in two years, one year or three months',
   payment_request_due: 'Someone has not paid back their share of a split payment (on the expected day and a week later)', payment_request_paid: 'Someone paid back their share of a split payment' };
 /** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
-const SUBJECT_EVENTS = new Set(['bill_covered', 'bill_not_covered', 'consent_expiring', 'price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked', 'scheduled_payment_soon', 'scheduled_payment_done', 'scheduled_payment_failed', 'mortgage_rate_ending', 'mortgage_savings_target', 'mortgage_end_date', 'payment_request_due', 'payment_request_paid']);
+const SUBJECT_EVENTS = new Set(['bill_covered', 'bill_not_covered', 'consent_expiring', 'price_increased', 'windfall_received', 'payment_missed', 'income_received', 'transfer_failed', 'preference_changed', 'income_pattern_changed', 'goal_milestone', 'goal_checked', 'scheduled_payment_soon', 'scheduled_payment_done', 'scheduled_payment_failed', 'mortgage_rate_ending', 'mortgage_savings_target', 'mortgage_end_date', 'pattern_ending', 'payment_request_due', 'payment_request_paid']);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
-export type NudgeEvent = 'bill_covered' | 'bill_not_covered' | 'consent_expiring' | 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule' | 'scheduled_payment_soon' | 'scheduled_payment_done' | 'scheduled_payment_failed' | 'mortgage_rate_ending' | 'mortgage_savings_target' | 'mortgage_end_date' | 'payment_request_due' | 'payment_request_paid';
+export type NudgeEvent = 'bill_covered' | 'bill_not_covered' | 'consent_expiring' | 'price_increased' | 'windfall_received' | 'transaction_received' | 'payment_missed' | 'income_received' | 'transfer_failed' | 'preference_changed' | 'income_pattern_changed' | 'goal_milestone' | 'goal_checked' | 'schedule' | 'scheduled_payment_soon' | 'scheduled_payment_done' | 'scheduled_payment_failed' | 'mortgage_rate_ending' | 'mortgage_savings_target' | 'mortgage_end_date' | 'pattern_ending' | 'payment_request_due' | 'payment_request_paid';
 
 export interface RuleInput {
   name: string;
