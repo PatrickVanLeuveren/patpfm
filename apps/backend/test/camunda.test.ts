@@ -86,8 +86,8 @@ test('a final answer of the bank also closes the task in Tasklist, but only one 
       [`transfer.${status}`, 'transfer.answered'],
       status,
     );
-    assert.equal(ms[0].timeToLive, undefined);
-    assert.equal(ms[1].timeToLive, 0);
+    assert.equal(ms[0].onlyIfWaiting, undefined);
+    assert.equal(ms[1].onlyIfWaiting, true);
     assert.equal(ms[1].correlationKey, requestId);
   }
   assert.deepEqual(

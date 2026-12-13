@@ -41,8 +41,11 @@ export interface Message {
   name: string;
   correlationKey: string;
   variables: Record<string, unknown>;
-  /** How long Camunda keeps it when nothing waits for it yet; MESSAGE_TTL_MS when left out. 0: only for what waits now. */
-  timeToLive?: number;
+  /**
+   * Only for a process that waits for it at this moment: sent with correlate, not publish. Camunda
+   * then keeps nothing, and answers with the instance it reached, or 404 when nothing waits.
+   */
+  onlyIfWaiting?: true;
 }
 /** Settings the processes get from the app's configuration. */
 export interface MessageSettings {
@@ -110,10 +113,10 @@ export function messagesFor(
         },
       ];
       // An open "check with the bank" task in Tasklist is no longer needed: this closes it, and the
-      // process goes back to waiting, where it takes the status message above. Kept for no one: when no
-      // task is open, nothing waits for it, and a later task must not be closed by an old answer.
+      // process goes back to waiting, where it takes the status message above. Only for a task that is
+      // open now: when none is, nothing waits for it, and a later task must not be closed by an old answer.
       if (FINAL.has(status))
-        out.push({ name: 'transfer.answered', correlationKey: requestId, variables: {}, timeToLive: 0 });
+        out.push({ name: 'transfer.answered', correlationKey: requestId, variables: {}, onlyIfWaiting: true });
       return out;
     }
     case 'bill_cover.checked': {

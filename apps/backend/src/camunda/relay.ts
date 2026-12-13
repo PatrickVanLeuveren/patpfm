@@ -8,7 +8,7 @@
 import { config } from '../config.js';
 import { pool } from '../db.js';
 import { at, camunda, isPermanent, messageOf, state, statusOf } from './client.js';
-import { MESSAGE_TTL_MS, messagesFor, PROCESS_EVENTS } from './messages.js';
+import { type Message, MESSAGE_TTL_MS, messagesFor, PROCESS_EVENTS } from './messages.js';
 
 export const EVENT_LIST = PROCESS_EVENTS.map((e) => `'${e}'`).join(',');
 /** Where the relay starts: set to the last outbox row the first time it runs, so old events are not sent. */
@@ -52,6 +52,26 @@ export async function relayOnce(batch = 100): Promise<{ sent: number; parked: nu
  * row sent twice is refused by Camunda through its messageId. Other code that touches outbox rows
  * (the emulated bank marks them published) never waits for Camunda.
  */
+/**
+ * One message to Camunda. Most are published: Camunda keeps them until the process gets to the point
+ * where it waits for them (MESSAGE_TTL_MS). One that is only for a process waiting now is correlated:
+ * Camunda keeps nothing and answers 404 when nothing waits, which is no error. False: nothing waited.
+ */
+async function deliver(m: Message, messageId: string): Promise<boolean> {
+  const { onlyIfWaiting, ...message } = m;
+  if (!onlyIfWaiting) {
+    await camunda().publishMessage({ ...message, messageId, timeToLive: MESSAGE_TTL_MS });
+    return true;
+  }
+  try {
+    await camunda().correlateMessage(message);
+    return true;
+  } catch (e) {
+    if (statusOf(e) === 404) return false;
+    throw e;
+  }
+}
+
 async function relayRows(batch: number) {
   const rows = (
     await pool.query(
@@ -69,9 +89,7 @@ async function relayRows(batch: number) {
     let failed: string | null = null;
     for (const [i, m] of messagesFor(row.eventType, row.payload, settings).entries()) {
       try {
-        const { timeToLive = MESSAGE_TTL_MS, ...message } = m;
-        await camunda().publishMessage({ ...message, messageId: `outbox-${row.id}-${i}`, timeToLive });
-        sent++;
+        if (await deliver(m, `outbox-${row.id}-${i}`)) sent++;
       } catch (e) {
         const status = statusOf(e);
         if (status === 409) continue; // published before: this is the repeat after a crash
