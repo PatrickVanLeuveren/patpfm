@@ -3157,7 +3157,16 @@ paths:
                 - key
       responses:
         '200':
-          description: This key was sent before; the first request
+          description: This key was sent before; the first request or scheduled payment
+        '201':
+          description: Scheduled (the order had a schedule); the scheduled payment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  scheduled:
+                    $ref: '#/components/schemas/ScheduledPayment'
         '202':
           description: Asked; the transfer with its status
         '400':
@@ -3393,6 +3402,81 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/scheduled/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      tags:
+      - Payments
+      summary: Pause, resume or change a scheduled payment made in the app
+      description: A date that is due after the change is asked for at once. Payment orders your bank told about (origin bank) are changed at the bank (409).
+      operationId: patch_scheduled_id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paused:
+                  type: boolean
+                  description: Dates that pass while paused are skipped
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 99999999
+                  description: In cents
+                password:
+                  type: string
+                  description: Required with a new amount for someone else
+                description:
+                  type: string
+                  maxLength: 140
+                nextDate:
+                  type: string
+                  format: date
+                cadence:
+                  type: [string, 'null']
+                  enum: [once, weekly, four_weekly, monthly, quarterly, half_yearly, yearly, null]
+                endDate:
+                  type: [string, 'null']
+                  format: date
+      responses:
+        '200':
+          description: The scheduled payment as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledPayment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The password to confirm a new amount with is wrong
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: A payment order of your bank, a date that was carried out already, or a last date that passed while paused
+    delete:
+      tags:
+      - Payments
+      summary: Cancel a scheduled payment made in the app; dates already carried out stay
+      operationId: delete_scheduled_id
+      responses:
+        '200':
+          description: Cancelled
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: A payment order of your bank; cancel it there
   /api/preferences:
     get:
       tags:
@@ -6620,9 +6704,66 @@ components:
         description:
           type: string
           maxLength: 140
+        schedule:
+          type: object
+          description: Pay later or repeatedly. Leave out (or a first date of today without cadence) to pay now
+          properties:
+            start:
+              type: string
+              format: date
+              description: From today until a year ahead
+            cadence:
+              type: [string, 'null']
+              enum: [once, weekly, four_weekly, monthly, quarterly, half_yearly, yearly, null]
+            end:
+              type: [string, 'null']
+              format: date
+          required:
+          - start
       required:
       - fromId
       - amount
+    ScheduledPayment:
+      type: object
+      description: A payment for a later date, once or repeating; made in the app (origin app) or a payment order your bank told about (origin bank)
+      properties:
+        id:
+          type: string
+          format: uuid
+        origin:
+          type: string
+          enum: [app, bank]
+        fromAccount:
+          type: string
+        toName:
+          type: string
+        toRef:
+          type: string
+        toSomeoneElse:
+          type: boolean
+        amount:
+          type: number
+          description: In cents
+        description:
+          type: [string, 'null']
+        nextDate:
+          type: string
+          format: date
+        cadence:
+          type: [string, 'null']
+        endDate:
+          type: [string, 'null']
+          format: date
+        paused:
+          type: boolean
+        nextDates:
+          type: array
+          items:
+            type: string
+            format: date
+        lastRequest:
+          type: [object, 'null']
+          description: The latest transfer request for it, with status and reason
     Payee:
       type: object
       properties:

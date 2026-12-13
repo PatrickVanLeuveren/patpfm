@@ -234,6 +234,13 @@ once. A payment to someone else is confirmed with the user's password (wrong att
 the sign-in attempts) and, when the name check was not a match, with `acceptName`. The request and
 its outbox event are written in one transaction, as above.
 
+**Scheduled payments.** A payment planned for a later date or repeating is stored as a payment order
+(origin `app`) and becomes a request on its date: the daily run writes one request per due date, with
+`scheduledPaymentId` and `dueOn` added to the event. A unique index on (`commitment_id`, `due_on`) makes
+sure a run that happens twice asks once. A refused or expired date is skipped so the order goes on. A
+standing order at a real bank would be carried out by the bank itself; here the app asks on each date,
+so the payment service needs nothing new.
+
 **The emulated bank.** For accounts of the example data (`NL..DEMO`, `NL..SYNT`) a stand-in for the
 payment service answers by itself: after about a second it marks the event published and reports
 `ACCEPTED`, after another one and a half it either reports `REJECTED` with `INSUFFICIENT_FUNDS` or

@@ -81,7 +81,7 @@ export const TRANSFER_FAILED_RULE: RuleInput = {
 
 /** Moves a request to a new status and does what follows from it. Returns false when nothing changed. */
 async function moveTo(c: Client, userId: string, requestId: string, incoming: TransferStatus, today: Day, o: { reason?: string | null; by: string; bankReference?: string | null }) {
-  const r = (await c.query(`SELECT status, payday_id, purpose, amount::float8 AS amount FROM transfer_request WHERE id = $1 AND user_id = $2 FOR UPDATE`, [requestId, userId])).rows[0];
+  const r = (await c.query(`SELECT status, payday_id, purpose, amount::float8 AS amount, commitment_id FROM transfer_request WHERE id = $1 AND user_id = $2 FOR UPDATE`, [requestId, userId])).rows[0];
   if (!r) return false;
   const next = nextStatus(r.status, incoming);
   if (!next) return false;
@@ -91,6 +91,8 @@ async function moveTo(c: Client, userId: string, requestId: string, incoming: Tr
   if (next === 'rejected' || next === 'failed' || next === 'expired') {
     // A measure's "move it" that did not happen can be offered again.
     await c.query(`DELETE FROM measure_action WHERE transfer_id = $1`, [requestId]);
+    // A scheduled payment moves on to its next date at once, so the outlook stops counting this one.
+    if (r.commitment_id) await (await import('./scheduled.js')).skipScheduledDate(c, requestId);
     // A bill that was to be covered is open again; that message says more than the general one.
     if (r.purpose === 'bill_cover') { await (await import('./cover.js')).coverFailed(c, userId, requestId, today); return true; }
     const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_failed' LIMIT 1`, [userId])).rowCount;
@@ -116,7 +118,7 @@ export async function expireTransfers(c: Client, userId: string, today: Day): Pr
 
 const REQUEST_COLS = `r.id, r.purpose, r.amount::float8 AS amount, r.currency, r.status, r.status_reason AS reason, r.confirmed_by AS "confirmedBy", r.description, r.created_at AS "requestedAt",
   r.updated_at AS "updatedAt", r.expires_on AS "expiresOn", r.payday_id AS "paydayId", f.name AS "fromAccount", coalesce(t.name, r.creditor_name) AS "toAccount",
-  r.creditor_ref AS "toRef", (r.to_account_id IS NULL) AS "toSomeoneElse", r.name_check AS "nameCheck", r.bank_reference AS "bankReference",
+  r.creditor_ref AS "toRef", (r.to_account_id IS NULL) AS "toSomeoneElse", r.name_check AS "nameCheck", r.bank_reference AS "bankReference", r.commitment_id AS "scheduledId", r.due_on AS "dueOn",
   (SELECT o.published_at FROM outbox o WHERE o.topic = '${TRANSFER_TOPICS.requests}' AND o.payload->>'requestId' = r.id::text LIMIT 1) AS "publishedAt"`;
 export const loadTransfers = async (c: Pick<Client, 'query'>, userId: string, paydayId?: string) =>
   (await c.query(

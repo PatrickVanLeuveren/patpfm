@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, money } from './api';
+import { api, day, dayLong, money } from './api';
 import { useData } from './main';
 
 const iban4 = (s: string) => s.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
@@ -18,6 +18,16 @@ const CHECK: Record<string, [string, string, string]> = {
   no_match: ['✕', 'bad', 'The name does not match this account'],
   not_possible: ['?', 'muted', 'The name could not be checked'],
 };
+
+const localDay = (d = new Date()) => d.toLocaleDateString('sv-SE');
+const plusDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return localDay(d); };
+const CADENCE: Record<string, string> = { weekly: 'Every week', four_weekly: 'Every 4 weeks', monthly: 'Every month', quarterly: 'Every quarter', half_yearly: 'Every half year', yearly: 'Every year' };
+/** "Once on 18 Dec" or "Every month from 13 Dec until 13 Mar". */
+const whenText = (w: { start?: string; nextDate?: string; cadence: string | null; end?: string | null; endDate?: string | null }, from = 'from') => {
+  const first = w.start ?? w.nextDate!, end = w.end ?? w.endDate;
+  return w.cadence ? `${CADENCE[w.cadence] ?? w.cadence} ${from} ${day(first)}${end ? ` until ${day(end)}` : ''}` : `Once on ${dayLong(first)}`;
+};
+type When = { kind: 'now' } | { kind: 'later'; start: string } | { kind: 'repeat'; start: string; cadence: string; end: string };
 
 type To = { kind: 'own'; accountId: string } | { kind: 'payee'; payeeId: string } | { kind: 'new'; name: string; iban: string };
 
@@ -51,6 +61,7 @@ function Order({ data, initial, onCheck }: { data: any; initial: any; onCheck: (
   const [to, setTo] = useState<To>(initial?.to ?? (data.payees.length ? { kind: 'payee', payeeId: data.payees[0].id } : { kind: 'new', name: '', iban: '' }));
   const [amount, setAmount] = useState<string>(initial?.amountText ?? '');
   const [description, setDescription] = useState<string>(initial?.description ?? '');
+  const [when, setWhen] = useState<When>(initial?.when ?? { kind: 'now' });
   const [ibanNote, setIbanNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState<{ error: string; field?: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,13 +81,14 @@ function Order({ data, initial, onCheck }: { data: any; initial: any; onCheck: (
   const order = () => ({
     fromId, amount: euros(amount || '0'), description,
     ...(to.kind === 'own' ? { toAccountId: to.accountId } : to.kind === 'payee' ? { payeeId: to.payeeId } : { name: to.name, iban: to.iban }),
+    ...(when.kind === 'later' ? { schedule: { start: when.start, cadence: null } } : when.kind === 'repeat' ? { schedule: { start: when.start, cadence: when.cadence, end: when.end || null } } : {}),
   });
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const o = order();
     if (!amount.trim() || Number.isNaN(o.amount)) return setError({ error: 'Fill in an amount, for example 25 or 12,50', field: 'amount' });
     setBusy(true); setError(null);
-    api('/payments/check', { method: 'POST', body: o }).then((view) => onCheck({ ...o, to, amountText: amount }, view)).catch((err) => setError({ error: err.message, field: (err as any).field })).finally(() => setBusy(false));
+    api('/payments/check', { method: 'POST', body: o }).then((view) => onCheck({ ...o, to, when, amountText: amount }, view)).catch((err) => setError({ error: err.message, field: (err as any).field })).finally(() => setBusy(false));
   };
   const bad = (f: string) => (error?.field === f ? 'invalid' : '');
   return (
@@ -137,6 +149,28 @@ function Order({ data, initial, onCheck }: { data: any; initial: any; onCheck: (
         <label>Amount<span className="unit-input big"><span>€</span><input className={bad('amount')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" aria-label="Amount in euros" /></span></label>
         <label className="grow">Description <span className="muted small">(optional, {140 - description.length} left)</span><input className={bad('description')} maxLength={140} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What it is for" /></label>
       </div>
+      <fieldset className="pay-when">
+        <legend>When</legend>
+        <div className="seg" role="tablist" aria-label="When to pay">
+          {([['now', 'Now'], ['later', 'Later'], ['repeat', 'Repeat']] as const).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={when.kind === k} className={when.kind === k ? 'on' : ''}
+              onClick={() => setWhen(k === 'now' ? { kind: 'now' } : k === 'later' ? { kind: 'later', start: when.kind !== 'now' && when.start > localDay() ? when.start : plusDays(1) } : { kind: 'repeat', start: when.kind !== 'now' ? when.start : localDay(), cadence: 'monthly', end: '' })}>{label}</button>
+          ))}
+        </div>
+        {when.kind === 'later' && (
+          <div className="row form-row when-row">
+            <label>On<input type="date" className={bad('when')} min={plusDays(1)} max={plusDays(366)} value={when.start} onChange={(e) => setWhen({ ...when, start: e.target.value })} /></label>
+            <p className="muted small grow">Your bank is asked on that day. Until then it counts in Coming up and in free to spend.</p>
+          </div>
+        )}
+        {when.kind === 'repeat' && (
+          <div className="row form-row when-row">
+            <label>How often<select value={when.cadence} onChange={(e) => setWhen({ ...when, cadence: e.target.value })}>{(data.cadences ?? Object.keys(CADENCE)).map((c: string) => <option key={c} value={c}>{CADENCE[c] ?? c}</option>)}</select></label>
+            <label>First on<input type="date" className={bad('when')} min={localDay()} max={plusDays(366)} value={when.start} onChange={(e) => setWhen({ ...when, start: e.target.value })} /></label>
+            <label>Until <span className="muted small">(optional)</span><input type="date" min={when.start} value={when.end} onChange={(e) => setWhen({ ...when, end: e.target.value })} /></label>
+          </div>
+        )}
+      </fieldset>
       {error && <p className="error" role="alert">{error.error}</p>}
       <div className="row end"><button className="primary" disabled={busy || !from}>{busy ? 'Checking…' : 'Check'}</button></div>
     </form>
@@ -144,7 +178,7 @@ function Order({ data, initial, onCheck }: { data: any; initial: any; onCheck: (
 }
 
 /** What will happen: who gets what, the name check, balances and free to spend after. Confirm here. */
-function Review({ order, view, onBack, onSent }: { order: any; view: any; onBack: () => void; onSent: (id: string) => void }) {
+function Review({ order, view, onBack, onSent, onScheduled }: { order: any; view: any; onBack: () => void; onSent: (id: string) => void; onScheduled: (k: any) => void }) {
   const [key] = useState(() => crypto.randomUUID());
   const [password, setPassword] = useState('');
   const [accept, setAccept] = useState(false);
@@ -158,8 +192,8 @@ function Review({ order, view, onBack, onSent }: { order: any; view: any; onBack
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError(null);
-    api('/payments', { method: 'POST', body: { ...order, to: undefined, amountText: undefined, ...(name !== order.name ? { name } : {}), key, password: other ? password : undefined, acceptName: accept, savePayee: other && order.name !== undefined ? save : undefined } })
-      .then((r: any) => onSent(r.id)).catch((err) => setError({ error: err.message, field: (err as any).field })).finally(() => setBusy(false));
+    api('/payments', { method: 'POST', body: { ...order, to: undefined, when: undefined, amountText: undefined, ...(name !== order.name ? { name } : {}), key, password: other ? password : undefined, acceptName: accept, savePayee: other && order.name !== undefined ? save : undefined } })
+      .then((r: any) => (r.scheduled ? onScheduled(r.scheduled) : onSent(r.id))).catch((err) => setError({ error: err.message, field: (err as any).field })).finally(() => setBusy(false));
   };
   return (
     <form className="pay-review" onSubmit={send} data-pay-review>
@@ -178,9 +212,18 @@ function Review({ order, view, onBack, onSent }: { order: any; view: any; onBack
           {mustAccept && <label className="check-row small"><input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} /> I checked it and want to pay anyway</label>}
         </div>
       )}
+      {view.when && (
+        <div className="when-box" data-when>
+          <b>🗓️ {whenText(view.when)}</b>
+          {view.when.cadence && <div className="muted small">Next dates: {view.when.nextDates.map((d: string) => day(d)).join(', ')}{view.when.nextDates.length === 3 ? ', …' : ''}</div>}
+          <div className="muted small">{view.when.timesThisPeriod
+            ? `${view.when.timesThisPeriod === 1 ? 'Once' : `${view.when.timesThisPeriod} times`} before your next payday, so free to spend counts it from now.`
+            : 'After your next payday, so free to spend this month stays as it is.'} Your bank is asked on each date; you can pause, change or cancel it until then.</div>
+        </div>
+      )}
       <div className="bals">
-        <BalanceBar label={view.from.name} before={view.from.balance} after={view.from.balanceAfter} />
-        {view.to.kind === 'own' && <BalanceBar label={view.to.name} before={view.to.balance} after={view.to.balanceAfter} />}
+        {!view.when && <BalanceBar label={view.from.name} before={view.from.balance} after={view.from.balanceAfter} />}
+        {!view.when && view.to.kind === 'own' && <BalanceBar label={view.to.name} before={view.to.balance} after={view.to.balanceAfter} />}
         {view.freeToSpend && view.freeToSpend.after !== view.freeToSpend.now && <BalanceBar label="Free to spend until payday" before={view.freeToSpend.now} after={view.freeToSpend.after} />}
       </div>
       {view.warnings.map((w: string) => <p key={w} className="notice-line small" role="note">⚠️ {w}</p>)}
@@ -192,7 +235,7 @@ function Review({ order, view, onBack, onSent }: { order: any; view: any; onBack
         </label>
       )}
       {error && <p className="error" role="alert">{error.error}</p>}
-      <div className="row end wrap"><button type="button" onClick={onBack}>Change</button><button className="primary" disabled={busy || (other && !password) || (mustAccept && !accept)}>{busy ? 'Sending…' : `Send ${money(view.amount)}`}</button></div>
+      <div className="row end wrap"><button type="button" onClick={onBack}>Change</button><button className="primary" disabled={busy || (other && !password) || (mustAccept && !accept)}>{busy ? 'Sending…' : `${view.when ? 'Schedule' : 'Send'} ${money(view.amount)}`}</button></div>
     </form>
   );
 }
@@ -259,6 +302,78 @@ function Payees({ data, reload, onPay }: { data: any; reload: () => void; onPay:
   );
 }
 
+/** After scheduling: what was planned and when the bank is asked. */
+function Planned({ k, onNew }: { k: any; onNew: () => void }) {
+  return (
+    <div className="pay-sent" data-pay-planned role="status" aria-live="polite">
+      <div className="sent-mark good" aria-hidden="true">🗓️</div>
+      <h3>{money(k.amount)} to {k.toName} is scheduled</h3>
+      <p><b>{whenText(k, 'from')}</b></p>
+      <p className="muted small">{k.lastRequest ? 'The first one is on its way now; you see it under Sent lately. ' : `Next: ${dayLong(k.nextDate)}. `}
+        It counts in Coming up, the outlook and free to spend. You find it under Scheduled, where you can pause, change or cancel it.</p>
+      <div className="row end"><button className="primary" onClick={onNew}>New transfer</button></div>
+    </div>
+  );
+}
+
+/** One scheduled payment, with pause, change and cancel for the ones you made here. */
+function ScheduledRow({ k, reload }: { k: any; reload: () => void }) {
+  const [edit, setEdit] = useState<{ amount: string; nextDate: string; endDate: string; password: string } | null>(null);
+  const [error, setError] = useState<{ error: string; field?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = (p: Promise<unknown>) => { setBusy(true); p.then(() => { setError(null); setEdit(null); reload(); }).catch((e) => setError({ error: e.message, field: e.field })).finally(() => setBusy(false)); };
+  const failed = k.lastRequest && ['rejected', 'failed', 'expired'].includes(k.lastRequest.status);
+  const amountChanged = edit && euros(edit.amount || '0') !== k.amount;
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!edit) return;
+    const body: any = { nextDate: edit.nextDate, endDate: k.cadence ? edit.endDate || null : undefined };
+    if (amountChanged) { body.amount = euros(edit.amount); if (k.toSomeoneElse) body.password = edit.password; }
+    run(api(`/scheduled/${k.id}`, { method: 'PATCH', body }));
+  };
+  return (
+    <li data-scheduled={k.id} className={k.paused ? 'paused' : ''}>
+      <span className="ava" aria-hidden="true">{k.toSomeoneElse ? initials(k.toName) : '🔁'}</span>
+      <div className="grow">
+        <b>{k.toName}</b>{k.origin === 'bank' && <span className="status-chip" title="Your bank told us about this payment order. Change or cancel it at your bank.">at your bank</span>}{k.paused && <span className="status-chip wait">paused</span>}
+        <div className="muted small">{k.cadence ? CADENCE[k.cadence] : 'Once'} · {k.paused ? 'paused, next would be' : 'next'} {dayLong(k.nextDate)}{k.endDate ? ` · until ${day(k.endDate)}` : ''} · from {k.fromAccount}{k.description ? ` · ${k.description}` : ''}</div>
+        {failed && <div className="small neg">{day(k.lastRequest.dueOn)}: {k.lastRequest.reason ?? 'not carried out'}. That date was skipped.</div>}
+        {edit && (
+          <form className="sched-edit" onSubmit={save}>
+            <label>Amount<span className="unit-input"><span>€</span><input className={error?.field === 'amount' ? 'invalid' : ''} inputMode="decimal" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} /></span></label>
+            <label>Next on<input type="date" className={error?.field === 'nextDate' ? 'invalid' : ''} min={localDay()} value={edit.nextDate} onChange={(e) => setEdit({ ...edit, nextDate: e.target.value })} /></label>
+            {k.cadence && <label>Until<input type="date" min={edit.nextDate} value={edit.endDate} onChange={(e) => setEdit({ ...edit, endDate: e.target.value })} /></label>}
+            {amountChanged && k.toSomeoneElse && <label>Password<input type="password" autoComplete="current-password" className={error?.field === 'password' ? 'invalid' : ''} value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} /></label>}
+            <div className="row"><button className="primary small" disabled={busy}>Save</button><button type="button" className="small" onClick={() => { setEdit(null); setError(null); }}>Cancel</button></div>
+          </form>
+        )}
+        {error && <p className="error small" role="alert">{error.error}</p>}
+      </div>
+      <div className="payee-actions">
+        <b className="num">{money(k.amount)}</b>
+        {k.origin === 'app' && !edit && <>
+          <button className="link small" disabled={busy} onClick={() => run(api(`/scheduled/${k.id}`, { method: 'PATCH', body: { paused: !k.paused } }))}>{k.paused ? 'Resume' : 'Pause'}</button>
+          <button className="link small" onClick={() => setEdit({ amount: (k.amount / 100).toFixed(2).replace('.', ','), nextDate: k.nextDate, endDate: k.endDate ?? '', password: '' })}>Change</button>
+          <button className="link small" disabled={busy} onClick={() => confirm(`Cancel ${k.cadence ? 'all future payments' : 'the payment'} of ${money(k.amount)} to ${k.toName}?`) && run(api(`/scheduled/${k.id}`, { method: 'DELETE' }))}>Cancel</button>
+        </>}
+      </div>
+    </li>
+  );
+}
+
+/** Payments planned for later: yours, and the payment orders your bank told about. */
+function Scheduled({ data, reload }: { data: any; reload: () => void }) {
+  const list = data.scheduled ?? [];
+  const perMonth = list.filter((k: any) => !k.paused && k.cadence).reduce((sum: number, k: any) => sum + k.amount * ({ weekly: 52, four_weekly: 13, monthly: 12, quarterly: 4, half_yearly: 2, yearly: 1 } as Record<string, number>)[k.cadence] / 12, 0);
+  return (
+    <section className="card" data-scheduled-list>
+      <div className="row between"><h2>Scheduled</h2>{perMonth > 0 && <span className="muted small">about {money(Math.round(perMonth))} a month</span>}</div>
+      {!list.length ? <p className="muted">Nothing planned. Choose <b>Later</b> or <b>Repeat</b> under <i>When</i> to pay on a later date or every month.</p>
+        : <ul className="payee-list">{list.map((k: any) => <ScheduledRow key={k.id} k={k} reload={reload} />)}</ul>}
+    </section>
+  );
+}
+
 /** What was sent lately, with the status at the bank. */
 function Recent({ transfers }: { transfers: any[] }) {
   if (!transfers.length) return <p className="muted">Nothing sent yet.</p>;
@@ -270,7 +385,7 @@ function Recent({ transfers }: { transfers: any[] }) {
         return (
           <li key={t.id} data-transfer={t.status}>
             <span className="ava" aria-hidden="true">{icon}</span>
-            <div className="grow"><b>{t.toAccount}</b><div className="muted small">{kind} · from {t.fromAccount} · {when(t.requestedAt)}{t.description ? ` · ${t.description}` : ''}</div>
+            <div className="grow"><b>{t.toAccount}</b>{t.scheduledId && <span className="status-chip" title={`Scheduled for ${t.dueOn}`}>scheduled</span>}<div className="muted small">{kind} · from {t.fromAccount} · {when(t.requestedAt)}{t.description ? ` · ${t.description}` : ''}</div>
               {['rejected', 'failed', 'expired'].includes(t.status) && t.reason && <div className="small neg">{t.reason}</div>}</div>
             <div className="right"><b className="num">{money(t.amount)}</b><div><span className={`status-chip ${tone}`}>{label}</span></div></div>
           </li>
@@ -282,7 +397,7 @@ function Recent({ transfers }: { transfers: any[] }) {
 
 export function Pay() {
   const { data, error, reload } = useData<any>('/payments');
-  const [step, setStep] = useState<{ at: 'order'; initial?: any } | { at: 'review'; order: any; view: any } | { at: 'sent'; id: string }>({ at: 'order' });
+  const [step, setStep] = useState<{ at: 'order'; initial?: any } | { at: 'review'; order: any; view: any } | { at: 'sent'; id: string } | { at: 'planned'; k: any }>({ at: 'order' });
   const [formKey, setFormKey] = useState(0);
   const live = useMemo(() => (data?.transfers ?? []).some((t: any) => t.status === 'requested' || t.status === 'accepted'), [data]);
   // While the bank is at work, look again every second: the outcome arrives by itself.
@@ -294,12 +409,13 @@ export function Pay() {
       <div className="page-head"><div><h1>Pay and transfer</h1><p className="muted">Pay someone or move money between your accounts. The app asks your bank to carry it out and shows what the bank does with it.</p></div></div>
       <div className="grid2 pay-grid">
         <section className="card pay-card" aria-label="New transfer">
-          <ol className="pay-steps" aria-label="Steps">{['Fill in', 'Check', 'Sent'].map((s, i) => <li key={s} className={['order', 'review', 'sent'].indexOf(step.at) >= i ? 'on' : ''}>{s}</li>)}</ol>
+          <ol className="pay-steps" aria-label="Steps">{['Fill in', 'Check', 'Sent'].map((s, i) => <li key={s} className={['order', 'review', 'sent'].indexOf(step.at === 'planned' ? 'sent' : step.at) >= i ? 'on' : ''}>{s}</li>)}</ol>
           {step.at === 'order' && <Order key={formKey} data={data} initial={step.initial} onCheck={(order, view) => setStep({ at: 'review', order, view })} />}
-          {step.at === 'review' && <Review order={step.order} view={step.view} onBack={() => setStep({ at: 'order', initial: step.order })} onSent={(id) => { setStep({ at: 'sent', id }); reload(); }} />}
+          {step.at === 'review' && <Review order={step.order} view={step.view} onBack={() => setStep({ at: 'order', initial: step.order })} onSent={(id) => { setStep({ at: 'sent', id }); reload(); }} onScheduled={(k) => { setStep({ at: 'planned', k }); reload(); }} />}
+          {step.at === 'planned' && <Planned k={step.k} onNew={() => { setStep({ at: 'order' }); setFormKey((n) => n + 1); }} />}
           {step.at === 'sent' && <Sent t={data.transfers.find((t: any) => t.id === step.id)} onNew={() => { setStep({ at: 'order' }); setFormKey((n) => n + 1); }} />}
         </section>
-        <Payees data={data} reload={reload} onPay={payTo} />
+        <div className="pay-side"><Scheduled data={data} reload={reload} /><Payees data={data} reload={reload} onPay={payTo} /></div>
       </div>
       <section className="card"><h2>Sent lately</h2><Recent transfers={data.transfers} /></section>
     </>

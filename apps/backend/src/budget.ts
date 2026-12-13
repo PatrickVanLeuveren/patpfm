@@ -1,4 +1,5 @@
 import { applyCommitments, settleCommitments } from './commitments.js';
+import { askBank, runScheduled } from './scheduled.js';
 import type { Client } from './db.js';
 import { evaluateGraph } from './calc.js';
 import { dataResolver, periodEnd } from './calcdata.js';
@@ -42,6 +43,9 @@ async function recomputeNow(c: Client, userId: string, today: Day, cause: Cause)
   await c.query(`INSERT INTO budget_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [userId]);
   const settings = (await c.query(`SELECT safety_buffer, missed_grace_days FROM budget_settings WHERE user_id = $1`, [userId])).rows[0];
   const changes = await step('Find recurring patterns', () => refreshRecurring(c, userId, today));
+  // Scheduled payments due today are asked for once a day, before the outlook is built on them.
+  if (!historical && (cause.type === 'day_passed' || cause.type === 'initial'))
+    askBank(userId, await step('Ask for scheduled payments', () => runScheduled(c, userId, today)));
   const missed = await step('Predict payments and income', async () => {
     await settleCommitments(c, userId, today);
     const m = await refreshForecast(c, userId, today, settings.missed_grace_days);

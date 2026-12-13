@@ -138,8 +138,10 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source IN ('direct_debit','payment_order')`, [userId]);
   await c.query(`UPDATE payment_commitment SET replaces_series_id = NULL, replaces_amount = NULL, replaces_date = NULL WHERE user_id = $1 AND status = 'open'`, [userId]);
   const open = (await c.query(
-    `SELECT k.id, k.kind, k.account_id, k.amount, k.currency, k.due_date, k.cadence, k.end_date, k.merchant_id, k.category_id, k.counterparty_name
-     FROM payment_commitment k JOIN account a ON a.id = k.account_id AND a.status = 'active' WHERE k.user_id = $1 AND k.status = 'open' ORDER BY k.due_date`, [userId])).rows;
+    `SELECT k.id, k.kind, k.account_id, k.amount, k.currency, k.due_date, k.cadence, k.end_date, k.merchant_id, k.category_id, k.counterparty_name,
+            k.to_account_id, coalesce(nullif(a.brand_name, ''), a.name) AS from_name
+     FROM payment_commitment k JOIN account a ON a.id = k.account_id AND a.status = 'active'
+     WHERE k.user_id = $1 AND k.status = 'open' AND k.paused_at IS NULL ORDER BY k.due_date`, [userId])).rows;
   const until = addDays(today, HORIZON_DAYS);
   for (const k of open) {
     // The pattern this payment belongs to, when the detection knows one.
@@ -168,6 +170,13 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
          VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,$9,1,$10,$11,$12)`,
         [userId, k.account_id, date, k.amount, Math.abs(k.amount), k.currency, k.kind, series?.id ?? null, k.category_id,
          diffDays(today, date) > graceDays ? 'missed' : 'expected', k.counterparty_name, k.id]);
+      // A transfer to one of your own accounts arrives there too: without it free to spend would count
+      // money moved between two accounts that both count as money gone.
+      if (k.to_account_id)
+        await c.query(
+          `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source, certainty, status, label, commitment_id)
+           SELECT $1, a.id, $3, $4, $4, $4, $5, $6, 1, $7, $8, $9 FROM account a WHERE a.id = $2 AND a.status = 'active'`,
+          [userId, k.to_account_id, date, Math.abs(k.amount), k.currency, k.kind, diffDays(today, date) > graceDays ? 'missed' : 'expected', `From ${k.from_name}`, k.id]);
     }
   }
 }

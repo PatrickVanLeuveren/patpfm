@@ -757,6 +757,26 @@ average of last 3 months).
 | `GET /api/payees`, `POST /api/payees` | Your payees; add one with `{ name, iban }` (409 when the IBAN is in the list) |
 | `PATCH /api/payees/{id}`, `DELETE /api/payees/{id}` | Rename (`{ name }`) or remove a payee |
 
+**Scheduled payments.** An order with `schedule: { start, cadence?, end? }` is not sent but scheduled
+(201 with `scheduled`); a first date of today without `cadence` is a payment now. `cadence` is one of
+`weekly`, `four_weekly`, `monthly`, `quarterly`, `half_yearly`, `yearly` (or `once`/null). The check
+returns `when` with `timesThisPeriod` (how many dates fall before the end of the period; only those
+change free to spend now) and the first `nextDates`.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/payments` → `scheduled` | The open payment orders: `origin` (`app`, or `bank` for the ones your bank told about), `nextDate`, `cadence`, `endDate`, `paused`, `nextDates`, `lastRequest` (status and reason of the latest date asked for) |
+| `PATCH /api/scheduled/{id}` | `paused`, `amount` (with `password` for someone else), `description`, `nextDate`, `cadence`, `endDate`. Only for `origin: app` (409 otherwise) |
+| `DELETE /api/scheduled/{id}` | Cancel; dates already carried out stay |
+
+A scheduled payment is a payment order (`payment_commitment`, kind `payment_order`, origin `app`), so
+the outlook, *Coming up* and free to spend count it like an order the bank announced. A transfer to an
+own account is also counted as arriving on that account. Each day (and right away for a date of
+today) the app writes one transfer request per due date (`commitment_id`, `due_on`, unique), exactly as
+for a payment now. The booking settles the date and the order moves to its next date; a date the bank
+refused or did not answer is skipped at once, with the usual `transfer_failed` nudge. Paused orders are
+left out of the outlook; on resume, dates that passed are skipped.
+
 An IBAN is checked on its length per country and its check digits (mod 97). The name check ignores
 case, accents, dots and legal forms such as B.V., allows a few typing errors, and treats initials
 (*J. de Vries* for *Jan de Vries*) as close. With the example data the made-up payees and the names

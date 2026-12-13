@@ -766,3 +766,18 @@ test('payments: names are compared as the name check of a bank does', async () =
   assert.equal(compareNames('Piet Bakker', 'J. de Vries'), 'no_match');
   assert.equal(compareNames('', 'J. de Vries'), 'no_match');
 });
+
+test('scheduled payments: a schedule is read with every refusal as a sentence', async () => {
+  const { readSchedule } = await import('../src/scheduled.js');
+  const today = '2026-12-13';
+  assert.equal(readSchedule(undefined, today), null, 'no schedule: now');
+  assert.equal(readSchedule({ start: today }, today), null, 'today, once: now');
+  assert.deepEqual(readSchedule({ start: '2026-12-20' }, today), { start: '2026-12-20', cadence: null, end: null });
+  assert.deepEqual(readSchedule({ start: today, cadence: 'monthly', end: '2027-06-13' }, today), { start: today, cadence: 'monthly', end: '2027-06-13' }, 'today, repeating: scheduled');
+  assert.deepEqual(readSchedule({ start: '2026-12-20', cadence: 'once', end: '2027-01-01' }, today), { start: '2026-12-20', cadence: null, end: null }, 'once has no last date');
+  for (const [v, field] of [[{ start: '2026-12-12' }, 'when'], [{ start: '2028-01-01' }, 'when'], [{ start: 'soon' }, 'when'],
+    [{ start: '2026-12-20', cadence: 'daily' }, 'when'], [{ start: '2026-12-20', cadence: 'weekly', end: '2026-12-19' }, 'when']] as const) {
+    const r = readSchedule(v, today) as { error: string; field: string };
+    assert.equal(r.field, field); assert.match(r.error, /^[A-Z].+[a-z,]/);
+  }
+});
