@@ -373,6 +373,8 @@ tr.click { cursor:pointer; } tr.click:hover td { background:color-mix(in srgb, v
 .result-bar .field { margin-top:3px; font-size:12px; text-transform:none; letter-spacing:0; opacity:1; color:inherit; white-space:nowrap; } .result-bar .field:first-of-type { margin-top:8px; } .result-bar .field b { font-size:12px; font-weight:700; display:inline; }
 .calc-widgets { margin-top:16px; } .widget-form { border-top:1px solid var(--line); margin-top:12px; padding-top:14px; display:grid; gap:12px; }
 .measure.m-custom { border-left-color:var(--accent); }
+/* A number with an illustration on its right, such as the round-ups */
+.viz-art { display:flex; align-items:center; justify-content:space-between; gap:16px; } .viz-art .art { width:84px; height:84px; padding:4px; }
 .viz-number { display:flex; flex-direction:column; gap:2px; } .viz-number b { font-size:40px; font-weight:800; letter-spacing:-.03em; line-height:1.1; font-variant-numeric:tabular-nums; } .viz-number span { color:var(--muted); font-size:13px; }
 .viz-progress { display:grid; gap:8px; } .viz-progress > .row > b { font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; }
 .viz-progress > i { display:block; height:14px; border-radius:7px; background:var(--card2); overflow:hidden; } .viz-progress > i > b { display:block; height:100%; border-radius:7px; background:var(--accent); }

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { api, day, iso, money, money0, monthYear } from './api';
+import { Art } from './art';
 import { InlineMoney } from './inline';
 import { useData } from './main';
 import { BudgetBar } from './budgets';
@@ -118,8 +119,11 @@ function Spare({ d }: { d: any }) {
 }
 function RoundUps({ d }: { d: any }) {
   return (
-    <div className="viz-number" role="img" aria-label={`Round-ups in ${monthYear(d.month)}: ${money(d.amount)}`}>
-      <b>{money(d.amount)}</b><span>rounded up in {monthYear(d.month)}</span>
+    <div className="viz-art">
+      <div className="viz-number" role="img" aria-label={`Round-ups in ${monthYear(d.month)}: ${money(d.amount)}`}>
+        <b>{money(d.amount)}</b><span>rounded up in {monthYear(d.month)}</span>
+      </div>
+      <Art name="round-ups" />
     </div>
   );
 }
