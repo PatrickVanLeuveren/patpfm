@@ -3237,6 +3237,95 @@ paths:
                           type: integer
                         repaid:
                           type: integer
+                        ltv:
+                          type:
+                          - number
+                          - 'null'
+                          description: What is left as a percentage of the home's value now, with a home filled in
+                  home:
+                    type:
+                    - object
+                    - 'null'
+                    description: The home the mortgage is secured on
+                    properties:
+                      name:
+                        type: string
+                      marketValue:
+                        type: integer
+                      valuedOn:
+                        type: string
+                        format: date
+                      valuation:
+                        type: string
+                        enum:
+                        - appraisal
+                        - woz
+                        - own_estimate
+                      wozValue:
+                        type:
+                        - integer
+                        - 'null'
+                      wozYear:
+                        type:
+                        - integer
+                        - 'null'
+                      nhg:
+                        type: boolean
+                      energyLabel:
+                        type:
+                        - string
+                        - 'null'
+                        enum:
+                        - A++++
+                        - A+++
+                        - A++
+                        - A+
+                        - A
+                        - B
+                        - C
+                        - D
+                        - E
+                        - F
+                        - G
+                        - null
+                      builtYear:
+                        type:
+                        - integer
+                        - 'null'
+                      example:
+                        type: boolean
+                      updatedAt:
+                        type: string
+                        format: date-time
+                  homeSuggest:
+                    type:
+                    - integer
+                    - 'null'
+                    description: Without a home, the largest home value filled in on a part, to start from
+                  ltv:
+                    type:
+                    - object
+                    - 'null'
+                    description: Loan to value with a home and at least one part
+                    properties:
+                      now:
+                        type: number
+                      class:
+                        type:
+                        - integer
+                        - 'null'
+                        description: The risk class it is in (up to 60, 70, 80, 90 or 100%), null above 100%
+                      steps:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            below:
+                              type: integer
+                              description: A lower class; 0 is repaid
+                            from:
+                              type: string
+                              description: The month, YYYY-MM
                   candidates:
                     type: array
                     description: Monthly payments that look like a mortgage and are not filled in yet
@@ -3250,6 +3339,83 @@ paths:
                           type: string
                         amount:
                           type: integer
+        '401':
+          description: Not signed in
+  /api/mortgage/home:
+    put:
+      tags:
+      - Recurring and expected
+      summary: Fill in or change the home the mortgage is secured on
+      operationId: put_mortgage_home
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                marketValue:
+                  type: integer
+                valuedOn:
+                  type: string
+                  format: date
+                valuation:
+                  type: string
+                  enum:
+                  - appraisal
+                  - woz
+                  - own_estimate
+                wozValue:
+                  type:
+                  - integer
+                  - 'null'
+                wozYear:
+                  type:
+                  - integer
+                  - 'null'
+                nhg:
+                  type: boolean
+                energyLabel:
+                  type:
+                  - string
+                  - 'null'
+                  enum:
+                  - A++++
+                  - A+++
+                  - A++
+                  - A+
+                  - A
+                  - B
+                  - C
+                  - D
+                  - E
+                  - F
+                  - G
+                  - null
+                builtYear:
+                  type:
+                  - integer
+                  - 'null'
+              required:
+              - marketValue
+              - valuedOn
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: A wrong value, with the field
+    delete:
+      tags:
+      - Recurring and expected
+      summary: Forget the home
+      operationId: delete_mortgage_home
+      responses:
+        '200':
+          description: OK
+        '404':
+          description: No home filled in
   /api/recurring/{id}/simulate:
     put:
       tags:

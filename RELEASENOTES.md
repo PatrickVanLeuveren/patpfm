@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your home on the Mortgage page
+- Fill in what your mortgage is secured on: the value and how it was valued, the WOZ value, NHG,
+  the energy label and the year built.
+- The page then shows your loan to value, the risk class most lenders use for your rate, and from
+  which month you drop into a lower class as you repay: a moment to ask your lender for a lower rate.
+- The example family has a home with example figures.
+
 ### Your mortgage on one page
 - **Mortgage** in the menu now shows all your loan parts together: what is still to repay, what
   you pay each month, when you are mortgage-free and the interest over the next year.

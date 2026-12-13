@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { day, money, money0 } from './api';
+import { api, day, money, money0 } from './api';
+import { euros } from './mortgage';
 import { axisMoney, ticks, useWidth } from './charts';
 import { useData } from './main';
 import { Loading } from './pages';
@@ -12,11 +13,11 @@ const yearOf = (y: number | null) => (y === null ? 'Now' : `End of ${y}`);
 
 interface Part { id: string; name: string; type: string; balance: number; payment: number; ratePct: number; fixedUntil: string; newRatePct: number | null; repaidOn: string | null; leftAtEnd: number;
   endDate: string | null; example: boolean; simulated: boolean; interestYear: number; savings: { balance: number; target: number; targetDate: string } | null; view: any }
-interface Year { year: number | null; balances: Record<string, number>; total: number; savings: number; interest: number; repaid: number }
+interface Year { year: number | null; balances: Record<string, number>; total: number; savings: number; interest: number; repaid: number; ltv: number | null }
 
 /** The Mortgage page: every loan part, what is left of it, and how it comes down year by year. */
 export function MortgagePage() {
-  const { data, error } = useData<any>('/mortgage');
+  const { data, error, reload } = useData<any>('/mortgage');
   if (!data) return <Loading error={error} />;
   const parts: Part[] = data.parts, t = data.totals;
   return (
@@ -30,6 +31,7 @@ export function MortgagePage() {
             <Tile label="Mortgage-free" value={t.freeOn ? monthYear(t.freeOn) : '—'} note={t.freeOn ? `in ${yearsFrom(data.today, t.freeOn)}` : 'a part is not repaid by its payments'} />
             <Tile label="Interest, next 12 months" value={money0(parts.reduce((x, p) => x + p.interestYear, 0))} note="before any tax relief" />
           </div>
+          <HomeCard home={data.home} suggest={data.homeSuggest} ltv={data.ltv} today={data.today} reload={reload} />
           <section className="card">
             <h2>Loan parts</h2>
             <div className="table-wrap"><table className="mortgage-parts">
@@ -137,17 +139,97 @@ function Afbouw({ years, parts }: { years: Year[]; parts: Part[] }) {
           <div className="pic-tip" style={{ left: Math.max(80, Math.min(width - 80, X(hover))) }} role="status">
             <span className="muted">{yearOf(rows[hover].year)}</span>
             {parts.map((p, k) => <span key={p.id}><i className="key-box" style={{ background: COLORS[k % COLORS.length] }} /><b>{money0(rows[hover].balances[p.id] ?? 0)}</b> {p.name}</span>)}
-            <span><b>{money0(rows[hover].total)}</b> together{rows[hover].year !== null ? ` · ${money0(rows[hover].interest)} interest that year` : ''}</span>
+            <span><b>{money0(rows[hover].total)}</b> together{rows[hover].ltv !== null ? `, ${pct(rows[hover].ltv!)} of the value` : ''}</span>
+            {rows[hover].year !== null && <span>{money0(rows[hover].interest)} interest that year</span>}
           </div>
         )}
       </div>
       <div className="row between pic-foot"><span className="muted small">After the fixed periods with the rate expected then.</span><button className="link small" aria-expanded={table} onClick={() => setTable(!table)}>{table ? 'Hide the table' : 'Show as a table'}</button></div>
       {table && (
         <div className="pic-table"><table data-afbouw-table>
-          <thead><tr><th>Year</th>{parts.map((p) => <th key={p.id} className="right">{p.name}</th>)}<th className="right">Together</th><th className="right">Interest</th><th className="right">Repaid</th></tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={i}><td className="nowrap">{yearOf(r.year)}</td>{parts.map((p) => <td key={p.id} className="right num">{money0(r.balances[p.id] ?? 0)}</td>)}<td className="right num"><b>{money0(r.total)}</b></td><td className="right num">{r.year === null ? '' : money0(r.interest)}</td><td className="right num">{r.year === null ? '' : money0(r.repaid)}</td></tr>)}</tbody>
+          <thead><tr><th>Year</th>{parts.map((p) => <th key={p.id} className="right">{p.name}</th>)}<th className="right">Together</th>{rows[0].ltv !== null && <th className="right">Of the value</th>}<th className="right">Interest</th><th className="right">Repaid</th></tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}><td className="nowrap">{yearOf(r.year)}</td>{parts.map((p) => <td key={p.id} className="right num">{money0(r.balances[p.id] ?? 0)}</td>)}<td className="right num"><b>{money0(r.total)}</b></td>{r.ltv !== null && <td className="right num">{pct(r.ltv)}</td>}<td className="right num">{r.year === null ? '' : money0(r.interest)}</td><td className="right num">{r.year === null ? '' : money0(r.repaid)}</td></tr>)}</tbody>
         </table></div>
       )}
     </div>
+  );
+}
+
+const VALUATION: Record<string, string> = { appraisal: 'appraisal', woz: 'WOZ value', own_estimate: 'own estimate' };
+const LABELS = ['A++++', 'A+++', 'A++', 'A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
+const monthOf = (ym: string) => monthYear(`${ym}-01`);
+
+/** The home the mortgage is secured on, and the loan as a share of its value now and later. */
+function HomeCard({ home, suggest, ltv, today, reload }: { home: any; suggest: number | null; ltv: any; today: string; reload: () => void }) {
+  const [editing, setEditing] = useState(false);
+  if (editing || !home) return <HomeForm home={home} suggest={suggest} today={today} onDone={() => { setEditing(false); reload(); }} onCancel={home ? () => setEditing(false) : null} />;
+  return (
+    <section className="card home-card" data-home>
+      <div className="card-head"><h2>{home.name}</h2><span className="row home-actions">{home.example && <span className="tag">example figures</span>}<button className="link small" onClick={() => setEditing(true)}>Change</button></span></div>
+      <p className="muted small home-sub">What the mortgage is secured on.</p>
+      <div className="home-grid">
+        <dl className="home-facts">
+          <dt>Market value</dt><dd>{money0(home.marketValue)} <span className="muted small">{VALUATION[home.valuation]}, {day(home.valuedOn)} {home.valuedOn.slice(0, 4)}</span></dd>
+          {home.wozValue && <><dt>WOZ value</dt><dd>{money0(home.wozValue)}{home.wozYear && <span className="muted small"> for {home.wozYear}</span>}</dd></>}
+          <dt>NHG</dt><dd>{home.nhg ? 'Yes, with the national mortgage guarantee' : 'No'}</dd>
+          {home.energyLabel && <><dt>Energy label</dt><dd><span className={`energy-label e-${home.energyLabel.replace(/\+/g, 'p')}`}>{home.energyLabel}</span></dd></>}
+          {home.builtYear && <><dt>Built</dt><dd>{home.builtYear}</dd></>}
+        </dl>
+        {ltv && (
+          <div className="home-ltv" data-ltv>
+            <span className="muted small">Loan to value</span>
+            <b className="num">{pct(ltv.now)}</b>
+            <div className="ltv-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, ltv.now)}%` }} />{[60, 70, 80, 90].map((c) => <u key={c} style={{ left: `${c}%` }} />)}</div>
+            {home.nhg
+              ? <p className="small">With NHG the rate does not depend on this share: you have the NHG rate.</p>
+              : <>
+                <p className="small">{ltv.class ? <>In the risk class <b>up to {ltv.class}%</b> that most lenders use for the rate.</> : <>More than the home is worth: most lenders charge their highest surcharge.</>}</p>
+                {ltv.steps.length > 0 && <ul className="ltv-steps small" data-ltv-steps>{ltv.steps.map((s: any) => <li key={s.below}>{s.below === 0 ? 'Repaid' : `Up to ${s.below}%`} <span className="muted">from {monthOf(s.from)}</span></li>)}</ul>}
+                <p className="muted small">When you drop into a lower class, many lenders lower the rate on request, also during the fixed period: ask yours, with a recent valuation. Worked out with today's value and the whole loan.</p>
+              </>}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function HomeForm({ home, suggest, today, onDone, onCancel }: { home: any; suggest: number | null; today: string; onDone: () => void; onCancel: (() => void) | null }) {
+  const [name, setName] = useState(home?.name ?? 'Our home');
+  const [value, setValue] = useState(home ? String(Math.round(home.marketValue / 100)) : suggest ? String(Math.round(suggest / 100)) : '');
+  const [on, setOn] = useState(home?.valuedOn ?? today);
+  const [how, setHow] = useState(home?.valuation ?? 'own_estimate');
+  const [woz, setWoz] = useState(home?.wozValue ? String(Math.round(home.wozValue / 100)) : '');
+  const [wozYear, setWozYear] = useState(home?.wozYear ? String(home.wozYear) : '');
+  const [nhg, setNhg] = useState(!!home?.nhg);
+  const [label, setLabel] = useState(home?.energyLabel ?? '');
+  const [built, setBuilt] = useState(home?.builtYear ? String(home.builtYear) : '');
+  const [error, setError] = useState<{ text: string; field?: string } | null>(null);
+  const bad = (f: string) => (error?.field === f ? 'bad' : undefined);
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const body = { name: name.trim(), marketValue: euros(value), valuedOn: on, valuation: how, wozValue: woz.trim() ? euros(woz) : null, wozYear: wozYear.trim() ? Number(wozYear) : null,
+      nhg, energyLabel: label || null, builtYear: built.trim() ? Number(built) : null };
+    api('/mortgage/home', { method: 'PUT', body }).then(onDone).catch((err) => setError({ text: err.message, field: err.field }));
+  };
+  const forget = () => { if (confirm('Forget what you filled in about the home?')) api('/mortgage/home', { method: 'DELETE' }).then(onDone).catch((err) => setError({ text: err.message })); };
+  return (
+    <form className="card mortgage-form" data-home-form onSubmit={save}>
+      <h2>{home ? 'Change the home' : 'The home it is secured on'}</h2>
+      <p className="muted">{home ? 'New valuation or WOZ letter? Fill it in, and the loan to value follows.' : 'With its value the app shows your loan to value and when you drop into a lower risk class, which can lower your rate.'}{!home && suggest ? ' The value comes from your mortgage figures; check it.' : ''}</p>
+      <div className="mortgage-fields">
+        <label>Name<input className={bad('name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></label>
+        <label>Market value<input className={bad('marketValue')} inputMode="decimal" placeholder="€ 450,000" value={value} onChange={(e) => setValue(e.target.value)} required /></label>
+        <label>Valued on<input className={bad('valuedOn')} type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} required /></label>
+        <label>How<select className={bad('valuation')} value={how} onChange={(e) => setHow(e.target.value)}><option value="appraisal">Appraisal</option><option value="woz">WOZ value</option><option value="own_estimate">Own estimate</option></select></label>
+        <label>WOZ value <span className="muted small">(optional)</span><input className={bad('wozValue')} inputMode="decimal" placeholder="from the municipality's letter" value={woz} onChange={(e) => setWoz(e.target.value)} /></label>
+        <label>WOZ for the year <span className="muted small">(optional)</span><input className={bad('wozYear')} inputMode="numeric" placeholder={today.slice(0, 4)} value={wozYear} onChange={(e) => setWozYear(e.target.value)} /></label>
+        <label>Energy label <span className="muted small">(optional)</span><select className={bad('energyLabel')} value={label} onChange={(e) => setLabel(e.target.value)}><option value="">Not known</option>{LABELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+        <label>Year built <span className="muted small">(optional)</span><input className={bad('builtYear')} inputMode="numeric" placeholder="1998" value={built} onChange={(e) => setBuilt(e.target.value)} /></label>
+      </div>
+      <label className="inline"><input type="checkbox" checked={nhg} onChange={(e) => setNhg(e.target.checked)} /> With NHG <span className="muted small">(the national mortgage guarantee)</span></label>
+      {error && <p className="error" role="alert">{error.text}</p>}
+      <div className="row"><button className="primary" type="submit">Save</button>{onCancel && <button type="button" className="link" onClick={onCancel}>Cancel</button>}{home && <button type="button" className="link danger" onClick={forget}>Forget the home</button>}</div>
+    </form>
   );
 }
