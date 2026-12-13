@@ -33,8 +33,9 @@ export function Empty({ art, children }: { art: ArtName; children: ReactNode }) 
 
 /** The photo for each category in "Your month in moments", by the category's path (see moments.ts in the backend). */
 const MOMENT_PHOTO: Record<string, string> = {
-  'living.groceries': 'groceries', 'leisure.eating_out.restaurants': 'restaurants', 'leisure.eating_out.takeaway': 'takeaway',
-  'leisure.eating_out.coffee': 'coffee', 'leisure.going_out': 'going-out', 'leisure.hobbies': 'sport', 'transport.public': 'train',
+  'living.groceries': 'moments/groceries', 'leisure.eating_out.restaurants': 'moments/restaurants', 'leisure.eating_out.takeaway': 'moments/takeaway',
+  'leisure.eating_out.coffee': 'moments/coffee', 'leisure.going_out': 'moments/going-out', 'leisure.hobbies': 'moments/sport', 'transport.public': 'moments/train',
+  'transport.bike': 'products/bike',
 };
 
 export interface Moment { id: string; path: string; name: string; amount: number; count: number }
@@ -53,7 +54,7 @@ export function Moments({ items, period, picked, money, onPick }: { items: Momen
       <div className="moments">
         {shown.map((m) => (
           <button key={m.id} className={`moment ${picked === m.id ? 'on' : ''}`} onClick={() => onPick(m)} title={`Show the ${m.name.toLowerCase()} payments`}>
-            <img src={`/images/moments/${MOMENT_PHOTO[m.path]}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />
+            <img src={`/images/${MOMENT_PHOTO[m.path]}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />
             <b>{m.name}</b>
             <span>{money(m.amount)} · {m.count} {m.count === 1 ? 'payment' : 'payments'}</span>
           </button>

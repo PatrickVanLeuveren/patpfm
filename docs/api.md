@@ -131,7 +131,7 @@ how the screen drills down through the levels. Defaults: this month, `out`.
 ```
 
 `moments` is *Your month in moments*: at most three of the categories that have a photo in the
-app (groceries, restaurants, takeaway, coffee, going out, hobbies and sport, public transport),
+app (groceries, restaurants, takeaway, coffee, going out, hobbies and sport, public transport, bike),
 largest first, each with everything below it, with the booked amount and the number of payments in
 the period. Only for spending without `parent`; the accounts chosen still count. Otherwise empty.
 
