@@ -1,10 +1,8 @@
-import type { FastifyInstance } from 'fastify';
-import { pool, txAnswer, type Client } from './db.js';
-import { addDays, today as todayNow, toDate, type Day } from './dates.js';
+import { type Client } from './db.js';
+import { addDays, toDate, type Day } from './dates.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
-import { requestTransfer } from './transfers.js';
-import { recompute } from './budget.js';
+import { requestTransfer, type TransferFollower } from './transfers.js';
 import { publish } from './runlog.js';
 
 /**
@@ -73,7 +71,7 @@ type Db = Pick<Client, 'query'>;
 const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 const money = (cents: number) => eur.format(cents / 100);
 const longDay = (d: Day) => toDate(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 
 export interface CoverSettings { enabled: boolean; accountId: string | null; leadDays: number }
 export async function coverSettings(c: Db, userId: string): Promise<CoverSettings> {
@@ -155,6 +153,13 @@ export async function checkBillCover(c: Client, userId: string, today: Day): Pro
   return { covered, notCovered };
 }
 
+/** Follows transfers (see transfers.ts): a transfer to cover a bill that did not go through opens the bill again. */
+export const coverFollower: TransferFollower = async (c, userId, t, today) => {
+  if (t.purpose !== COVER_PURPOSE || t.status === 'executed') return false;
+  await coverFailed(c, userId, t.requestId, today);
+  return true;
+};
+
 /** The bank did not carry out a cover: the bill is open again, and the user hears it as a push message. */
 export async function coverFailed(c: Client, userId: string, transferId: string, today: Day) {
   const r = (await c.query(
@@ -166,7 +171,7 @@ export async function coverFailed(c: Client, userId: string, transferId: string,
     vars: { amount: money(r.amount), short: money(r.short), date: longDay(r.date), account: r.account, from_account: '', why: WHY.failed } }]);
 }
 
-async function overview(c: Db, userId: string, today: Day) {
+export async function overview(c: Db, userId: string, today: Day) {
   const { settings, accounts, source, shortfalls } = await assess(c, userId, today, addDays(today, PREVIEW_DAYS));
   const recent = (await c.query(
     `SELECT b.id, b.name, b.amount::float8 AS amount, b.short::float8 AS short, b.due_date AS date, b.outcome, b.reason, b.created_at AS "createdAt",
@@ -191,36 +196,3 @@ async function overview(c: Db, userId: string, today: Day) {
   };
 }
 
-export async function coverRoutes(api: FastifyInstance) {
-  api.get('/api/bill-cover', async (req) => overview(pool, req.userId, todayNow()));
-
-  /** Switch covering on or off, choose the account and how many days ahead the money is asked for. */
-  api.put('/api/bill-cover', async (req, reply) => {
-    const b = (req.body ?? {}) as { enabled?: unknown; accountId?: unknown; leadDays?: unknown };
-    return txAnswer(reply, async (c, reply) => {
-      const day = todayNow();
-      const cur = await coverSettings(c, req.userId);
-      const next = { ...cur };
-      if (b.enabled !== undefined) { if (typeof b.enabled !== 'boolean') return reply.code(400).send({ error: 'Say whether covering is on or off' }); next.enabled = b.enabled; }
-      if (b.accountId !== undefined) {
-        if (b.accountId !== null) {
-          const a = isUuid(b.accountId) ? (await c.query(`SELECT type FROM account WHERE user_id = $1 AND id = $2 AND status = 'active'`, [req.userId, b.accountId])).rows[0] : undefined;
-          if (!a) return reply.code(400).send({ error: 'Choose one of your accounts' });
-          if (a.type === 'credit_card') return reply.code(400).send({ error: 'A credit card cannot cover a bill' });
-        }
-        next.accountId = b.accountId as string | null;
-      }
-      if (b.leadDays !== undefined) {
-        const n = Number(b.leadDays);
-        if (!Number.isInteger(n) || n < LEAD_DAYS.min || n > LEAD_DAYS.max) return reply.code(400).send({ error: `Choose ${LEAD_DAYS.min} to ${LEAD_DAYS.max} days` });
-        next.leadDays = n;
-      }
-      if (next.enabled && !next.accountId) return reply.code(400).send({ error: 'Choose the account to cover bills from first' });
-      await c.query(`INSERT INTO budget_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING`, [req.userId]);
-      await c.query(`UPDATE budget_settings SET cover_bills = $2, cover_from_account = $3, cover_lead_days = $4 WHERE user_id = $1`, [req.userId, next.enabled, next.accountId, next.leadDays]);
-      // Acts at once on what is due within the lead time.
-      await recompute(c, req.userId, day, { type: 'settings', detail: { setting: 'bill_cover' } });
-      return overview(c, req.userId, day);
-    });
-  });
-}

@@ -3,8 +3,14 @@ import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { routes } from './api.js';
+import { dataResolver, loadGraph } from './calcdata.js';
 import { config } from './config.js';
 import { migrate, tx, upgrade, waitForDb } from './db.js';
+import { coverFollower } from './cover.js';
+import { connectRuleData } from './nudges.js';
+import { scheduledFollower } from './scheduled.js';
+import { paydayFollower } from './setaside.js';
+import { followTransfers } from './transfers.js';
 import { seedReference } from './reference.js';
 
 export interface Route {
@@ -18,6 +24,7 @@ export interface Route {
  * of their own and call it with `inject`. `routeList` collects every route as it is registered.
  */
 export async function buildApp(opts: { logger?: FastifyServerOptions['logger'] } = {}) {
+  connectParts();
   const app = Fastify({ logger: opts.logger ?? true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
   const routeList: Route[] = [];
   app.addHook('onRoute', (r) => {
@@ -40,4 +47,14 @@ export async function prepareDatabase() {
   await upgrade();
   await tx(seedReference);
   return { created };
+}
+
+/**
+ * Connects the parts that are used by the modules they would call, so they cannot be imported
+ * there without an import cycle: rules read their data through the calculations, and a transfer's
+ * outcome goes to the part that asked for it.
+ */
+export function connectParts() {
+  connectRuleData({ resolver: dataResolver, loadGraph });
+  followTransfers(paydayFollower, scheduledFollower, coverFollower);
 }

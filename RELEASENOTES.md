@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### For developers: routes apart from the logic
+- The backend's web routes now live in files of their own, apart from the code that works things
+  out, and its modules no longer depend on each other in circles. A test keeps it that way.
+- Bringing a household up to date is now a list of named steps, in a fixed order.
+- A new test checks what follows when the bank answers a transfer: a payday that closes, a scheduled
+  payment that is paid or skipped, a bill to cover that is open again.
+- Nothing changes in the app itself.
+
 ### Safer in your browser
 - The app now tells your browser to always use a secure connection, to run only the app's own
   code, and not to let other websites show the app inside their pages.

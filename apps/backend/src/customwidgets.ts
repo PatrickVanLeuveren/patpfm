@@ -5,11 +5,10 @@
  * target, …) and each slot is filled by one output of the calculation: its result or one of its
  * named outputs. The text can quote the outputs with {{name}}.
  */
-import type { FastifyInstance } from 'fastify';
 import { evaluateGraph, FIELD_NAME, type NodeResult, type Value } from './calc.js';
 import { dataResolver, loadGraph } from './calcdata.js';
-import { today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import { type Day } from './dates.js';
+import { type Client } from './db.js';
 import { formatValue, render } from './nudges.js';
 
 /** The pictures and the slots each one needs. */
@@ -25,7 +24,7 @@ export const RESULT = 'result';
 
 export interface WidgetInput { calculationId: string; screen: string; title: string; body: string; visual: string; fields: Record<string, string>; showWhen: string | null }
 
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const humanise = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ');
 
 /** Checks the shape of a widget. Whether the outputs exist is checked against the calculation. */
@@ -52,7 +51,7 @@ export function cleanWidget(body: unknown): WidgetInput | string {
 }
 
 /** All outputs of a calculation by name: its result and the named ones. */
-async function outputsOf(c: Client, userId: string, calculationId: string, today: Day): Promise<Record<string, NodeResult> | null> {
+export async function outputsOf(c: Client, userId: string, calculationId: string, today: Day): Promise<Record<string, NodeResult> | null> {
   const g = await loadGraph(c, userId, calculationId);
   if (!g) return null;
   const run = await evaluateGraph(g, dataResolver(c, userId, today, [calculationId]));
@@ -76,7 +75,7 @@ export function checkAgainst(w: WidgetInput, outputs: Record<string, NodeResult>
   return null;
 }
 
-const COLS = `w.id, w.calculation_id AS "calculationId", w.screen, w.title, w.body, w.visual, w.fields, w.show_when AS "showWhen"`;
+export const COLS = `w.id, w.calculation_id AS "calculationId", w.screen, w.title, w.body, w.visual, w.fields, w.show_when AS "showWhen"`;
 
 /** The user's widgets for a screen, with the values to draw. Hidden while "show when" is not true or a value is missing. */
 export async function customWidgets(c: Client, userId: string, screen: string, today: Day) {
@@ -104,62 +103,3 @@ export async function customWidgets(c: Client, userId: string, screen: string, t
   return out;
 }
 
-export async function customWidgetRoutes(api: FastifyInstance) {
-  /** What a widget can be made of: the pictures with their slots, and the screens. */
-  api.get('/api/custom-widgets/options', async () => ({ visuals: WIDGET_VISUALS, screens: WIDGET_SCREENS }));
-
-  /** The user's widgets; `?calculation=` narrows to one calculation. Each says whether it can be drawn now. */
-  api.get('/api/custom-widgets', async (req) => {
-    const calc = (req.query as { calculation?: string }).calculation;
-    return tx(async (c) => {
-      const rows = (await c.query(
-        `SELECT ${COLS}, k.name AS calculation FROM custom_widget w JOIN calculation k ON k.id = w.calculation_id
-         WHERE w.user_id = $1 AND ($2::uuid IS NULL OR w.calculation_id = $2) ORDER BY w.created_at`, [req.userId, isUuid(calc) ? calc : null])).rows;
-      const today = todayIs();
-      const out = [];
-      for (const w of rows) {
-        const outputs = await outputsOf(c, req.userId, w.calculationId, today);
-        out.push({ ...w, problem: outputs ? checkAgainst(w, outputs) : 'The calculation no longer exists' });
-      }
-      return out;
-    });
-  });
-
-  const save = async (userId: string, id: string | null, body: unknown) => {
-    const w = cleanWidget(body);
-    if (typeof w === 'string') return { error: w };
-    return tx(async (c) => {
-      const outputs = await outputsOf(c, userId, w.calculationId, todayIs());
-      if (!outputs) return { error: 'Unknown calculation' };
-      const problem = checkAgainst(w, outputs);
-      if (problem) return { error: problem };
-      if (id) {
-        const r = await c.query(
-          `UPDATE custom_widget SET calculation_id = $3, screen = $4, title = $5, body = $6, visual = $7, fields = $8, show_when = $9 WHERE id = $1 AND user_id = $2`,
-          [id, userId, w.calculationId, w.screen, w.title, w.body, w.visual, JSON.stringify(w.fields), w.showWhen]);
-        return r.rowCount ? { id } : { error: 'Not found', status: 404 };
-      }
-      const n = (await c.query(`SELECT count(*)::int AS n FROM custom_widget WHERE user_id = $1`, [userId])).rows[0].n;
-      if (n >= 40) return { error: 'You have 40 widgets; remove one first' };
-      const r = await c.query(
-        `INSERT INTO custom_widget (user_id, calculation_id, screen, title, body, visual, fields, show_when) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-        [userId, w.calculationId, w.screen, w.title, w.body, w.visual, JSON.stringify(w.fields), w.showWhen]);
-      return { id: r.rows[0].id as string };
-    });
-  };
-  api.post('/api/custom-widgets', async (req, reply) => {
-    const r = await save(req.userId, null, req.body);
-    return 'error' in r ? reply.code(400).send({ error: r.error }) : reply.code(201).send(r);
-  });
-  api.put('/api/custom-widgets/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
-    if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
-    const r = await save(req.userId, id, req.body);
-    return 'error' in r ? reply.code((r as { status?: number }).status ?? 400).send({ error: r.error }) : r;
-  });
-  api.delete('/api/custom-widgets/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const r = isUuid(id) ? await pool.query(`DELETE FROM custom_widget WHERE id = $1 AND user_id = $2`, [id, req.userId]) : { rowCount: 0 };
-    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
-  });
-}

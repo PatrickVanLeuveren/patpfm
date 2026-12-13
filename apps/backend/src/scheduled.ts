@@ -15,15 +15,14 @@
  *   refusal is a nudge like any failed transfer;
  * - pausing, changing and cancelling.
  */
-import type { FastifyInstance } from 'fastify';
-import { recompute } from './budget.js';
-import { CADENCES, dueDates } from './commitments.js';
-import { addDays, today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import type { Recompute } from './recompute-types.js';
+import { CADENCES, dueDates, type Schedule } from './commitments.js';
+import { addDays, type Day } from './dates.js';
+import { type Client } from './db.js';
 import { Enricher } from './enrich.js';
-import { emulatePaymentService, insertRequest, MAX_AMOUNT, ownAccounts, passwordOk, type Order } from './payments.js';
+import { emulatePaymentService, insertRequest, ownAccounts, type Order } from './payments.js';
+import { EXPIRES_AFTER_DAYS, type TransferFollower } from './transfers.js';
 import { nextDate, type Cadence } from './recurring.js';
-import { tooManyAttempts } from './auth.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
 
@@ -43,14 +42,12 @@ const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' 
 const money = (cents: number) => eur.format(cents / 100);
 const longDay = (d: Day) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-export interface Schedule { start: Day; cadence: Cadence | null; end: Day | null }
-
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+export const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 /** How far ahead a first date may be. */
 export const MAX_AHEAD_DAYS = 366;
 const FINAL_FAILED = ['rejected', 'failed', 'expired'];
-const dom = (d: Day, cadence: Cadence) => (['weekly', 'four_weekly'].includes(cadence) ? undefined : Number(d.slice(8)));
+export const dom = (d: Day, cadence: Cadence) => (['weekly', 'four_weekly'].includes(cadence) ? undefined : Number(d.slice(8)));
 
 /** Reads the schedule of an order. Null means: now. Every refusal is a sentence for the user. */
 export function readSchedule(v: unknown, today: Day): Schedule | null | { error: string; field: string } {
@@ -174,6 +171,19 @@ export async function warnScheduled(c: Client, userId: string, today: Day) {
   return evaluateRules(c, userId, today, 'scheduled_payment_soon', short);
 }
 
+/**
+ * Follows transfers (see transfers.ts): the transfer of a scheduled payment that was executed is
+ * reported as paid; one that did not go through moves the order on to its next date at once, so
+ * the outlook stops counting it, and is reported as not paid.
+ */
+export const scheduledFollower: TransferFollower = async (c, userId, t, today) => {
+  if (!t.commitmentId) return false;
+  if (t.status === 'executed') { await scheduledOutcome(c, userId, t.requestId, today, 'done'); return false; }
+  await skipScheduledDate(c, t.requestId);
+  await scheduledOutcome(c, userId, t.requestId, today, 'failed', t.reason || (t.status === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : 'The bank refused it.'));
+  return true;
+};
+
 /** Tells how a date of a scheduled payment ended: paid, or not (the date is then skipped). */
 export async function scheduledOutcome(c: Client, userId: string, requestId: string, today: Day, outcome: 'done' | 'failed', reason?: string) {
   const r = (await c.query(
@@ -194,93 +204,7 @@ export async function scheduledOutcome(c: Client, userId: string, requestId: str
 }
 
 /** Hands the requests of a run to the stand-in bank (it only answers for the example accounts). */
-export function askBank(userId: string, ids: string[]) {
-  for (const id of ids) void emulatePaymentService(userId, id);
+export function askBank(userId: string, ids: string[], recompute: Recompute) {
+  for (const id of ids) void emulatePaymentService(userId, id, recompute);
 }
 
-/** Runs the scheduled payments of one user now (a first date of today, a resumed order) and recomputes. */
-export async function runScheduledNow(userId: string) {
-  const today = todayIs();
-  const ids = await tx(async (c) => {
-    const ids = await runScheduled(c, userId, today);
-    await recompute(c, userId, today, { type: 'settings', detail: { scheduledPayments: ids.length } });
-    return ids;
-  });
-  askBank(userId, ids);
-  return ids;
-}
-
-export async function scheduledRoutes(api: FastifyInstance) {
-  /**
-   * Changes a scheduled payment of yours: `paused`, `amount`, `description`, `nextDate`, `cadence`,
-   * `endDate`. A new amount for someone else is confirmed with `password`.
-   */
-  api.patch('/api/scheduled/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const b = (req.body ?? {}) as { paused?: unknown; amount?: unknown; description?: unknown; nextDate?: unknown; cadence?: unknown; endDate?: unknown; password?: unknown };
-    if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
-    const k = (await pool.query(`SELECT id, origin, to_account_id, (-amount)::float8 AS amount, due_date, cadence, end_date, paused_at FROM payment_commitment WHERE id = $1 AND user_id = $2 AND kind = 'payment_order' AND status = 'open'`, [id, req.userId])).rows[0];
-    if (!k) return reply.code(404).send({ error: 'Not found' });
-    if (k.origin !== 'app') return reply.code(409).send({ error: 'This payment order is at your bank: change it there' });
-    const today = todayIs();
-    const set: Record<string, unknown> = {};
-    if (b.amount !== undefined && b.amount !== k.amount) {
-      if (!Number.isInteger(b.amount) || (b.amount as number) <= 0 || (b.amount as number) > MAX_AMOUNT) return reply.code(400).send({ error: 'Fill in an amount above zero', field: 'amount' });
-      if (!k.to_account_id) {
-        if (tooManyAttempts(req.ip)) return reply.code(429).send({ error: 'Too many wrong passwords. Try again in 15 minutes.', field: 'password' });
-        if (!(await passwordOk(req.userId, b.password, req.ip))) return reply.code(403).send({ error: 'A new amount for someone else is confirmed with your password', field: 'password' });
-      }
-      set.amount = -(b.amount as number);
-    }
-    if (b.description !== undefined) {
-      const d = typeof b.description === 'string' ? b.description.trim().replace(/\s+/g, ' ') : '';
-      if (d.length > 140) return reply.code(400).send({ error: 'The description can be 140 characters at most', field: 'description' });
-      set.description = d || null;
-    }
-    const cadence = b.cadence === undefined ? k.cadence : b.cadence === null || b.cadence === 'once' ? null : b.cadence;
-    if (cadence !== null && !(CADENCES as unknown[]).includes(cadence)) return reply.code(400).send({ error: `How often is one of: once, ${CADENCES.join(', ')}`, field: 'cadence' });
-    if (b.cadence !== undefined) set.cadence = cadence;
-    let next: Day = k.due_date;
-    if (b.nextDate !== undefined) {
-      if (!isDay(b.nextDate) || b.nextDate < today || b.nextDate > addDays(today, MAX_AHEAD_DAYS)) return reply.code(400).send({ error: 'Choose a date from today until a year ahead', field: 'nextDate' });
-      if ((await pool.query(`SELECT 1 FROM transfer_request WHERE commitment_id = $1 AND due_on = $2`, [id, b.nextDate])).rowCount)
-        return reply.code(409).send({ error: 'That date was carried out already', field: 'nextDate' });
-      next = b.nextDate; set.due_date = next;
-    }
-    if (b.endDate !== undefined) {
-      if (b.endDate !== null && b.endDate !== '' && (!isDay(b.endDate) || b.endDate < next)) return reply.code(400).send({ error: 'The last date cannot be before the next one', field: 'endDate' });
-      set.end_date = b.endDate || null;
-    }
-    if (b.paused === true && !k.paused_at) set.paused_at = new Date().toISOString();
-    if (b.paused === false && k.paused_at) {
-      set.paused_at = null;
-      // Dates that passed while paused are skipped; a single payment simply goes today.
-      if (next < today) {
-        if (!cadence) next = today;
-        else for (let i = 0; next < today && i < 500; i++) next = nextDate(next, cadence, dom(next, cadence));
-        if (k.end_date && next > k.end_date) return reply.code(409).send({ error: 'Its last date passed while it was paused. Cancel it, or set a later last date.', field: 'paused' });
-        set.due_date = next;
-      }
-    }
-    const cols = Object.keys(set);
-    if (cols.length) {
-      await pool.query(`UPDATE payment_commitment SET ${cols.map((col, i) => `${col} = $${i + 3}`).join(', ')}, updated_at = now() WHERE id = $1 AND user_id = $2`, [id, req.userId, ...cols.map((col) => set[col])]);
-      await runScheduledNow(req.userId);
-    }
-    return (await listScheduled(pool, req.userId)).find((x) => x.id === id) ?? { id, done: true };
-  });
-
-  /** Cancels a scheduled payment of yours. Dates already carried out stay as they are. */
-  api.delete('/api/scheduled/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
-    if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
-    const k = (await pool.query(`SELECT origin FROM payment_commitment WHERE id = $1 AND user_id = $2 AND kind = 'payment_order' AND status = 'open'`, [id, req.userId])).rows[0];
-    if (!k) return reply.code(404).send({ error: 'Not found' });
-    if (k.origin !== 'app') return reply.code(409).send({ error: 'This payment order is at your bank: cancel it there' });
-    await tx(async (c) => {
-      await c.query(`UPDATE payment_commitment SET status = 'cancelled', updated_at = now() WHERE id = $1`, [id]);
-      await recompute(c, req.userId, todayIs(), { type: 'settings', detail: { scheduledPaymentCancelled: id } });
-    });
-    return { ok: true };
-  });
-}

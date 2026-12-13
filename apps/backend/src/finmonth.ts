@@ -12,11 +12,10 @@
  * The app keeps an eye on the income pattern. When a financial month by income becomes possible, or
  * stops being possible, rules on "your income pattern changes" run and a widget explains what changed.
  */
-import type { FastifyInstance } from 'fastify';
-import { addDays, addMonths, diffDays, monthStart, nextBankingDay, previousBankingDay, toDate, today as todayIs, type Day } from './dates.js';
-import { pool, txAnswer, type Client } from './db.js';
+import { addDays, addMonths, diffDays, monthStart, nextBankingDay, previousBankingDay, toDate, type Day } from './dates.js';
+import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
-import { changePreferences, loadPreferences } from './preferences.js';
+import { loadPreferences } from './preferences.js';
 
 export { bankHolidays, easter, isBankingDay, nextBankingDay, previousBankingDay } from './dates.js';
 
@@ -32,7 +31,7 @@ export interface IncomePattern {
 }
 const PER_MONTH: Record<string, number> = { weekly: 52 / 12, four_weekly: 13 / 12, monthly: 1, quarterly: 1 / 3, half_yearly: 1 / 6, yearly: 1 / 12 };
 const CADENCE: Record<string, string> = { weekly: 'every week', four_weekly: 'every four weeks', monthly: 'every month', quarterly: 'every quarter', half_yearly: 'twice a year', yearly: 'once a year' };
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+export const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
 /** Pure: can the financial month follow the income? Only with one clear income that arrives once a month. */
 export function incomePattern(series: IncomeSeries[]): IncomePattern {
@@ -115,6 +114,22 @@ export async function loadFinancialMonths(c: Pick<Client, 'query'>, userId: stri
   return { mode, effectiveMode: useMode, day, shift, pattern, months: months.slice(0, months.indexOf(current) + 1), current, previous: months[months.indexOf(current) - 1] ?? null };
 }
 
+/**
+ * The first day of the next period: where free to spend looks until. By income (the default) that is the
+ * day the next main income is expected; with a fixed day or the calendar month, the start of the next financial month.
+ */
+export async function periodEnd(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<Day> {
+  const mode = (await c.query(`SELECT fin_month_mode AS m FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.m;
+  if (mode === 'fixed_day' || mode === 'calendar') return addDays((await loadFinancialMonths(c, userId, today, 1)).current.end, 1);
+  const r = await c.query(
+    `SELECT f.expected_date FROM forecast_item f JOIN recurring_series s ON s.id = f.recurring_series_id
+     JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
+     WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date > $2 AND s.direction = 'in'
+       AND s.amount_expected = (SELECT max(amount_expected) FROM recurring_series WHERE user_id = $1 AND direction = 'in' AND status = 'active')
+     ORDER BY f.expected_date LIMIT 1`, [userId, today]);
+  return r.rows[0]?.expected_date ?? addMonths(monthStart(today), 1);
+}
+
 // ───────────── Watching the income pattern ─────────────
 
 export const PATTERN_RULE: RuleInput = {
@@ -123,7 +138,7 @@ export const PATTERN_RULE: RuleInput = {
 };
 export const PATTERN_WIDGET = 'financial_month_review';
 
-interface Review { at: string; before: string; now: string; determinable: boolean; suggest: { financialMonth: FinMode; financialMonthDay?: number } | null; advice: string }
+export interface Review { at: string; before: string; now: string; determinable: boolean; suggest: { financialMonth: FinMode; financialMonthDay?: number } | null; advice: string }
 
 /**
  * Runs in every recalculation. Remembers whether the financial month can follow the income and, when
@@ -176,39 +191,3 @@ export async function patternWidget(c: Pick<Client, 'query'>, userId: string) {
   return { key: PATTERN_WIDGET, ruleId: row.id, rule: row.name, title: 'Your income pattern changed 🗓️', body: review.advice, threshold: null, data: review };
 }
 
-export async function financialMonthRoutes(api: FastifyInstance) {
-  /** The financial months with what was spent and received in each. `?months=` how far back (default 12). */
-  api.get('/api/financial-months', async (req) => {
-    const today = todayIs();
-    const back = Math.min(36, Math.max(1, Number((req.query as { months?: string }).months) || 12));
-    const f = await loadFinancialMonths(pool, req.userId, today, back);
-    const sums = (await pool.query(
-      `SELECT s.day, s.direction, sum(s.amount_sum)::float8 AS amount FROM spend_daily s JOIN category k ON k.id = s.category_id
-       WHERE s.user_id = $1 AND s.day >= $2 AND k.kind <> 'transfer' GROUP BY 1, 2`, [req.userId, f.months[0].start])).rows;
-    const months = f.months.map((m) => {
-      const inside = sums.filter((r) => r.day >= m.start && r.day <= m.end);
-      const total = (dir: string) => inside.filter((r) => r.direction === dir).reduce((t, r) => t + r.amount, 0);
-      return { ...m, days: diffDays(m.end, m.start) + 1, spent: total('out'), income: total('in') };
-    });
-    return { today, mode: f.mode, effectiveMode: f.effectiveMode, day: f.day, shift: f.shift,
-      pattern: { determinable: f.pattern.determinable, description: f.pattern.description }, months,
-      // By income was asked for but is not possible now: say why the fixed day is used.
-      fallback: f.mode === 'income' && f.effectiveMode !== 'income' ? `Your financial month cannot follow your income now: ${f.pattern.description}. It starts on the ${ordinal(f.day)} instead.` : null };
-  });
-
-  /** Answers the note about a changed income pattern: `apply` takes over the suggestion, `dismiss` only hides it. */
-  api.post('/api/financial-months/review', async (req, reply) => {
-    const action = (req.body as { action?: string } | null)?.action;
-    if (action !== 'apply' && action !== 'dismiss') return reply.code(400).send({ error: 'Choose apply or dismiss' });
-    return txAnswer(reply, async (c, reply) => {
-      const review = (await c.query(`SELECT fin_month_review AS r FROM budget_settings WHERE user_id = $1 FOR UPDATE`, [req.userId])).rows[0]?.r as Review | null;
-      if (!review) return reply.code(404).send({ error: 'There is nothing to answer' });
-      if (action === 'apply' && review.suggest) {
-        const r = await changePreferences(c, req.userId, review.suggest, todayIs());
-        if ('error' in r) return reply.code(400).send(r);
-      }
-      await c.query(`UPDATE budget_settings SET fin_month_review = NULL WHERE user_id = $1`, [req.userId]);
-      return { ok: true };
-    });
-  });
-}

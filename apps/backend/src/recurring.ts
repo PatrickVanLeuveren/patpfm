@@ -3,6 +3,9 @@ import { addDays, addMonths, diffDays, median, nextBankingDay, previousBankingDa
 import { UNKNOWN_MERCHANT } from './reference.js';
 import { stat } from './runlog.js';
 
+/** SQL for a pattern's name (patterns as s, their merchant as m): a transfer between own accounts, the name the user gave it, or the merchant. */
+export const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN (CASE WHEN s.direction = 'in' THEN 'Transfer from own account' ELSE 'Transfer to own account' END) WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
+
 export type Cadence = 'weekly' | 'four_weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
 
 const CADENCES: { cadence: Cadence; days: number; tolerance: number; min: number }[] = [

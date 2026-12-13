@@ -168,6 +168,18 @@ Rules of the state machine (`nextStatus` in `apps/backend/src/transfers.ts`):
   credited after all.
 - Any other final status stays as it is. A late `ACCEPTED` after `REJECTED` is stored and ignored.
 
+What follows from a final status is up to the part of the app that asked for the transfer.
+`transfers.ts` knows none of them: they follow its outcomes (`followTransfers`, connected at
+start-up in `app.ts`), in this order:
+
+1. **Payday** (`setaside.ts`): `executed` closes the payday and credits the goals.
+2. **Scheduled payment** (`scheduled.ts`): `executed` is reported as paid; otherwise the date is
+   skipped, so the outlook stops counting it, and the user hears that this payment did not go through.
+3. **Bill cover** (`cover.ts`): a cover that did not go through opens the bill again and says so.
+
+A follower that told the user about a failure ends it there. A transfer that none of them asked for
+gets the general message *Your transfer of … didn't go through*.
+
 ## When no outcome arrives
 
 Silence is never read as success or as failure.

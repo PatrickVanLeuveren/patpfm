@@ -3,9 +3,8 @@
  * came in and went out, where it went, and the goals next to it. Numbers and trends only: nothing
  * here says whether a number is good or bad.
  */
-import type { FastifyInstance } from 'fastify';
-import { addMonths, monthStart, toDate, today, type Day } from './dates.js';
-import { tx, type Client } from './db.js';
+import { addMonths, monthStart, toDate, type Day } from './dates.js';
+import { type Client } from './db.js';
 import { goalStatus, loadGoals } from './goals.js';
 import { categoryById, categoryIcon } from './reference.js';
 
@@ -189,9 +188,3 @@ export async function loadPicture(c: Pick<Client, 'query'>, userId: string, day:
   return { ...picture, facts: observations(picture, named(l2)) };
 }
 
-export async function pictureRoutes(api: FastifyInstance) {
-  api.get('/api/picture', async (req) => {
-    const months = Number((req.query as { months?: string }).months);
-    return tx((c) => loadPicture(c, req.userId, today(), Number.isInteger(months) && months >= 3 && months <= 36 ? months : 24));
-  });
-}

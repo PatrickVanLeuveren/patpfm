@@ -4,21 +4,21 @@
  * A prototype brings two accounts, two years of transactions ending today, a buffer and goals.
  */
 import { randomInt } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
-import { recompute } from './budget.js';
-import { addDays, addMonths, monthStart, nextBankingDay, previousBankingDay, toDate, today, type Day } from './dates.js';
-import { tx, type Client } from './db.js';
+import { addDays, addMonths, monthStart, nextBankingDay, previousBankingDay, toDate, type Day } from './dates.js';
+import { type Client } from './db.js';
 import { ensureGoalExamples, goalStatus } from './goals.js';
 import { ingest, type IncomingTransaction } from './ledger.js';
 import { rng } from './seed.js';
 import { setShared } from './shares.js';
-import { examplesFor, warnMortgages, type MortgageType } from './products.js';
+import { examplesFor, type MortgageType } from './mortgage.js';
 import type { Home } from './mortgagebook.js';
 import { exampleInvestment, investmentView } from './investments.js';
 import { exampleInsurance, warnInsurance, type InsuranceFacts } from './insurance.js';
 import { exampleLoan, warnLoans, type LoanFacts } from './loans.js';
 import { upsertCommitments, type CommitmentInput } from './commitments.js';
 import { warnEndingPatterns } from './patterns.js';
+import { warnMortgages } from './products.js';
+import type { Recompute } from './recompute-types.js';
 
 const MONTHS = 24;
 type Range = [number, number];
@@ -501,30 +501,11 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
  * patterns, their example products and home, and the nudges about them. Used when an administrator
  * adds a user with example data and when a user starts again with an example.
  */
-export async function finishPrototype(c: Client, userId: string, p: Prototype, day: Day) {
+export async function finishPrototype(c: Client, userId: string, p: Prototype, day: Day, recompute: Recompute) {
   if (await sampleDetails(c, userId, p, day) + (p.products?.length || p.collateral ? await sampleProducts(c, userId, p, day) : 0)) {
     await recompute(c, userId, day, { type: 'settings', detail: { products: 'example' } });
     await warnMortgages(c, userId, day); await warnInsurance(c, userId, day); await warnLoans(c, userId, day);
   }
   // After the example user's own details, so the nudge says what the payment is for.
   await warnEndingPatterns(c, userId, day);
-}
-
-export async function prototypeRoutes(api: FastifyInstance) {
-  api.get('/api/prototypes', async () => prototypeList());
-
-  /** Starts the signed-in user again: with the example data of a prototype, or empty. */
-  api.post('/api/data/reset', async (req, reply) => {
-    const b = (req.body ?? {}) as { prototype?: unknown };
-    const p = b.prototype == null || b.prototype === '' ? null : prototype(b.prototype);
-    if (p === undefined) return reply.code(400).send({ error: `Choose one of: ${PROTOTYPES.map((x) => x.key).join(', ')}, or leave it out to empty your data` });
-    return tx(async (c) => {
-      await c.query(`SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE`, [req.userId]);
-      await clearData(c, req.userId, !!p);
-      const loaded = p ? await loadPrototype(c, req.userId, p, today()) : { accounts: 0, transactions: 0, goals: 0 };
-      await recompute(c, req.userId, today(), { type: 'initial' });
-      if (p) await finishPrototype(c, req.userId, p, today());
-      return { prototype: p?.key ?? null, ...loaded };
-    });
-  });
 }

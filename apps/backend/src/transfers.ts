@@ -10,16 +10,10 @@
  * 3. Never trusting silence: the booking in the transaction stream is a second, independent
  *    confirmation, and a request without any outcome expires and is reported to the user.
  */
-import type { FastifyInstance } from 'fastify';
-import { recompute } from './budget.js';
 import { addDays, today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { publish } from './runlog.js';
-import { config } from './config.js';
-import { operateLink } from './camunda/client.js';
-import { processAgrees } from './camunda/messages.js';
-import { closePaydayByTransfer } from './setaside.js';
 
 export const TRANSFER_TOPICS = { requests: 'pfm.transfer-requests.v1', results: 'pfm.transfer-results.v1' };
 /** Days a request may stay without a final outcome before it is given up on. */
@@ -104,6 +98,31 @@ export async function tellTransferDelayed(c: Client, requestId: string): Promise
   return { nudged: sent > 0, why: sent ? 'sent' : 'sent before, or the rule is off or muted' };
 }
 
+/** A transfer that reached a final status, for the part of the app that asked for it. */
+export interface TransferOutcome {
+  requestId: string;
+  status: Exclude<TransferStatus, 'requested' | 'accepted'>;
+  purpose: string;
+  paydayId: string | null;
+  commitmentId: string | null;
+  /** What the bank said, when it said something. */
+  reason: string | null;
+}
+
+/**
+ * A part of the app that asks for transfers and acts on their outcome: a payday closes, a scheduled
+ * payment moves on, a bill to cover is open again. It returns true when it told the user about a
+ * transfer that did not go through; the next followers and the general message are then skipped.
+ */
+export type TransferFollower = (c: Client, userId: string, t: TransferOutcome, today: Day) => Promise<boolean>;
+
+let followers: TransferFollower[] = [];
+/**
+ * The followers, in order. They use this module, so it cannot import them: `buildApp` (app.ts)
+ * connects them at start-up.
+ */
+export function followTransfers(...f: TransferFollower[]) { followers = f; }
+
 /** Moves a request to a new status and does what follows from it. Returns false when nothing changed. */
 async function moveTo(c: Client, userId: string, requestId: string, incoming: TransferStatus, today: Day, o: { reason?: string | null; reasonCode?: string | null; by: string; bankReference?: string | null }) {
   const r = (await c.query(`SELECT status, payday_id, purpose, amount::float8 AS amount, commitment_id FROM transfer_request WHERE id = $1 AND user_id = $2 FOR UPDATE`, [requestId, userId])).rows[0];
@@ -114,25 +133,16 @@ async function moveTo(c: Client, userId: string, requestId: string, incoming: Tr
     [requestId, next, o.reason ?? null, o.by, o.bankReference ?? null]);
   // Every change of status is an event too, written in the same transaction: the processes in Camunda follow these.
   await publish(c, userId, 'transfer.status_changed', { requestId, status: next, previous: r.status, confirmedBy: o.by, reasonCode: o.reasonCode ?? null });
-  if (next === 'executed' && r.payday_id) await closePaydayByTransfer(c, userId, r.payday_id, today);
-  if (next === 'executed' && r.commitment_id) await (await import('./scheduled.js')).scheduledOutcome(c, userId, requestId, today, 'done');
-  if (next === 'rejected' || next === 'failed' || next === 'expired') {
-    // A measure's "move it" that did not happen can be offered again.
-    await c.query(`DELETE FROM measure_action WHERE transfer_id = $1`, [requestId]);
-    // A scheduled payment moves on to its next date at once, so the outlook stops counting this one.
-    if (r.commitment_id) {
-      const s = await import('./scheduled.js');
-      await s.skipScheduledDate(c, requestId);
-      await s.scheduledOutcome(c, userId, requestId, today, 'failed', o.reason?.trim() || (next === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : 'The bank refused it.'));
-      return true;
-    }
-    // A bill that was to be covered is open again; that message says more than the general one.
-    if (r.purpose === 'bill_cover') { await (await import('./cover.js')).coverFailed(c, userId, requestId, today); return true; }
-    const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_failed' LIMIT 1`, [userId])).rowCount;
-    if (!has) { await ensureDefaultRules(c, userId); await saveRule(c, userId, null, TRANSFER_FAILED_RULE); }
-    const reason = o.reason?.trim() || (next === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : next === 'rejected' ? 'The bank refused it.' : 'Something went wrong at the bank.');
-    await evaluateRules(c, userId, today, 'transfer_failed', [{ id: requestId, name: 'Transfer', amount: r.amount, date: today, key: next, vars: { amount: eur.format(r.amount / 100), reason: /[.!?]$/.test(reason) ? reason : reason + '.', outcome: next } }]);
-  }
+  if (next === 'requested' || next === 'accepted') return true;
+  // A measure's "move it" that did not happen can be offered again.
+  if (next !== 'executed') await c.query(`DELETE FROM measure_action WHERE transfer_id = $1`, [requestId]);
+  const outcome: TransferOutcome = { requestId, status: next, purpose: r.purpose, paydayId: r.payday_id, commitmentId: r.commitment_id, reason: o.reason?.trim() || null };
+  for (const follow of followers) if (await follow(c, userId, outcome, today)) return true;
+  if (next === 'executed') return true;
+  const has = (await c.query(`SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_failed' LIMIT 1`, [userId])).rowCount;
+  if (!has) { await ensureDefaultRules(c, userId); await saveRule(c, userId, null, TRANSFER_FAILED_RULE); }
+  const reason = outcome.reason || (next === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : next === 'rejected' ? 'The bank refused it.' : 'Something went wrong at the bank.');
+  await evaluateRules(c, userId, today, 'transfer_failed', [{ id: requestId, name: 'Transfer', amount: r.amount, date: today, key: next, vars: { amount: eur.format(r.amount / 100), reason: /[.!?]$/.test(reason) ? reason : reason + '.', outcome: next } }]);
   return true;
 }
 
@@ -176,54 +186,3 @@ export async function applyResult(c: Client, userId: string, rec: Record<string,
   return (await moveTo(c, userId, rec.requestId, status, today, { reason, reasonCode: typeof rec.reasonCode === 'string' ? rec.reasonCode.slice(0, 60) : null, by: 'result event', bankReference: typeof rec.bankReference === 'string' ? rec.bankReference.slice(0, 100) : null })) ? 'applied' : 'ignored';
 }
 
-export async function transferRoutes(api: FastifyInstance) {
-  api.get('/api/transfers', async (req) => {
-    const transfers = await loadTransfers(pool, req.userId);
-    // What the process in Camunda concluded, and whether that matches: for administrators, when Camunda is set up.
-    const camunda = req.role === 'administrator' && config.camunda.url
-      ? { operateUrl: config.camunda.operateUrl, transfers: transfers.map((t) => ({ ...t, processLink: operateLink(t.processInstanceKey), processAgrees: processAgrees(t.status, t.processOutcome) })) }
-      : null;
-    return { topics: TRANSFER_TOPICS, camunda: camunda && { operateUrl: camunda.operateUrl }, transfers: camunda?.transfers ?? transfers };
-  });
-
-  /**
-   * Stand-in for the result topic. A record: requestId, status (ACCEPTED, EXECUTED, REJECTED, FAILED), eventId;
-   * optional occurredAt, reasonCode, reasonText, bankReference. Safe to send any record again.
-   */
-  api.post('/api/feeds/transfer-results', async (req, reply) => {
-    const recs = (req.body as { records?: unknown } | null)?.records;
-    if (!Array.isArray(recs) || !recs.length || recs.length > 5000) return reply.code(400).send({ error: 'Send {"records": [...]} with 1 to 5000 records' });
-    return tx(async (c) => {
-      const today = todayIs();
-      const out = { topic: TRANSFER_TOPICS.results, received: recs.length, applied: 0, duplicates: 0, ignored: 0, rejected: [] as { index: number; reason: string }[] };
-      for (const [index, rec] of (recs as Record<string, unknown>[]).entries()) {
-        const r = await applyResult(c, req.userId, rec, today);
-        if (typeof r === 'object') out.rejected.push({ index, reason: r.reason });
-        else if (r === 'applied') out.applied++;
-        else if (r === 'duplicate') out.duplicates++;
-        else out.ignored++;
-      }
-      const fts = out.applied ? await recompute(c, req.userId, today, { type: 'settings', detail: { transferResults: out.applied } }) : null;
-      return { ...out, freeToSpend: fts?.amount };
-    });
-  });
-
-  const adminOnly = (req: { role: string }) => req.role === 'administrator';
-  /** What is waiting to be published, and what was. Administrators only. */
-  api.get('/api/outbox', async (req, reply) => {
-    if (!adminOnly(req)) return reply.code(403).send({ error: 'Only an administrator can see the outgoing events' });
-    return (await pool.query(`SELECT id, topic, user_id AS key, event_type AS "eventType", payload, created_at AS "createdAt", published_at AS "publishedAt" FROM outbox WHERE topic IS NOT NULL ORDER BY id DESC LIMIT 100`)).rows;
-  });
-  /**
-   * Stand-in for the relay: hands out the unpublished events in order and marks them published.
-   * The real relay does the same against Kafka, and marks a row only after the broker confirmed it.
-   */
-  api.post('/api/outbox/relay', async (req, reply) => {
-    if (!adminOnly(req)) return reply.code(403).send({ error: 'Only an administrator can run the relay' });
-    return tx(async (c) => {
-      const rows = (await c.query(`SELECT id, topic, user_id AS key, event_type AS "eventType", payload FROM outbox WHERE published_at IS NULL AND topic IS NOT NULL ORDER BY id LIMIT 500 FOR UPDATE SKIP LOCKED`)).rows;
-      await c.query(`UPDATE outbox SET published_at = now() WHERE id = ANY($1::bigint[])`, [rows.map((r) => r.id)]);
-      return { published: rows.length, events: rows };
-    });
-  });
-}

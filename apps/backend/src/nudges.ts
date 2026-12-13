@@ -2,8 +2,7 @@
  * Nudge rules: when (an event or a schedule) + if (a condition on a calculation) + then (a message).
  * The condition is a calculation graph with a yes/no result, evaluated by the calculation engine.
  */
-import { CalcError, OPS, evaluateGraph, type Graph, type Value } from './calc.js';
-import { dataResolver, loadGraph } from './calcdata.js';
+import { CalcError, OPS, evaluateGraph, type Graph, type SourceResolver, type Value } from './calc.js';
 import { toDate, today, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { logged, noteRule, publish } from './runlog.js';
@@ -147,6 +146,22 @@ export function shouldFire(o: { outcome: boolean; hasCondition: boolean; firingM
 }
 
 /** `key` tells two nudges about the same subject on the same day apart; `vars` are extra message placeholders. */
+/**
+ * How rules read data: the calculations of calcdata.ts. That module reads from almost every other
+ * one, and many of those raise events here, so it is not imported: `buildApp` (app.ts) connects it
+ * at start-up with `connectRuleData`.
+ */
+export interface RuleData {
+  resolver(c: Client, userId: string, today: Day, stack?: string[], ctx?: { goalId?: string }): SourceResolver;
+  loadGraph(c: Client, userId: string, calculationId: string): Promise<Graph | null>;
+}
+let ruleData: RuleData | null = null;
+export function connectRuleData(d: RuleData) { ruleData = d; }
+function data(): RuleData {
+  if (!ruleData) throw new Error('Rules cannot read data yet: call connectRuleData at start-up');
+  return ruleData;
+}
+
 export interface Subject { id: string; name: string; amount: number; date: Day; key?: string; vars?: Record<string, string>;
   /** 'push' reaches the user outside the app as well; the default is the inbox only. */
   channel?: 'inbox' | 'push' }
@@ -154,7 +169,7 @@ export interface Subject { id: string; name: string; amount: number; date: Day; 
 /** Evaluates a condition now. Returns the outcome and the value of the calculation it looks at. */
 export async function evaluateCondition(c: Client, userId: string, today: Day, graph: Graph, goalId?: string): Promise<{ outcome: boolean; value?: Value; values?: (Value | undefined)[]; error?: string }> {
   if (!graph.nodes.length) return { outcome: true };
-  const run = await evaluateGraph(graph, dataResolver(c, userId, today, [], { goalId }));
+  const run = await evaluateGraph(graph, data().resolver(c, userId, today, [], { goalId }));
   if (!run.result.value) return { outcome: false, error: run.result.error };
   if (run.result.value.type !== 'boolean') return { outcome: false, error: 'The condition needs a yes/no result: add a comparison' };
   // Graphs stored by the first version have a single node "calc".
@@ -222,9 +237,9 @@ async function evaluateRulesNow(c: Client, userId: string, today: Day, event: Nu
 export async function saveRule(c: Client, userId: string, ruleId: string | null, r: RuleInput): Promise<{ id: string; version: number }> {
   const now = today();
   const typeOf = async (id: string) => {
-    const g = await loadGraph(c, userId, id);
+    const g = await data().loadGraph(c, userId, id);
     if (!g) throw new CalcError('That calculation no longer exists');
-    const t = (await evaluateGraph(g, dataResolver(c, userId, now, [id]))).result.value?.type;
+    const t = (await evaluateGraph(g, data().resolver(c, userId, now, [id]))).result.value?.type;
     if (!t) throw new CalcError('A chosen calculation has a problem; fix it first');
     return t;
   };
@@ -281,3 +296,9 @@ export async function ensureDefaultRules(c: Client, userId: string) {
   ];
   for (const r of rules) await saveRule(c, userId, null, r);
 }
+
+/** The nudges in the user's inbox, newest first; dismissed ones are left out. */
+export const inbox = async (c: Pick<Client, 'query'>, userId: string, limit: number) =>
+  (await c.query(
+    `SELECT n.id, n.title, n.body, n.state, n.created_at AS "createdAt", n.reason, n.rule_id AS "ruleId", n.channel
+     FROM nudge n WHERE n.user_id = $1 AND n.state <> 'dismissed' ORDER BY n.created_at DESC LIMIT $2`, [userId, limit])).rows;

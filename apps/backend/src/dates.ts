@@ -5,6 +5,9 @@ export type Day = string;
 
 /** The date as a Date at midnight UTC, for date arithmetic. */
 export const toDate = (d: Day) => new Date(d + 'T00:00:00Z');
+
+/** Why a date is not a banking day, in words. */
+export const whyNoBanking = (d: Day) => { const w = toDate(d).getUTCDay(); return w === 6 ? 'a Saturday' : w === 0 ? 'a Sunday' : 'a bank holiday'; };
 /** Back from date arithmetic: a Date made by `toDate` (midnight UTC) to its day. Not for a moment in time: use `dayIn`. */
 export const toDay = (d: Date): Day => d.toISOString().slice(0, 10);
 

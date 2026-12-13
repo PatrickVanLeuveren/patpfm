@@ -271,3 +271,4 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
     }
   }
 }
+export interface Schedule { start: Day; cadence: Cadence | null; end: Day | null }

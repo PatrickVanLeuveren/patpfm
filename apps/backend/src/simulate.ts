@@ -6,7 +6,7 @@
  */
 import { addMonths, type Day } from './dates.js';
 import type { Client } from './db.js';
-import { EXAMPLE_NEW_RATE, monthsToRepay, viewOf, type MortgageFacts } from './products.js';
+import { EXAMPLE_NEW_RATE, monthsToRepay, viewOf, type MortgageFacts } from './mortgage.js';
 
 /** What the lender does with the extra money: a lower payment over the same term, or the same payment and done sooner. */
 export type SimMode = 'payment' | 'term';
