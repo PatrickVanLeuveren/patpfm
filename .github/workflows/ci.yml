@@ -47,6 +47,10 @@ jobs:
           curl -fs -b jar http://localhost:3000/api/home | grep -q '"freeToSpend":{"type":"money"'
           curl -fs -b jar http://localhost:3000/api/calculations | grep -q 'Free to spend'
           curl -fs http://localhost:3000/ | grep -q '<div id="root">'
+          # A user added with example data gets the example's products too, as with Start again.
+          curl -fs -b jar -H 'content-type: application/json' -d '{"name":"Example","login":"example-couple","password":"ci-password-2","role":"user","prototype":"couple_renting"}' http://localhost:3000/api/admin/users
+          curl -fs -c jar2 -H 'content-type: application/json' -d '{"name":"example-couple","password":"ci-password-2"}' http://localhost:3000/api/login
+          curl -fs -b jar2 http://localhost:3000/api/investments | grep -q 'Indexfonds Direct'
       - if: failure()
         run: cat server.log || true
       # The image that the VPS builds must build here too.
