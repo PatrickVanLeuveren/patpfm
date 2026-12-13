@@ -8,7 +8,7 @@ import { recompute } from './budget.js';
 import { evaluateGraph } from './calc.js';
 import { dataResolver } from './calcdata.js';
 import { today } from './dates.js';
-import { pool, tx } from './db.js';
+import { pool, tx, txAnswer } from './db.js';
 import { formatValue } from './nudges.js';
 import { link } from './merchants.js';
 import { finishPrototype, loadPrototype, prototype } from './prototypes.js';
@@ -48,7 +48,7 @@ export async function adminRoutes(api: FastifyInstance) {
     if (b.balance !== undefined && !Number.isInteger(b.balance)) return reply.code(400).send({ error: 'The balance must be an amount' });
     const extra = accountExtras(b);
     if ('error' in extra) return reply.code(400).send(extra);
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       if ((await c.query(`SELECT 1 FROM account WHERE external_ref = $1`, [ref])).rowCount) return reply.code(409).send({ error: 'An account with this number already exists' });
       const inFts = b.inFreeToSpend ?? b.type === 'current';
       const id = (await c.query(
@@ -87,7 +87,7 @@ export async function adminRoutes(api: FastifyInstance) {
     if (b.role !== 'user' && b.role !== 'administrator') return reply.code(400).send({ error: 'Choose a role' });
     const proto = b.prototype == null || b.prototype === '' ? null : prototype(b.prototype);
     if (proto === undefined) return reply.code(400).send({ error: 'That example data does not exist' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       if ((await c.query(`SELECT 1 FROM app_user WHERE lower(login) = $1`, [login])).rowCount) return reply.code(409).send({ error: 'That sign-in name is taken' });
       const id = (await c.query(`INSERT INTO app_user (display_name, login, password_hash, role) VALUES ($1,$2,$3,$4) RETURNING id`, [name, login, hashPassword(pw), b.role])).rows[0].id;
       await c.query(`INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, 0) ON CONFLICT DO NOTHING`, [id]);
@@ -109,7 +109,7 @@ export async function adminRoutes(api: FastifyInstance) {
     if (name === false || role === false || status === false) return reply.code(400).send({ error: 'name, role (user or administrator) and status (active or suspended) are accepted' });
     if (pw === false) return reply.code(400).send({ error: 'The password needs at least 10 characters' });
     if (id === req.userId && (role === 'user' || status === 'suspended')) return reply.code(400).send({ error: 'You cannot take away your own access' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const u = (await c.query(`SELECT login FROM app_user WHERE id = $1 FOR UPDATE`, [id])).rows[0];
       if (!u) return reply.code(404).send({ error: 'Not found' });
       if (pw && !u.login) return reply.code(400).send({ error: 'The first user signs in with the password set on the server (APP_PASSWORD)' });
@@ -143,7 +143,7 @@ export async function adminRoutes(api: FastifyInstance) {
     const { id } = req.params as { id: string };
     const slots = (req.body as { slots?: unknown } | null)?.slots;
     if (!isUuid(id) || !Array.isArray(slots) || slots.some((s) => !(s in SLOTS))) return reply.code(400).send({ error: `slots is a list of: ${Object.keys(SLOTS).join(', ')}` });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const k = (await c.query(`SELECT 1 FROM calculation WHERE id = $1 AND status = 'active' AND (owner_user_id = $2 OR owner_user_id IS NULL)`, [id, req.userId])).rowCount;
       if (!k) return reply.code(404).send({ error: 'Not found' });
       await c.query(`DELETE FROM screen_placement WHERE owner_user_id = $1 AND calculation_id = $2 AND NOT (slot = ANY($3))`, [req.userId, id, slots]);

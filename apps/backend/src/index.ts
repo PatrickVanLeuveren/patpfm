@@ -1,26 +1,17 @@
-import { existsSync } from 'node:fs';
-import cookie from '@fastify/cookie';
-import fastifyStatic from '@fastify/static';
-import Fastify from 'fastify';
-import { routes } from './api.js';
+import { buildApp, prepareDatabase } from './app.js';
 import { password, passwordWasGenerated } from './auth.js';
 import { config } from './config.js';
 import { today } from './dates.js';
-import { migrate, upgrade, pool, tx, waitForDb } from './db.js';
-import { seedReference } from './reference.js';
+import { pool, tx } from './db.js';
 import { seedDemo } from './seed.js';
 import { seedDemoGoals } from './goals.js';
 import { refreshAll } from './reporting.js';
 import { startCamunda } from './camunda/index.js';
 
-const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
-
+const { app } = await buildApp();
 
 async function main() {
-  await waitForDb();
-  if (await migrate()) app.log.info('database schema created');
-  await upgrade();
-  await tx(seedReference);
+  if ((await prepareDatabase()).created) app.log.info('database schema created');
   if (config.seedDemo) {
     const user = await tx((c) => seedDemo(c, today()));
     if (user) { await tx((c) => seedDemoGoals(c, user, today())); app.log.info('demo data loaded'); }
@@ -36,13 +27,6 @@ async function main() {
     refreshAll('day_passed', (e) => app.log.error(e)).catch((e) => app.log.error(e));
   }, 10 * 60_000).unref();
 
-  await app.register(cookie);
-  await app.register(routes);
-  if (existsSync(config.webDir)) {
-    await app.register(fastifyStatic, { root: config.webDir });
-    app.setNotFoundHandler((req, reply) =>
-      req.url.startsWith('/api/') ? reply.code(404).send({ error: 'Not found' }) : reply.sendFile('index.html'));
-  }
   if (passwordWasGenerated) app.log.warn(`APP_PASSWORD is not set; generated one for this run: ${password}`);
   await app.listen({ port: config.port, host: '0.0.0.0' });
   // Camunda follows the app's actions as processes; nothing in the app waits for it.

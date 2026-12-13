@@ -9,7 +9,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 
 | Files in `src/` | Role |
 |---|---|
-| `index.ts`, `config.ts`, `db.ts` | Start-up, settings from the environment, the database pool, the schema and its upgrades |
+| `index.ts`, `app.ts`, `config.ts`, `db.ts` | Start-up (`index.ts`); the server with its routes and the database preparation, without side effects (`app.ts`, also used by the tests); settings from the environment; the database pool, transactions (`tx`, and `txAnswer` for a route that answers from inside one, so the answer waits for the commit), the schema and its upgrades |
 | `auth.ts`, `admin.ts` | Sign-in and sessions; users, accounts and the feeds by hand for an administrator |
 | `api.ts` | The endpoints for Home, Insights, Outlook, Transactions and accounts; registers the routes of the other files |
 | `ledger.ts`, `commitments.ts` | Ingestion: duplicate check, enrichment, ledger insert, rollup update, re-categorisation; announced direct debits and scheduled orders |
@@ -30,4 +30,8 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 The endpoints are in [docs/api.md](../../docs/api.md). The schema is `db/schema.sql`; a change goes
 there and in `UPGRADES` in `src/db.ts`.
 
-`pnpm test` runs the unit tests of the core logic (`test/`); `pnpm dev` starts the server.
+`pnpm test` runs the unit tests of the core logic (`test/*.test.ts`) and the integration tests
+(`test/integration/`), which run the app against PostgreSQL through its API: ingestion, totals,
+patterns, outlook and free to spend, and for every route who may call it. They need `DATABASE_URL`;
+each test file makes a database of its own from it and drops it afterwards. `pnpm dev` starts the
+server.

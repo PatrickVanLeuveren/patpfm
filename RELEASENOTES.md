@@ -5,6 +5,17 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### For developers: tests against a real database
+- The backend's tests now also run the app against PostgreSQL: transactions coming in, the totals
+  per day and month, patterns, the outlook and free to spend, through the same API the app uses.
+- Every route is checked for who may call it: nothing answers without signing in, administrator
+  routes refuse other users, and one household can neither read nor change another's data. A
+  known gap is marked in the tests: the Care overview lists every user while the admin side is
+  open to everyone.
+- The tests found one thing to fix: right after you added something, such as an account or a
+  user, the app could say it was saved a moment before it was, so a quick next step could miss it.
+  The app now answers once the change is stored.
+
 ### Example users added by an administrator are complete (administrators)
 - When you add a user with example data, they now also get the example's products and home: the
   investment plan with its funds, the mortgage parts, insurance and loans, all with example figures,
@@ -98,6 +109,7 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - Administrators get a task in Camunda Tasklist for every transfer the bank does not answer, and
   choose there whether the user hears about it. The task closes by itself when the bank answers.
   *Processes in Camunda* under Admin shows the open tasks, with a link to Tasklist.
+
 ### Your bike, and the questions back to their icon
 - Open a payment for your bike, such as a bike plan, and a card with a photo shows what it costs in
   a year, and that it already counts in your outlook, so you do not have to put money aside for it.

@@ -6,7 +6,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts test/integration/*.test.ts"
   },
   "dependencies": {
     "@camunda8/orchestration-cluster-api": "^10.4.7",
