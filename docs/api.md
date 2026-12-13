@@ -23,7 +23,7 @@ target surface (calculations, nudges, screen placements) is in
 |---|---|
 | `POST /api/login` | Body `{"password": "…"}`. Sets the session cookie |
 | `POST /api/logout` | Clears it |
-| `GET /api/me` | Name, currency and today's date |
+| `GET /api/me` | Name, currency, today's date and the time zone it is counted in (`timeZone`, default `Europe/Amsterdam`) |
 | `GET /api/home` | Everything the Home screen shows, in one call |
 | `GET /api/insights` | Spending or income per category level and per merchant, with comparison and trend |
 | `GET /api/outlook` | Predicted payments and incomes and the projected balance |

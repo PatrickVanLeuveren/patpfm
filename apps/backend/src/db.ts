@@ -5,7 +5,9 @@ import { config } from './config.js';
 pg.types.setTypeParser(20, (v) => Number(v)); // bigint: amounts in minor units fit a JS number
 pg.types.setTypeParser(1082, (v) => v); // date stays 'YYYY-MM-DD'
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+// The database counts in the app's time zone too, so current_date and a timestamp cast to a date
+// give the same day as today() in the code.
+export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10, options: `-c TimeZone=${config.timeZone}` });
 export type Client = pg.PoolClient;
 
 export async function tx<T>(fn: (c: Client) => Promise<T>): Promise<T> {

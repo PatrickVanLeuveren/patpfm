@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, iso, money, money0 } from './api';
+import { addMonthsTo, api, iso, money, money0, todayIs } from './api';
 import { useData } from './main';
 import { Measures } from './widgets';
 import { Empty } from './art';
@@ -10,12 +10,12 @@ const STATE: Record<string, [string, string]> = {
 };
 const euros = (v: string) => Math.round(Number(String(v).replace(',', '.')) * 100);
 const dayYear = (s: string) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const inMonths = (n: number) => { const d = new Date(); d.setUTCMonth(d.getUTCMonth() + n); return iso(d); };
+const inMonths = (n: number) => addMonthsTo(todayIs(), n);
 
 function GoalForm({ goal, categories, onDone }: { goal?: any; categories: any[]; onDone: () => void }) {
   const [f, setF] = useState<any>(goal
     ? { name: goal.name, categoryId: goal.categoryId ?? '', target: String(goal.target / 100), balance: String(goal.balance / 100), startDate: goal.startDate, targetDate: goal.targetDate, monthly: goal.monthlyReservation ? String(goal.monthlyReservation / 100) : '' }
-    : { name: '', categoryId: '', target: '', balance: '', startDate: iso(new Date()), targetDate: inMonths(12), monthly: '' });
+    : { name: '', categoryId: '', target: '', balance: '', startDate: todayIs(), targetDate: inMonths(12), monthly: '' });
   const [error, setError] = useState('');
   const set = (p: any) => setF({ ...f, ...p });
   const body = { name: f.name, categoryId: f.categoryId || null, targetAmount: euros(f.target || '0'), balance: euros(f.balance || '0'), startDate: f.startDate, targetDate: f.targetDate, monthlyReservation: euros(f.monthly || '0') };

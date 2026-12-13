@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
 import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
 import { FundsError, holdingsOn, moneyWeighted, priceOn, readFunds, shares, valueHistory } from '../src/portfolio.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
-import { addDays, addMonths, diffDays } from '../src/dates.js';
+import { addDays, addMonths, dayIn, diffDays, today } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries, untilEnd } from '../src/forecast.js';
 import { readDetails } from '../src/patterns.js';
@@ -1420,6 +1420,21 @@ test('Investments over time: weekly worth against put in, and the money-weighted
   assert.equal(moneyWeighted([{ date: '2026-06-13', amount: -1000_00 }], 1100_00, t), null);
   // Two deposits: the later one counts for less time, so the yearly rate is above the plain 10%.
   assert.ok(moneyWeighted([{ date: '2025-12-13', amount: -1000_00 }, { date: '2026-06-13', amount: -1000_00 }], 2200_00, t)! > 10);
+});
+
+test('today is the date in Dutch time: after midnight there, while UTC still says the day before', () => {
+  assert.equal(dayIn(new Date('2026-12-13T23:30:00Z')), '2026-12-14'); // winter: UTC+1
+  assert.equal(dayIn(new Date('2026-12-13T22:59:59Z')), '2026-12-13');
+  assert.equal(dayIn(new Date('2026-07-01T22:15:00Z')), '2026-07-02'); // summer: UTC+2
+  assert.equal(dayIn(new Date('2026-07-01T21:59:00Z')), '2026-07-01');
+  assert.equal(dayIn(new Date('2026-12-13T23:30:00Z'), 'UTC'), '2026-12-13');
+  assert.equal(dayIn(new Date('2026-12-31T23:30:00Z')), '2027-01-01', 'the year turns in Dutch time');
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T23:30:00Z') });
+  try {
+    assert.equal(today(), '2026-12-14');
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('The example prices give the example plan a positive return, whatever day it is from 2026 to 2030', () => {

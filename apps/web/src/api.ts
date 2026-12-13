@@ -22,7 +22,28 @@ export const day = (s: string) => d(s).toLocaleDateString('en-GB', { day: 'numer
 export const dayLong = (s: string) => d(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 export const month = (s: string) => d(s).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
 export const monthYear = (s: string) => d(s).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** A Date made from a day string (midnight UTC) back to its day. Not for "now": use `todayIs`. */
 export const iso = (x: Date) => x.toISOString().slice(0, 10);
+
+/** The app's time zone (Dutch time); the server says which in /api/me. */
+let timeZone = 'Europe/Amsterdam';
+export const setTimeZone = (zone?: string) => { if (zone) timeZone = zone; };
+/** The calendar day of a moment in the app's time zone, whatever zone the device is set to. */
+export function dayOf(moment: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(moment);
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+/** Today in the app's time zone: at 00:30 in Amsterdam it is the new day, although UTC still says the day before. */
+export const todayIs = () => dayOf(new Date());
+/** A day plus or minus a number of days, or of months (the end of a shorter month when the day does not exist). */
+export const addDaysTo = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
+export const addMonthsTo = (d: string, n: number) => {
+  const x = new Date(`${d}T00:00:00Z`), day = x.getUTCDate();
+  x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n);
+  x.setUTCDate(Math.min(day, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate()));
+  return iso(x);
+};
 export function change(now: number, before: number): { text: string; up: boolean } | null {
   if (!before) return null;
   const p = Math.round(((now - before) / before) * 100);

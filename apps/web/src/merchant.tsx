@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, day, money, money0, monthYear } from './api';
+import { api, day, money, money0, monthYear, todayIs } from './api';
 import { Band, Bars } from './charts';
 import { useData } from './main';
 
@@ -80,7 +80,7 @@ export function MerchantCard({ tx, canEdit, onChange }: { tx: any; canEdit: bool
 
 // ───────────── Manual entry for the three feeds ─────────────
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = todayIs;
 const EXAMPLES: Record<string, string> = {
   transactions: `[{"transactionId": "tx-1001", "accountRef": "NL00BANK0123456789", "bookingDate": "${today()}", "amount": -1250, "currency": "EUR", "description": "BEA Bakkerij Zon", "counterpartyName": "Bakkerij Zon"}]`,
   categories: `[{"transactionId": "tx-1001", "scheme": "pfm", "code": "living.groceries", "confidence": 0.9, "sourceSystem": "bank"}]`,

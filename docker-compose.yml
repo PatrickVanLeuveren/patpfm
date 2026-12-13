@@ -30,6 +30,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       INGEST_TOKEN: ${INGEST_TOKEN:-}
       SEED_DEMO: ${SEED_DEMO:-true}
+      APP_TIME_ZONE: ${APP_TIME_ZONE:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       TZ: ${TZ:-Europe/Amsterdam}
 

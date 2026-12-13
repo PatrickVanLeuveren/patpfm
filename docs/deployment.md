@@ -20,7 +20,9 @@ already on the VPS, in the same way as architool: Traefik handles HTTPS (Let's E
    ```
    Fill in `APP_PASSWORD` (the password you sign in with; choose a long one) and generate
    `POSTGRES_PASSWORD` and `SESSION_SECRET` with `openssl rand -hex 32`. `SEED_DEMO=true` loads
-   two years of demo transactions on the first start.
+   two years of demo transactions on the first start. `APP_TIME_ZONE` (default
+   `Europe/Amsterdam`) is the calendar the app follows for "today": the day changes at midnight
+   there, whatever time zone the server runs in.
 5. **Start**:
    ```bash
    docker compose -f docker-compose.traefik.yml up -d --build

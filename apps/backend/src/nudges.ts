@@ -4,7 +4,7 @@
  */
 import { CalcError, OPS, evaluateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver, loadGraph } from './calcdata.js';
-import { toDate, type Day } from './dates.js';
+import { toDate, today, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { logged, noteRule, publish } from './runlog.js';
 
@@ -220,7 +220,7 @@ async function evaluateRulesNow(c: Client, userId: string, today: Day, event: Nu
 
 /** Stores a rule as a new immutable version and makes it the active one. */
 export async function saveRule(c: Client, userId: string, ruleId: string | null, r: RuleInput): Promise<{ id: string; version: number }> {
-  const now = new Date().toISOString().slice(0, 10);
+  const now = today();
   const typeOf = async (id: string) => {
     const g = await loadGraph(c, userId, id);
     if (!g) throw new CalcError('That calculation no longer exists');

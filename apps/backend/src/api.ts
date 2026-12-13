@@ -145,7 +145,7 @@ export async function routes(app: FastifyInstance) {
 
     api.get('/api/me', async (req) => {
       const u = (await pool.query(`SELECT display_name, base_currency, role, login, color_theme, color_mode FROM app_user WHERE id = $1`, [req.userId])).rows[0];
-      return { name: u.display_name, login: u.login, role: u.role, currency: u.base_currency, today: today(), adminParts: req.adminParts, adminAccess: await adminAccess(), look: { theme: u.color_theme, mode: u.color_mode } };
+      return { name: u.display_name, login: u.login, role: u.role, currency: u.base_currency, today: today(), timeZone: config.timeZone, adminParts: req.adminParts, adminAccess: await adminAccess(), look: { theme: u.color_theme, mode: u.color_mode } };
     });
     /** How the app looks for this user: a colour theme, and light, dark or as the device has it. */
     api.put('/api/look', async (req, reply) => {

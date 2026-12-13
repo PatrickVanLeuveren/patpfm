@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { api, day, iso, money, money0, monthYear } from './api';
+import { api, day, iso, money, money0, monthYear, todayIs } from './api';
 import { Art } from './art';
 import { InlineMoney } from './inline';
 import { useData } from './main';
@@ -253,7 +253,7 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
   const repay = (key: string) => api(`/measures/${key}/answer`, { method: 'POST', body: { action: 'repay' } })
     .then((r: any) => { if (r.pay.iban) location.hash = payLink({ iban: r.pay.iban, name: r.pay.name, amount: r.pay.amount, desc: r.pay.desc }); else { setNote((n) => ({ ...n, [key]: `Noted. Pay ${money0(r.amount)} to ${r.pay.name} at your lender: the bank data does not show their account.` })); reload(); onChange?.(); } })
     .catch((e) => setNote((n) => ({ ...n, [key]: e.message })));
-  const today = iso(new Date());
+  const today = todayIs();
   const draw = (w: any) => (w.custom ? CUSTOM[w.visual]?.(w.data) : VISUAL[w.key]?.(w));
   const show = (data ?? []).filter((w) => (w.custom ? CUSTOM[w.visual] : VISUAL[w.key]) && localStorage.getItem(hiddenKey(w.key)) !== today);
   if (!show.length) return null;
