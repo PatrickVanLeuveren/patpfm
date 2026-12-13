@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, day, money, money0 } from './api';
 import { euros } from './mortgage';
+import { payLink } from './pay';
 import { axisMoney, ticks, useWidth } from './charts';
 import { useData } from './main';
 import { Loading } from './pages';
@@ -49,6 +50,7 @@ export function MortgagePage() {
             </table></div>
             <p className="muted small">After a fixed period the part counts with {parts.some((p) => p.newRatePct === null) ? 'an example rate of 3.8%, or ' : ''}the rate you expect then, filled in under Details. These are calculations with your figures, not advice: your lender's statement decides.</p>
           </section>
+          <RepayExtra parts={parts} />
           <section className="card">
             <h2>How it comes down</h2>
             <p className="muted">What is left of each part at the end of every year{t.savings ? '; a savings mortgage stays the same until its savings pay it off' : ''}.</p>
@@ -231,5 +233,59 @@ function HomeForm({ home, suggest, today, onDone, onCancel }: { home: any; sugge
       {error && <p className="error" role="alert">{error.text}</p>}
       <div className="row"><button className="primary" type="submit">Save</button>{onCancel && <button type="button" className="link" onClick={onCancel}>Cancel</button>}{home && <button type="button" className="link danger" onClick={forget}>Forget the home</button>}</div>
     </form>
+  );
+}
+
+/** Repay extra on a part: what is left without a fee this year, and what it does, then Pay filled in. */
+function RepayExtra({ parts }: { parts: Part[] }) {
+  const can = parts.filter((p) => p.type !== 'savings' && p.balance > 0);
+  const best = [...can].sort((a, b) => b.ratePct - a.ratePct)[0];
+  const [part, setPart] = useState(best?.id ?? '');
+  const [amount, setAmount] = useState('5000');
+  const [r, setR] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const cents = euros(amount);
+    if (!part || !(cents > 0)) { setR(null); return; }
+    const id = setTimeout(() => api(`/mortgage/extra?part=${part}&amount=${cents}`).then((x) => { setR(x); setError(null); }).catch((e) => { setR(null); setError(e.message); }), 250);
+    return () => clearTimeout(id);
+  }, [part, amount]);
+  if (!best) return null;
+  const savingsOnly = parts.some((p) => p.type === 'savings');
+  const months = (n: number) => (n >= 12 ? `${Math.floor(n / 12)} year${n >= 24 ? 's' : ''}${n % 12 ? ` ${n % 12} month${n % 12 === 1 ? '' : 's'}` : ''}` : `${n} month${n === 1 ? '' : 's'}`);
+  return (
+    <section className="card repay-extra" data-repay-extra>
+      <h2>Repay extra</h2>
+      <p className="muted">Money left over? Repaying a part with a high rate saves the most interest. You pay it yourself, through Pay; your lender then takes it off.{savingsOnly ? ' A savings mortgage is left out: extra money goes into its savings, by your lender\'s rules.' : ''}</p>
+      <div className="row repay-inputs">
+        <label>Part<select value={part} onChange={(e) => setPart(e.target.value)} data-repay-part>{can.map((p) => <option key={p.id} value={p.id}>{p.name} · {pct(p.ratePct)}</option>)}</select></label>
+        <label>Amount<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="€ 5,000" data-repay-amount /></label>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {r && (
+        <div data-repay-result aria-live="polite">
+          <p className={`small ${r.aboveFree ? 'warn-text' : ''}`} data-repay-free>
+            {r.aboveFree
+              ? <>Without a fee you can repay <b>{money0(r.freeLeft)}</b> more this year: {money0(r.aboveFree)} of this is above that, and your lender may charge a fee on it. Repay the rest from 1 January, or ask your lender.</>
+              : <>Within what most lenders let you repay without a fee: {money0(r.freeLeft)} left this year (10% of the loan{r.paidThisYear ? `, minus ${money0(r.paidThisYear)} you paid extra this year` : ''}).</>}
+          </p>
+          <div className={`repay-ways ${r.shorterTerm ? 'two' : ''}`}>
+            <div data-repay-way="payment"><span className="muted small">{r.shorterTerm ? 'Your lender lowers the payment' : 'The payment falls'}</span>
+              <b className="num">{money(r.lowerPayment.payment)} <span className="small muted">a month</span></b>
+              <span className="small">{money(r.lowerPayment.paymentDown)} less, the same end date{r.lowerPayment.interestSaved !== null ? `; ${money0(r.lowerPayment.interestSaved)} less interest in all` : ''}</span></div>
+            {r.shorterTerm && <div data-repay-way="term"><span className="muted small">Or the same payment, done sooner</span>
+              <b className="num">{r.shorterTerm.payoffDate ? monthYear(r.shorterTerm.payoffDate) : '—'}</b>
+              <span className="small">{r.shorterTerm.monthsSooner ? `${months(r.shorterTerm.monthsSooner)} sooner` : 'about as soon'}{r.shorterTerm.interestSaved !== null ? `; ${money0(r.shorterTerm.interestSaved)} less interest in all` : ''}</span></div>}
+          </div>
+          <p className="muted small">{r.shorterTerm ? 'Your lender decides which of the two; ask for the one you want. ' : 'An interest-only part is not repaid monthly, so only the interest falls. '}Mortgage interest is usually deductible, so you gain a little less than shown. Worked out with the rate after the fixed period as filled in under Details.</p>
+          <div className="row">
+            {r.pay.iban
+              ? <a className="button primary" href={payLink({ iban: r.pay.iban, name: r.pay.name, amount: r.amount, desc: r.pay.desc })} data-repay-pay>Repay {money0(r.amount)} extra</a>
+              : <span className="small">The bank data does not show your lender's account: pay {money0(r.amount)} to {r.pay.name} from your bank app.</span>}
+          </div>
+          <p className="muted small">Paid? Under <a href={`#recurring/${r.part.id}`}>Details</a>, <i>Show it as processed by your lender</i> shows the part as if they had, until you fill in their new balance.</p>
+        </div>
+      )}
+    </section>
   );
 }

@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { pool, tx, type Client } from './db.js';
 import { addMonths, today, type Day } from './dates.js';
 import { annuity, EXAMPLE_NEW_RATE, looksLikeMortgage, monthsToRepay, viewOf, type MortgageFacts } from './products.js';
-import { effectiveMortgage, readSimulate } from './simulate.js';
+import { effectiveMortgage, figures, processed, readSimulate } from './simulate.js';
+import { MORTGAGE_FREE_SHARE } from './extra.js';
 
 /** One month of a loan part: after that month's payment. */
 export interface ScheduleMonth { date: Day; balance: number; interest: number; repayment: number; payment: number; savings?: number }
@@ -196,8 +197,71 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: 
   };
 }
 
+/**
+ * What an extra repayment does to a part (facts and payment as they are now): what is left to repay
+ * without a fee this year, and the figures when the lender lowers the payment or shortens the term.
+ * Interest only has no term to shorten: only the payment falls, so shorterTerm is null.
+ */
+export function extraEffect(f: MortgageFacts, payment: number, next: Day, t: Day, amount: number, freeEachYear: number, paidThisYear: number) {
+  const freeLeft = Math.max(0, freeEachYear - paidThisYear);
+  const before = figures(f, payment, next, t);
+  const after = (mode: 'payment' | 'term') => {
+    const p = processed(f, payment, amount, mode)!;
+    const a = figures(p.facts, p.payment, next, t);
+    return { ...a, interestSaved: before.interestLeft !== null && a.interestLeft !== null ? before.interestLeft - a.interestLeft : null,
+      monthsSooner: before.monthsLeft !== null && a.monthsLeft !== null ? before.monthsLeft - a.monthsLeft : null, paymentDown: before.payment - a.payment };
+  };
+  return {
+    amount, freeEachYear, paidThisYear, freeLeft, aboveFree: Math.max(0, amount - freeLeft),
+    before, lowerPayment: after('payment'),
+    shorterTerm: (f.type ?? 'annuity') === 'interest_only' ? null : after('term'),
+  };
+}
+
+/**
+ * An extra repayment on one loan part: what can still be repaid this year without a fee, and what
+ * it does when the lender lowers the payment (the same end date) or shortens the term (the same
+ * payment). The app does not move the money: the user pays it through Pay, to the lender's account.
+ */
+export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, partId: string, amount: number, t: Day) {
+  const r = (await c.query(
+    `SELECT p.facts, p.simulate, s.amount_expected::float8 AS payment, s.next_expected AS next, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Mortgage') AS name,
+            (SELECT counterparty_account FROM transaction WHERE user_id = p.user_id AND recurring_series_id = s.id AND counterparty_account IS NOT NULL ORDER BY booking_date DESC LIMIT 1) AS iban
+     FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
+     WHERE p.user_id = $1 AND p.series_id = $2 AND p.kind = 'mortgage' AND p.status = 'active'`, [userId, partId])).rows[0];
+  if (!r) return { error: 'No mortgage on this part', status: 404 } as const;
+  const f0 = r.facts as MortgageFacts;
+  if (f0.type === 'savings') return { error: 'With a savings mortgage your lender puts extra money in the blocked savings, by its own rules: ask your lender.', status: 409 } as const;
+  if (!r.next) return { error: 'This part has no next payment to work from', status: 409 } as const;
+  // With the switch on, what was paid extra since the figures is already off the balance.
+  const e = await effectiveMortgage(c, userId, partId, f0, Math.abs(r.payment), r.simulate);
+  const f = e.facts, payment = e.payment;
+  if (f.balance <= 0) return { error: 'This part is repaid', status: 409 } as const;
+  if (!(Number.isInteger(amount) && amount >= 100 && amount <= f.balance)) return { error: `The amount must be between €1 and what is still to repay (${Math.round(f.balance / 100)} euros)`, status: 400, field: 'amount' } as const;
+  // Paid extra this calendar year: payments to the lender's account outside the monthly pattern.
+  const paidThisYear = r.iban ? Number((await c.query(
+    `SELECT coalesce(sum(-amount), 0)::float8 AS v FROM transaction WHERE user_id = $1 AND status = 'booked' AND amount < 0 AND recurring_series_id IS NULL AND NOT is_internal_transfer
+       AND counterparty_account = $2 AND booking_date >= $3`, [userId, r.iban, `${t.slice(0, 4)}-01-01`])).rows[0].v) : 0;
+  const x = extraEffect(f, payment, r.next, t, amount, Math.round(f0.balance * MORTGAGE_FREE_SHARE), paidThisYear);
+  const type = f.type ?? 'annuity';
+  return {
+    part: { id: partId, name: r.name, type, ratePct: f.ratePct, fixedUntil: f.fixedUntil, simulated: e.simulated },
+    ...x,
+    pay: { iban: r.iban, name: r.name, amount, desc: `Extra repayment ${r.name}` },
+  };
+}
+
 export function mortgageBookRoutes(api: FastifyInstance) {
   api.get('/api/mortgage', async (req) => mortgageBook(pool, req.userId, today()));
+
+  /** What an extra repayment on a part does, and what can be repaid without a fee this year. */
+  api.get('/api/mortgage/extra', async (req, reply) => {
+    const q = req.query as { part?: string; amount?: string };
+    if (!q.part || !/^[0-9a-f-]{36}$/i.test(q.part)) return reply.code(400).send({ error: 'Choose a loan part', field: 'part' });
+    const r = await extraRepayment(pool, req.userId, q.part, Number(q.amount), today());
+    if ('error' in r) return reply.code((r as { status: number }).status).send({ error: r.error, ...('field' in r ? { field: r.field } : {}) });
+    return r;
+  });
 
   /** The home the mortgage is secured on: its value, WOZ, NHG, energy label and year built. */
   api.put('/api/mortgage/home', async (req, reply) => {

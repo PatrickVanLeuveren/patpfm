@@ -976,6 +976,28 @@ for the surcharge on the rate; `steps`: from which month, `YYYY-MM`, it drops in
 taken off, as most lenders count the whole loan. Without a home, `homeSuggest` is the largest home
 value filled in on a part. The example family has a home with example figures.
 
+**Repay extra from the Mortgage page.** `GET /api/mortgage/extra?part=<id>&amount=<cents>` works out
+what an extra repayment on one part does. It starts from the part as it is now (with the simulate switch
+on, earlier extra repayments are already off). `freeEachYear` is 10% of the part (what most lenders let
+you repay without a fee); `paidThisYear` the booked payments to the lender's account outside the monthly
+pattern since 1 January; `freeLeft` what is left; `aboveFree` the part of the amount above it.
+`before`, `lowerPayment` (the lender lowers the payment: the same end date) and `shorterTerm` (the same
+payment, done sooner; null for interest only) each have `balance`, `payment`, `interest`, `monthsLeft`,
+`payoffDate` and `interestLeft`; the two after it also `interestSaved`, `monthsSooner` and `paymentDown`.
+`pay` holds the lender's account from the bank data (null when not known), the name, the amount and a
+description, to fill in Pay. 400 with `field` for a missing part or an amount below €1 or above what is
+left; 404 without a mortgage on the part; 409 for a savings mortgage (the lender puts extra money in the
+blocked savings by its own rules), a repaid part, or one without a next payment.
+
+```json
+{ "part": { "id": "…", "name": "Hypotheekbank Nederland", "type": "annuity", "ratePct": 1.9, "fixedUntil": "2027-03-01", "simulated": false },
+  "amount": 1000000, "freeEachYear": 2048060, "paidThisYear": 0, "freeLeft": 2048060, "aboveFree": 0,
+  "before": { "balance": 20480600, "payment": 84500, "monthsLeft": 306, "payoffDate": "2052-06-04", "…": "…" },
+  "lowerPayment": { "payment": 80375, "paymentDown": 4125, "monthsSooner": 0, "interestSaved": 559125, "…": "…" },
+  "shorterTerm": { "payment": 84500, "paymentDown": 0, "monthsSooner": 18, "payoffDate": "2050-12-04", "interestSaved": 1282679, "…": "…" },
+  "pay": { "iban": "NL81LEND0004475052", "name": "Hypotheekbank Nederland", "amount": 1000000, "desc": "Extra repayment Hypotheekbank Nederland" } }
+```
+
 **Extra repayments, simulated as processed.** The app sends payment orders; the lender lowers the
 balance later. `product.simulation` lists the booked payments to the lender's account (the account
 of the pattern) outside the pattern, made after the facts were last saved (`updated_at`), and the

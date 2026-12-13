@@ -80,7 +80,7 @@ export function interestLeft(f: MortgageFacts, payment: number, nextDue: Day, t:
   return bal > 0.5 ? null : Math.round(total);
 }
 
-const figures = (f: MortgageFacts, payment: number, nextDue: Day, t: Day): SimFigures => {
+export const figures = (f: MortgageFacts, payment: number, nextDue: Day, t: Day): SimFigures => {
   if (f.balance <= 0) return { balance: 0, payment: 0, interest: 0, monthsLeft: 0, payoffDate: null, interestLeft: 0 };
   const v = viewOf(f, payment, nextDue, t);
   return { balance: f.balance, payment, interest: v.interest, monthsLeft: v.monthsLeft, payoffDate: v.payoffDate, interestLeft: interestLeft(f, payment, nextDue, t) };

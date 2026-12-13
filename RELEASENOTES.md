@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Repay extra from the Mortgage page
+- Choose a loan part and an amount, and see what an extra repayment does before you make it: a
+  lower monthly payment, or the same payment and mortgage-free sooner, with the interest you save.
+- It shows how much you can still repay this year without a fee, and warns when you go above it.
+- *Repay extra* opens Pay with your lender and the amount filled in.
+
 ### Your home on the Mortgage page
 - Fill in what your mortgage is secured on: the value and how it was valued, the WOZ value, NHG,
   the energy label and the year built.
