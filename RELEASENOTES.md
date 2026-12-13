@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### A joint account in both your apps
+- Do you share an account with your partner? Now you can both add it, each in your own app, with
+  the same account number. Before, the second one was told the account already existed.
+- Each of you gets the transactions of that account: a category you change, or a payment you split,
+  stays in your own app.
+
 ### The new day starts at midnight Dutch time
 - Between midnight and one o'clock (two in summer) the app still showed yesterday: it followed
   the clock of the server, not yours. Now the day changes at midnight in the Netherlands.

@@ -49,7 +49,8 @@ export async function adminRoutes(api: FastifyInstance) {
     const extra = accountExtras(b);
     if ('error' in extra) return reply.code(400).send(extra);
     return tx(async (c) => {
-      if ((await c.query(`SELECT 1 FROM account WHERE external_ref = $1`, [ref])).rowCount) return reply.code(409).send({ error: 'An account with this number already exists' });
+      // Unique per person: the other holder of a joint account adds the same number in their own app.
+      if ((await c.query(`SELECT 1 FROM account WHERE user_id = $1 AND external_ref = $2`, [req.userId, ref])).rowCount) return reply.code(409).send({ error: 'You already have an account with this number' });
       const inFts = b.inFreeToSpend ?? b.type === 'current';
       const id = (await c.query(
         `INSERT INTO account (user_id, external_ref, type, currency, name, in_free_to_spend, balance, balance_at, source, brand_name, logo_url, refreshed_at, consent_expires_at)

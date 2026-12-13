@@ -52,7 +52,7 @@ target surface (calculations, nudges, screen placements) is in
 | `POST /api/recurring`, `DELETE /api/recurring/{id}` | Add a pattern by hand; delete one you added (detected ones are dismissed with `PATCH … {"status":"rejected"}`) |
 | `GET /api/expected`, `POST /api/expected`, `DELETE /api/expected/{id}` | One-off payments or incomes planned for a future date |
 | `GET /api/placements?slot=`, `PUT /api/calculations/{id}/placements` | Calculation results pinned to a screen (`home.tiles`, `insights.tiles`, `outlook.tiles`) |
-| `POST /api/accounts` | Add an account: `name`, `ref`, `type`, optional `balance`, `source`, `brandName`, `logoUrl` (`PATCH` also takes `type` and `status`). An account at another bank is shown under its brand name with your alias next to it, an internal one under the alias |
+| `POST /api/accounts` | Add an account: `name`, `ref`, `type`, optional `balance`, `source`, `brandName`, `logoUrl` (`PATCH` also takes `type` and `status`). An account at another bank is shown under its brand name with your alias next to it, an internal one under the alias. `ref` is unique per user: 409 when you already have it, while the other holder of a joint account adds the same one in their own app |
 | `GET /api/admin/users`, `POST /api/admin/users`, `PATCH /api/admin/users/{id}` | Administrators only: list, add, rename, change role, block, set a new password |
 | `GET /healthz` | Liveness, no sign-in |
 

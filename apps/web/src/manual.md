@@ -340,6 +340,8 @@ Preferences tell the app how to look at your money. Open them with 👤.
 
 **Does the app move my money?** No. Where a transfer is useful it sends a request to your bank and follows the outcome. You see the status with the goal or the bill it was for.
 
+**We share a joint account. Can we both see it?** Yes, each in your own app. Both of you add it with the same account number (under Preferences → Accounts, or by loading its transactions). Each gets their own copy of its transactions: a category you change, or a payment you split, stays in your app and does not change your partner's.
+
 **An account at another bank is no longer up to date.** The permission to read it may have ended. Renew it under Preferences → Accounts.
 
 **I get too many messages.** Dismiss suggestions you do not want. An administrator can switch nudge rules off or change when they fire.

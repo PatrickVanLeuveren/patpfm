@@ -172,7 +172,7 @@ PostgreSQL. The full structure with diagrams is in [database.md](database.md) an
 | `app_user` | id, external_ref, role, status, locale, time_zone, base_currency |
 | `consent` | user, source/purpose, granted_at, withdrawn_at |
 | `device` | user, push token, platform, last_seen |
-| `account` | user, external_ref (unique), type, currency, name, flags (insights / free_to_spend / nudges), status, balance, balance_at |
+| `account` | user, external_ref (unique per user, so both holders of a joint account have it), type, currency, name, flags (insights / free_to_spend / nudges), status, balance, balance_at |
 | `category` | id, parent_id, `path` (ltree), level, kind (income/expense/transfer), essential, owner (null = system) |
 | `category_mapping` | scheme, code → category_id |
 | `merchant` | id, display_name, logo, website, default_category, parent_merchant, is_subscription |
@@ -197,7 +197,7 @@ Columns: `id`, `user_id`, `account_id`, `source`, `external_id`, `status`, `amou
 `merchant_id`, `category_id`, `category_source`, `category_confidence`, `external_category_id`,
 `recurring_series_id`, `is_internal_transfer`, `is_historical`, `tags`, `created_at`, `updated_at`.
 
-- The idempotency key `(source, external_id)` lives in a separate, unpartitioned table
+- The idempotency key `(user_id, source, external_id)` lives in a separate, unpartitioned table
   `transaction_key`, because uniqueness cannot be enforced across monthly partitions.
 - Partitioned by month on `booking_date`; primary index `(user_id, booking_date desc)`;
   secondary indexes on `(user_id, category_id, booking_date)` and `(user_id, merchant_id, booking_date)`.
