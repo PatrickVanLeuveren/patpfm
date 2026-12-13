@@ -1226,6 +1226,10 @@ test('month in moments: the largest three categories with a photo, each with eve
   // Nothing spent: not shown, also when fewer than three are left.
   assert.deepEqual(pickMoments(cats, rows.filter((r) => r.l2 !== 'gro' && r.l2 !== 'eat')), []);
   assert.deepEqual(pickMoments(cats, [{ l2: 'pub', l3: null, amount: 4200, count: 2 }]).map((m) => m.name), ['Public transport']);
+  // The bike is always there when something was spent on it: as a fourth when it is not among the largest three.
+  const four = [{ l2: 'gro', l3: null, amount: 50000, count: 6 }, { l2: 'eat', l3: 'res', amount: 25724, count: 3 }, { l2: 'eat', l3: 'tak', amount: 20490, count: 6 }, { l2: 'eat', l3: 'cof', amount: 3660, count: 6 }, { l2: 'bik', l3: null, amount: 1690, count: 1 }];
+  assert.deepEqual(pickMoments(cats, four).map((m) => m.id), ['gro', 'res', 'tak', 'bik']);
+  assert.deepEqual(pickMoments(cats, four.slice(0, 4)).map((m) => m.id), ['gro', 'res', 'tak']);
   // A bike plan counts too, in its place by amount.
   assert.deepEqual(pickMoments(cats, [{ l2: 'pub', l3: null, amount: 1200, count: 2 }, { l2: 'bik', l3: null, amount: 1690, count: 1 }]).map((m) => m.name), ['Bike', 'Public transport']);
 });

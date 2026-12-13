@@ -755,7 +755,7 @@ paths:
                     type: integer
                   moments:
                     type: array
-                    description: Your month in moments. At most three categories that have a photo in the app, largest first, each with everything below it. Only for spending (out) without parent; otherwise empty.
+                    description: Your month in moments. The largest three categories that have a photo in the app, largest first, each with everything below it, and the bike as a fourth whenever something was spent on it. Only for spending (out) without parent; otherwise empty.
                     items:
                       type: object
                       properties:

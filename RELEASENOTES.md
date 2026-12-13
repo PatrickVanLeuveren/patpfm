@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your bike always in your month
+- *Your month in moments* in Insights now always shows your bike when you paid for it in that
+  period, also when other things cost more.
+
 ### A message when a transfer takes longer
 - When the bank has not carried out a transfer after a few hours, an administrator looks into it. If
   they think you should know, you get a message that it takes longer than usual. You don't need to
