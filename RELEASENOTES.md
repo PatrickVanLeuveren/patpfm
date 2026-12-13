@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your own savings rate in the extra repayment offer
+- The offer to repay a debt extra now compares it with what your own savings earn. Fill in your
+  rate in the offer itself (the pencil) or under Preferences → Saving.
+- Without it, the app works it out from the interest your bank paid on your savings last year, and
+  only when it can't, it assumes 1.5%. The offer says which one it uses.
+
 ### Repay a debt extra, from the suggestions
 - When extra money comes in or money is left over before payday, the offer to move it to savings
   now also offers to repay it on the debt that costs you the most interest, when that is clearly

@@ -1142,3 +1142,22 @@ test('Example lenders have a valid made-up IBAN', async () => {
   const { checkIban } = await import('../src/payments.js');
   for (const n of [4471000, 4472013, 1]) { const i = lenderIban(n); assert.equal(checkIban(i).ok, true, i); assert.match(i, /^NL\d\dLEND\d{10}$/); }
 });
+
+test('Extra repayment: the savings rate is the user\'s own, else from the interest paid', async () => {
+  const { rankDebts, extraEffect, rateFromInterest } = await import('../src/extra.js');
+  const { checkPreference, preferenceByKey } = await import('../src/preferences.js');
+  const energy = { seriesId: 'e', name: 'Warmtefonds', product: 'loan' as const, kind: 'energy' as const, ratePct: 2.9, balance: 8_000_00, payment: 90_00, cadence: 'monthly', paymentsLeft: 100 };
+  // At 1.5% an energy loan at 2.9% is worth it; with savings at 2.25% it is not (less than a point apart).
+  assert.equal(rankDebts([energy], 1.5).length, 1);
+  assert.equal(rankDebts([energy], 2.25).length, 0);
+  const e = extraEffect(energy, 500_00, { pct: 1.75, source: 'yours' })!;
+  assert.deepEqual([e.savingsPct, e.savingsSource], [1.75, 'yours']);
+  // €180 interest on €12,000 is 1.5%.
+  assert.equal(rateFromInterest(180_00, 12_000_00), 1.5);
+  assert.equal(rateFromInterest(0, 12_000_00), null);
+  assert.equal(rateFromInterest(100_00, 0), null);
+  const d = preferenceByKey('savingsInterestPct')!;
+  assert.deepEqual(checkPreference(d, 2.25), { value: 2.25 });
+  assert.deepEqual(checkPreference(d, null), { value: null }, 'empty: worked out or assumed');
+  assert.ok('error' in checkPreference(d, 2.255) && 'error' in checkPreference(d, 11) && 'error' in checkPreference(d, '2'));
+});

@@ -36,7 +36,10 @@ B wins on every point but one.
   (Home, Goals), under *Move to savings*. The same amount as the savings offer: the share of the
   extra money, or what stays above the buffer until payday.
 - **Which debt** (`apps/backend/src/extra.ts`). From the loans and mortgages whose facts are filled in:
-  - only when the rate is at least one percentage point above what savings earn (about 1.5% now);
+  - only when the rate is at least one percentage point above what the savings earn: the rate the
+    user filled in (*Interest your savings earn*, in the offer itself or under Preferences), or else
+    worked out from the interest the bank paid on the savings accounts in the last year, or else an
+    assumed 1.5%. The offer says which;
   - consumer loans first, the highest rate first: their interest is not deductible;
   - then a mortgage, up to what most lenders let you repay without a fee in a calendar year: 10% of
     the loan, counted on what is left now, less what was repaid extra this year through the offer;
@@ -67,5 +70,4 @@ B wins on every point but one.
 
 Not done:
 - Moving money from savings to a debt (option A); a payoff planner (option C).
-- What savings earn is a fixed figure for now (about 1.5%), not the user's own rate.
 - Recognising an extra mortgage repayment from the bank data: the mortgage balance is the user's.

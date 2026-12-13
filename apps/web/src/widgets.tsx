@@ -165,11 +165,13 @@ const sooner = (n: number) => n >= 12 ? `${Math.floor(n / 12)} year${n >= 24 ? '
  * The other way to use money that is offered to savings: repay it extra on the debt that costs the most
  * interest, with what that saves. The app works it out; the user pays it.
  */
-function RepayChoice({ r, onRepay }: { r: any; onRepay: () => void }) {
+const SAVINGS_FROM: Record<string, string> = { yours: 'the rate you filled in', bank: 'worked out from the interest your bank paid last year', assumed: 'an assumed rate: fill in yours' };
+function RepayChoice({ r, onRepay, onSaved }: { r: any; onRepay: () => void; onSaved: () => void }) {
   const what = [r.interestSaved ? `${money0(r.interestSaved)} less interest` : `${money0(r.monthlyLess)} less interest a month`, r.paymentsSooner ? `paid off ${sooner(r.paymentsSooner)} sooner` : null].filter(Boolean).join(', ');
   return (
     <div className="repay-choice" data-repay>
-      <p className="small"><b>Or repay {money0(r.amount)} extra on {r.name}.</b> It costs {String(r.ratePct).replace(/\.0+$/, '')}% interest, while savings earn about {r.savingsPct}%: {what}{r.product === 'loan' && r.interestSaved && r.paymentsSooner ? ', with the same payment' : ''}.</p>
+      <p className="small"><b>Or repay {money0(r.amount)} extra on {r.name}.</b> It costs {String(r.ratePct).replace(/\.0+$/, '')}% interest, while your savings earn {r.savingsPct}%: {what}{r.product === 'loan' && r.interestSaved && r.paymentsSooner ? ', with the same payment' : ''}.</p>
+      <p className="small inline-line" data-repay-savings>Your savings earn: <InlineMoney prefKey="savingsInterestPct" label="the interest your savings earn" kind="rate" value={r.savingsPct} onSaved={onSaved} /> <span className="muted">{SAVINGS_FROM[r.savingsSource]}</span></p>
       <p className="muted small" data-repay-note>{r.note}</p>
       <div className="row"><button className="small" onClick={onRepay} data-repay-go>Repay {money0(r.amount)} extra</button></div>
     </div>
@@ -274,7 +276,7 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
               </div>
             )}
             {w.movable && !w.data.to && <p className="small">Add a savings account under <a href="#preferences">Preferences</a> first: that is where it goes.</p>}
-            {w.data?.repay && <RepayChoice r={w.data.repay} onRepay={() => repay(w.key)} />}
+            {w.data?.repay && <RepayChoice r={w.data.repay} onRepay={() => repay(w.key)} onSaved={() => { reload(); onChange?.(); }} />}
             {note[w.key] && <p className="error small" role="alert">{note[w.key]}</p>}
             <div className="row">
               {w.custom

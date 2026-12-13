@@ -1310,10 +1310,13 @@ Goals includes a widget with key `windfall` that offers to move the share set in
 **Extra repayment.** The widgets `windfall` and `sweep_spare` carry `data.repay` when the same
 amount could go to a debt instead ([design](designs/extra-repayment.md)); null otherwise, or when
 the preference `offerExtraRepay` is off. It names the debt with the highest rate among the loans,
-then the mortgages, whose rate is at least one percentage point above what savings earn (about
-1.5%), leaving out study debt, interest-free loans and savings mortgages; a mortgage only up to 10% of
+then the mortgages, whose rate is at least one percentage point above what the savings earn,
+leaving out study debt, interest-free loans and savings mortgages; a mortgage only up to 10% of
 its balance a calendar year, less what was repaid extra this year. Fields: `seriesId`, `name`,
-`product` (`loan` or `mortgage`), `kind`, `ratePct`, `savingsPct`, `balance`, `amount`,
+`product` (`loan` or `mortgage`), `kind`, `ratePct`, `savingsPct` and `savingsSource` (`yours`:
+the preference `savingsInterestPct`; `bank`: the interest booked on the savings accounts in the last
+365 days, by its description (*rente*, *interest*), against their balance now; `assumed`: 1.5%),
+`balance`, `amount`,
 `monthlyLess` (interest a month), `interestSaved` and `paymentsSooner` (keeping the same payment;
 null when it can't be said), `maxFee` (a personal loan: 1%, or 0.5% in its last year), `freeLeft`
 (a mortgage's fee-free part left this year), `iban` (the lender's account from the bank data, or
@@ -1344,6 +1347,7 @@ describes every field; the screen, the validation, the calculation block and the
 | `savingsRateTarget` | percentage | The savings rate the user aims for (default 10) |
 | `windfallShare` | percentage | The part of extra money the app offers to move to savings (default 50) |
 | `offerExtraRepay` | on/off | Also offer to repay extra money on the costliest debt (default on) |
+| `savingsInterestPct` | rate (0 to 10, two decimals, or `null`) | The yearly rate the savings earn, for the extra repayment offers. `null` (default): worked out from the interest the bank paid, else 1.5% |
 | `missedGraceDays` | number, 0 to 14 | Days an expected payment may be late before it is reported as missed |
 | `financialMonth` | `income`, `fixed_day` or `calendar` | When the financial month starts (default `income`) |
 | `financialMonthDay` | number, 1 to 28 | The day it starts with `fixed_day`, and when it cannot follow the income |
