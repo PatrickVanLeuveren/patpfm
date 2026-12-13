@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, day, dayLong, money } from './api';
 import { useData } from './main';
 import { sampleIban } from './iban';
-import { OwedCard } from './split';
+import { AskedCard, OwedCard } from './split';
 
 const iban4 = (s: string) => s.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
 const euros = (s: string) => Math.round(Number(s.replace(/\s/g, '').replace(',', '.')) * 100);
@@ -428,6 +428,12 @@ export function Pay() {
     const initial = fromLink(data);
     if (initial) { setStep({ at: 'order', initial: Object.fromEntries(Object.entries(initial).filter(([, v]) => v !== undefined)) }); setFormKey((n) => n + 1); history.replaceState(null, '', '#pay'); }
   }, [data, linked]);
+  // A link followed while Pay is already open (Pay on a request under Asked of you) fills in the form too.
+  useEffect(() => {
+    const h = () => { if (location.hash.startsWith('#pay?')) { setLinked(false); scrollTo({ top: 0, behavior: 'smooth' }); } };
+    addEventListener('hashchange', h);
+    return () => removeEventListener('hashchange', h);
+  }, []);
   const live = useMemo(() => (data?.transfers ?? []).some((t: any) => t.status === 'requested' || t.status === 'accepted'), [data]);
   // While the bank is at work, look again every second: the outcome arrives by itself.
   useEffect(() => { if (!live) return; const h = setInterval(reload, 1000); return () => clearInterval(h); }, [live, reload]);
@@ -444,7 +450,7 @@ export function Pay() {
           {step.at === 'planned' && <Planned k={step.k} onNew={() => { setStep({ at: 'order' }); setFormKey((n) => n + 1); }} />}
           {step.at === 'sent' && <Sent t={data.transfers.find((t: any) => t.id === step.id)} onNew={() => { setStep({ at: 'order' }); setFormKey((n) => n + 1); }} />}
         </section>
-        <div className="pay-side"><OwedCard /><Scheduled data={data} reload={reload} /><Payees data={data} reload={reload} onPay={payTo} /></div>
+        <div className="pay-side"><AskedCard /><OwedCard /><Scheduled data={data} reload={reload} /><Payees data={data} reload={reload} onPay={payTo} /></div>
       </div>
       <section className="card"><h2>Sent lately</h2><Recent transfers={data.transfers} /></section>
     </>

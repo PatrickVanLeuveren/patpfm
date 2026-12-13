@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, day, iso, money } from './api';
 import { useData } from './main';
+import { payLink } from './pay';
 
 const euros = (s: string) => {
   const v = s.replace(/[\s€]/g, ''), cents = /[.,]\d{1,2}$/.test(v) ? v.split(/[.,]/).pop()!.padEnd(2, '0') : '';
@@ -11,8 +12,42 @@ const inDays = (n: number) => iso(new Date(Date.now() + n * 86400000));
 const STATUS: Record<string, string> = { open: 'to come', paid: 'paid back', forgiven: 'let go' };
 
 /** The text the user sends to ask for a share: the app never contacts anyone itself. */
-export const reminderText = (s: { name: string; amount: number; what: string; paidOn: string; payTo?: string | null }, me?: string | null) =>
-  `Hi ${s.name.split(' ')[0]}, a friendly reminder: your share of ${s.what} (${day(s.paidOn)}) is ${money(s.amount)}.${s.payTo ? ` Could you pay it to ${s.payTo}${me ? ` (${me})` : ''}?` : ' Could you pay it back to me?'} Thanks!`;
+export const reminderText = (s: { name: string; amount: number; what: string; paidOn: string; payTo?: string | null; link?: { url: string | null; fromName: string } | null }, me?: string | null) => {
+  const name = s.link?.url ? s.link.fromName : me;
+  return `Hi ${s.name.split(' ')[0]}, a friendly reminder: your share of ${s.what} (${day(s.paidOn)}) is ${money(s.amount)}.${s.payTo ? ` Could you pay it to ${s.payTo}${name ? ` (${name})` : ''}?` : ' Could you pay it back to me?'}${s.link?.url ? ` The details: ${s.link.url}` : ''} Thanks!`;
+};
+
+/**
+ * A link with the reminder: anyone with it sees the amount, the account and what it was for. Someone
+ * who uses the app can add it to theirs. Opening it tells you nothing; only whether they added it,
+ * if they chose to let you see that.
+ */
+function RequestLink({ s, me, reload }: { s: any; me: string | null; reload: () => void }) {
+  const [name, setName] = useState<string>(s.link?.fromName ?? me ?? '');
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  if (!s.payTo) return null;
+  const make = () => api(`/payment-requests/${s.id}/link`, { method: 'POST', body: { fromName: name } }).then(() => { setError(''); reload(); }).catch((e) => setError(e.message));
+  const withdraw = () => confirm('Withdraw the link? The page then says the request is closed, and it stops in the app of whoever added it.') && api(`/payment-requests/${s.id}/link`, { method: 'DELETE' }).then(reload);
+  const l = s.link;
+  if (!l?.url) return (
+    <div className="request-link" data-request-link="none">
+      <p className="muted small">Add a link to the reminder: it shows the amount, your account number and what it was for. If {s.name.split(' ')[0]} uses this app too, they can add it to theirs, with a reminder from their own app.</p>
+      <div className="row"><label className="small">Your name on it <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-link-name /></label>
+        <button onClick={make} disabled={!name.trim()} data-link-make>{l ? 'Open the link again' : 'Add a link'}</button></div>
+      {error && <p className="error small">{error}</p>}
+    </div>
+  );
+  return (
+    <div className="request-link" data-request-link="open">
+      <p className="small">Link <span className="muted">· made {day(l.createdAt.slice(0, 10))}{l.addedAt ? '' : '. You only see whether they added it to their app, if they let you'}</span>
+        {l.addedAt && <span className="status good" data-link-added>in their app since {day(l.addedAt.slice(0, 10))}</span>}</p>
+      <div className="row link-row"><input readOnly value={l.url} onFocus={(e) => e.target.select()} aria-label="The request link" data-link-url />
+        <button onClick={() => navigator.clipboard?.writeText(l.url).then(() => setCopied(true)).catch(() => {})}>Copy link</button>
+        <button className="link" onClick={withdraw} data-link-withdraw>Withdraw</button>{copied && <span className="muted small">Copied</span>}</div>
+    </div>
+  );
+}
 
 /**
  * Split a payment you made: who pays you back how much and by when. Only your own share counts in
@@ -118,6 +153,7 @@ export function OwedCard() {
               {open === s.id && <div className="owed-actions">
                 <p className="muted small">Send this yourself, in your chat app or by text message:</p>
                 <blockquote data-reminder-text>{text}</blockquote>
+                <RequestLink s={s} me={data.me} reload={reload} />
                 <div className="row"><button className="primary" onClick={() => send(s.id, text)} data-remind>{'share' in navigator ? 'Send reminder' : 'Copy reminder'}</button>{copied === s.id && <span className="muted small">Copied</span>}</div>
                 {s.candidates.length > 0 && <><p className="muted small">Came in and could be theirs:</p>
                   {s.candidates.map((c: any) => <button key={c.id} className="chip" onClick={() => patch(s.id, { status: 'paid', transactionId: c.id })} data-owed-link>{money(c.amount)} on {day(c.date)} · {c.name}</button>)}</>}
@@ -132,6 +168,47 @@ export function OwedCard() {
         <li key={s.id} className="row between"><span>{s.name} · {money(s.amount)} <span className={`status ${s.status === 'paid' ? 'good' : 'warn'}`}>{STATUS[s.status]}</span><div className="muted small">{s.what}{s.settledOn ? ` · ${day(s.settledOn)}` : ''}</div></span>
           <button className="link" onClick={() => patch(s.id, { status: 'open' })} title={s.settledTransactionId ? 'Not this payment: unlink it, it stays open' : 'Open again'}>{s.settledTransactionId ? 'Not this payment' : 'Undo'}</button></li>
       ))}</ul></>}
+    </section>
+  );
+}
+
+const ASKED_STATUS: Record<string, string> = { paid: 'paid', dismissed: 'not paying' };
+
+/**
+ * On Pay: requests others sent you as a link, that you added to your app. Pay fills in the payment;
+ * your own outlook counts with it and your own nudges remind you. Mute someone to stop their requests.
+ */
+export function AskedCard() {
+  const { data, reload } = useData<any>('/incoming-requests');
+  if (!data || (!data.open.length && !data.done.length && !data.muted.length)) return null;
+  const patch = (id: string, body: object) => api(`/incoming-requests/${id}`, { method: 'PATCH', body }).then(reload);
+  const remove = (id: string) => api(`/incoming-requests/${id}`, { method: 'DELETE' }).then(reload);
+  const mute = (r: any) => confirm(`Mute ${r.fromName}? You get no reminders for their requests, and their links are not offered to add.`) && api(`/incoming-requests/${r.id}/mute`, { method: 'POST' }).then(reload);
+  const unmute = (id: string) => api(`/request-mutes/${id}`, { method: 'DELETE' }).then(reload);
+  return (
+    <section className="card owed asked" data-asked>
+      <h2>Asked of you</h2>
+      {data.open.length > 0 && <p className="muted small">Requests you added from a link. Your outlook counts with them, and you get a reminder on the day.</p>}
+      <ul className="payee-list">
+        {data.open.map((r: any) => (
+          <li key={r.id} data-asked-request={r.id}>
+            <div className="row between"><div><b>{r.fromName}</b> · {money(r.amount)}<div className="muted small">{r.what} · {r.late ? <span className="status warn">due {r.late} {r.late === 1 ? 'day' : 'days'} ago</span> : `by ${day(r.dueOn)}`}</div>
+              <div className="muted small">{r.iban} · “{r.description}”</div></div>
+              <a className="button primary" href={payLink({ iban: r.iban.replace(/\s/g, ''), name: r.fromName, amount: r.amount, desc: r.description })} data-asked-pay>Pay</a></div>
+            <label className="count-switch asked-tell"><span className="small">Let {r.fromName} see it is in your app</span>
+              <button className={`switch mini ${r.tellSender ? 'on' : ''}`} role="switch" aria-checked={r.tellSender} aria-label={`Let ${r.fromName} see it is in your app`} onClick={() => patch(r.id, { tellSender: !r.tellSender })} data-asked-tell><i /></button></label>
+            <div className="row"><button onClick={() => patch(r.id, { status: 'paid' })} data-asked-paid>Paid another way</button>
+              <button className="link" onClick={() => confirm(`Not paying ${r.fromName}'s request? It leaves your outlook and gives no more reminders.`) && patch(r.id, { status: 'dismissed' })} data-asked-dismiss>Not paying it</button>
+              {!r.muted && <button className="link" onClick={() => mute(r)} data-asked-mute>Mute {r.fromName}</button>}</div>
+          </li>
+        ))}
+      </ul>
+      {data.done.length > 0 && <><h3>Lately</h3><ul className="payee-list settled">{data.done.map((r: any) => (
+        <li key={r.id} className="row between" data-asked-done={r.id}><span>{r.fromName} · {money(r.amount)} <span className={`status ${r.status === 'paid' || r.closed ? 'good' : 'warn'}`}>{r.closed ?? ASKED_STATUS[r.status]}</span>
+          <div className="muted small">{r.what}{r.paidOn ? ` · ${day(r.paidOn)}` : ''}</div></span>
+          <span className="row">{!r.closed && <button className="link" onClick={() => patch(r.id, { status: 'open' })}>Open again</button>}<button className="link" onClick={() => remove(r.id)} data-asked-remove>Remove</button></span></li>
+      ))}</ul></>}
+      {data.muted.length > 0 && <p className="muted small" data-asked-muted>Muted: {data.muted.map((m: any, i: number) => <span key={m.id}>{i ? ', ' : ''}{m.name} <button className="link" onClick={() => unmute(m.id)}>unmute</button></span>)}</p>}
     </section>
   );
 }

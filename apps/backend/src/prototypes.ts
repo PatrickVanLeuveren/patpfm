@@ -312,8 +312,10 @@ export const prototype = (key: unknown) => PROTOTYPES.find((p) => p.key === key)
 export const prototypeList = () => PROTOTYPES.map(({ key, name, age, home, summary }) => ({ key, name, age, home, summary }));
 
 /** A valid Dutch IBAN at a made-up bank (code LEND), for the example data: the check digits are real, the account is not. */
-export function lenderIban(n: number): string {
-  const bban = `LEND${String(n).padStart(10, '0')}`;
+export const lenderIban = (n: number) => madeUpIban('LEND', n);
+/** A made-up Dutch account number with the right check digits, for a made-up bank code. */
+export function madeUpIban(bank: string, n: number): string {
+  const bban = `${bank}${String(n).padStart(10, '0')}`;
   const digits = `${bban}NL00`.replace(/[A-Z]/g, (ch) => String(ch.charCodeAt(0) - 55));
   const check = 98 - Number(BigInt(digits) % 97n);
   return `NL${String(check).padStart(2, '0')}${bban}`;
@@ -378,7 +380,7 @@ export function openingBalance(p: Prototype, items: IncomingTransaction[], curre
  * preferences and the sign-in stay.
  */
 export async function clearData(c: Client, userId: string, everything: boolean) {
-  for (const t of ['payment_share', 'transfer_request', 'measure_action', 'payday', 'nudge', 'nudge_rule_user_state', 'forecast_item', 'payment_commitment', 'recurring_series',
+  for (const t of ['incoming_request', 'request_link', 'payment_share', 'transfer_request', 'measure_action', 'payday', 'nudge', 'nudge_rule_user_state', 'forecast_item', 'payment_commitment', 'recurring_series',
     'transaction_split', 'transaction_raw', 'transaction', 'transaction_key', 'spend_daily', 'spend_monthly', 'calculation_result', 'calculation_history', 'batch_load'])
     await c.query(`DELETE FROM ${t} WHERE user_id = $1`, [userId]);
   await c.query(`UPDATE budget_settings SET income_pattern = NULL, fin_month_review = NULL WHERE user_id = $1`, [userId]);
@@ -389,7 +391,8 @@ export async function clearData(c: Client, userId: string, everything: boolean) 
 
 async function freeRef(c: Client) {
   for (;;) {
-    const ref = `NL${randomInt(10, 99)}SYNT${String(randomInt(0, 1e10)).padStart(10, '0')}`;
+    // Made up, but with the right check digits: it can be shown to pay back to, like a real account number.
+    const ref = madeUpIban('SYNT', randomInt(0, 1e10));
     if (!(await c.query(`SELECT 1 FROM account WHERE external_ref = $1`, [ref])).rowCount) return ref;
   }
 }

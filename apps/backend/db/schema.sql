@@ -348,7 +348,7 @@ CREATE TABLE forecast_item (
     amount_min           bigint NOT NULL,
     amount_max           bigint NOT NULL,
     currency             char(3) NOT NULL,
-    source               text NOT NULL CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order','payment_request')),
+    source               text NOT NULL CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order','payment_request','request_in')),
     recurring_series_id  uuid REFERENCES recurring_series ON DELETE CASCADE,
     category_id          uuid REFERENCES category,
     certainty            real NOT NULL,
@@ -358,7 +358,8 @@ CREATE TABLE forecast_item (
     nominal_date         date,                         -- the date it is meant for, when moved because that is not a banking day
     status               text NOT NULL DEFAULT 'expected' CHECK (status IN ('expected','matched','missed','cancelled')),
     note                 text,                         -- why the amount differs from the pattern, e.g. a new mortgage rate
-    share_id             uuid                          -- the share of a split payment someone is expected to pay back
+    share_id             uuid,                         -- the share of a split payment someone is expected to pay back
+    request_id           uuid                          -- a request someone sent you to pay back, added to your app
 );
 CREATE INDEX ON forecast_item (user_id, expected_date);
 
@@ -397,6 +398,47 @@ CREATE TABLE payment_share (
 );
 CREATE INDEX ON payment_share (user_id, status);
 CREATE INDEX ON payment_share (transaction_id);
+
+-- A payment request sent as a link (option B in docs/designs/payment-requests.md). The link holds only
+-- a token made from this id with the server's secret; the details stay with the share.
+CREATE TABLE request_link (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,         -- who asks
+    share_id    uuid NOT NULL UNIQUE REFERENCES payment_share ON DELETE CASCADE,
+    from_name   text NOT NULL,                                               -- the name the asker shows on the request
+    status      text NOT NULL DEFAULT 'open' CHECK (status IN ('open','withdrawn')),
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- A request from a link, added by the person asked to their own app: only by their own choice.
+CREATE TABLE incoming_request (
+    id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id              uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,  -- who is asked
+    link_id              uuid REFERENCES request_link ON DELETE SET NULL,      -- gone when the asker removed it
+    from_user            uuid REFERENCES app_user ON DELETE SET NULL,
+    from_name            text NOT NULL,
+    iban                 text NOT NULL,
+    amount               bigint NOT NULL CHECK (amount > 0),
+    what                 text NOT NULL,
+    due_on               date NOT NULL,
+    status               text NOT NULL DEFAULT 'open' CHECK (status IN ('open','paid','dismissed')),
+    paid_transaction_id  uuid,
+    paid_on              date,
+    tell_sender          boolean NOT NULL DEFAULT false,   -- the asker may see that it is in this app
+    created_at           timestamptz NOT NULL DEFAULT now(),
+    updated_at           timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, link_id)
+);
+
+-- Requests from this person are not offered to add, and give no reminders.
+CREATE TABLE request_mute (
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    from_user   uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    from_name   text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, from_user)
+);
 
 CREATE TABLE payment_commitment (      -- announced direct debits and scheduled payment orders
     id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),

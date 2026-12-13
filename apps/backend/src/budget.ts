@@ -6,6 +6,7 @@ import { warnInvestments } from './investments.js';
 import { warnInsurance } from './insurance.js';
 import { warnLoans } from './loans.js';
 import { refreshShares, remindShares } from './shares.js';
+import { refreshIncoming } from './requestlinks.js';
 import type { Client } from './db.js';
 import { evaluateGraph } from './calc.js';
 import { dataResolver, periodEnd } from './calcdata.js';
@@ -57,6 +58,7 @@ async function recomputeNow(c: Client, userId: string, today: Day, cause: Cause)
     const m = await refreshForecast(c, userId, today, settings.missed_grace_days);
     await applyCommitments(c, userId, today, settings.missed_grace_days);
     await refreshShares(c, userId, today, historical);
+    await refreshIncoming(c, userId, today, historical);
     return m;
   });
   const payday = historical ? null : await trackPayday(c, userId, today);

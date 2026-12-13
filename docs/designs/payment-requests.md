@@ -50,10 +50,10 @@ were considered:
 | | How it works | Verdict |
 |---|---|---|
 | **A. You send it yourself** (built) | The app writes the text; you send it in WhatsApp, Signal or a text message. | No data about the other person leaves your account. Works whether or not they use patpfm. |
-| **B. A request link** (the next step, if wanted) | The text carries a link with a one-time token. Without patpfm the link opens a plain page with the amount and IBAN. If they use patpfm and choose *Add to my app*, the request lands in their app: their Coming up shows the payment, and their own nudges remind them. | Recommended. The receiver decides, so nobody's membership is revealed and nothing arrives unasked. |
+| **B. A request link** (built, see below) | The text carries a link with a one-time token. Without patpfm the link opens a plain page with the amount and IBAN. If they use patpfm and choose *Add to my app*, the request lands in their app: their Coming up shows the payment, and their own nudges remind them. | Recommended. The receiver decides, so nobody's membership is revealed and nothing arrives unasked. |
 | **C. Find them in the app** (by IBAN, phone number or name) | The app looks up whether the person is a user and sends the nudge straight to them. | Rejected. Any lookup tells the sender whether someone uses a finance app, which is personal information about that person. It also opens the way to unwanted messages. |
 
-Option B as it would work:
+Option B as it was planned (what was built, and where it differs, follows below):
 1. The link holds only a random token. Amount, name and note are stored with the request and
    shown only to whoever opens the link.
 2. Accepting it is opt-in. The request's data enters the receiver's account only when they choose
@@ -64,6 +64,53 @@ Option B as it would work:
    after *Let it go*.
 5. Paying stays with the receiver's bank. The app fills in Pay; it does not move the money (see
    PSD2 below).
+
+## Request links as built
+
+The reminder can now carry a link. **Pay → Owed to you → Remind or settle → Add a link** asks for
+the name to show on it (*Noor*, not the household's name) and puts the link at the end of the
+reminder text. **Withdraw** ends it; *Open the link again* brings back the same link.
+
+![The page someone without patpfm sees](payment-requests/link-page.jpg)
+
+**The page** (`/r/{token}`) is plain: who asks, the amount, the account number, the description to
+use and the date. *Pay from your own bank app. This page takes no payments, and opening it tells
+{name} nothing.* There is no promotion and no sign-up button. Someone signed in to patpfm gets
+**Add to my app** with one box, off by default: *Let {name} see that it is in my app*. Someone
+not signed in gets a small *Sign in* link that brings them back to the page afterwards. Once the
+request is withdrawn, paid or let go, the page says so (410), without the amount.
+
+![The page in the dark](payment-requests/link-page-dark.jpg)
+
+**The person asking** sees the link under the share, and *in their app since …* only when the
+receiver ticked the box. Opening the link is never reported.
+
+![The asker's card with the link](payment-requests/link-asker.jpg)
+
+**The person asked** finds it under **Pay → Asked of you**: who, how much, for what, by when, the
+account number and the description. **Pay** fills in the payment form; the app does not move the
+money. *Paid another way*, *Not paying it* and *Mute {name}* are always there, and a request can be
+opened again or removed under *Lately*. Coming up and the Outlook show it as *Pay back {name}*
+(*asked of you*). When a payment goes out of exactly the amount to that account number, it is
+marked paid by itself. Their own nudge rule *A payment someone asked of you* reminds them on the
+date and once more a week later, at most twice, and never after they muted the sender.
+
+![Asked of you](payment-requests/link-asked.jpg)
+![Asked of you on a phone](payment-requests/link-asked-phone.jpg)
+
+### Choices made along the way
+
+| Question | Options | Chosen, and why |
+|---|---|---|
+| How is the page made? | (1) a route in the app's own JavaScript; (2) a small page the server writes | **(2)**. It works without loading the app, it can't show anything of the app by accident, and it gets a strict content policy: no scripts at all, no outside resources, not in frames, not indexed, not cached, no referrer. |
+| What is in the link? | (1) a random token stored with the link; (2) a random token stored as a hash; (3) the link's id with a signature from the server's secret | **(3)**. Nothing secret is stored, a guessed or changed link fails the signature, and *Open the link again* gives the same link, so a text already sent keeps working. The price: changing `SESSION_SECRET` breaks the links sent before (as it signs everyone out). |
+| What does the sender see? | (1) *seen* and *paid*, as planned; (2) only *in their app*, and only when the receiver says so | **(2)**. *Seen* is information about the receiver they did not choose to give; a page view is not consent. Paid shows anyway when the money arrives on the sender's side. |
+| When does a change reach the receiver? | (1) at their next recompute; (2) straight away | **(2)**. When the asker withdraws, lets it go, marks it paid or splits again, the receivers who added it are brought up to date at once, so their Coming up never shows a payment nobody asks for any more. |
+| How certain is it in the receiver's outlook? | the same as other expected payments (0.6–0.9) | **0.8**: they have been asked and said yes by adding it, but the date is theirs to choose. |
+| What can the receiver stop? | delete one request; mute one sender; turn off the nudge rule | **All three.** Mute is per sender, survives resetting the example data, and hides the *Add to my app* button on that sender's pages. |
+
+Splitting the payment again removes its links, as it replaces the shares. Requests from someone
+whose account was removed stay with the receiver, without the mute option.
 
 ## Legal rules that apply
 
@@ -123,6 +170,5 @@ people who did not accept one.
 
 ## Not done yet
 
-- Option B (request links).
 - Splitting an incoming payment, for when you received money on behalf of others.
 - Partial repayments.

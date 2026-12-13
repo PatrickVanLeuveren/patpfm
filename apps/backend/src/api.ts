@@ -13,6 +13,7 @@ import { looksLikeInsurance } from './insurance.js';
 import { loanChanges, loansOf, looksLikeLoan } from './loans.js';
 import { applyChange } from './forecast.js';
 import { shareRoutes } from './shares.js';
+import { requestLinkRoutes, requestPageRoutes } from './requestlinks.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
 import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
@@ -89,6 +90,8 @@ export async function routes(app: FastifyInstance) {
     reply.setCookie(COOKIE, s.value, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.secureCookie, maxAge: s.maxAge });
     return { ok: true };
   });
+  // A payment request link opens without signing in.
+  requestPageRoutes(app);
   app.post('/api/logout', async (_req, reply) => {
     reply.clearCookie(COOKIE, { path: '/' });
     return { ok: true };
@@ -118,6 +121,7 @@ export async function routes(app: FastifyInstance) {
     await scheduledRoutes(api);
     productRoutes(api);
     shareRoutes(api);
+    requestLinkRoutes(api);
     await measureRoutes(api);
     await customWidgetRoutes(api);
     await explainRoutes(api);

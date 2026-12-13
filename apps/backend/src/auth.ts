@@ -51,3 +51,19 @@ export function recordFailure(ip: string) {
   a.n++;
   attempts.set(ip, a);
 }
+
+/**
+ * The token of a request link: the link's id and a signature with the server's secret. Nothing secret
+ * is stored, the token can be made again for the asker, and a guessed id does not open anything.
+ */
+export function linkToken(id: string) {
+  const raw = Buffer.from(id.replace(/-/g, ''), 'hex').toString('base64url');
+  return raw + sign(`request-link:${id}`).slice(0, 22);
+}
+export function readLinkToken(token: string): string | null {
+  if (!/^[A-Za-z0-9_-]{44}$/.test(token)) return null;
+  const hex = Buffer.from(token.slice(0, 22), 'base64url').toString('hex');
+  if (hex.length !== 32) return null;
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  return same(token.slice(22), sign(`request-link:${id}`).slice(0, 22)) ? id : null;
+}
