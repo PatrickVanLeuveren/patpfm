@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### The bank's answer reaches an open transfer task directly (administrators)
+- When the bank answers a transfer while its *Check the transfer with the bank* task is open, the app
+  now tells Camunda in a way that only reaches a task open at that moment, and hears back whether it
+  did. Nothing changes in what you see: the task still closes by itself.
+
 ### Break your fixed rate, worked out
 - *Break the fixed rate* on the Mortgage page shows the penalty interest your lender would ask,
   and what a new rate does: pay the penalty at once, or average it into the new rate.
