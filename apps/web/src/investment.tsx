@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { api, iso, money0 } from './api';
 import { euros } from './mortgage';
-import { ProductPhoto } from './art';
 
 /** A date with its year: values are read months apart. */
 const dateYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -22,13 +21,10 @@ export function InvestmentPanel({ s, reload }: { s: any; reload: () => void }) {
   if (s.suggest === 'investment') {
     const v = s.investment;
     return (
-      <section className="card mortgage-ask with-photo" data-investment="ask">
-        <ProductPhoto name="investing" />
-        <div>
-        <h2>Is this an investment plan?</h2>
+      <section className="card mortgage-ask" data-investment="ask">
+        <h2>📈 Is this an investment plan?</h2>
         <p>{s.amount ? <>{money0(s.amount)} goes to {s.name} </> : <>Money goes to {s.name} </>}{s.cadence === 'monthly' ? 'every month' : 'regularly'}{v?.deposits ? <>: {money0(v.putIn)} in {v.deposits} deposits{v.firstOn ? ` since ${dateYear(v.firstOn)}` : ''}</> : null}. If it is, the app keeps count of what you put in, and next to it what it is worth when you fill that in from your provider's app.</p>
         <div className="row"><button className="primary" data-investment-yes onClick={() => put({ facts: {} })}>Yes, keep count</button><button onClick={() => put({ dismissed: true })}>It is not</button></div>
-        </div>
       </section>
     );
   }

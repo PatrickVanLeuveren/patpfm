@@ -150,6 +150,8 @@ Recurring shows the patterns the app found in your transactions: rent, salary, s
 - **Announced and scheduled** holds payments you know are coming, such as an invoice with a due date.
 - **Planned one-offs** are single payments or incomes you add yourself, such as a holiday booking or a tax refund. They count in the outlook and in free to spend.
 
+Open a payment for your bike, such as a bike plan, and it shows what it costs in a year. It already counts in your outlook and free to spend, so there is nothing to put aside for it yourself.
+
 When an expected payment does not arrive within a few days (you choose how many under Preferences), you get a heads-up.
 
 ### What a payment is for, and when it stops

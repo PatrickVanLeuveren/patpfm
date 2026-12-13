@@ -232,7 +232,8 @@ fixed day, weekly ones and the ones a user added keep the earlier behaviour.
 `GET /api/recurring/:id/prediction` explains one pattern: its rhythm, `dayOfMonth` and `dayRule`,
 `amountFrom` (how many of the latest amounts set the expected amount), `upcoming` (the next four dates
 with `nominal` and `why`) and `transactions` (the latest 24 behind it, each with `nominal`, `moved`,
-`why`, `offDay` and `usedForAmount`). The web app opens it from every prediction on Home and Outlook
+`why`, `offDay` and `usedForAmount`), with `category` (its name), `categoryPath` (such as
+`transport.bike`) and `icon`. The web app opens it from every prediction on Home and Outlook
 and from Recurring.
 
 ![How a prediction is explained](app/prediction.png)

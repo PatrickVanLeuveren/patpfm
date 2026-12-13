@@ -67,7 +67,11 @@ export function Moments({ items, period, picked, money, onPick }: { items: Momen
 const HOUSEHOLD_PHOTO = new Set(['student_home', 'working_home', 'student_room', 'starter_shared', 'couple_renting', 'family_baby']);
 export const householdPhoto = (key: string) => (HOUSEHOLD_PHOTO.has(key) ? `/images/profiles/${key}.webp` : null);
 
-/** A photo on a card that asks whether a payment is a mortgage or an investment plan; not on the card with the user's own figures. */
-export function ProductPhoto({ name }: { name: 'mortgage' | 'investing' }) {
+/**
+ * A photo beside a card about something in the user's own life, such as their bike. Photos of people
+ * and real moments, not of products: a still life of a house key or a calculator looks like a bank's
+ * brochure, so the questions about a mortgage or an investment plan keep their emoji.
+ */
+export function ProductPhoto({ name }: { name: 'bike' }) {
   return <img className="ask-photo" src={`/images/products/${name}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />;
 }

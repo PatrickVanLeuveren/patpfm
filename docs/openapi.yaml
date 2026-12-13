@@ -2572,6 +2572,11 @@ paths:
                     type: string
                   category:
                     type: string
+                  categoryPath:
+                    type:
+                    - string
+                    - 'null'
+                    description: The category's path, such as transport.bike
                   icon:
                     type: string
                   today:
