@@ -105,6 +105,19 @@ docker compose -f docker-compose.traefik.yml down -v && docker compose -f docker
 - **Security.** One shared password protects the app; five wrong attempts block an address for
   15 minutes. PostgreSQL is only reachable from the app container. The app container runs as a normal user with a read-only file system and without Linux capabilities. Keeping the server patched
   and the backup file safe is up to you.
+- **Security headers.** The proxy adds them to every answer: Traefik through the middlewares
+  `patpfm-headers` and `patpfm-csp` in `deploy/vps/docker-compose.traefik.yml`, Caddy through
+  `deploy/Caddyfile`. They are HTTPS only for a year (HSTS), no content sniffing, no framing by
+  other sites, no referrer, no camera, microphone, location, payment, USB or serial port, and a
+  content security policy: only the app's own scripts (no inline script, no `eval`), pictures from
+  any https address (account logos), the merchant map from openstreetmap.org, and the API only on
+  the app's own address. The payment-request page `/r/…` sends a stricter policy itself (no scripts
+  at all), so Traefik routes it through a router of its own without `patpfm-csp`. When the app
+  needs something new from elsewhere (a script, a frame, a font), change the policy in both files;
+  `apps/backend/test/headers.test.ts` checks that they agree. To see what the live site sends:
+  ```bash
+  curl -sI https://patpfm.vanleuveren.nl | grep -iE 'strict|content-security|frame|nosniff|referrer|permissions|cross-origin'
+  ```
 
 ## Camunda (optional)
 
@@ -139,5 +152,8 @@ carried over.
 
 The image was built and the Traefik compose file was started with Docker (database and hardened
 app container on a `proxy` network), then signed in to and called. Earlier the stand-alone stack
-was exercised over HTTPS through Caddy. Not tested here: the two GitHub workflows (they have
+was exercised over HTTPS through Caddy. The security headers were checked with Traefik's own code
+(3.8.2): the labels as Compose reads them, decoded as the Docker provider does, routed by its muxer
+and sent through its headers middleware. Then every page of the app was opened in Chromium with
+those headers, without a policy violation. Not tested here: the two GitHub workflows (they have
 not run yet), Traefik's routing and certificate on the real VPS, and the SSH step.

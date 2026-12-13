@@ -37,6 +37,11 @@ Without "ship it", stop after step 3 and ask whether to merge.
   lookup on an account number (`account.external_ref`) or a feed's transaction id
   (`transaction_key`) includes `user_id`. Two users can hold the same account (a joint account),
   so never look one up across users or make it unique for the whole app.
+- The security headers are set by the proxy: Traefik in `deploy/vps/docker-compose.traefik.yml`
+  and Caddy in `deploy/Caddyfile`, kept equal by `apps/backend/test/headers.test.ts`. When the web
+  app needs something from another address (a script, a frame, a font, an API it calls), widen the
+  Content-Security-Policy in both files for that address only, and open every page in a browser
+  with the new policy. Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`.
 - "Today" is the day in the app's time zone (`APP_TIME_ZONE`, default `Europe/Amsterdam`), not in
   UTC. Get it from `today()` or `dayIn(moment)` in `apps/backend/src/dates.ts`, and in the web app
   from `todayIs()` or `dayOf(moment)` in `apps/web/src/api.ts`. Never take a day from

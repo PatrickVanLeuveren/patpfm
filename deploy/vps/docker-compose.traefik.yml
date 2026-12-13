@@ -73,7 +73,33 @@ services:
       - traefik.http.routers.patpfm.rule=Host(`${DOMAIN:-patpfm.vanleuveren.nl}`)
       - traefik.http.routers.patpfm.entrypoints=websecure
       - traefik.http.routers.patpfm.tls.certresolver=myresolver
+      - traefik.http.routers.patpfm.service=patpfm
       - traefik.http.services.patpfm.loadbalancer.server.port=3000
+      # Security headers (deploy/Caddyfile sends the same; apps/backend/test/headers.test.ts keeps
+      # them equal). patpfm-headers goes on every answer, the content security policy patpfm-csp on the
+      # app. The payment-request page /r/... has a router of its own without it: that page sends a
+      # stricter policy itself (no scripts at all), which Traefik would otherwise replace.
+      - traefik.http.routers.patpfm.middlewares=patpfm-headers,patpfm-csp
+      - "traefik.http.routers.patpfm-request.rule=Host(`${DOMAIN:-patpfm.vanleuveren.nl}`) && PathPrefix(`/r/`)"
+      - traefik.http.routers.patpfm-request.entrypoints=websecure
+      - traefik.http.routers.patpfm-request.tls.certresolver=myresolver
+      - traefik.http.routers.patpfm-request.service=patpfm
+      - traefik.http.routers.patpfm-request.middlewares=patpfm-headers
+      # Quoted: the values have "data: " and ": " in them, which YAML would read as a key.
+      # HTTPS only, for a year: the browser no longer tries plain HTTP first.
+      - "traefik.http.middlewares.patpfm-headers.headers.stsSeconds=31536000"
+      # Content is what its type says, and no other site may show the app in a frame.
+      - "traefik.http.middlewares.patpfm-headers.headers.contentTypeNosniff=true"
+      - "traefik.http.middlewares.patpfm-headers.headers.frameDeny=true"
+      # Leaving the app (a merchant's website, the map) tells the other site nothing about where you were.
+      - "traefik.http.middlewares.patpfm-headers.headers.referrerPolicy=no-referrer"
+      # Device features the app does not use. The clipboard and the share sheet (splitting a payment) stay.
+      - "traefik.http.middlewares.patpfm-headers.headers.permissionsPolicy=camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()"
+      # Only the app's own scripts run: no inline script, no eval. Styles may be inline (React sets
+      # them, and the payment-request page /r/... carries its own). Pictures may come from any https
+      # address (account logos you enter); the merchant map is an OpenStreetMap frame.
+      - "traefik.http.middlewares.patpfm-csp.headers.contentSecurityPolicy=default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      - "traefik.http.middlewares.patpfm-headers.headers.customResponseHeaders.Cross-Origin-Opener-Policy=same-origin"
 
 volumes:
   pgdata19:

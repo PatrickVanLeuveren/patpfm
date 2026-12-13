@@ -501,6 +501,8 @@ for the relay and the Reporting page shows the records as they would be publishe
 - Secrets (`APP_PASSWORD`, `SESSION_SECRET`, `INGEST_TOKEN`, the database password) live in an
   `.env` file on the server and are not in the repository.
 - TLS ends at the proxy (Traefik on the VPS, or Caddy in the plain compose file).
+- The proxy also adds the security headers: HSTS, a content security policy that runs only the
+  app's own scripts, no framing, no referrer ([deployment.md](deployment.md#things-to-know)).
 - Not built: two-factor or passkeys, consent records, export and deletion by the user, the audit
   log, support grants.
 
