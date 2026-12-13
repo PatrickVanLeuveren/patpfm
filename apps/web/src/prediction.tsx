@@ -4,6 +4,7 @@ import { useData } from './main';
 import { MortgagePanel } from './mortgage';
 import { InvestmentPanel } from './investment';
 import { InsurancePanel } from './insurance';
+import { LoanPanel } from './loan';
 import { PatternDetails } from './details';
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
@@ -34,6 +35,7 @@ export function Prediction({ id }: { id: string }) {
       <MortgagePanel s={s} reload={reload} />
       <InvestmentPanel s={s} reload={reload} />
       <InsurancePanel s={s} reload={reload} />
+      <LoanPanel s={s} reload={reload} />
       <div className="grid2">
         <section className="card">
           <h2>{out ? 'Next payment' : 'Next income'}</h2>

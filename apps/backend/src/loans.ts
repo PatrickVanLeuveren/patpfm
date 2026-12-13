@@ -203,13 +203,14 @@ export async function loansOf(c: Pick<Client, 'query'>, userId: string, t: Day) 
 
 /** The forecast stops a loan's payments after its last one, when that is worked out from the balance (an end date already stops them). */
 export async function loanChanges(c: Pick<Client, 'query'>, userId: string, t: Day) {
-  const out = new Map<string, { from: Day; amount: number; kind: 'payoff'; note: string }[]>();
+  const out = new Map<string, { from: Day; amount: number; kind: 'payoff' | 'step'; note: string }[]>();
   for (const l of await loansOf(c, userId, t)) {
     const v = l.view;
     if (v.lastSource !== 'computed' || !v.lastPayment) continue;
     // Halfway to the payment after the last one, so a payment moved by a weekend still counts.
     const half = Math.max(1, Math.round(diffDays(stepDate(v.lastPayment, 1, v.cadence), v.lastPayment) / 2));
-    out.set(l.id, [{ from: addDays(v.lastPayment, half), amount: 0, kind: 'payoff', note: 'the loan is paid off' }]);
+    const last = v.lastAmount !== null && v.lastAmount < v.payment ? [{ from: addDays(v.lastPayment, -half), amount: v.lastAmount, kind: 'step' as const, note: 'the last payment, what is left with its interest' }] : [];
+    out.set(l.id, [...last, { from: addDays(v.lastPayment, half), amount: 0, kind: 'payoff', note: 'the loan is paid off' }]);
   }
   return out;
 }

@@ -205,6 +205,33 @@ Your bank shows the premiums you pay, not your policies. Open the pattern of a p
 
 What it costs and what changed are facts; whether you need a cover is not for the app to say, and your policy terms decide what is covered. The example couple (*Living together, renting*, under Preferences → Start again) has health insurance with next year's premium and two deductible bills, and car insurance that renews on 1 March. The family has a home package with four covers.
 
+### Your loans
+
+Your bank shows the repayments you make, not the debt behind them. This is about debts you pay off
+to someone outside the app: a loan or revolving credit from another lender, an energy-saving loan
+such as the Warmtefonds, study debt at DUO, or money you borrowed from family. Open the pattern of a
+repayment and the app asks **Is this a debt you are paying off?**
+
+- **Yes, fill in what is left**: pick the kind of debt and fill in what is still to repay and the
+  interest rate from your lender's statement or app. For revolving credit, fill in what is drawn and
+  the limit. No statement at hand? **Fill in example figures**.
+- From then on, each repayment your bank shows comes off what is left. You don't need to update it
+  every month.
+- The pattern shows what is left, how much of each payment is interest and how much is repayment,
+  the last payment, the interest still to pay, and what you have paid so far.
+- **The last payment**: if the pattern has an end date (from your bank order, or one you filled in
+  under the pattern's details), that is the last one. Otherwise the app works it out, and your
+  outlook and free to spend stop the payment after it. A nudge comes in the month before.
+- Under Recurring, **Repayments** adds up what is still to repay and what you repay a month, and
+  says when you are debt-free if you keep paying like this. In Transactions, each repayment is
+  tagged, for example *loan · car*: what it is for comes from the pattern's details.
+- **It is not** stops the question; **Not a loan** forgets it. Is a repayment not recognised? Give it
+  the category *Loans* and open its pattern.
+
+The app does not lend money and does not say which debt to pay off first; your lender's statement
+is what counts. The example *Working, living with parents* (under Preferences → Start again) has a
+car loan and revolving credit.
+
 ## Goals
 
 Goals helps you save towards something.

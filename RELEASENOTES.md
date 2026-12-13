@@ -5,6 +5,22 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Your loans
+- Repayments of a debt outside the app are now recognised: a loan from another lender, revolving
+  credit, an energy-saving loan such as the Warmtefonds, study debt at DUO, or money from family.
+  Open one under Recurring and the app asks **Is this a debt you are paying off?**
+- Pick the kind and fill in what is still to repay and the rate from your statement. From then on
+  each repayment your bank shows comes off by itself.
+- The pattern shows what is left, how much of a payment is interest, the last payment and the
+  interest still to pay. For revolving credit it shows what is drawn of the limit.
+- Without an end date, your outlook and free to spend stop the payment after the last one, with
+  the smaller last amount. A nudge comes in the month before the last payment.
+- Recurring shows **Repayments**: what is still to repay together, a month, and when you are
+  debt-free. Transactions tags each repayment, for example *loan · car*.
+- The app does not lend money and does not say which debt to pay off first.
+- Example data: the working technician has a car loan and revolving credit. The starter's DUO debt
+  and the family's Warmtefonds loan are filled in.
+
 ### Your insurance
 - Insurance premiums are now recognised. Open one under Recurring and the app asks **Is this an
   insurance?** Tick what it covers. Optional: when it renews, the deductible, and next year's premium

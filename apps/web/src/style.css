@@ -714,4 +714,6 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .deductible-bar { height:8px; border-radius:99px; background:color-mix(in srgb,var(--s1) 18%,transparent); margin:6px 0 4px auto; max-width:260px; overflow:hidden; } .deductible-bar i { display:block; height:100%; border-radius:99px; background:var(--s1); min-width:4px; }
 .insurance-covers { border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin:0 0 12px; display:flex; flex-wrap:wrap; gap:6px 18px; } .insurance-covers legend { font-weight:600; padding:0 6px; } .insurance-covers label { display:inline-flex; gap:6px; align-items:center; }
 .insurance-covers.bad { border-color:var(--bad, #d13a3a); }
+.loan-kinds { border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin:0 0 12px; display:grid; gap:6px; } .loan-kinds legend { font-weight:600; padding:0 6px; } .loan-kinds label { display:flex; gap:10px; align-items:flex-start; margin:0; padding:2px 0; } .loan-kinds input { width:auto; flex:none; margin:5px 0 0; padding:0; min-height:0; }
+.loan-kinds.bad { border-color:var(--bad, #d13a3a); }
 @media (max-width:640px) { .deductible-bar { margin-left:0; } }
