@@ -628,7 +628,10 @@ lines for the month under the pointer (arrow keys work too) and a table with the
 
 Six made-up people between 18 and 30, each with their own income and spending behaviour
 (`apps/backend/src/prototypes.ts`). A prototype brings a current and a savings account, two years
-of transactions ending today, a buffer and one or two goals.
+of transactions ending today, a buffer and one or two goals. Where the table below names them, it
+also brings what the example user wrote on their payments (purpose, end date), their products
+filled in with example figures (mortgage parts, an investment plan with its funds, insurance,
+loans) and their home.
 
 | Key | Who | What stands out |
 |---|---|---|
@@ -642,7 +645,7 @@ of transactions ending today, a buffer and one or two goals.
 | Call | What it does |
 |---|---|
 | `GET /api/prototypes` | The list: `key`, `name`, `age`, `home`, `summary` |
-| `POST /api/admin/users` with `"prototype": key` | Adds the user with that example data (administrators). Without it the user starts empty |
+| `POST /api/admin/users` with `"prototype": key` | Adds the user with that example data (administrators), the same as *Start again* with that example: products and home included. Without it the user starts empty |
 | `POST /api/data/reset` with `{ "prototype": key }` | Replaces your accounts, transactions, goals and budgets by the example |
 | `POST /api/data/reset` with `{}` | Removes your transactions and everything worked out from them (patterns, predictions, nudges, results); accounts, goals and budgets stay |
 

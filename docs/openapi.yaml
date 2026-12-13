@@ -8376,7 +8376,7 @@ paths:
                   - administrator
                 prototype:
                   type: string
-                  description: Key of an example household
+                  description: Key of an example household. The user gets the same example data as with POST /api/data/reset, products and home included
               required:
               - name
               - login

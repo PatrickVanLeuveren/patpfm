@@ -2,19 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { today } from '../dates.js';
 import { tx } from '../db.js';
-import { warnInsurance } from '../insurance.js';
-import { warnLoans } from '../loans.js';
-import { warnEndingPatterns } from '../patterns.js';
-import { warnMortgages } from '../products.js';
-import {
-  prototypeList,
-  prototype,
-  PROTOTYPES,
-  clearData,
-  loadPrototype,
-  sampleDetails,
-  sampleProducts,
-} from '../prototypes.js';
+import { prototypeList, prototype, PROTOTYPES, clearData, finishPrototype, loadPrototype } from '../prototypes.js';
 
 export async function prototypeRoutes(api: FastifyInstance) {
   api.get('/api/prototypes', async () => prototypeList());
@@ -32,18 +20,7 @@ export async function prototypeRoutes(api: FastifyInstance) {
       await clearData(c, req.userId, !!p);
       const loaded = p ? await loadPrototype(c, req.userId, p, today()) : { accounts: 0, transactions: 0, goals: 0 };
       await recompute(c, req.userId, today(), { type: 'initial' });
-      if (
-        p &&
-        (await sampleDetails(c, req.userId, p, today())) +
-          (p.products?.length || p.collateral ? await sampleProducts(c, req.userId, p, today()) : 0)
-      ) {
-        await recompute(c, req.userId, today(), { type: 'settings', detail: { products: 'example' } });
-        await warnMortgages(c, req.userId, today());
-        await warnInsurance(c, req.userId, today());
-        await warnLoans(c, req.userId, today());
-      }
-      // After the example user's own details, so the nudge says what the payment is for.
-      if (p) await warnEndingPatterns(c, req.userId, today());
+      if (p) await finishPrototype(c, req.userId, p, today(), recompute);
       return { prototype: p?.key ?? null, ...loaded };
     });
   });

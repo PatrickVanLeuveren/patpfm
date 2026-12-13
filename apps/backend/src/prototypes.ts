@@ -13,9 +13,12 @@ import { setShared } from './shares.js';
 import { examplesFor, type MortgageType } from './mortgage.js';
 import type { Home } from './mortgagebook.js';
 import { exampleInvestment, investmentView } from './investments.js';
-import { exampleInsurance, type InsuranceFacts } from './insurance.js';
-import { exampleLoan, type LoanFacts } from './loans.js';
+import { exampleInsurance, warnInsurance, type InsuranceFacts } from './insurance.js';
+import { exampleLoan, warnLoans, type LoanFacts } from './loans.js';
 import { upsertCommitments, type CommitmentInput } from './commitments.js';
+import { warnEndingPatterns } from './patterns.js';
+import { warnMortgages } from './products.js';
+import type { Recompute } from './recompute-types.js';
 
 const MONTHS = 24;
 type Range = [number, number];
@@ -1002,4 +1005,23 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
     n++;
   }
   return n;
+}
+
+/**
+ * The rest of a prototype, once it is loaded and recalculated: what the example user wrote on their
+ * patterns, their example products and home, and the nudges about them. Used when an administrator
+ * adds a user with example data and when a user starts again with an example.
+ */
+export async function finishPrototype(c: Client, userId: string, p: Prototype, day: Day, recompute: Recompute) {
+  if (
+    (await sampleDetails(c, userId, p, day)) +
+    (p.products?.length || p.collateral ? await sampleProducts(c, userId, p, day) : 0)
+  ) {
+    await recompute(c, userId, day, { type: 'settings', detail: { products: 'example' } });
+    await warnMortgages(c, userId, day);
+    await warnInsurance(c, userId, day);
+    await warnLoans(c, userId, day);
+  }
+  // After the example user's own details, so the nudge says what the payment is for.
+  await warnEndingPatterns(c, userId, day);
 }
