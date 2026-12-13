@@ -26,6 +26,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   open to everyone.
 - Nothing changes in the app itself.
 
+### The bank's answer reaches an open transfer task directly (administrators)
+- When the bank answers a transfer while its *Check the transfer with the bank* task is open, the app
+  now tells Camunda in a way that only reaches a task open at that moment, and hears back whether it
+  did. Nothing changes in what you see: the task still closes by itself.
+
 ### How your investments developed
 - The Investments page now shows a chart of what your investments were worth each week against
   what you put in, for the last year or since you started.
@@ -103,6 +108,7 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - Administrators get a task in Camunda Tasklist for every transfer the bank does not answer, and
   choose there whether the user hears about it. The task closes by itself when the bank answers.
   *Processes in Camunda* under Admin shows the open tasks, with a link to Tasklist.
+
 ### Your bike, and the questions back to their icon
 - Open a payment for your bike, such as a bike plan, and a card with a photo shows what it costs in
   a year, and that it already counts in your outlook, so you do not have to put money aside for it.
