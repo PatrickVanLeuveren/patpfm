@@ -746,6 +746,24 @@ average of last 3 months).
 | `POST /api/feeds/transfer-results` | Outcomes from the bank: `{ "records": [{ "requestId", "eventId", "status": "ACCEPTED" \| "EXECUTED" \| "REJECTED" \| "FAILED", "reasonText"? }] }`. Safe to send again |
 | `GET /api/outbox`, `POST /api/outbox/relay` | Administrators: the outgoing events, and the stand-in for the relay that publishes them |
 
+### Pay and transfer
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/payments` | `accounts` (with `canPayFrom`, `canPayOthers`, `emulated`), `payees`, `transfers`, `examples` (the made-up payees of the example data) and `maxAmount` |
+| `POST /api/payments/check` | Reads an order (`fromId`, `amount` in cents, `description`?, and `toAccountId`, `payeeId` or `name` + `iban`) and returns what will happen: `from`/`to` with balances before and after, `nameCheck` (`result`, `holder`), `freeToSpend` now and after, `confirm` (`password` or `none`) and `warnings`. Asks nothing |
+| `POST /api/payments` | Sends it: the order plus `key` (uuid; the same key again returns the first request with `repeated: true`), `password` for someone else, `acceptName` when the name check was `close_match` or `no_match` (otherwise 409 with the review), `savePayee`. 202 with the transfer; 403 when the password is wrong |
+| `POST /api/payees/check` | `{ name, iban }`: whether the IBAN is valid (`formatted`) and the name check |
+| `GET /api/payees`, `POST /api/payees` | Your payees; add one with `{ name, iban }` (409 when the IBAN is in the list) |
+| `PATCH /api/payees/{id}`, `DELETE /api/payees/{id}` | Rename (`{ name }`) or remove a payee |
+
+An IBAN is checked on its length per country and its check digits (mod 97). The name check ignores
+case, accents, dots and legal forms such as B.V., allows a few typing errors, and treats initials
+(*J. de Vries* for *Jan de Vries*) as close. With the example data the made-up payees and the names
+in your transactions stand in for the bank's register; otherwise the result is `not_possible`. A
+savings account pays out only to your own accounts and a credit card not at all. One transfer can be
+at most €999,999.99, as a guard against typing errors.
+
 `GET /api/set-aside` also returns `transfer` (the latest request for the payday) and `transferFrom` / `transferTo` (the account names, `null` without a savings account). The design, record formats and failure handling are in [transfer-requests.md](transfer-requests.md).
 
 **Pay yourself first.** Each goal can have a monthly amount (`monthlyReservation`). Until payday that

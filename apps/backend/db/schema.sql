@@ -722,7 +722,13 @@ CREATE TABLE transfer_request (          -- a transfer the app asked the bank to
     purpose          text NOT NULL,                    -- pay_yourself_first | bill_cover | …
     payday_id        uuid,
     from_account_id  uuid NOT NULL REFERENCES account,
-    to_account_id    uuid NOT NULL REFERENCES account,
+    to_account_id    uuid REFERENCES account,          -- one of the user's own accounts, or NULL when paying someone else
+    payee_id         uuid,                             -- someone else: from the address book (see payee)
+    creditor_name    text,                             -- someone else: the name and account number the money goes to
+    creditor_ref     text,
+    name_check       text,                             -- outcome of the check of name and account number: match | close_match | no_match | not_possible
+    confirmed_with   text,                             -- how the user confirmed: password | own_accounts | system
+    client_key       text,                             -- the key the screen sends, so a double click asks once
     amount           bigint NOT NULL CHECK (amount > 0),
     currency         char(3) NOT NULL,
     description      text,
@@ -736,6 +742,19 @@ CREATE TABLE transfer_request (          -- a transfer the app asked the bank to
 );
 CREATE INDEX transfer_request_user_idx ON transfer_request (user_id, created_at DESC);
 CREATE UNIQUE INDEX transfer_request_one_live ON transfer_request (payday_id) WHERE status IN ('requested','accepted','executed');
+CREATE TABLE payee (                   -- someone the user pays: the address book of the Pay page
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    name          text NOT NULL,                       -- the name the user gave
+    iban          text NOT NULL,                       -- without spaces, upper case, checked (mod 97)
+    holder_name   text,                                -- the name the receiving bank knows, when it told us
+    name_check    text CHECK (name_check IN ('match','close_match','no_match','not_possible')),
+    checked_at    timestamptz,
+    last_paid_at  timestamptz,
+    created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX payee_user_iban ON payee (user_id, iban);
+CREATE UNIQUE INDEX transfer_request_client_key ON transfer_request (user_id, client_key) WHERE client_key IS NOT NULL;
 CREATE TABLE transfer_event (            -- every outcome received, once
     request_id   uuid NOT NULL REFERENCES transfer_request ON DELETE CASCADE,
     event_id     text NOT NULL,

@@ -3,6 +3,32 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
+## 13 December 2026
+
+### Pay and transfer
+- A new page, **Pay**, to send money to someone else or between your own accounts.
+- Fill in, check, send: before anything is sent you see who gets what, your balance before and
+  after, and what is free to spend until payday afterwards, with a warning when it does not fit
+  or looks like a payment you made already.
+- The account number is checked while you type, and the bank compares the name with the name on
+  the account: matches, close (with the name the bank has), does not match, or could not be
+  checked.
+- Money to someone else is confirmed with your password, as your bank would ask for its own
+  confirmation.
+- After sending you follow it step by step: asked, accepted by the bank, money moved. A refusal
+  shows the reason, and nothing is moved.
+- **Payees**: save the people and companies you pay, pay them in one tap, rename or remove them.
+- **Sent lately** lists everything you sent, including transfers to your goals and for bill
+  cover, with its status.
+- With the example data a pretend bank carries out the payments, so you can try it safely. The
+  app never moves money itself.
+
+### Fixed
+- The progress bar of a transfer under Goals showed its steps below each other since the
+  previous release. It is a bar again.
+- On phones the Transactions tab was labelled *Payments*; it is now *Activity*, so it is not
+  confused with Pay.
+
 ## 11 December 2026
 
 ### Change your safety buffer on Home

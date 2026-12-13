@@ -9,7 +9,7 @@ export async function api<T = any>(path: string, init?: { method?: string; body?
   });
   if (r.status === 401 && path !== '/login') throw new Unauthorized();
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `Request failed (${r.status})`);
+  if (!r.ok) throw Object.assign(new Error(data.error ?? `Request failed (${r.status})`), { field: data.field as string | undefined, status: r.status });
   return data as T;
 }
 

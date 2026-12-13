@@ -73,8 +73,24 @@ the order they were written.
 }
 ```
 
-Amounts are in cents. Both accounts are the user's own: the account the income arrives on and their
-savings account. The app only ever asks for transfers between a user's own accounts.
+Amounts are in cents. For `pay_yourself_first` and `bill_cover` both accounts are the user's own.
+Since the Pay page, `purpose` can also be `own_transfer` (any two of the user's own accounts) or
+`payment` (to someone else). A payment carries three more fields:
+
+```json
+{
+  "purpose": "payment",
+  "toAccountRef": "NL18DEMO0123456781",
+  "creditorName": "J. de Vries",
+  "nameCheck": "close_match",
+  "confirmedWith": "password"
+}
+```
+
+`toAccountRef` is then the creditor's IBAN, `nameCheck` the outcome of the name check the user saw
+(`match`, `close_match`, `no_match`, `not_possible`) and `confirmedWith` how the user confirmed
+(`password`; `own_accounts` for transfers between own accounts). The payment service must still do
+its own strong customer authentication with the bank; the password in the app is a stand-in for it.
 
 **Result** (`pfm.transfer-results.v1`)
 
@@ -209,6 +225,21 @@ endpoints stand in for the adapters and do exactly what the adapters will do.
 | `POST /api/feeds/transfer-results` `{ "records": [...] }` | The result consumer; answers with `applied`, `duplicates`, `ignored` and `rejected` |
 | `GET /api/transfers` | The user's requests with status, reason and how they were confirmed |
 | `POST /api/set-aside/payday/:id` `{ "action": "transfer" }` | Start a request for the open payday (202) |
+| `POST /api/payments` | Start a payment or a transfer between own accounts from the Pay page (202) |
+
+**Payments from the Pay page.** `POST /api/payments/check` reads the order and returns what will
+happen without asking anything; `POST /api/payments` sends it. The order carries a `key` (a uuid the
+page makes per review), stored as `client_key` with a unique index, so sending twice asks the bank
+once. A payment to someone else is confirmed with the user's password (wrong attempts count with
+the sign-in attempts) and, when the name check was not a match, with `acceptName`. The request and
+its outbox event are written in one transaction, as above.
+
+**The emulated bank.** For accounts of the example data (`NL..DEMO`, `NL..SYNT`) a stand-in for the
+payment service answers by itself: after about a second it marks the event published and reports
+`ACCEPTED`, after another one and a half it either reports `REJECTED` with `INSUFFICIENT_FUNDS` or
+books the payment (both sides for own accounts) and reports `EXECUTED` with a bank reference. It uses
+the same path as the result consumer, so the screens behave exactly as with a real bank. Requests
+from real accounts are left alone.
 
 The same request carries a bill that does not fit: purpose `bill_cover`, from the account the user
 chose to the account the payment is taken from, for the missing amount. A cover that is rejected,

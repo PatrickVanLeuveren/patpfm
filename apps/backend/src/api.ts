@@ -5,6 +5,7 @@ import { merchantRoutes } from './merchants.js';
 import { goalRoutes, goalSubject, loadGoals } from './goals.js';
 import { setAsideRoutes } from './setaside.js';
 import { transferRoutes } from './transfers.js';
+import { paymentRoutes } from './payments.js';
 import { measureRoutes } from './measures.js';
 import { customWidgetRoutes } from './customwidgets.js';
 import { adminAccess, isAdminPath, reportingRoutes } from './reporting.js';
@@ -103,6 +104,7 @@ export async function routes(app: FastifyInstance) {
     await goalRoutes(api);
     await setAsideRoutes(api);
     await transferRoutes(api);
+    await paymentRoutes(api);
     await measureRoutes(api);
     await customWidgetRoutes(api);
     await explainRoutes(api);

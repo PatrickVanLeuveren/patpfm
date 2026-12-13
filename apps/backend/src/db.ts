@@ -216,7 +216,7 @@ const UPGRADES = `
       purpose          text NOT NULL,                    -- pay_yourself_first
       payday_id        uuid,
       from_account_id  uuid NOT NULL REFERENCES account,
-      to_account_id    uuid NOT NULL REFERENCES account,
+      to_account_id    uuid REFERENCES account,
       amount           bigint NOT NULL CHECK (amount > 0),
       currency         char(3) NOT NULL,
       description      text,
@@ -264,6 +264,28 @@ const UPGRADES = `
       UNIQUE (user_id, item_key, due_date)
   );
   CREATE INDEX IF NOT EXISTS bill_cover_user_idx ON bill_cover (user_id, created_at DESC);
+
+  -- Paying someone else, not only moving money between your own accounts
+  ALTER TABLE transfer_request ALTER COLUMN to_account_id DROP NOT NULL;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS payee_id uuid;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS creditor_name text;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS creditor_ref text;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS name_check text;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS confirmed_with text;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS client_key text;
+  CREATE UNIQUE INDEX IF NOT EXISTS transfer_request_client_key ON transfer_request (user_id, client_key) WHERE client_key IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS payee (                   -- someone the user pays: the address book of the Pay page
+      id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id       uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      name          text NOT NULL,                       -- the name the user gave
+      iban          text NOT NULL,                       -- without spaces, upper case, checked (mod 97)
+      holder_name   text,                                -- the name the receiving bank knows, when it told us
+      name_check    text CHECK (name_check IN ('match','close_match','no_match','not_possible')),
+      checked_at    timestamptz,
+      last_paid_at  timestamptz,
+      created_at    timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS payee_user_iban ON payee (user_id, iban);
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

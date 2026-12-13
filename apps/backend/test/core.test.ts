@@ -741,3 +741,28 @@ test('openapi: every route of the backend is described in docs/openapi.yaml, and
   assert.deepEqual([...inCode].filter((r) => !described.has(r)).sort(), [], 'routes missing from docs/openapi.yaml');
   assert.deepEqual([...described].filter((r) => !inCode.has(r)).sort(), [], 'described in docs/openapi.yaml but not in the code');
 });
+
+test('payments: an IBAN is checked on its form, its length per country and its check digits', async () => {
+  const { checkIban, formatIban } = await import('../src/payments.js');
+  assert.deepEqual(checkIban('nl91 abna 0417 1643 00'), { ok: true, iban: 'NL91ABNA0417164300' });
+  assert.equal(checkIban('NL18DEMO0123456781').ok, true);
+  assert.equal(checkIban('NL91ABNA0417164301').ok, false, 'one digit off');
+  assert.equal(checkIban('NL91ABNA041716430').ok, false, 'too short for NL');
+  assert.equal(checkIban('NL00DEMO0000000001').ok, false, 'the made-up account numbers of the example data have no valid check digits');
+  assert.equal(checkIban('1234').ok, false);
+  assert.equal(checkIban('').ok, false);
+  assert.equal(checkIban('BE68539007547034').ok, true);
+  assert.equal(formatIban('NL91ABNA0417164300'), 'NL91 ABNA 0417 1643 00');
+});
+
+test('payments: names are compared as the name check of a bank does', async () => {
+  const { compareNames } = await import('../src/payments.js');
+  assert.equal(compareNames('Sportclub de Kade', 'Sportclub De Kade'), 'match');
+  assert.equal(compareNames('Huisartsenpraktijk Oost', 'Huisartsenpraktijk Oost B.V.'), 'match', 'legal forms do not count');
+  assert.equal(compareNames('José Pérez', 'Jose Perez'), 'match', 'nor do accents');
+  assert.equal(compareNames('Jan de Vries', 'J. de Vries'), 'close_match', 'an initial for a first name');
+  assert.equal(compareNames('J de Vires', 'J. de Vries'), 'close_match', 'a small typing error');
+  assert.equal(compareNames('Huisarts Oost', 'Huisartsenpraktijk Oost B.V.'), 'close_match');
+  assert.equal(compareNames('Piet Bakker', 'J. de Vries'), 'no_match');
+  assert.equal(compareNames('', 'J. de Vries'), 'no_match');
+});
