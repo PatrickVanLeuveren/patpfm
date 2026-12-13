@@ -17,6 +17,8 @@ export interface InvestmentFacts {
   valueOn: Day | null;
   /** Earlier values, newest first, at most 24. */
   history: { on: Day; value: number }[];
+  /** How each deposit is split over index funds (the Investments page); kept when the value changes. */
+  funds?: { fund: string; weight: number }[] | null;
 }
 export class InvestmentError extends Error { constructor(message: string, public field: string) { super(message); } }
 
@@ -37,12 +39,13 @@ export function readInvestmentFacts(v: unknown, t: Day, before?: InvestmentFacts
   const history = [...(before?.history ?? [])];
   if (before?.value != null && before.valueOn) history.unshift({ on: before.valueOn, value: before.value });
   const keep = (h: { on: Day; value: number }[]) => h.filter((x, i, a) => a.findIndex((y) => y.on === x.on) === i).slice(0, 24);
-  if (f.value == null || f.value === '') return { value: null, valueOn: null, history: keep(history) };
+  const funds = before?.funds ? { funds: before.funds } : {};
+  if (f.value == null || f.value === '') return { value: null, valueOn: null, history: keep(history), ...funds };
   if (!Number.isInteger(f.value) || (f.value as number) < 0 || (f.value as number) > MAX) throw new InvestmentError('Fill in what it is worth, in whole cents, from €0', 'value');
   if (!isDay(f.valueOn)) throw new InvestmentError('Fill in the day you read the value', 'valueOn');
   if (f.valueOn > t) throw new InvestmentError('The day you read the value can\'t be in the future', 'valueOn');
   if (diffDays(t, f.valueOn) > 5 * 366) throw new InvestmentError('Use a value of the last five years', 'valueOn');
-  return { value: f.value as number, valueOn: f.valueOn, history: keep(history.filter((h) => h.on !== f.valueOn)) };
+  return { value: f.value as number, valueOn: f.valueOn, history: keep(history.filter((h) => h.on !== f.valueOn)), ...funds };
 }
 
 export interface InvestmentView {
@@ -57,13 +60,18 @@ export interface InvestmentView {
 }
 
 /** Adds up the deposits to the provider of a pattern (same account, same merchant or counterparty) and puts the user's value next to them. */
-export async function investmentView(c: Pick<Client, 'query'>, userId: string, seriesId: string, f: InvestmentFacts | null, t: Day): Promise<InvestmentView> {
-  const rows = (await c.query(
+/** The deposits to the provider of a pattern (negative) and what came back (positive), oldest first. */
+export async function investmentDeposits(c: Pick<Client, 'query'>, userId: string, seriesId: string) {
+  return (await c.query(
     `SELECT t.booking_date AS date, t.amount::float8 AS amount FROM recurring_series s
        JOIN transaction t ON t.user_id = s.user_id AND t.account_id = s.account_id AND t.status = 'booked'
         AND ((s.merchant_id <> $3 AND t.merchant_id = s.merchant_id) OR t.recurring_series_id = s.id
              OR (s.merchant_id = $3 AND upper(regexp_replace(t.counterparty_name, '[0-9]+', '', 'g')) = upper(s.label)))
      WHERE s.user_id = $1 AND s.id = $2 ORDER BY t.booking_date`, [userId, seriesId, UNKNOWN_MERCHANT])).rows as { date: Day; amount: number }[];
+}
+
+export async function investmentView(c: Pick<Client, 'query'>, userId: string, seriesId: string, f: InvestmentFacts | null, t: Day): Promise<InvestmentView> {
+  const rows = await investmentDeposits(c, userId, seriesId);
   const out = rows.filter((r) => r.amount < 0), back = rows.filter((r) => r.amount > 0);
   const sum = (xs: { amount: number }[]) => xs.reduce((s, r) => s + Math.abs(r.amount), 0);
   const value = f?.value ?? null, valueOn = f?.valueOn ?? null;

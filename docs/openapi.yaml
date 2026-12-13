@@ -3440,6 +3440,243 @@ paths:
           description: No mortgage on this part
         '409':
           description: A savings mortgage, a repaid part, or no next payment to work from
+  /api/investments:
+    get:
+      tags:
+      - Recurring and expected
+      summary: The index funds behind the investment plans
+      description: Holdings per plan from the deposits and the split, at the prices of an emulated price
+        feed; worth against put in, fund costs, and the spread by fund, asset class and region.
+      operationId: get_investments
+      responses:
+        '200':
+          description: The portfolio
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  today:
+                    type: string
+                    format: date
+                  pricesOn:
+                    type: string
+                    format: date
+                  emulated:
+                    type: boolean
+                    description: Always true; the prices are not market prices
+                  plans:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        example:
+                          type: boolean
+                        monthly:
+                          type: integer
+                        putIn:
+                          type: integer
+                        firstOn:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                        funds:
+                          type:
+                          - array
+                          - 'null'
+                          description: Null without a split
+                          items:
+                            type: object
+                            properties:
+                              fund:
+                                type: string
+                              name:
+                                type: string
+                              asset:
+                                type: string
+                                enum: [shares, bonds, property]
+                              weight:
+                                type: integer
+                              units:
+                                type: number
+                              price:
+                                type: number
+                                description: Cents per unit
+                              value:
+                                type: integer
+                              putIn:
+                                type: integer
+                              result:
+                                type: integer
+                        value:
+                          type:
+                          - integer
+                          - 'null'
+                        result:
+                          type:
+                          - integer
+                          - 'null'
+                        yours:
+                          type:
+                          - object
+                          - 'null'
+                          description: The user's own last value from the provider
+                          properties:
+                            value:
+                              type: integer
+                            'on':
+                              type: string
+                              format: date
+                  totals:
+                    type:
+                    - object
+                    - 'null'
+                    properties:
+                      value:
+                        type: integer
+                      putIn:
+                        type: integer
+                      result:
+                        type: integer
+                      costsYear:
+                        type: integer
+                  history:
+                    type: array
+                    description: Weekly from the first deposit to today, of the plans with a split
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        value:
+                          type: integer
+                          description: Worth at that day's emulated prices
+                        putIn:
+                          type: integer
+                          description: Put in up to that day
+                  returns:
+                    type:
+                    - object
+                    - 'null'
+                    properties:
+                      since:
+                        type:
+                        - string
+                        - 'null'
+                        format: date
+                      moneyWeightedPct:
+                        type:
+                        - number
+                        - 'null'
+                        description: The money-weighted return a year (XIRR); null for less than a year of deposits
+                      year:
+                        type:
+                        - object
+                        - 'null'
+                        description: The last 12 months; null with less history
+                        properties:
+                          from:
+                            type: string
+                            format: date
+                          valueThen:
+                            type: integer
+                          putIn:
+                            type: integer
+                          gain:
+                            type: integer
+                            description: Worth now minus worth then minus what was put in since
+                  composition:
+                    type:
+                    - object
+                    - 'null'
+                    properties:
+                      byFund:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PortfolioShare'
+                      byAsset:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PortfolioShare'
+                      byRegion:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PortfolioShare'
+                  funds:
+                    type: array
+                    description: The funds to choose from
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        asset:
+                          type: string
+                        regions:
+                          type: object
+                          additionalProperties:
+                            type: number
+                        ter:
+                          type: number
+                          description: Ongoing charges, percent a year
+                        price:
+                          type: number
+                        yearAgo:
+                          type: number
+        '401':
+          description: Not signed in
+  /api/investments/{id}/funds:
+    put:
+      tags:
+      - Recurring and expected
+      summary: Set how each deposit of a plan is split over funds
+      operationId: put_investment_funds
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The plan's recurring pattern
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                funds:
+                  type: array
+                  maxItems: 6
+                  description: Whole percentages adding up to 100; empty forgets the split
+                  items:
+                    type: object
+                    properties:
+                      fund:
+                        type: string
+                      weight:
+                        type: integer
+                        minimum: 1
+                        maximum: 100
+      responses:
+        '200':
+          description: Saved
+        '400':
+          description: A wrong split (`field` is `funds`)
+        '401':
+          description: Not signed in
+        '404':
+          description: No investment plan on this pattern
   /api/mortgage/break:
     get:
       tags:
@@ -8474,6 +8711,18 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    PortfolioShare:
+      type: object
+      properties:
+        key:
+          type: string
+          description: The fund, asset class or region; other for the rest past four
+        label:
+          type: string
+        value:
+          type: integer
+        pct:
+          type: number
     MonthWindow:
       type: object
       properties:

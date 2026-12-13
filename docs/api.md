@@ -1159,6 +1159,48 @@ Once it is a plan, `product` is `{ id, kind: "investment", facts, example, updat
 | `PUT /api/recurring/{id}/product` with `{ "kind": "investment", "dismissed": true }` | *It is not*: the app stops asking |
 | `DELETE /api/recurring/{id}/product` | Forgets the plan or the answer |
 
+**The Investments page.** The index funds behind the plans. The split is the user's, the deposits come
+from the bank, and the prices come from an emulated price feed: a fixed random walk per fund from
+2015, the same on every run. The funds are those of a made-up fund house (`Kompasroos`), each with an
+asset class (`shares`, `bonds` or `property`), a region spread (North America, Europe, Asia-Pacific,
+emerging markets) and ongoing charges.
+
+| Call | What it does |
+|---|---|
+| `GET /api/investments` | The plans with their holdings, the totals, the spread and the fund list (below) |
+| `PUT /api/investments/{id}/funds` with `{ "funds": [{ "fund": "world", "weight": 70 }, { "fund": "globalbond", "weight": 30 }] }` | How each deposit of the plan on pattern `{id}` is split: one to six funds from the list, whole percentages adding up to 100. An empty list forgets the split. 400 with `field: "funds"`; 404 without a plan. A new value through `PUT /api/recurring/{id}/product` keeps the split |
+
+Each deposit buys the funds by the split at that day's price; money that came back sells the same share
+of every fund (and lowers what was put in by that share). `funds` is null on a plan without a split.
+`composition` shares the value by fund, asset class and region (a fund's region spread weighed by its
+value), largest first, with past four parts the rest as `other`. `costsYear` is the ongoing charges
+on today's value. `yours` is the user's own last value of the plan.
+
+`history` is the worth and what was put in, every week back from today to the first deposit (the plans
+with a split, with the split as it is now for every deposit). `returns.moneyWeightedPct` is the
+money-weighted return a year (the rate at which every deposit, grown to today, adds up to the worth
+now: XIRR), only after a year of deposits; `returns.year` is the last 12 months: worth now minus worth
+then minus what was put in since.
+
+```json
+"history": [{ "date": "2025-02-02", "value": 25000, "putIn": 25000 }, { "date": "2026-12-13", "value": 659805, "putIn": 675000 }],
+"returns": { "since": "2025-02-02", "moneyWeightedPct": -2.4, "year": { "from": "2025-12-14", "valueThen": 276063, "putIn": 400000, "gain": -16258 } }
+```
+
+```json
+{ "today": "2026-12-13", "pricesOn": "2026-12-13", "emulated": true,
+  "plans": [{ "id": "…", "name": "Indexfonds Direct", "example": true, "monthly": 25000, "putIn": 675000, "firstOn": "2025-02-02",
+              "funds": [{ "fund": "world", "name": "Kompasroos World Equity Index", "asset": "shares", "weight": 70, "units": 23.0686,
+                          "price": 20636.47, "value": 476054, "putIn": 472500, "result": 3554 }],
+              "value": 663973, "result": -11027, "yours": { "value": 702000, "on": "2026-12-01" } }],
+  "totals": { "value": 663973, "putIn": 675000, "result": -11027, "costsYear": 813 },
+  "composition": { "byFund": [{ "key": "world", "label": "Kompasroos World Equity Index", "value": 476054, "pct": 71.7 }],
+                   "byAsset": [{ "key": "shares", "label": "Shares", "value": 530130, "pct": 79.8 }],
+                   "byRegion": [{ "key": "north_america", "label": "North America", "value": 412509, "pct": 62.1 }] },
+  "funds": [{ "id": "world", "name": "Kompasroos World Equity Index", "asset": "shares", "ter": 0.12,
+              "regions": { "north_america": 74, "europe": 15, "asia_pacific": 11, "emerging": 0 }, "price": 20636.47, "yearAgo": 19631.52 }] }
+```
+
 Two nudge rules are added the first time they apply, checked once a day:
 - `investment_value_old`: the value is more than three months old, once for each value.
 - `investment_new_year`: between 1 and 14 January, once a year, when there is no value for 1 January

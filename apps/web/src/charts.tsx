@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const BLUE = 'currentColor'; // marks take the theme's single chart hue from CSS
 
-function Tip({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
+export function Tip({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
   return <div className="tip" style={{ left: `${x}%`, top: y }}>{children}</div>;
 }
 
@@ -34,7 +34,7 @@ export function useWidth() {
 }
 
 /** The value axis: a labelled line per round step. */
-function ValueAxis({ marks, Y, x1, x2, compact }: { marks: number[]; Y: (v: number) => number; x1: number; x2: number; compact: boolean }) {
+export function ValueAxis({ marks, Y, x1, x2, compact }: { marks: number[]; Y: (v: number) => number; x1: number; x2: number; compact: boolean }) {
   return <>{marks.map((v) => (
     <g key={v}>
       <line x1={x1} x2={x2} y1={Y(v)} y2={Y(v)} className={v === 0 ? 'axis' : 'grid'} />
