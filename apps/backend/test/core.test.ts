@@ -729,7 +729,7 @@ test('openapi: every route of the backend is described in docs/openapi.yaml, and
   for (const f of (readdirSync(src, { recursive: true }) as string[]).filter((n) => n.endsWith('.ts'))) {
     const text = readFileSync(new URL(f, src), 'utf8');
     // `web` is the app with the contract's types (api.ts).
-    for (const m of text.matchAll(/\b(?:api|app|web)\.(get|post|put|patch|delete)\('([^']+)'/g)) inCode.add(`${m[1]} ${m[2].replace(/:(\w+)/g, '{$1}')}`);
+    for (const m of text.matchAll(/\b(?:api|app|web)\.(get|post|put|patch|delete)\(\s*'([^']+)'/g)) inCode.add(`${m[1]} ${m[2].replace(/:(\w+)/g, '{$1}')}`);
   }
   // The two feeds for announced payments share one handler with the path filled in.
   for (const p of ['direct-debits', 'payment-orders']) inCode.add(`post /api/feeds/${p}`);
