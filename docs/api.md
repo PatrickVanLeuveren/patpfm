@@ -864,6 +864,21 @@ that fit the payment (1.9% fixed until the first of the month three months ahead
 | `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "dismissed": true }` | *It is not*: the app stops asking |
 | `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer: an ordinary pattern again |
 
+**Ways of repaying.** `facts.type` is one of four:
+- `annuity` (the default): the same payment every month.
+- `linear`: the same repayment every month. The repayment is today's payment minus today's
+  interest. The payment falls by `view.monthlyDrop` each month, and the forecast gives each of the
+  next 15 months its own lower amount.
+- `interest_only`: `view.repayment` is 0. An optional `endDate` (after today, within 40 years)
+  makes the whole loan due at once. The forecast puts the loan plus that month's interest in the
+  month of `endDate` and nothing after it. `view.interestOnly` holds `endDate`, `dueAtEnd`,
+  `monthsToEnd` and `saveMonthly`. The nudge rule `mortgage_end_date` fires two years, one year and
+  three months before.
+- `savings`: see below.
+
+Annuity and linear payments stop in the forecast after the last payment. `examples` in the
+prediction holds example figures for each type that fit the payment.
+
 **A savings mortgage (ROH + ROS).** With `"type": "savings"` the facts also hold `savings`:
 `balance` (in it now, 0 up to the target), `ratePct`, `target` and `targetDate` (after today, within
 30 years). Each wrong value gives 400 with a `field` such as `savings.targetDate`. The loan is

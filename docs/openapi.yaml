@@ -2467,12 +2467,27 @@ paths:
                           enum:
                           - rate
                           - payoff
+                          - balloon
                         before:
                           type: integer
                         amount:
                           type: integer
                         note:
                           type: string
+                  examples:
+                    type:
+                    - object
+                    - 'null'
+                    description: Example figures that fit the payment, for each way of repaying
+                    properties:
+                      annuity:
+                        $ref: '#/components/schemas/MortgageFacts'
+                      linear:
+                        $ref: '#/components/schemas/MortgageFacts'
+                      interest_only:
+                        $ref: '#/components/schemas/MortgageFacts'
+                      savings:
+                        $ref: '#/components/schemas/MortgageFacts'
                   exampleSavings:
                     oneOf:
                     - $ref: '#/components/schemas/MortgageFacts'
@@ -7121,9 +7136,11 @@ components:
           type: string
           enum:
           - annuity
+          - linear
+          - interest_only
           - savings
           default: annuity
-          description: How it is repaid; savings is an interest-only loan with a blocked savings account that pays it off (ROH + ROS)
+          description: How it is repaid. annuity is the same payment every month; linear is the same repayment every month; interest_only repays nothing (optionally until endDate); savings is an interest-only loan with a blocked savings account that pays it off (ROH + ROS)
         balance:
           type: integer
           description: Still to repay; with type savings the loan, which stays the same
@@ -7143,6 +7160,12 @@ components:
           - number
           - 'null'
           description: The rate expected after the fixed period; the example rate when null
+        endDate:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: With type interest_only, the day the whole loan is due at once (after today, within 40 years); null when there is none
         savings:
           type:
           - object
@@ -7271,6 +7294,29 @@ components:
               type:
               - integer
               - 'null'
+            monthlyDrop:
+              type: integer
+              description: Only for a linear mortgage, how much the payment falls each month
+            interestOnly:
+              type: object
+              description: Only for interest only
+              properties:
+                endDate:
+                  type:
+                  - string
+                  - 'null'
+                  format: date
+                dueAtEnd:
+                  type: integer
+                monthsToEnd:
+                  type:
+                  - integer
+                  - 'null'
+                saveMonthly:
+                  type:
+                  - integer
+                  - 'null'
+                  description: What to set aside each month to have the loan by the end date
             savings:
               type: object
               description: Only for a savings mortgage; repayment is then the deposit into the savings and monthsLeft the payments to the target date

@@ -374,8 +374,10 @@ export async function routes(app: FastifyInstance) {
             .map((i) => ({ date: i.date, nominal: i.nominal ?? null, why: i.nominal ? whyNoBanking(i.nominal) : null, amount: i.amount, overdue: i.date < t, note: i.note ?? null }))
         : [];
       // The days the payment changes further ahead (a fixed rate ending, savings paying off the loan), with the amount before and after.
+      // The small monthly steps of a linear mortgage are not listed, but the next change starts from them.
       let before = s.amount;
-      const changes = (change ?? []).map((c) => { const r = { from: c.from, kind: c.kind, before, amount: c.amount, note: c.note }; before = c.amount; return r; });
+      const changes: { from: string; kind: string; before: number; amount: number; note: string }[] = [];
+      for (const c of change ?? []) { if (c.kind !== 'step') changes.push({ from: c.from, kind: c.kind, before, amount: c.amount, note: c.note }); before = c.amount; }
       return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, changes, ...product };
     });
 

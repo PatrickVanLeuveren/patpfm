@@ -703,3 +703,5 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .mortgage .progress-bar { height:10px; border-radius:99px; background:var(--card2); overflow:hidden; margin:12px 0 4px; }
 .mortgage .progress-bar span { display:block; height:100%; background:var(--mark); border-radius:99px; }
 .mortgage p.good { color:var(--good); font-weight:600; }
+.mortgage .notice { margin:14px 0 8px; padding:14px 16px; border-radius:14px; border:1px solid var(--warn-line); }
+.mortgage-note { margin:14px 0 8px; padding:14px 16px; border-radius:14px; background:var(--card2); border:1px solid var(--line); } .mortgage-note h3 { margin:0; font-size:15px; } .mortgage-note p { margin:4px 0 0; }

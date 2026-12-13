@@ -40,7 +40,7 @@ export function Prediction({ id }: { id: string }) {
             {s.changes?.length > 0 && <>
               <h3>Changes ahead</h3>
               <table data-changes><tbody>{s.changes.map((c: any) => (
-                <tr key={c.from}><td><b>{c.kind === 'payoff' ? (c.amount === 0 ? 'Paid off by the savings' : 'The savings pay out') : 'The fixed rate ends'}</b>
+                <tr key={c.from}><td><b>{c.kind === 'balloon' ? 'The whole loan is due' : c.kind === 'payoff' ? (c.note.includes('savings') ? (c.amount === 0 ? 'Paid off by the savings' : 'The savings pay out') : 'Paid off') : 'The fixed rate ends'}</b>
                   <div className="muted small">from {dateYear(c.from)}: {c.note}</div></td>
                   <td className="right nowrap"><span className="muted small"><s>{money(c.before)}</s></span><br /><b>{c.amount === 0 ? 'nothing' : money(c.amount)}</b></td></tr>
               ))}</tbody></table>

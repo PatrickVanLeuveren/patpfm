@@ -13,6 +13,16 @@ const pct = (p: number) => `${p.toFixed(2).replace(/0$/, '')}%`;
 /** A date with its year: these are months or years ahead. */
 const dateYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+type MType = 'annuity' | 'linear' | 'interest_only' | 'savings';
+/** The ways to repay, as the form offers them. */
+const TYPES: [MType, string, string][] = [
+  ['annuity', 'Annuity', 'the same payment every month: less interest and more repayment over time'],
+  ['linear', 'Linear', 'the same repayment every month: the payment falls a little each month'],
+  ['interest_only', 'Interest only', 'nothing is repaid; there may be a date when the whole loan is due at once'],
+  ['savings', 'Savings mortgage', 'interest only, with a blocked savings account that pays it off on a target date'],
+];
+const TYPE_NAME: Record<MType, string> = { annuity: 'annuity', linear: 'linear', interest_only: 'interest only', savings: 'savings mortgage' };
+
 /**
  * The mortgage behind a recurring payment. Bank data shows only the payment: the app asks whether
  * it is a mortgage, then for three facts from the papers, and shows what follows from them here,
@@ -38,24 +48,33 @@ export function MortgagePanel({ s, reload }: { s: any; reload: () => void }) {
 function MortgageCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForget: () => void }) {
   const f = s.product.facts, v = s.product.view;
   if (v.savings) return <SavingsCard s={s} onEdit={onEdit} onForget={onForget} />;
+  const type: MType = f.type ?? 'annuity', io = v.interestOnly;
   const years = v.monthsLeft ? Math.floor(v.monthsLeft / 12) : 0, months = v.monthsLeft ? v.monthsLeft % 12 : 0;
+  const togo = <span className="muted small">({years} years{months ? ` ${months} months` : ''} to go)</span>;
   const soon = v.newPayment != null && v.monthsToRateEnd <= 12;
   return (
-    <section className="card mortgage" data-mortgage="card">
-      <div className="card-head"><h2>Your mortgage</h2><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span></div>
+    <section className="card mortgage" data-mortgage="card" data-mortgage-type={type}>
+      <div className="card-head"><h2>Your mortgage <span className="muted small">· {TYPE_NAME[type]}</span></h2><span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span></div>
       <table className="facts-table"><tbody>
-        <tr><td>Still to repay</td><td className="right"><b>{money0(f.balance)}</b></td></tr>
-        <tr><td>Of each payment</td><td className="right">{money0(v.interest)} interest, {money0(v.repayment)} repayment</td></tr>
+        <tr><td>{io ? 'The loan' : 'Still to repay'}</td><td className="right"><b>{money0(f.balance)}</b></td></tr>
+        <tr><td>Of each payment</td><td className="right">{io ? <>{money0(v.interest)} interest, nothing is repaid</> : <>{money0(v.interest)} interest, {money0(v.repayment)} repayment</>}
+          {type === 'linear' && v.monthlyDrop > 0 && <div className="muted small">the repayment stays the same; the payment falls by about {money(v.monthlyDrop)} a month</div>}</td></tr>
         <tr><td>Rate</td><td className="right">{pct(f.ratePct)}, {v.rateEnded ? 'the fixed period ended on' : 'fixed until'} {dateYear(f.fixedUntil)}</td></tr>
-        <tr><td>Mortgage-free</td><td className="right">{v.payoffDate ? <>{monthYear(v.payoffDate)} <span className="muted small">({years} years{months ? ` ${months} months` : ''} to go at this payment)</span></> : 'never at this payment: it does not cover the interest'}</td></tr>
+        {io
+          ? <tr data-mortgage-end><td>Repaid</td><td className="right">{io.endDate ? <>at once on <b>{dateYear(io.endDate)}</b> {togo}</> : 'no end date: the loan stays until you sell the home or arrange otherwise'}</td></tr>
+          : <tr><td>Mortgage-free</td><td className="right">{v.payoffDate ? <>{monthYear(v.payoffDate)} {togo}</> : 'never at this payment: it does not cover the interest'}</td></tr>}
         {v.ltv != null && <tr><td>Loan to value</td><td className="right"><b>{v.ltv}%</b> <span className="muted small">· {money0(v.equity)} of the home is yours</span></td></tr>}
       </tbody></table>
       {soon && <div className="notice mortgage-warn" data-mortgage-warn>
         <h3>Your fixed rate ends {v.monthsToRateEnd <= 1 ? 'next month' : `in ${v.monthsToRateEnd} months`}.</h3>
         <p>At {pct(v.newRatePct)}{v.newRateIsExample ? ' (what a new 10-year fixed rate costs in this example)' : ' (the rate you expect)'} your payment would be about <b>{money0(v.newPayment)}</b>: <b>{v.change >= 0 ? '+' : '−'}{money0(Math.abs(v.change))}</b> a month. Your outlook counts with the new amount from {dateYear(f.fixedUntil)}.</p>
       </div>}
+      {io?.endDate && <div className={io.monthsToEnd <= 24 ? 'notice mortgage-warn' : 'mortgage-note'} data-mortgage-due>
+        <h3>{money0(io.dueAtEnd)} due at once on {dateYear(io.endDate)}</h3>
+        <p>An interest-only loan is not repaid along the way. To have the whole amount by then you would set aside about <b>{money0(io.saveMonthly)}</b> a month from now; otherwise arrange a new mortgage with your lender in time. Your outlook counts with the full amount in that month, and a nudge comes two years, one year and three months before.</p>
+      </div>}
       {v.rateEnded && <div className="notice"><p>Your fixed period ended. Enter the rate your lender gave you, so the figures and the outlook stay right.</p></div>}
-      <p className="muted small">Worked out from the facts you entered and the payment in your transactions, as an annuity. Calculations, not advice: your lender's offer decides.</p>
+      <p className="muted small">Worked out from the facts you entered and the payment in your transactions, as {type === 'annuity' ? 'an annuity' : type === 'linear' ? 'a linear mortgage' : 'an interest-only loan'}. Calculations, not advice: your lender's offer decides.</p>
       <div className="row"><button onClick={onEdit}>Change the figures</button><button className="link" onClick={() => confirm('Forget the mortgage facts? It stays an ordinary recurring payment.') && onForget()}>Not a mortgage</button></div>
     </section>
   );
@@ -103,7 +122,8 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
   const [until, setUntil] = useState(f.fixedUntil ?? '');
   const [home, setHome] = useState(asEuros(f.homeValue));
   const [newRate, setNewRate] = useState(asPct(f.newRatePct));
-  const [type, setType] = useState<'annuity' | 'savings'>(f.type === 'savings' ? 'savings' : 'annuity');
+  const [type, setType] = useState<MType>(f.type ?? 'annuity');
+  const [end, setEnd] = useState<string>(f.endDate ?? '');
   const sf = f.savings ?? {};
   const [sBalance, setSBalance] = useState(sf.balance != null ? String(Math.round(sf.balance / 100)) : '');
   const [sRate, setSRate] = useState(asPct(sf.ratePct));
@@ -112,7 +132,8 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
   const [example, setExample] = useState<boolean>(!!s.product?.example);
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
   const fill = () => {
-    const e = type === 'savings' ? s.exampleSavings : s.example;
+    const e = s.examples?.[type] ?? (type === 'savings' ? s.exampleSavings : s.example);
+    setEnd(e.endDate ?? '');
     setBalance(asEuros(e.balance)); setRate(asPct(e.ratePct)); setUntil(e.fixedUntil); setHome(asEuros(e.homeValue)); setNewRate(''); setExample(true); setError(null);
     if (e.savings) { setSBalance(String(Math.round(e.savings.balance / 100))); setSRate(asPct(e.savings.ratePct)); setSTarget(asEuros(e.savings.target)); setSDate(e.savings.targetDate); }
   };
@@ -120,26 +141,29 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const facts = { type, balance: euros(balance), ratePct: percent(rate), fixedUntil: until, homeValue: home.trim() ? euros(home) : null, newRatePct: newRate.trim() ? percent(newRate) : null,
+      endDate: type === 'interest_only' && end ? end : null,
       savings: type === 'savings' ? { balance: sBalance.trim() ? euros(sBalance) : 0, ratePct: percent(sRate), target: euros(sTarget), targetDate: sDate } : null };
     api(`/recurring/${s.id}/product`, { method: 'PUT', body: { kind: 'mortgage', facts, example } }).then(onDone).catch((x) => setError({ text: x.message, field: x.field }));
   };
   const bad = (k: string) => (error?.field === k ? 'bad' : '');
   return (
     <form className="card mortgage-form" data-mortgage="form" onSubmit={save}>
-      <h2>{type === 'savings' ? 'The facts from your mortgage papers' : 'Three facts from your mortgage papers'}</h2>
+      <h2>{type === 'annuity' || type === 'linear' ? 'Three facts from your mortgage papers' : 'The facts from your mortgage papers'}</h2>
       <p className="muted">Your lender's yearly statement has them. Only you see these; change them whenever new figures come.</p>
       <fieldset className="mortgage-type" data-mortgage-kind>
         <legend>How is it repaid?</legend>
-        <label><input type="radio" name="mtype" checked={type === 'annuity'} onChange={() => { setType('annuity'); setError(null); }} /> A bit every month <span className="muted small">(annuity)</span></label>
-        <label><input type="radio" name="mtype" checked={type === 'savings'} onChange={() => { setType('savings'); setError(null); }} data-mortgage-savings /> Interest only, with a blocked savings account that pays it off <span className="muted small">(bank savings mortgage)</span></label>
+        {TYPES.map(([k, name, what]) => <label key={k}><input type="radio" name="mtype" value={k} checked={type === k} onChange={() => { setType(k); setError(null); }} data-mortgage-type-option={k} /> <span><b>{name}</b> <span className="muted small">{what}</span></span></label>)}
       </fieldset>
       <div className="mortgage-fields">
-        <label>{type === 'savings' ? 'The loan' : 'Still to repay'}<input className={bad('balance')} inputMode="decimal" placeholder="€ 376,000" value={balance} onChange={(e) => { setBalance(e.target.value); setExample(false); }} required /></label>
+        <label>{type === 'savings' || type === 'interest_only' ? 'The loan' : 'Still to repay'}<input className={bad('balance')} inputMode="decimal" placeholder="€ 376,000" value={balance} onChange={(e) => { setBalance(e.target.value); setExample(false); }} required /></label>
         <label>Interest rate<input className={bad('ratePct')} inputMode="decimal" placeholder="1.9 %" value={rate} onChange={(e) => { setRate(e.target.value); setExample(false); }} required /></label>
         <label>Rate fixed until<input className={bad('fixedUntil')} type="date" value={until} onChange={(e) => { setUntil(e.target.value); setExample(false); }} required /></label>
         <label>Home value <span className="muted small">(optional)</span><input className={bad('homeValue')} inputMode="decimal" placeholder="WOZ value" value={home} onChange={(e) => setHome(e.target.value)} /></label>
         <label>Rate after that <span className="muted small">(optional)</span><input className={bad('newRatePct')} inputMode="decimal" placeholder={`${asPct(s.exampleNewRate)} % if you leave it empty`} value={newRate} onChange={(e) => setNewRate(e.target.value)} /></label>
       </div>
+      {type === 'interest_only' && <div className="mortgage-fields" data-mortgage-end-field>
+        <label>Repaid at once on <span className="muted small">(optional)</span><input className={bad('endDate')} type="date" value={end} onChange={(e) => { setEnd(e.target.value); setExample(false); setError(null); }} /></label>
+      </div>}
       {type === 'savings' && <>
         <h3>The blocked savings account</h3>
         <p className="muted small">The part of your payment above the interest goes in here. It earns interest and can't be touched; on the target date it pays off the loan.</p>
@@ -150,7 +174,7 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
           <label>Target date<input className={bad('savings.targetDate')} type="date" value={sDate} onChange={mine(setSDate)} required /></label>
         </div>
       </>}
-      {(type === 'savings' ? s.exampleSavings : s.example) && <p className="muted small">No papers at hand? <button type="button" className="link" data-mortgage-example onClick={fill}>Fill in example figures</button> that fit your payment of {money(s.amount)}.</p>}
+      {(s.examples?.[type] ?? s.example) && <p className="muted small">No papers at hand? <button type="button" className="link" data-mortgage-example onClick={fill}>Fill in example figures</button> that fit your payment of {money(s.amount)}.</p>}
       {error && <p className="error">{error.text}</p>}
       <div className="row"><button className="primary">Save</button><button type="button" onClick={onBack}>Back</button></div>
     </form>

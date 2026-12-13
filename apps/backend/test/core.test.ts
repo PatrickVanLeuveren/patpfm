@@ -801,12 +801,14 @@ test('mortgages: the facts give what is left, the split of a payment and the pay
   // Two payments (January and February) are still at the old rate.
   assert.ok(v.balanceAtRateEnd < f.balance && v.balanceAtRateEnd > f.balance - 2 * 100_000);
   const ch = mortgageChanges(f, 156_795, '2027-01-01', '2026-12-13');
-  assert.equal(ch.length, 1);
+  assert.deepEqual(ch.map((c) => c.kind), ['rate', 'payoff']);
   assert.equal(ch[0].from, '2027-03-01');
+  assert.equal(ch[1].amount, 0, 'nothing to pay once it is paid off');
   const items = applyChange([
     { seriesId: 's', accountId: 'a', date: '2027-02-01', amount: -156_795, min: 156_795, max: 156_795, certainty: 0.9, status: 'expected' },
     { seriesId: 's', accountId: 'a', date: '2027-03-01', amount: -156_795, min: 156_795, max: 156_795, certainty: 0.9, status: 'expected' },
   ], ch);
+  assert.equal(items.length, 2);
   assert.equal(items[0].amount, -156_795);
   assert.equal(items[1].amount, -v.newPayment!);
   assert.equal(items[1].certainty, 0.5);
@@ -886,7 +888,60 @@ test('savings mortgage: interest only on the loan, the rest grows in the blocked
   assert.equal(bad({ balance: 200_000, ratePct: 3, target: 100_000, targetDate: '2030-01-01' }), 'savings.balance');
   assert.equal(bad({ balance: 0, ratePct: 3, target: 100_000, targetDate: '2026-12-13' }), 'savings.targetDate');
   assert.equal(readMortgageFacts({ ...base, savings: { balance: 0, ratePct: 3, target: 100_000, targetDate: '2030-01-01' } }, t).savings!.target, 100_000);
-  assert.throws(() => readMortgageFacts({ ...base, type: 'linear' }, t), /annuity or savings/);
+  assert.throws(() => readMortgageFacts({ ...base, type: 'balloon' }, t), /annuity, linear, interest_only or savings/);
+});
+
+test('linear and interest-only mortgages: a payment that falls every month, and a loan due at once', async () => {
+  const { linearMortgageView, interestOnlyView, mortgageChanges, examplesFor, readMortgageFacts, viewOf } = await import('../src/products.js');
+  const { applyChange } = await import('../src/forecast.js');
+  const t = '2026-12-13';
+  // Linear: €240,000 at 3%, €1,000 repayment a month plus €600 interest makes €1,600 now.
+  const lf = { type: 'linear' as const, balance: 24_000_000, ratePct: 3, fixedUntil: '2027-06-01', homeValue: 30_000_000 };
+  const lv = linearMortgageView(lf, 160_000, '2027-01-01', t);
+  assert.equal(lv.interest, 60_000);
+  assert.equal(lv.repayment, 100_000);
+  assert.equal(lv.monthsLeft, 240);
+  assert.equal(lv.payoffDate, '2046-12-01');
+  assert.equal(lv.monthlyDrop, 250, 'each month €2.50 less interest');
+  // Five payments (January to May) before the rate ends: €235,000 left, at 3.8% €744.17 interest.
+  assert.equal(lv.balanceAtRateEnd, 23_500_000);
+  assert.equal(lv.newPayment, Math.round(100_000 + 23_500_000 * 3.8 / 1200));
+  const lch = mortgageChanges(lf, 160_000, '2027-01-01', t);
+  assert.equal(lch[0].from, '2027-02-01');
+  assert.equal(lch[0].amount, 159_750);
+  assert.equal(lch.filter((c) => c.kind === 'rate').length, 1);
+  assert.equal(lch.find((c) => c.kind === 'rate')!.from, '2027-06-01');
+  const litems = applyChange([1, 2, 3].map((m) => ({ seriesId: 's', accountId: 'a', date: `2027-0${m}-01`, amount: -160_000, min: 160_000, max: 160_000, certainty: 0.9, status: 'expected' as const })), lch);
+  assert.deepEqual(litems.map((i) => i.amount), [-160_000, -159_750, -159_500]);
+  // Interest only: €300,000 at 3.2% is €800 a month; due at once on 1 Jan 2047.
+  const io = { type: 'interest_only' as const, balance: 30_000_000, ratePct: 3.2, fixedUntil: '2031-12-01', endDate: '2046-12-01' };
+  const iv = interestOnlyView(io, 80_000, '2027-01-01', t);
+  assert.equal(iv.interest, 80_000);
+  assert.equal(iv.repayment, 0);
+  assert.equal(iv.interestOnly!.monthsToEnd, 240);
+  assert.equal(iv.interestOnly!.saveMonthly, 125_000);
+  assert.equal(iv.newPayment, Math.round(30_000_000 * 3.8 / 1200));
+  const ich = mortgageChanges(io, 80_000, '2027-01-01', t);
+  assert.deepEqual(ich.map((c) => c.kind), ['rate', 'balloon', 'payoff']);
+  assert.equal(ich[1].from, '2046-12-01');
+  assert.equal(ich[1].amount, 30_000_000 + Math.round(30_000_000 * 3.8 / 1200), 'the loan and that month\'s interest');
+  const items = applyChange(['2046-11-01', '2046-12-03', '2047-01-02'].map((date) => ({ seriesId: 's', accountId: 'a', date, amount: -80_000, min: 80_000, max: 80_000, certainty: 0.9, status: 'expected' as const })), ich);
+  assert.equal(items.length, 2, 'nothing after the loan is repaid');
+  assert.equal(items[1].amount, -ich[1].amount);
+  // Without an end date: interest for as long as the loan runs.
+  const forever = interestOnlyView({ ...io, endDate: null }, 80_000, '2027-01-01', t);
+  assert.equal(forever.payoffDate, null);
+  assert.equal(mortgageChanges({ ...io, endDate: null }, 80_000, '2027-01-01', t).length, 1);
+  // Reading.
+  assert.equal(readMortgageFacts({ type: 'interest_only', balance: 100, ratePct: 3, fixedUntil: '2028-01-01', endDate: '2040-01-01' }, t).endDate, '2040-01-01');
+  assert.equal(readMortgageFacts({ type: 'interest_only', balance: 100, ratePct: 3, fixedUntil: '2028-01-01' }, t).endDate, null);
+  assert.throws(() => readMortgageFacts({ type: 'interest_only', balance: 100, ratePct: 3, fixedUntil: '2028-01-01', endDate: '2026-01-01' }, t), /Repaid at once/);
+  assert.equal(readMortgageFacts({ type: 'linear', balance: 100, ratePct: 3, fixedUntil: '2028-01-01' }, t).type, 'linear');
+  // The examples fit the payment.
+  const ex = examplesFor(160_000, t);
+  assert.ok(Math.abs(viewOf(ex.linear, 160_000, '2027-01-01', t).monthsLeft! - 306) <= 2);
+  assert.ok(Math.abs(viewOf(ex.interest_only, 160_000, '2027-01-01', t).interest - 160_000) < 100);
+  assert.equal(ex.interest_only.endDate, '2046-12-01');
 });
 
 test('payment requests: a split is read with every refusal as a sentence, and names fit as a bank gives them', async () => {
