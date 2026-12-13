@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
 import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
-import { FundsError, holdingsOn, priceOn, readFunds, shares } from '../src/portfolio.js';
+import { FundsError, holdingsOn, moneyWeighted, priceOn, readFunds, shares, valueHistory } from '../src/portfolio.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
-import { addMonths } from '../src/dates.js';
+import { addMonths, diffDays } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries, untilEnd } from '../src/forecast.js';
 import { readDetails } from '../src/patterns.js';
@@ -1401,4 +1401,23 @@ test('Index funds: a split that adds up, units bought at each day\'s emulated pr
   assert.deepEqual(s.map((x) => x.key), ['k5', 'k4', 'k3', 'other']);
   assert.equal(s.at(-1)!.value, 300);
   assert.equal(s.reduce((x, r) => x + r.pct, 0), 100);
+});
+
+test('Investments over time: weekly worth against put in, and the money-weighted return a year', () => {
+  const t = '2026-12-13';
+  const deps = [{ date: '2025-02-02', amount: -250_00 }, { date: '2025-03-02', amount: -250_00 }, { date: '2026-01-20', amount: -1000_00 }];
+  const h = valueHistory([{ deposits: deps, split: [{ fund: 'world', weight: 100 }] }], t);
+  assert.equal(h[0].date, '2025-02-02');
+  assert.equal(h.at(-1)!.date, t);
+  assert.ok(h.every((p, i) => i === 0 || diffDays(p.date, h[i - 1].date) <= 7));
+  assert.equal(h.at(-1)!.putIn, 1500_00);
+  assert.equal(h[0].putIn, 250_00);
+  // Worth now is the units at today's price.
+  const units = 250_00 / priceOn('world', '2025-02-02') + 250_00 / priceOn('world', '2025-03-02') + 1000_00 / priceOn('world', '2026-01-20');
+  assert.ok(Math.abs(h.at(-1)!.value - units * priceOn('world', t)) <= 1);
+  // €1,000 a year ago worth €1,100 now: 10% a year. Less than a year: none.
+  assert.equal(moneyWeighted([{ date: '2025-12-13', amount: -1000_00 }], 1100_00, t), 10);
+  assert.equal(moneyWeighted([{ date: '2026-06-13', amount: -1000_00 }], 1100_00, t), null);
+  // Two deposits: the later one counts for less time, so the yearly rate is above the plain 10%.
+  assert.ok(moneyWeighted([{ date: '2025-12-13', amount: -1000_00 }, { date: '2026-06-13', amount: -1000_00 }], 2200_00, t)! > 10);
 });

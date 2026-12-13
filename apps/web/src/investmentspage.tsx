@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, day, money, money0 } from './api';
 import { useData } from './main';
+import { ticks, Tip, useWidth, ValueAxis } from './charts';
 import { Loading } from './pages';
 
 /** Fixed colours per entity, never by rank: four hues, the rest folds into Other. */
@@ -36,6 +37,7 @@ export function InvestmentsPage() {
             </div>
           )}
           <p className="card notice small" data-invest-emulated>Prices come from an <b>emulated price feed</b>, not from the market: the figures show how it works, not what your funds are really worth.{yours.length ? <> Your provider's app has the real value; you last noted {yours.map((p) => `${money0(p.yours.value)} on ${day(p.yours.on)}`).join(', ')}.</> : null}</p>
+          {data.history?.length > 1 && <ValueCard history={data.history} returns={data.returns} />}
           {data.composition && (
             <section className="card" data-invest-composition>
               <h2>How it is spread</h2>
@@ -147,5 +149,89 @@ function NoPlan() {
       <h2>No investment plan yet</h2>
       <p>Do you put money into an investment account every month? Open that payment under <a href="#recurring">Recurring</a> and answer <i>Is this an investment plan?</i> with yes. Then come back here to set which funds it buys.</p>
     </section>
+  );
+}
+
+interface Point { date: string; value: number; putIn: number }
+const monthShort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+const dayYear = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** How the value developed against what was put in, with the returns. */
+function ValueCard({ history, returns }: { history: Point[]; returns: any }) {
+  const long = history.length > 60;
+  const [range, setRange] = useState<'year' | 'all'>('all');
+  const from = range === 'year' ? history[history.length - 1].date.replace(/^(\d{4})/, (y) => String(Number(y) - 1)) : '';
+  const data = history.filter((p) => p.date >= from);
+  const last = data[data.length - 1], first = data[0];
+  const gain = last.value - last.putIn;
+  return (
+    <section className="card" data-invest-history>
+      <div className="card-head row-between"><h2>How the value developed</h2>
+        {long && <div className="seg" role="group" aria-label="Period">{([['year', '1 year'], ['all', 'All']] as const).map(([k, v]) => <button key={k} type="button" className={range === k ? 'on' : ''} aria-pressed={range === k} onClick={() => setRange(k)}>{v}</button>)}</div>}
+      </div>
+      <div className="stats compact" data-invest-returns>
+        <div><span className="muted small">Worth against put in</span><b className={gain >= 0 ? 'good-text' : ''}>{signed(gain)}</b><small className="muted">{pctOf(gain, last.putIn)}, since {dayYear(history[0].date)}</small></div>
+        {returns?.year && <div><span className="muted small">Last 12 months</span><b className={returns.year.gain >= 0 ? 'good-text' : ''}>{signed(returns.year.gain)}</b><small className="muted">change in value, not counting the {money0(returns.year.putIn)} you put in</small></div>}
+        <div><span className="muted small">Return a year</span><b>{returns?.moneyWeightedPct != null ? `${returns.moneyWeightedPct >= 0 ? '+' : '−'}${Math.abs(returns.moneyWeightedPct).toLocaleString('en-GB')}%` : '—'}</b><small className="muted">{returns?.moneyWeightedPct != null ? 'money-weighted: counts when each deposit went in' : 'shown after a year of deposits'}</small></div>
+      </div>
+      <ValueChart data={data} />
+      <p className="muted small">{range === 'year' ? `From ${dayYear(first.date)}: ` : ''}worth at the emulated prices of each week, against what was put in up to then. The split you set counts for every deposit, also the earlier ones. Past results are no guide to what comes.</p>
+    </section>
+  );
+}
+
+/** Two lines on one euro axis: what it was worth and what was put in, each named at its end. */
+function ValueChart({ data, height = 240 }: { data: Point[]; height?: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const ref = useRef<SVGSVGElement>(null);
+  const { ref: box, width: W } = useWidth();
+  const n = data.length;
+  const ys = data.flatMap((d) => [d.value, d.putIn]);
+  const marks = ticks(0, Math.max(1, ...ys), 4, true);
+  const hi = Math.max(1, ...ys, marks[marks.length - 1]);
+  const compact = hi >= 1_000_000;
+  const pad = { l: compact ? 44 : 54, r: 12, t: 14, b: 24 };
+  const X = (i: number) => pad.l + (i / Math.max(1, n - 1)) * (W - pad.l - pad.r);
+  const Y = (v: number) => pad.t + (1 - v / hi) * (height - pad.t - pad.b);
+  const path = (pick: (d: Point) => number) => data.map((d, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(pick(d)).toFixed(1)}`).join(' ');
+  // Put in goes up in steps: flat until the next deposit.
+  const steps = data.map((d, i) => `${i ? `L${X(i).toFixed(1)},${Y(data[i - 1].putIn).toFixed(1)} L` : 'M'}${X(i).toFixed(1)},${Y(d.putIn).toFixed(1)}`).join(' ');
+  const at = (clientX: number) => { const r = ref.current!.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.round((((clientX - r.left) / r.width) * W - pad.l) / ((W - pad.l - pad.r) / Math.max(1, n - 1))))); };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const by = (e.shiftKey ? 4 : 1) * (e.key === 'ArrowRight' ? 1 : -1); setHover((h) => Math.max(0, Math.min(n - 1, (h ?? n - 1) + by))); }
+    if (e.key === 'Escape') setHover(null);
+  };
+  // A label at the first point of a month, as many as fit.
+  const starts = data.map((d, i) => ({ d, i })).filter(({ d, i }) => i === 0 || d.date.slice(0, 7) !== data[i - 1].date.slice(0, 7));
+  const every = Math.max(1, Math.ceil(starts.length / Math.max(2, Math.floor((W - pad.l) / 70))));
+  const h = hover !== null ? data[hover] : null, last = data[n - 1];
+  const apart = Math.abs(Y(last.value) - Y(last.putIn)) >= 14;
+  return (
+    <div className="chart" ref={box}>
+      <div className="legend"><span><i className="k-line" style={{ borderTopColor: 'var(--s1)' }} />Worth</span><span><i className="k-line" style={{ borderTopColor: 'var(--s2)' }} />Put in</span></div>
+      <svg ref={ref} viewBox={`0 0 ${W} ${height}`} tabIndex={0} onKeyDown={key} onBlur={() => setHover(null)} onMouseMove={(e) => setHover(at(e.clientX))} onMouseLeave={() => setHover(null)}
+        role="img" aria-label={`What it was worth and what was put in, week by week, from ${dayYear(data[0].date)}: now ${money0(last.value)} worth, ${money0(last.putIn)} put in. Use the arrow keys to read a week.`}>
+        <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
+        <path d={steps} fill="none" style={{ stroke: 'var(--s2)' }} strokeWidth={2} strokeLinejoin="round" />
+        <path d={path((d) => d.value)} fill="none" style={{ stroke: 'var(--s1)' }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {starts.filter((_, k) => (starts.length - 1 - k) % every === 0).map(({ d, i }) => <text key={i} x={X(i)} y={height - 7} textAnchor="middle" className="tick">{monthShort(d.date)}</text>)}
+        {apart && hover === null && <>
+          <text x={X(n - 1) - 4} y={Y(last.value) + (last.value >= last.putIn ? -8 : 16)} textAnchor="end" className="tick end-label">Worth {money0(last.value)}</text>
+          <text x={X(n - 1) - 4} y={Y(last.putIn) + (last.value >= last.putIn ? 16 : -8)} textAnchor="end" className="tick end-label">Put in {money0(last.putIn)}</text>
+        </>}
+        {h && hover !== null && <g>
+          <line x1={X(hover)} x2={X(hover)} y1={pad.t} y2={height - pad.b} className="cross" />
+          <circle cx={X(hover)} cy={Y(h.putIn)} r={4} style={{ fill: 'var(--s2)' }} strokeWidth={2} />
+          <circle cx={X(hover)} cy={Y(h.value)} r={4} style={{ fill: 'var(--s1)' }} strokeWidth={2} />
+        </g>}
+      </svg>
+      {h && hover !== null && (
+        <Tip x={Math.min(100 - 10000 / W, Math.max(10000 / W, (X(hover) / W) * 100))} y={22}>
+          <span>Week of {dayYear(h.date)}</span>
+          <b>{money0(h.value)} <small>worth</small></b>
+          <span>{money0(h.putIn)} put in · {signed(h.value - h.putIn)}</span>
+        </Tip>
+      )}
+    </div>
   );
 }

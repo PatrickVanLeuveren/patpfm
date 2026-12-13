@@ -111,6 +111,37 @@ export function shares<K extends string>(parts: { key: K; label: string; value: 
   return rows.map((p) => ({ ...p, value: Math.round(p.value), pct: total ? Math.round((p.value / total) * 1000) / 10 : 0 }));
 }
 
+/** A point of the value over time: worth at that day's prices, and put in up to then (all plans with a split). */
+export interface ValuePoint { date: Day; value: number; putIn: number }
+
+/** Weekly points back from today to the first deposit, oldest first. */
+export function valueHistory(plans: { deposits: { date: Day; amount: number }[]; split: FundSplit[] }[], t: Day): ValuePoint[] {
+  const first = plans.flatMap((p) => p.deposits.filter((d) => d.amount < 0).map((d) => d.date)).sort()[0];
+  if (!first) return [];
+  const dates: Day[] = [];
+  for (let d = t; d >= first && dates.length < 52 * 30; d = addDays(d, -7)) dates.unshift(d);
+  if (dates[0] > first) dates.unshift(first);
+  return dates.map((date) => {
+    let value = 0, putIn = 0;
+    for (const p of plans) for (const h of holdingsOn(p.deposits, p.split, date)) { value += h.units * priceOn(h.fund, date); putIn += h.putIn; }
+    return { date, value: Math.round(value), putIn: Math.round(putIn) };
+  });
+}
+
+/**
+ * The money-weighted return a year (as XIRR): the rate at which the deposits, grown to today, are
+ * worth what the funds are worth now. Null for less than a year: annualising a few months misleads.
+ */
+export function moneyWeighted(flows: { date: Day; amount: number }[], value: number, t: Day): number | null {
+  const out = flows.filter((f) => f.amount !== 0);
+  if (!out.length || diffDays(t, out[0].date) < 365) return null;
+  const fv = (r: number) => out.reduce((s, f) => s - f.amount * (1 + r) ** (diffDays(t, f.date) / 365), 0) - value;
+  let lo = -0.99, hi = 1;
+  if (fv(lo) * fv(hi) > 0) return null;
+  for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; if (fv(lo) * fv(mid) <= 0) hi = mid; else lo = mid; }
+  return Math.round(((lo + hi) / 2) * 1000) / 10;
+}
+
 export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day) {
   const rows = (await c.query(
     `SELECT p.series_id AS id, p.facts, p.example, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Investment plan') AS name, s.amount_expected::float8 AS amount
@@ -118,10 +149,12 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
      WHERE p.user_id = $1 AND p.kind = 'investment' AND p.status = 'active' ORDER BY s.created_at, p.series_id`, [userId])).rows;
   const plans = [];
   const all = new Map<string, { value: number; putIn: number }>();
+  const withSplit: { deposits: { date: Day; amount: number }[]; split: FundSplit[] }[] = [];
   for (const r of rows) {
     const f = r.facts as InvestmentFacts, deposits = await investmentDeposits(c, userId, r.id);
     const putIn = deposits.reduce((s, d) => s - d.amount, 0);
     const split = f.funds ?? null;
+    if (split) withSplit.push({ deposits, split });
     const funds = split ? holdingsOn(deposits, split, t).map((h) => {
       const fund = FUND.get(h.fund)!, price = priceOn(h.fund, t), value = Math.round(h.units * price);
       const e = all.get(h.fund) ?? { value: 0, putIn: 0 }; all.set(h.fund, { value: e.value + value, putIn: e.putIn + h.putIn });
@@ -139,9 +172,19 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
     byAsset.set(h.fund.asset, (byAsset.get(h.fund.asset) ?? 0) + h.value);
     for (const [k, w] of Object.entries(h.fund.regions) as [Region, number][]) byRegion.set(k, (byRegion.get(k) ?? 0) + (h.value * w) / 100);
   }
+  // Value over time and returns, for the plans with a split. Deposits are negative, money back positive.
+  const history = valueHistory(withSplit, t);
+  const flows = withSplit.flatMap((x) => x.deposits).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const yearAgo = addDays(t, -365), then = history.find((h) => h.date >= yearAgo);
+  const year = history.length && history[0].date <= yearAgo && then ? (() => {
+    const putInYear = flows.filter((f) => f.date > then.date).reduce((s, f) => s - f.amount, 0);
+    return { from: then.date, valueThen: then.value, putIn: Math.round(putInYear), gain: Math.round(value - then.value - putInYear) };
+  })() : null;
   return {
     today: t, pricesOn: t, emulated: true,
     plans,
+    history,
+    returns: held.length ? { since: history[0]?.date ?? null, moneyWeightedPct: moneyWeighted(flows, value, t), year } : null,
     totals: held.length ? { value, putIn: Math.round(putIn), result: Math.round(value - putIn),
       costsYear: Math.round(held.reduce((s, h) => s + (h.value * h.fund.ter) / 100, 0)) } : null,
     composition: held.length ? {

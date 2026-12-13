@@ -3542,6 +3542,52 @@ paths:
                         type: integer
                       costsYear:
                         type: integer
+                  history:
+                    type: array
+                    description: Weekly from the first deposit to today, of the plans with a split
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        value:
+                          type: integer
+                          description: Worth at that day's emulated prices
+                        putIn:
+                          type: integer
+                          description: Put in up to that day
+                  returns:
+                    type:
+                    - object
+                    - 'null'
+                    properties:
+                      since:
+                        type:
+                        - string
+                        - 'null'
+                        format: date
+                      moneyWeightedPct:
+                        type:
+                        - number
+                        - 'null'
+                        description: The money-weighted return a year (XIRR); null for less than a year of deposits
+                      year:
+                        type:
+                        - object
+                        - 'null'
+                        description: The last 12 months; null with less history
+                        properties:
+                          from:
+                            type: string
+                            format: date
+                          valueThen:
+                            type: integer
+                          putIn:
+                            type: integer
+                          gain:
+                            type: integer
+                            description: Worth now minus worth then minus what was put in since
                   composition:
                     type:
                     - object
