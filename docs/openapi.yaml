@@ -3341,6 +3341,101 @@ paths:
                           type: integer
         '401':
           description: Not signed in
+  /api/mortgage/extra:
+    get:
+      tags:
+      - Recurring and expected
+      summary: What an extra repayment on a loan part does
+      description: What can still be repaid this year without a fee (10% of the loan, minus payments to
+        the lender's account outside the monthly pattern since 1 January), and the figures when the lender
+        lowers the payment (the same end date) or shortens the term (the same payment). The app does not
+        move money; `pay` fills in Pay.
+      operationId: get_mortgage_extra
+      parameters:
+      - name: part
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The loan part (its recurring pattern)
+      - name: amount
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 100
+        description: Cents, at most what is still to repay
+      responses:
+        '200':
+          description: The effect
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  part:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      type:
+                        type: string
+                        enum: [annuity, linear, interest_only]
+                      ratePct:
+                        type: number
+                      fixedUntil:
+                        type: string
+                        format: date
+                      simulated:
+                        type: boolean
+                        description: Figures with earlier extra repayments shown as processed (the switch on the card)
+                  amount:
+                    type: integer
+                  freeEachYear:
+                    type: integer
+                    description: 10% of the loan part
+                  paidThisYear:
+                    type: integer
+                  freeLeft:
+                    type: integer
+                  aboveFree:
+                    type: integer
+                    description: The part of the amount the lender may charge a fee on
+                  before:
+                    $ref: '#/components/schemas/ExtraFigures'
+                  lowerPayment:
+                    $ref: '#/components/schemas/ExtraFigures'
+                  shorterTerm:
+                    description: Null for interest only, which has no term to shorten
+                    oneOf:
+                    - $ref: '#/components/schemas/ExtraFigures'
+                    - type: 'null'
+                  pay:
+                    type: object
+                    properties:
+                      iban:
+                        type:
+                        - string
+                        - 'null'
+                        description: The lender's account from the bank data; null when not known
+                      name:
+                        type: string
+                      amount:
+                        type: integer
+                      desc:
+                        type: string
+        '400':
+          description: No part, or an amount out of range (with `field`)
+        '401':
+          description: Not signed in
+        '404':
+          description: No mortgage on this part
+        '409':
+          description: A savings mortgage, a repaid part, or no next payment to work from
   /api/mortgage/home:
     put:
       tags:
@@ -8143,6 +8238,44 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    ExtraFigures:
+      type: object
+      description: A loan part's figures, before or after an extra repayment
+      properties:
+        balance:
+          type: integer
+        payment:
+          type: integer
+        interest:
+          type: integer
+          description: Interest in the next payment
+        monthsLeft:
+          type:
+          - integer
+          - 'null'
+        payoffDate:
+          type:
+          - string
+          - 'null'
+          format: date
+        interestLeft:
+          type:
+          - integer
+          - 'null'
+          description: All interest still to pay
+        interestSaved:
+          type:
+          - integer
+          - 'null'
+          description: After only
+        monthsSooner:
+          type:
+          - integer
+          - 'null'
+          description: After only
+        paymentDown:
+          type: integer
+          description: After only
     BankOrder:
       type:
       - object

@@ -792,3 +792,8 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 @media (max-width:640px) { .home-grid { grid-template-columns:1fr; } }
 .home-actions { gap:8px; align-items:center; } .home-sub { margin:-6px 0 12px; }
 .home-card .card-head { display:flex; justify-content:space-between; flex-wrap:nowrap; align-items:center; gap:8px; } .home-card .card-head h2 { margin:0; } .home-sub { margin:2px 0 12px; }
+.repay-inputs { gap:12px; flex-wrap:wrap; align-items:flex-end; margin:6px 0 10px; } .repay-inputs label { display:flex; flex-direction:column; gap:4px; font-weight:600; font-size:13px; } .repay-inputs input { width:9em; }
+.repay-ways { display:grid; gap:12px; margin:8px 0; } .repay-ways.two { grid-template-columns:1fr 1fr; }
+.repay-ways > div { background:var(--card2); border-radius:16px; padding:12px 14px; display:flex; flex-direction:column; gap:2px; } .repay-ways b { font-size:22px; font-weight:800; }
+.warn-text { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:12px; padding:8px 12px; }
+@media (max-width:640px) { .repay-ways.two { grid-template-columns:1fr; } }

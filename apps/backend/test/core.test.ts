@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/budget.js';
-import { byYear, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
+import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
@@ -1322,4 +1322,25 @@ test('The home: what is filled in is checked, and the loan to value steps down b
   const l = loanToValue(500_000_00, 400_000_00, [{ balance: 400_000_00, months }]);
   assert.equal(l.now, 80); assert.equal(l.class, 80);
   assert.deepEqual(l.steps, [{ below: 70, from: '2031-02' }, { below: 60, from: '2035-04' }]);
+});
+
+test('Extra repayment: what is left without a fee, and a lower payment or a shorter term', () => {
+  const t = '2026-12-13';
+  const f = { balance: 200_000_00, ratePct: 4, fixedUntil: '2036-12-01' };
+  const pay = Math.round(200_000_00 * (4 / 1200) / (1 - (1 + 4 / 1200) ** -300));
+  // 10% of €200,000 a year, €5,000 already repaid this year: €15,000 left; €20,000 goes €5,000 over.
+  const x = extraEffect(f, pay, '2027-01-01', t, 20_000_00, 20_000_00, 5_000_00);
+  assert.equal(x.freeLeft, 15_000_00);
+  assert.equal(x.aboveFree, 5_000_00);
+  // A lower payment keeps the end date; a shorter term keeps the payment and saves more interest.
+  assert.ok(x.lowerPayment.paymentDown > 0);
+  assert.ok(x.lowerPayment.monthsSooner! <= 1, 'about the same end date (a cent of rounding can move it a month)');
+  assert.ok(x.shorterTerm!.monthsSooner! > 12);
+  assert.equal(x.shorterTerm!.paymentDown, 0);
+  assert.ok(x.shorterTerm!.interestSaved! > x.lowerPayment.interestSaved! && x.lowerPayment.interestSaved! > 0);
+  // Interest only: the interest falls with the balance, there is no term to shorten.
+  const io = extraEffect({ type: 'interest_only', balance: 75_000_00, ratePct: 3.2, fixedUntil: '2031-12-01', endDate: '2046-12-01' }, 200_00, '2027-01-04', t, 25_000_00, 7_500_00, 0);
+  assert.equal(io.shorterTerm, null);
+  assert.equal(io.lowerPayment.payment, 133_33);
+  assert.equal(io.aboveFree, 17_500_00);
 });
