@@ -5,7 +5,7 @@
 import type { FastifyInstance } from 'fastify';
 import { recompute } from './budget.js';
 import { addDays, diffDays, toDate, today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import { pool, txAnswer, type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput, type Subject } from './nudges.js';
 import { categoryById, categoryIcon, categoryLabel } from './reference.js';
 import type { Graph } from './calc.js';
@@ -151,7 +151,7 @@ export async function goalRoutes(api: FastifyInstance) {
     if (problem) return reply.code(400).send({ error: problem });
     const start = (b.startDate as Day | undefined) ?? today;
     if ((b.targetDate as Day) <= start) return reply.code(400).send({ error: 'The target date must be after the start date' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const first = !(await c.query(`SELECT 1 FROM goal WHERE user_id = $1 LIMIT 1`, [req.userId])).rowCount;
       const balance = (b.balance as number | undefined) ?? 0;
       // A goal that starts now starts from what is already there; for a start in the past that amount is not known, so the line starts at zero.
@@ -176,7 +176,7 @@ export async function goalRoutes(api: FastifyInstance) {
     if (problem) return reply.code(400).send({ error: problem });
     if (b.deposit !== undefined && !(Number.isSafeInteger(b.deposit) && b.deposit !== 0 && Math.abs(b.deposit as number) <= 1e12)) return reply.code(400).send({ error: 'Fill in an amount to add or take out' });
     if (b.deposit !== undefined && b.balance !== undefined) return reply.code(400).send({ error: 'Send either a new balance or an amount to add, not both' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const g = isUuid(id) ? (await c.query(`SELECT ${COLS} FROM goal WHERE user_id = $1 AND id = $2 AND status = 'active' FOR UPDATE`, [req.userId, id])).rows[0] as Goal | undefined : undefined;
       if (!g) return reply.code(404).send({ error: 'Not found' });
       const next = {
@@ -197,7 +197,7 @@ export async function goalRoutes(api: FastifyInstance) {
 
   api.delete('/api/goals/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const r = isUuid(id) ? (await c.query(`DELETE FROM goal WHERE user_id = $1 AND id = $2 RETURNING monthly_reservation::float8 AS m`, [req.userId, id])).rows[0] : null;
       if (!r) return reply.code(404).send({ error: 'Not found' });
       await c.query(`DELETE FROM nudge_rule_user_state WHERE user_id = $1 AND subject_ref = $2`, [req.userId, id]);

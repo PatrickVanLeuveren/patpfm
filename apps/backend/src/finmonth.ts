@@ -14,7 +14,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { addDays, addMonths, diffDays, monthStart, nextBankingDay, previousBankingDay, toDate, today as todayIs, type Day } from './dates.js';
-import { pool, tx, type Client } from './db.js';
+import { pool, txAnswer, type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { changePreferences, loadPreferences } from './preferences.js';
 
@@ -200,7 +200,7 @@ export async function financialMonthRoutes(api: FastifyInstance) {
   api.post('/api/financial-months/review', async (req, reply) => {
     const action = (req.body as { action?: string } | null)?.action;
     if (action !== 'apply' && action !== 'dismiss') return reply.code(400).send({ error: 'Choose apply or dismiss' });
-    return tx(async (c) => {
+    return txAnswer(reply, async (c, reply) => {
       const review = (await c.query(`SELECT fin_month_review AS r FROM budget_settings WHERE user_id = $1 FOR UPDATE`, [req.userId])).rows[0]?.r as Review | null;
       if (!review) return reply.code(404).send({ error: 'There is nothing to answer' });
       if (action === 'apply' && review.suggest) {
