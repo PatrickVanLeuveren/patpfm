@@ -1,0 +1,43 @@
+import { existsSync } from 'node:fs';
+import cookie from '@fastify/cookie';
+import fastifyStatic from '@fastify/static';
+import Fastify, { type FastifyServerOptions } from 'fastify';
+import { routes } from './api.js';
+import { config } from './config.js';
+import { migrate, tx, upgrade, waitForDb } from './db.js';
+import { seedReference } from './reference.js';
+
+export interface Route {
+  method: string;
+  url: string;
+}
+
+/**
+ * The web server with every route, without starting anything: no demo data, no rounds over the
+ * users, no timers and no port. `index.ts` starts it; the integration tests build it on a database
+ * of their own and call it with `inject`. `routeList` collects every route as it is registered.
+ */
+export async function buildApp(opts: { logger?: FastifyServerOptions['logger'] } = {}) {
+  const app = Fastify({ logger: opts.logger ?? true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
+  const routeList: Route[] = [];
+  app.addHook('onRoute', (r) => {
+    for (const method of [r.method].flat()) if (method !== 'HEAD') routeList.push({ method, url: r.url });
+  });
+  await app.register(cookie);
+  await app.register(routes);
+  if (existsSync(config.webDir)) {
+    await app.register(fastifyStatic, { root: config.webDir });
+    app.setNotFoundHandler((req, reply) =>
+      req.url.startsWith('/api/') ? reply.code(404).send({ error: 'Not found' }) : reply.sendFile('index.html'));
+  }
+  return { app, routeList };
+}
+
+/** Waits for the database, creates the schema on an empty one, applies the upgrades and the reference data. */
+export async function prepareDatabase() {
+  await waitForDb();
+  const created = await migrate();
+  await upgrade();
+  await tx(seedReference);
+  return { created };
+}

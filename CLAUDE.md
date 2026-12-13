@@ -6,8 +6,9 @@ When the owner says **ship it** (or "ship het", "zet het live"), take the change
 production without asking again in between:
 
 1. **Build and test** what you changed, the same steps CI runs:
-   `pnpm --filter @patpfm/backend build`, `pnpm --filter @patpfm/backend test` (needs PostgreSQL)
-   and `pnpm --filter @patpfm/web build`. For a change people see, look at it in a browser as well.
+   `pnpm --filter @patpfm/backend build`, `pnpm --filter @patpfm/backend test` (with
+   `DATABASE_URL` pointing at PostgreSQL, see *Tests* below) and `pnpm --filter @patpfm/web build`.
+   For a change people see, look at it in a browser as well.
 2. **Commit on a feature branch with a readable name**: `claude/<what-it-does>`, for example
    `claude/nudge-illustrations`. Use this name instead of a generated session branch name (such
    as `claude/gifted-rubin-bfhrsn`); the owner has allowed pushing to such a branch.
@@ -32,3 +33,18 @@ Without "ship it", stop after step 3 and ask whether to merge.
 - Update the docs that describe what you changed: `docs/api.md` and `docs/openapi.yaml` for the
   API, `apps/web/src/manual.md` for what users see, `apps/web/README.md` for new web files.
 - The app's text is in English.
+
+## Tests
+
+- `pnpm --filter @patpfm/backend test` runs the unit tests (`apps/backend/test/*.test.ts`) and the
+  integration tests (`apps/backend/test/integration/`). The integration tests need `DATABASE_URL`
+  pointing at a PostgreSQL server; each test file creates a database of its own and drops it, so
+  the database in the URL is never touched. Without `DATABASE_URL` they are skipped with a message;
+  on CI that is an error.
+- A change to how data is stored or worked out (ingestion, totals, patterns, forecast, free to
+  spend, money moving) gets an integration test that goes through the API, using the helpers in
+  `test/integration/harness.ts` (`startApp`, `signIn`, `addUser`). Pure logic gets a unit test.
+- New routes are covered by `test/integration/permissions.test.ts` without extra work: they must
+  refuse a request without a session, and must not let one user read or change another user's
+  data. Add a route to `PUBLIC` or `ADMINISTRATORS_ONLY` there only when it really is one.
+- Never weaken a permission test, or mark it `todo`, to get CI green: fix the route instead.

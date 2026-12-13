@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### For developers: tests against a real database
+- The backend's tests now also run the app against PostgreSQL: transactions coming in, the totals
+  per day and month, patterns, the outlook and free to spend, through the same API the app uses.
+- Every route is checked for who may call it: nothing answers without signing in, administrator
+  routes refuse other users, and one household can neither read nor change another's data. A
+  known gap is marked in the tests: the Care overview lists every user while the admin side is
+  open to everyone.
+- Nothing changes in the app itself.
+
 ### Break your fixed rate, worked out
 - *Break the fixed rate* on the Mortgage page shows the penalty interest your lender would ask,
   and what a new rate does: pay the penalty at once, or average it into the new rate.
