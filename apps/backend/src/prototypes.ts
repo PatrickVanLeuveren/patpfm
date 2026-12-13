@@ -15,6 +15,7 @@ import { setShared } from './shares.js';
 import { examplesFor, warnMortgages, type MortgageType } from './products.js';
 import { exampleInvestment, investmentView } from './investments.js';
 import { exampleInsurance, warnInsurance, type InsuranceFacts } from './insurance.js';
+import { exampleLoan, warnLoans, type LoanFacts } from './loans.js';
 import { upsertCommitments, type CommitmentInput } from './commitments.js';
 import { warnEndingPatterns } from './patterns.js';
 
@@ -57,7 +58,7 @@ export interface Prototype {
   /** Recent card payments split with others, and the repayments that already came in. */
   splits?: SplitSample[];
   /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind (a mortgage of a type, or an investment plan). */
-  products?: ({ counterparty: string; type: MortgageType } | { counterparty: string; investment: true } | { counterparty: string; insurance: Partial<InsuranceFacts> })[];
+  products?: ({ counterparty: string; type: MortgageType } | { counterparty: string; investment: true } | { counterparty: string; insurance: Partial<InsuranceFacts> } | { counterparty: string; loan: Partial<LoanFacts> })[];
   /** What the user wrote on a pattern: what it is for, and the last payment in months from today. */
   details?: { counterparty: string; purpose: string; endInMonths?: number }[];
   /** Repeating payment orders the bank knows, with their last date: the pattern of the same payment takes them along. */
@@ -134,8 +135,8 @@ export const PROTOTYPES: Prototype[] = [
   },
   {
     key: 'working_home', name: 'Working, living with parents', age: 21, home: 'With parents',
-    summary: 'A full-time job as a technician, board paid to the parents, a first car with what comes with it. Spends freely on going out and saves a fixed amount for a place of their own.',
-    low: 12_000, savings: 1_140_000, buffer: 10_000,
+    summary: 'A full-time job as a technician, board paid to the parents, a first car on a personal loan with what comes with it, and a little revolving credit. Spends freely on going out and saves a fixed amount for a place of their own.',
+    low: 40_000, savings: 1_140_000, buffer: 10_000,
     goals: [['A place of my own', 'shopping.home', 1_200_000, 960_000, 600, 180], ['Summer holiday', 'leisure.holidays', 120_000, 30_000, 60, 200]],
     monthly(k, m) {
       k.inn(m.payday(25), m.ago < 10 ? 2040 : 1940, `SALARIS ${m.ym} TECHNIEK NOORD BV`, 'TECHNIEK NOORD BV');
@@ -150,9 +151,14 @@ export const PROTOTYPES: Prototype[] = [
       streammax(k, m);
       k.debit(m.day(7), 10.99, 'MUSICBOX', 'PREMIUM');
       if (m.month === 6) k.card(m.day(8), k.between(650, 900), 'REISBUREAU ZON');
-      k.save(m.day(26), 400);
+      // The first car, bought with a personal loan 20 months ago; since this spring also revolving credit, used for a new laptop and phone.
+      if (m.ago <= 19) k.debit(m.day(20), 194.9, 'KREDIETBANK', 'AFLOSSING PERSOONLIJKE LENING 4471');
+      if (m.ago <= 7) k.debit(m.day(3), 50, 'FLEXKREDIET NOORD', 'DOORLOPEND KREDIET 90215');
+      k.save(m.day(26), m.ago <= 19 ? 150 : 400);
     },
     habits: () => ({ small: [0.15, 4, 12], coffee: 0.15, eatOut: [0.2, 18, 45], takeaway: [0.1, 14, 28], nights: [0.5, 20, 60], fuel: 0.1, parking: 0.05, clothes: [0.05, 30, 120], online: [0.07, 15, 90], electronics: 0.012, games: 0.03, drugstore: 0.03, cash: 0.02, requests: 0.03 }),
+    details: [{ counterparty: 'KREDIETBANK', purpose: 'Car' }],
+    products: [{ counterparty: 'KREDIETBANK', loan: { kind: 'personal', balance: 496800, ratePct: 7.9 } }, { counterparty: 'FLEXKREDIET NOORD', loan: { kind: 'revolving', balance: 138000, ratePct: 9.9, limit: 250000 } }],
   },
   {
     key: 'student_room', name: 'Studying, renting a room', age: 22, home: 'A room in a student house',
@@ -214,6 +220,8 @@ export const PROTOTYPES: Prototype[] = [
       // The monthly €200 to savings is a standing order at the bank, to the own savings account.
       { counterparty: 'EIGEN REKENING', description: 'SPAREN', euros: 200, dayOfMonth: 26, toSavings: true }],
     details: [{ counterparty: 'P DE BOER', purpose: 'Paying back my parents' }],
+    // Study debt at DUO: the app knows it as a loan; the money from the parents it still asks about.
+    products: [{ counterparty: 'DUO TERUGBETALING', loan: { kind: 'study' } }],
     splits: [{ daysAgo: 9, euros: 96.6, merchant: 'REST DE KADE', note: 'Birthday dinner', shares: [
       { name: 'Lotte', euros: 32.2, expectedInDays: 7, paidBack: { daysAgo: 6, counterparty: 'L. SMIT', description: 'Etentje De Kade' } },
       { name: 'Jesse', euros: 32.2, expectedInDays: 7 },
@@ -263,6 +271,7 @@ export const PROTOTYPES: Prototype[] = [
     details: [{ counterparty: 'WARMTEFONDS', purpose: 'Solar panels', endInMonths: 106 }],
     products: [{ counterparty: 'HYPOTHEEKBANK NEDERLAND', type: 'annuity' }, { counterparty: 'WONINGFONDS HYPOTHEKEN', type: 'interest_only' }, { counterparty: 'SPAARHYPOTHEEK DIRECT', type: 'savings' },
       // Two adults on one health policy, so twice the deductible; the home package covers four things.
+      { counterparty: 'WARMTEFONDS', loan: { kind: 'energy' } },
       { counterparty: 'ZORGZEKER', insurance: { deductible: 77000 } }, { counterparty: 'VERZEKERAAR UNIE', insurance: { covers: ['liability', 'contents', 'home', 'life'], renewsOn: '2027-01-01' as Day } }],
     monthly(k, m) {
       const born = m.ago <= 13, care = m.ago <= 9;
@@ -439,7 +448,11 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
          AND s.id IN (SELECT recurring_series_id FROM transaction WHERE user_id = $1 AND counterparty_name ILIKE $2) LIMIT 1`, [userId, x.counterparty])).rows[0];
     if (!s) continue;
     let facts: object;
-    if ('insurance' in x) {
+    if ('loan' in x) {
+      const row = (await c.query(`SELECT coalesce(nullif(m.display_name, 'Unknown'), s.label) AS name, s.purpose, s.cadence, s.next_expected AS "nextExpected", s.end_date AS "endDate"
+         FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id WHERE s.id = $1`, [s.id])).rows[0];
+      facts = { ...exampleLoan({ ...row, amount: s.amount }, day, x.loan.kind), ...x.loan, balanceOn: day };
+    } else if ('insurance' in x) {
       const row = (await c.query(`SELECT category_id AS "categoryId", label AS name FROM recurring_series WHERE id = $1`, [s.id])).rows[0];
       const ex = exampleInsurance({ ...row, amount: s.amount }, day);
       facts = { ...ex, ...x.insurance, ...(x.insurance.newPremium ? { newFrom: ex.newFrom ?? `${Number(day.slice(0, 4)) + 1}-01-01` } : {}) };
@@ -451,7 +464,7 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
       facts = { ...now, history: atJan.netAtValue ? [{ on: jan, value: Math.round((atJan.netAtValue * 1.04) / 1000) * 1000 }] : [] };
     } else facts = examplesFor(s.amount, day)[x.type];
     await c.query(`INSERT INTO financial_product (user_id, series_id, kind, facts, example) VALUES ($1,$2,$3,$4,true) ON CONFLICT (user_id, series_id) DO NOTHING`,
-      [userId, s.id, 'investment' in x ? 'investment' : 'insurance' in x ? 'insurance' : 'mortgage', JSON.stringify(facts)]);
+      [userId, s.id, 'investment' in x ? 'investment' : 'insurance' in x ? 'insurance' : 'loan' in x ? 'loan' : 'mortgage', JSON.stringify(facts)]);
     n++;
   }
   return n;
@@ -472,7 +485,7 @@ export async function prototypeRoutes(api: FastifyInstance) {
       await recompute(c, req.userId, today(), { type: 'initial' });
       if (p && await sampleDetails(c, req.userId, p, today()) + (p.products?.length ? await sampleProducts(c, req.userId, p, today()) : 0)) {
         await recompute(c, req.userId, today(), { type: 'settings', detail: { products: 'example' } });
-        await warnMortgages(c, req.userId, today()); await warnInsurance(c, req.userId, today());
+        await warnMortgages(c, req.userId, today()); await warnInsurance(c, req.userId, today()); await warnLoans(c, req.userId, today());
       }
       // After the example user's own details, so the nudge says what the payment is for.
       if (p) await warnEndingPatterns(c, req.userId, today());

@@ -122,6 +122,7 @@ const EXTRA_MERCHANTS: [string, string, string[], boolean?][] = [
   ['Spaarhypotheek Direct', 'living.housing.mortgage', ['SPAARHYPOTHEEK DIRECT']],
   ['Woningfonds Hypotheken', 'living.housing.mortgage', ['WONINGFONDS HYPOTHEKEN']],
   ['Warmtefonds', 'finance.loan', ['WARMTEFONDS']],
+  ['Flexkrediet Noord', 'finance.loan', ['FLEXKREDIET NOORD']],
   ['Kinderopvang De Regenboog', 'living.children.childcare', ['KINDEROPVANG DE REGENBOOG']],
   ['BabyWereld', 'living.children', ['BABYWERELD']],
   ['Universiteit', 'living.education', ['UNIVERSITEIT COLLEGEGELD']],

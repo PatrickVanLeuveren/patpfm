@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { exampleInvestment, investmentView, InvestmentError, looksLikeInvestment, readInvestmentFacts, warnInvestments, type InvestmentFacts } from './investments.js';
 import { exampleInsurance, insuranceView, InsuranceError, looksLikeInsurance, readInsuranceFacts, warnInsurance, type InsuranceFacts } from './insurance.js';
+import { exampleLoan, LOAN_KINDS, loanChanges, LoanError, loanView, looksLikeLoan, readLoanFacts, warnLoans, type LoanFacts } from './loans.js';
 import { pool, tx, type Client } from './db.js';
 import { addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { recompute } from './budget.js';
@@ -364,6 +365,7 @@ export async function amountChanges(c: Pick<Client, 'query'>, userId: string, t:
   for (const r of (await c.query(`SELECT series_id, facts FROM financial_product WHERE user_id = $1 AND kind = 'insurance' AND status = 'active'`, [userId])).rows) {
     const ch = insuranceChanges(r.facts); if (ch.length) out.set(r.series_id, ch);
   }
+  for (const [id, ch] of await loanChanges(c, userId, t)) out.set(id, ch);
   return out;
 }
 
@@ -458,7 +460,7 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
 }
 
 /** The product behind a pattern as the app shows it, or what the app suggests it might be. */
-export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { id: string; direction: string; categoryId?: string | null; name?: string | null; amount: number; nextExpected: Day | null; cadence: string }, t: Day) {
+export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { id: string; direction: string; categoryId?: string | null; name?: string | null; purpose?: string | null; amount: number; nextExpected: Day | null; endDate?: Day | null; cadence: string }, t: Day) {
   const p = (await c.query(`SELECT id, kind, status, facts, example, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`, [userId, s.id])).rows[0];
   const monthly = s.cadence === 'monthly' && !!s.nextExpected;
   // Investing: the deposits come from the bank, the value from the user.
@@ -477,6 +479,15 @@ export async function productFor(c: Pick<Client, 'query'>, userId: string, s: { 
     if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'insurance', suggest: null };
     const view = await insuranceView(c, userId, s, p.facts as InsuranceFacts, t);
     return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, exampleInsurance: exampleIns };
+  }
+  // A debt paid off from outside: the repayment comes from the bank, what is still to repay from the user's statement.
+  if (p?.kind === 'loan' || (!p && looksLikeLoan(s) && !looksLikeMortgage(s))) {
+    // Example figures for the kind it looks like, and for each kind to switch to.
+    const exampleL = exampleLoan(s, t), exampleLoans = Object.fromEntries(LOAN_KINDS.map((k) => [k, exampleLoan(s, t, k)]));
+    if (!p) return { product: null, dismissed: false, dismissedKind: null, suggest: 'loan', exampleLoan: exampleL, exampleLoans };
+    if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'loan', suggest: null };
+    const view = await loanView(c, userId, s, p.facts as LoanFacts, t);
+    return { product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view }, dismissed: false, dismissedKind: null, suggest: null, exampleLoan: exampleL, exampleLoans };
   }
   const suggest = !p && monthly && looksLikeMortgage(s) ? 'mortgage' : null;
   const can = (suggest || p?.kind === 'mortgage') && monthly;
@@ -497,7 +508,7 @@ export async function outlookEvents(c: Pick<Client, 'query'>, userId: string, t:
     for (const ch of changes) {
       if (ch.kind === 'step') { pay = ch.amount; continue; }
       if (ch.from <= until) out.push({ date: ch.from, seriesId, change: ch.amount - pay, name: names.get(seriesId) ?? 'Mortgage',
-        text: ch.kind === 'payoff' ? (ch.amount === 0 ? (ch.note.includes('savings') ? 'Paid off by savings' : 'Mortgage paid off') : `Savings pay off −${money0(pay - ch.amount)}/mo`)
+        text: ch.kind === 'payoff' ? (ch.amount === 0 ? (ch.note.includes('savings') ? 'Paid off by savings' : ch.note.includes('loan') ? 'Loan paid off' : 'Mortgage paid off') : `Savings pay off −${money0(pay - ch.amount)}/mo`)
           : ch.kind === 'balloon' ? `Loan due ${money0(ch.amount)}` : ch.kind === 'premium' ? `New premium ${ch.amount >= pay ? '+' : '−'}${money0(Math.abs(ch.amount - pay))}/mo` : `Rate ends ${ch.amount >= pay ? '+' : '−'}${money0(Math.abs(ch.amount - pay))}/mo` });
       pay = ch.amount;
     }
@@ -511,14 +522,17 @@ export function productRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const b = (req.body ?? {}) as { kind?: string; facts?: unknown; dismissed?: boolean; example?: boolean };
     if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
-    if (b.kind !== 'mortgage' && b.kind !== 'investment' && b.kind !== 'insurance') return reply.code(400).send({ error: 'kind must be mortgage, investment or insurance', field: 'kind' });
+    if (b.kind !== 'mortgage' && b.kind !== 'investment' && b.kind !== 'insurance' && b.kind !== 'loan') return reply.code(400).send({ error: 'kind must be mortgage, investment, insurance or loan', field: 'kind' });
     const t = today();
     const s = (await pool.query(
       `SELECT s.id, s.direction, s.cadence, (SELECT p.facts FROM financial_product p WHERE p.series_id = s.id AND p.kind = 'investment' AND p.status = 'active') AS before
        FROM recurring_series s WHERE s.user_id = $1 AND s.id = $2`, [req.userId, id])).rows[0];
     if (!s) return reply.code(404).send({ error: 'Not found' });
-    let facts: MortgageFacts | InvestmentFacts | InsuranceFacts | Record<string, never> = {};
-    if (!b.dismissed && b.kind === 'insurance') {
+    let facts: MortgageFacts | InvestmentFacts | InsuranceFacts | LoanFacts | Record<string, never> = {};
+    if (!b.dismissed && b.kind === 'loan') {
+      if (s.direction !== 'out') return reply.code(409).send({ error: 'A repayment is money going out' });
+      try { facts = readLoanFacts(b.facts, t); } catch (e) { if (e instanceof LoanError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
+    } else if (!b.dismissed && b.kind === 'insurance') {
       if (s.direction !== 'out') return reply.code(409).send({ error: 'An insurance premium is money going out' });
       try { facts = readInsuranceFacts(b.facts, t); } catch (e) { if (e instanceof InsuranceError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
     } else if (!b.dismissed && b.kind === 'investment') {
@@ -536,7 +550,7 @@ export function productRoutes(app: FastifyInstance) {
       // The forecast picks up the new amount after the fixed rate; the pattern is then clearly the user's own.
       if (!b.dismissed) await c.query(`UPDATE recurring_series SET status = 'active', confirmed_by_user = true, updated_at = now() WHERE id = $1 AND status = 'candidate'`, [id]);
       await recompute(c, req.userId, t, { type: 'settings', detail: { series: id, product: b.dismissed ? 'dismissed' : b.kind } });
-      if (!b.dismissed) await (b.kind === 'investment' ? warnInvestments(c, req.userId, t) : b.kind === 'insurance' ? warnInsurance(c, req.userId, t) : warnMortgages(c, req.userId, t));
+      if (!b.dismissed) await (b.kind === 'investment' ? warnInvestments(c, req.userId, t) : b.kind === 'insurance' ? warnInsurance(c, req.userId, t) : b.kind === 'loan' ? warnLoans(c, req.userId, t) : warnMortgages(c, req.userId, t));
     });
     return { ok: true };
   });

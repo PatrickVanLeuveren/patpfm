@@ -1020,6 +1020,40 @@ test('insurance facts, premium changes and renewals', async () => {
   assert.equal(looksLikeInsurance({ direction: 'in', name: 'Verzekeraar Unie' }), false, 'a payout is not a premium');
 });
 
+test('loans: facts, what is left after the repayments, the last payment and examples', async () => {
+  const { readLoanFacts, payoff, presentValue, rollBalance, exampleLoan, guessLoanKind, looksLikeLoan, stepDate, LoanError } = await import('../src/loans.js');
+  const t = '2026-12-13' as never;
+  assert.deepEqual(readLoanFacts({ kind: 'personal', balance: 496800, ratePct: 7.9, limit: 900000 }, t), { kind: 'personal', balance: 496800, balanceOn: t, ratePct: 7.9, limit: null }, 'a limit only for revolving credit');
+  assert.equal(readLoanFacts({ kind: 'family', balance: 120000 }, t).ratePct, 0, 'no rate is no interest');
+  for (const [facts, field] of [[{ kind: 'car', balance: 1 }, 'kind'], [{ kind: 'personal' }, 'balance'], [{ kind: 'personal', balance: 10.5 }, 'balance'],
+    [{ kind: 'personal', balance: 1000, ratePct: 30 }, 'ratePct'], [{ kind: 'revolving', balance: 138000, limit: 100000 }, 'limit']] as const)
+    assert.throws(() => readLoanFacts(facts, t), (e: unknown) => e instanceof LoanError && e.field === field, JSON.stringify(facts));
+  // €4,968 at 7.9% with €194.90 a month: 28 payments, the last one smaller.
+  const p = payoff(496800, 7.9, 19490, 12);
+  assert.equal(p.payments, 28);
+  assert.ok(p.lastAmount > 0 && p.lastAmount <= 19490);
+  assert.equal(p.payments! * 19490 - (19490 - p.lastAmount) - 496800, p.interest, 'what is paid is the balance plus the interest');
+  assert.equal(payoff(100000, 12, 1000, 12).payments, null, 'a payment that only covers the interest never repays');
+  assert.deepEqual(payoff(120000, 0, 10000, 12), { payments: 12, lastAmount: 10000, interest: 0, left: 0 });
+  assert.equal(payoff(100000, 0, 10000, 12, 6).left, 40000, 'stopped at an end date, with what is left');
+  assert.equal(presentValue(10000, 0, 12), 120000);
+  assert.ok(Math.abs(payoff(presentValue(8950, 2.9, 106), 2.9, 8950, 12).payments! - 106) <= 1, 'the present value is repaid in its months');
+  const f = { kind: 'personal' as const, balance: 100000, balanceOn: '2026-10-01' as never, ratePct: 12, limit: null };
+  assert.equal(rollBalance(f, [{ date: '2026-09-20' as never, amount: -11000 }, { date: '2026-10-20' as never, amount: -11000 }, { date: '2026-11-20' as never, amount: -11000 }], 12), 79900,
+    'only the repayments after the balance come off, each less its interest');
+  assert.equal(stepDate('2026-12-20' as never, 3, 'monthly'), '2027-03-20');
+  assert.equal(stepDate('2026-12-20' as never, 2, 'four_weekly'), '2027-02-14');
+  assert.equal(guessLoanKind({ name: 'DUO Student Loan' }), 'study');
+  assert.equal(guessLoanKind({ name: 'Warmtefonds', purpose: 'Solar panels' }), 'energy');
+  assert.equal(guessLoanKind({ name: 'P De Boer', purpose: 'Paying back my parents' }), 'family');
+  assert.equal(guessLoanKind({ name: 'Flexkrediet Noord' }), 'revolving');
+  assert.equal(looksLikeLoan({ direction: 'out', name: 'P De Boer', purpose: 'Paying back my parents' }), true);
+  assert.equal(looksLikeLoan({ direction: 'out', name: 'Creditcard Bank', purpose: 'Krediet' }), false, 'a credit card bill is not a loan');
+  assert.equal(looksLikeLoan({ direction: 'in', name: 'KredietBank' }), false);
+  assert.deepEqual(exampleLoan({ name: 'Flexkrediet Noord', amount: 5000, cadence: 'monthly' }, t), { kind: 'revolving', balance: 125000, balanceOn: t, ratePct: 9.9, limit: 250000 });
+  assert.equal(exampleLoan({ name: 'Mum', amount: 15000, cadence: 'monthly', nextExpected: '2026-12-15' as never, endDate: '2027-05-31' as never }, t, 'family').balance, 90000, 'the payments up to the end date');
+});
+
 test('an extra bill from the same counterparty stays out of the rhythm', () => {
   const occ = ['2026-01-28', '2026-02-28', '2026-03-28', '2026-04-20', '2026-04-28', '2026-05-28', '2026-06-28']
     .map((d, i) => ({ id: String(i), date: d as never, amount: d === '2026-04-20' ? -12840 : -15280 }));
