@@ -373,7 +373,10 @@ export async function routes(app: FastifyInstance) {
             nextExpected: s.nextExpected, confidence: s.confidence, dayRule: rule, nextNominal: s.nextNominal }, t, 9999, 400).slice(0, 4), change)
             .map((i) => ({ date: i.date, nominal: i.nominal ?? null, why: i.nominal ? whyNoBanking(i.nominal) : null, amount: i.amount, overdue: i.date < t, note: i.note ?? null }))
         : [];
-      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, ...product };
+      // The days the payment changes further ahead (a fixed rate ending, savings paying off the loan), with the amount before and after.
+      let before = s.amount;
+      const changes = (change ?? []).map((c) => { const r = { from: c.from, kind: c.kind, before, amount: c.amount, note: c.note }; before = c.amount; return r; });
+      return { ...s, category: categoryLabel(s.categoryId), icon: categoryIcon(s.categoryId), today: t, amountFrom: forAmount, transactions, upcoming, changes, ...product };
     });
 
     api.patch('/api/recurring/:id', async (req, reply) => {

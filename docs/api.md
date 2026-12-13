@@ -876,8 +876,13 @@ interest only, and the rest of the payment is the deposit. `view.savings` holds:
 
 `ltv` and `equity` count the loan minus the savings. The forecast makes two changes:
 - At the end of the fixed rate only the interest changes.
-- From the first payment after the target date the payment stops (`Paid off by savings` in
-  `events`) or becomes interest on `loanLeft`.
+- From `payoutFrom` (the first day of the month after the target date) the savings have paid off
+  the loan. The deposit (`depositStops`) stops, and so does the interest on what they paid off
+  (`interestStops`). The payment is gone (`Paid off by savings` in `events`) or becomes
+  `paymentAfter`, the interest on `loanLeft`.
+
+The prediction lists these as `changes` (`from`, `kind` `rate` or `payoff`, `before`, `amount`,
+`note`), also when they are years ahead.
 
 The nudge rule `mortgage_savings_target` fires a year and a month before the target date, saying
 whether the savings will be enough. The prediction carries `exampleSavings`: figures that fit the

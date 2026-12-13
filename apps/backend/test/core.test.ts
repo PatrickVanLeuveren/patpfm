@@ -853,6 +853,13 @@ test('savings mortgage: interest only on the loan, the rest grows in the blocked
   assert.deepEqual(ch.map((c) => c.kind), ['rate', 'payoff']);
   assert.equal(ch[1].from, '2037-01-01');
   assert.equal(ch[1].amount, Math.round(sv.loanLeft * 3.8 / 1200), 'interest on what is left, at the new rate');
+  // At the payout the deposit stops, and the interest on what the savings paid off.
+  assert.equal(sv.payoutFrom, '2037-01-01');
+  assert.equal(sv.interestBefore, Math.round(20_000_000 * 3.8 / 1200));
+  assert.equal(sv.paymentBefore, sv.interestBefore + 33_333);
+  assert.equal(sv.depositStops, 33_333);
+  assert.equal(sv.interestStops, sv.interestBefore - sv.paymentAfter);
+  assert.match(ch[1].note, /deposit stops and the interest drops by/);
   // On track: the payment stops after the target date.
   const ok = savingsMortgageView({ ...f, savings: { ...f.savings, balance: 13_000_000 } }, 100_000, '2027-01-01', t);
   assert.ok(ok.savings!.shortfall <= 0);
@@ -862,6 +869,10 @@ test('savings mortgage: interest only on the loan, the rest grows in the blocked
     { seriesId: 's', accountId: 'a', date: '2037-01-01', amount: -100_000, min: 100_000, max: 100_000, certainty: 0.9, status: 'expected' },
   ], mortgageChanges({ ...f, fixedUntil: '2040-01-01', savings: { ...f.savings, balance: 13_000_000 } }, 100_000, '2027-01-01', t));
   assert.equal(items.length, 1, 'no payment after the savings paid off the loan');
+  assert.match(mortgageChanges({ ...f, savings: { ...f.savings, balance: 13_000_000 } }, 100_000, '2027-01-01', t)[1].note, /deposit and €\d[\d,]* interest stop/);
+  // A payment moved to the 3rd by a weekend still counts as the month after the payout.
+  assert.equal(applyChange([{ seriesId: 's', accountId: 'a', date: '2037-01-02', amount: -100_000, min: 100_000, max: 100_000, certainty: 0.9, status: 'expected' }],
+    mortgageChanges({ ...f, savings: { ...f.savings, balance: 13_000_000 } }, 100_000, '2027-01-04', t)).length, 0);
   // Example figures fit the payment and are on track.
   const ex = exampleSavingsMortgage(100_000, t);
   const exv = viewOf(ex, 100_000, '2027-01-01', t).savings!;

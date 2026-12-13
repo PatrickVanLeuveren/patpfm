@@ -2453,6 +2453,26 @@ paths:
                     - $ref: '#/components/schemas/MortgageFacts'
                     - type: 'null'
                     description: Example figures that fit the payment
+                  changes:
+                    type: array
+                    description: The days the payment changes further ahead, with the amount before and after
+                    items:
+                      type: object
+                      properties:
+                        from:
+                          type: string
+                          format: date
+                        kind:
+                          type: string
+                          enum:
+                          - rate
+                          - payoff
+                        before:
+                          type: integer
+                        amount:
+                          type: integer
+                        note:
+                          type: string
                   exampleSavings:
                     oneOf:
                     - $ref: '#/components/schemas/MortgageFacts'
@@ -7290,6 +7310,20 @@ components:
                 paymentAfter:
                   type: integer
                   description: The payment after the target date (interest on what is left), 0 when paid off
+                interestBefore:
+                  type: integer
+                  description: The interest a month just before the payout, at the rate valid then
+                paymentBefore:
+                  type: integer
+                depositStops:
+                  type: integer
+                interestStops:
+                  type: integer
+                  description: The interest that stops at the payout (on what the savings paid off)
+                payoutFrom:
+                  type: string
+                  format: date
+                  description: The first day of the month after the target date
     ScheduledPayment:
       type: object
       description: A payment for a later date, once or repeating; made in the app (origin app) or a payment order your bank told about (origin bank)

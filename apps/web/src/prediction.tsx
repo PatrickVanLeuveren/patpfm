@@ -7,6 +7,9 @@ const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 =
 const EVERY: Record<string, string> = { weekly: 'every week', four_weekly: 'every four weeks', monthly: 'every month', quarterly: 'every quarter', half_yearly: 'every half year', yearly: 'every year' };
 
 /** How one pattern is predicted: the rule that was found, the next dates, and the transactions behind it. */
+/** A date with its year: changes can be years ahead. */
+const dateYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 export function Prediction({ id }: { id: string }) {
   const { data: s, error, reload } = useData<any>(`/recurring/${id}/prediction`);
   if (!s) return <Loading error={error} />;
@@ -34,6 +37,14 @@ export function Prediction({ id }: { id: string }) {
             <table><tbody>{s.upcoming.slice(1).map((u: any) => (
               <tr key={u.date}><td>{dayLong(u.date)}{u.nominal && <div className="muted small">moved from {day(u.nominal)}: {u.why}</div>}{u.note && <div className="muted small">{u.note}</div>}</td><td className="right"><Amount v={u.amount} /></td></tr>
             ))}</tbody></table>
+            {s.changes?.length > 0 && <>
+              <h3>Changes ahead</h3>
+              <table data-changes><tbody>{s.changes.map((c: any) => (
+                <tr key={c.from}><td><b>{c.kind === 'payoff' ? (c.amount === 0 ? 'Paid off by the savings' : 'The savings pay out') : 'The fixed rate ends'}</b>
+                  <div className="muted small">from {dateYear(c.from)}: {c.note}</div></td>
+                  <td className="right nowrap"><span className="muted small"><s>{money(c.before)}</s></span><br /><b>{c.amount === 0 ? 'nothing' : money(c.amount)}</b></td></tr>
+              ))}</tbody></table>
+            </>}
           </> : <p className="muted">Nothing is expected: this pattern is {s.status}.</p>}
         </section>
         <section className="card">
