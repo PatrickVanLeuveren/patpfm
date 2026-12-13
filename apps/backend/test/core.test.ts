@@ -783,7 +783,7 @@ test('scheduled payments: a schedule is read with every refusal as a sentence', 
 });
 
 test('mortgages: the facts give what is left, the split of a payment and the payment after the fixed rate', async () => {
-  const { annuity, monthsToRepay, mortgageView, mortgageChange, exampleMortgage, readMortgageFacts, looksLikeMortgage } = await import('../src/products.js');
+  const { annuity, monthsToRepay, mortgageView, mortgageChanges, exampleMortgage, readMortgageFacts, looksLikeMortgage } = await import('../src/products.js');
   const { applyChange } = await import('../src/forecast.js');
   // €430,000 over 30 years at 1.90% costs €1,567.95 a month.
   assert.equal(Math.round(annuity(43_000_000, 1.9, 360)), 156_795);
@@ -800,8 +800,9 @@ test('mortgages: the facts give what is left, the split of a payment and the pay
   assert.ok(v.change! > 30_000 && v.change! < 40_000, `about €350 more: ${v.change}`);
   // Two payments (January and February) are still at the old rate.
   assert.ok(v.balanceAtRateEnd < f.balance && v.balanceAtRateEnd > f.balance - 2 * 100_000);
-  const ch = mortgageChange(f, 156_795, '2027-01-01', '2026-12-13')!;
-  assert.equal(ch.from, '2027-03-01');
+  const ch = mortgageChanges(f, 156_795, '2027-01-01', '2026-12-13');
+  assert.equal(ch.length, 1);
+  assert.equal(ch[0].from, '2027-03-01');
   const items = applyChange([
     { seriesId: 's', accountId: 'a', date: '2027-02-01', amount: -156_795, min: 156_795, max: 156_795, certainty: 0.9, status: 'expected' },
     { seriesId: 's', accountId: 'a', date: '2027-03-01', amount: -156_795, min: 156_795, max: 156_795, certainty: 0.9, status: 'expected' },
@@ -819,10 +820,62 @@ test('mortgages: the facts give what is left, the split of a payment and the pay
   assert.throws(() => readMortgageFacts({ balance: 0, ratePct: 2, fixedUntil: '2027-01-01' }, '2026-12-13'), /Still to repay/);
   assert.throws(() => readMortgageFacts({ balance: 100, ratePct: 22, fixedUntil: '2027-01-01' }, '2026-12-13'), /between 0 and 15/);
   assert.throws(() => readMortgageFacts({ balance: 100, ratePct: 2, fixedUntil: '2027-02-30' }, '2026-12-13'), /fixed until/);
-  assert.deepEqual(readMortgageFacts({ balance: 100, ratePct: 2.345, fixedUntil: '2027-01-01' }, '2026-12-13'), { balance: 100, ratePct: 2.35, fixedUntil: '2027-01-01', homeValue: null, newRatePct: null });
+  assert.deepEqual(readMortgageFacts({ balance: 100, ratePct: 2.345, fixedUntil: '2027-01-01' }, '2026-12-13'), { type: 'annuity', balance: 100, ratePct: 2.35, fixedUntil: '2027-01-01', homeValue: null, newRatePct: null });
   assert.equal(looksLikeMortgage({ direction: 'out', name: 'Hypotheekbank Nederland' }), true);
   assert.equal(looksLikeMortgage({ direction: 'in', name: 'Hypotheekbank Nederland' }), false);
   assert.equal(looksLikeMortgage({ direction: 'out', name: 'Woonstad Housing' }), false);
+});
+
+test('savings mortgage: interest only on the loan, the rest grows in the blocked savings that pay it off at the target date', async () => {
+  const { savingsMortgageView, mortgageChanges, exampleSavingsMortgage, readMortgageFacts, grow, viewOf } = await import('../src/products.js');
+  const { applyChange } = await import('../src/forecast.js');
+  const t = '2026-12-13';
+  // €200,000 loan at 4% (€666.67 interest) and a payment of €1,000: €333.33 a month into savings at 4%.
+  const f = { type: 'savings' as const, balance: 20_000_000, ratePct: 4, fixedUntil: '2029-01-01', homeValue: 40_000_000,
+    savings: { balance: 8_000_000, ratePct: 4, target: 20_000_000, targetDate: '2036-12-01' } };
+  const v = savingsMortgageView(f, 100_000, '2027-01-01', t);
+  const sv = v.savings!;
+  assert.equal(v.interest, 66_667);
+  assert.equal(sv.deposit, 33_333);
+  assert.equal(sv.monthsToTarget, 120, 'January 2027 up to December 2036');
+  assert.equal(sv.projected, Math.round(grow(8_000_000, 33_333, 4, 120)));
+  assert.equal(sv.earned, 26_667);
+  assert.equal(sv.netCost, 66_667 - 26_667);
+  assert.equal(v.ltv, 30, 'loan minus savings, against the home');
+  // €80,000 at 4% for ten years is about €119,000; €333 a month adds about €49,000: about €32,000 short.
+  assert.ok(sv.shortfall > 3_000_000 && sv.shortfall < 3_400_000, String(sv.shortfall));
+  assert.equal(sv.loanLeft, 20_000_000 - sv.projected);
+  assert.equal(v.payoffDate, null, 'not paid off when the savings fall short');
+  assert.equal(Math.round(grow(8_000_000, sv.depositNeeded, 4, 120) / 10_000), 2_000, 'the deposit needed reaches the target');
+  // The rate ends before the target: only the interest changes, the deposit stays.
+  assert.equal(v.newPayment, Math.round(20_000_000 * 3.8 / 1200) + 33_333);
+  const ch = mortgageChanges(f, 100_000, '2027-01-01', t);
+  assert.deepEqual(ch.map((c) => c.kind), ['rate', 'payoff']);
+  assert.equal(ch[1].from, '2037-01-01');
+  assert.equal(ch[1].amount, Math.round(sv.loanLeft * 3.8 / 1200), 'interest on what is left, at the new rate');
+  // On track: the payment stops after the target date.
+  const ok = savingsMortgageView({ ...f, savings: { ...f.savings, balance: 13_000_000 } }, 100_000, '2027-01-01', t);
+  assert.ok(ok.savings!.shortfall <= 0);
+  assert.equal(ok.payoffDate, '2036-12-01');
+  const items = applyChange([
+    { seriesId: 's', accountId: 'a', date: '2036-12-01', amount: -100_000, min: 100_000, max: 100_000, certainty: 0.9, status: 'expected' },
+    { seriesId: 's', accountId: 'a', date: '2037-01-01', amount: -100_000, min: 100_000, max: 100_000, certainty: 0.9, status: 'expected' },
+  ], mortgageChanges({ ...f, fixedUntil: '2040-01-01', savings: { ...f.savings, balance: 13_000_000 } }, 100_000, '2027-01-01', t));
+  assert.equal(items.length, 1, 'no payment after the savings paid off the loan');
+  // Example figures fit the payment and are on track.
+  const ex = exampleSavingsMortgage(100_000, t);
+  const exv = viewOf(ex, 100_000, '2027-01-01', t).savings!;
+  assert.ok(Math.abs(exv.shortfall) < ex.balance * 0.01, `on track: ${exv.shortfall}`);
+  // Reading: every wrong fact names its field.
+  const base = { type: 'savings', balance: 100_000, ratePct: 3, fixedUntil: '2028-01-01' };
+  const bad = (savings: object) => { try { readMortgageFacts({ ...base, savings }, t); return null; } catch (e) { return (e as { field: string }).field; } };
+  assert.equal(bad({ balance: -1, ratePct: 3, target: 100_000, targetDate: '2030-01-01' }), 'savings.balance');
+  assert.equal(bad({ balance: 0, ratePct: 16, target: 100_000, targetDate: '2030-01-01' }), 'savings.ratePct');
+  assert.equal(bad({ balance: 0, ratePct: 3, target: 0, targetDate: '2030-01-01' }), 'savings.target');
+  assert.equal(bad({ balance: 200_000, ratePct: 3, target: 100_000, targetDate: '2030-01-01' }), 'savings.balance');
+  assert.equal(bad({ balance: 0, ratePct: 3, target: 100_000, targetDate: '2026-12-13' }), 'savings.targetDate');
+  assert.equal(readMortgageFacts({ ...base, savings: { balance: 0, ratePct: 3, target: 100_000, targetDate: '2030-01-01' } }, t).savings!.target, 100_000);
+  assert.throws(() => readMortgageFacts({ ...base, type: 'linear' }, t), /annuity or savings/);
 });
 
 test('payment requests: a split is read with every refusal as a sentence, and names fit as a bank gives them', async () => {

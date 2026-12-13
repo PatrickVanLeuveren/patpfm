@@ -695,3 +695,11 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 @media (max-width:640px) { .split-row { grid-template-columns:minmax(0,1fr) minmax(0,.7fr) auto; } .split-row input:nth-child(3) { grid-column:1 / span 2; } }
 .owed .payee-list li > .row.between { width:100%; }
 .owed .payee-list li:not(.row) { display:flex; flex-direction:column; align-items:stretch; gap:0; }
+/* Savings mortgage */
+.mortgage-type { border:0; padding:0; margin:12px 0 4px; display:flex; flex-direction:column; gap:6px; }
+.mortgage-type legend { font-size:13px; font-weight:700; margin-bottom:4px; }
+.mortgage-type label { display:flex; gap:8px; align-items:baseline; font-size:14px; }
+.mortgage-form h3 { margin:14px 0 2px; font-size:15px; }
+.mortgage .progress-bar { height:10px; border-radius:99px; background:var(--card2); overflow:hidden; margin:12px 0 4px; }
+.mortgage .progress-bar span { display:block; height:100%; background:var(--mark); border-radius:99px; }
+.mortgage p.good { color:var(--good); font-weight:600; }

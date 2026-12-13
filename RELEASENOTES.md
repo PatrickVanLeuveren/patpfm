@@ -5,6 +5,23 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Savings mortgages (ROH + ROS)
+- A mortgage can now also be **interest only, with a blocked savings account** (a bank savings
+  mortgage). Next to the loan and its rate you add the savings now, their rate, the target amount
+  and the target date.
+- The pattern shows:
+  - how much of each payment is interest and how much goes into the savings;
+  - what the savings earn;
+  - what the mortgage really costs: interest paid minus interest earned;
+  - whether the savings will reach the target. When they fall short, it shows the deposit that
+    would.
+- From the target date the outlook counts without the payment, or with interest on what is left.
+  A nudge comes a year and a month before the target date.
+- The example family *Married, a baby, own house* now has two loan parts to try it with: an annuity
+  and a savings mortgage, both filled in with example figures.
+- How it was fitted in, and the options considered, is in
+  [docs/designs/mortgage.md](docs/designs/mortgage.md#a-savings-mortgage-roh--ros).
+
 ### Split a payment: payment requests
 - Paid for others? Open the payment and choose **Split this payment**. Add who pays back how
   much, what it was for and when you expect it, or press **Split equally with me**.

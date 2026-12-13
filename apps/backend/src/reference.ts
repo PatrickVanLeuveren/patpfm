@@ -115,6 +115,7 @@ const EXTRA_MERCHANTS: [string, string, string[], boolean?][] = [
   ['Studentstad Kamers', 'living.housing.rent', ['STUDENTSTAD KAMERS']],
   ['Vesta Wonen', 'living.housing.rent', ['VESTA WONEN']],
   ['Hypotheekbank Nederland', 'living.housing.mortgage', ['HYPOTHEEKBANK']],
+  ['Spaarhypotheek Direct', 'living.housing.mortgage', ['SPAARHYPOTHEEK DIRECT']],
   ['Kinderopvang De Regenboog', 'living.children.childcare', ['KINDEROPVANG DE REGENBOOG']],
   ['BabyWereld', 'living.children', ['BABYWERELD']],
   ['Universiteit', 'living.education', ['UNIVERSITEIT COLLEGEGELD']],

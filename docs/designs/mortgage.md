@@ -121,3 +121,63 @@ period) instead of sliders.
 The calculation treats the payment as an annuity (the usual Dutch form): interest is the balance
 times the monthly rate, the rest is repayment, and the months left follow from the payment. The
 new payment repays what is left on the day the rate ends over the months that remain.
+
+## A savings mortgage (ROH + ROS)
+
+*Added later, on request.* With a bank savings mortgage, the loan part is interest only (in Dutch:
+*restschuld onder voorwaarden*, ROH). The rest of the payment goes into a blocked savings account
+(*rekening onder voorwaarden*, ROS) that earns interest. That account has a target amount and a
+target date. On the target date the money in it pays off the loan.
+
+Three ways to fit it in were considered:
+
+| | How | Verdict |
+|---|---|---|
+| 1. A second kind of product next to *mortgage* | Its own question, card and facts | Rejected. The user would have to tell two products apart that the bank statement calls the same thing, and the rate-end logic would be in two places. |
+| 2. A way of repaying, inside the mortgage card (built) | *How is it repaid?* annuity or *interest only, with a blocked savings account*; the savings facts appear only for the second | Kept. One question and one card, and the same nudges and forecast. A household with two loan parts has a card on each pattern. |
+| 3. The savings as an account in the app | Add the blocked account under Accounts, with its balance | Rejected. The account can't be read through PSD2 and can't be used. As an account it would count towards savings and net worth as if it were free money. |
+
+What was built:
+
+| The card, on track | Short of the target |
+|---|---|
+| ![Savings mortgage card](mortgage/built-savings-card.jpg) | ![Savings mortgage short of its target](mortgage/built-savings-short.jpg) |
+
+![The facts form with the choice of how it is repaid](mortgage/built-savings-form.jpg)
+
+- **Facts.**
+  - The loan (which stays the same), its rate and how long that rate is fixed.
+  - For the savings: what is in them now, their rate, the target amount and the target date.
+  - *Fill in example figures* gives figures that fit the payment and are on track:
+    - 3.9% on the loan and on the savings, fixed for two more years;
+    - twelve years to go;
+    - the savings at about 45% of the loan.
+- **Calculation.**
+  - Interest is the loan times the monthly rate. The rest of the payment is the deposit.
+  - The savings grow each month by their interest plus the deposit, up to and including the payment
+    in the month of the target date.
+  - *What it really costs* is the interest paid minus the interest earned.
+  - Loan to value counts the loan minus the savings.
+- **On track or short.**
+  - The card compares what the savings will hold with the target.
+  - When short, it shows the deposit that would reach the target, and the loan that stays with its
+    interest.
+- **Forecast.**
+  - When the fixed rate ends, only the interest changes; the deposit stays.
+  - From the first payment after the target date, the payment stops when the loan is paid off.
+    Otherwise it becomes interest on what is left.
+  - The outlook marks *Paid off by savings* when that day falls within its range.
+- **Nudge.** `mortgage_savings_target` comes a year and a month before the target date and says
+  whether the savings will be enough.
+- **Example data.** The family (*Married, a baby, own house*) now has two loan parts:
+  - an annuity with Hypotheekbank Nederland, whose fixed rate ends in three months, so the nudge
+    and the outlook marker show right away;
+  - a savings mortgage with Spaarhypotheek Direct.
+
+  Both are filled in with example figures.
+
+Not done:
+- A savings rate that changes together with the loan rate (common with bank savings mortgages; for
+  now, enter the new savings rate yourself).
+- Tax rules, such as the *kapitaalverzekering eigen woning* (KEW) exemption.
+- The savings value as part of net worth.

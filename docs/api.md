@@ -864,6 +864,26 @@ that fit the payment (1.9% fixed until the first of the month three months ahead
 | `PUT /api/recurring/{id}/product` with `{ "kind": "mortgage", "dismissed": true }` | *It is not*: the app stops asking |
 | `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer: an ordinary pattern again |
 
+**A savings mortgage (ROH + ROS).** With `"type": "savings"` the facts also hold `savings`:
+`balance` (in it now, 0 up to the target), `ratePct`, `target` and `targetDate` (after today, within
+30 years). Each wrong value gives 400 with a `field` such as `savings.targetDate`. The loan is
+interest only, and the rest of the payment is the deposit. `view.savings` holds:
+- `deposit`, `earned` (savings interest this month) and `netCost` (interest paid minus interest
+  earned);
+- `monthsToTarget`, `projected` (what the savings hold at the target date, with the payment in the
+  target month included), `shortfall` (positive when short) and `depositNeeded`;
+- `paysOff`, `loanLeft` and `paymentAfter`.
+
+`ltv` and `equity` count the loan minus the savings. The forecast makes two changes:
+- At the end of the fixed rate only the interest changes.
+- From the first payment after the target date the payment stops (`Paid off by savings` in
+  `events`) or becomes interest on `loanLeft`.
+
+The nudge rule `mortgage_savings_target` fires a year and a month before the target date, saying
+whether the savings will be enough. The prediction carries `exampleSavings`: figures that fit the
+payment and are on track. The example family has an annuity part and a savings part, both filled
+in with example figures.
+
 The payment is taken as an annuity: interest is the balance times the monthly rate, the rest is
 repayment, and the months left follow from the payment. From `fixedUntil` the forecast uses the
 payment that repays what is left then over the remaining months at `newRatePct` (3.8% when left

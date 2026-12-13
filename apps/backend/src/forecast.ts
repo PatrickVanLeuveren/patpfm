@@ -60,10 +60,19 @@ export function projectSeries(s: SeriesForForecast, today: Day, graceDays: numbe
   return out;
 }
 
-/** Payments from the day an amount changes (a fixed mortgage rate ending) at the new amount, which is an estimate. */
-export function applyChange(items: ForecastItem[], ch: AmountChange | undefined): ForecastItem[] {
-  if (!ch) return items;
-  return items.map((i) => (i.date < ch.from ? i : { ...i, amount: Math.sign(i.amount) * ch.amount, min: ch.amount, max: ch.amount, certainty: Math.min(i.certainty, 0.5), note: ch.note }));
+/**
+ * Payments from the day an amount changes (a fixed mortgage rate ending, savings paying off the loan)
+ * at the new amount, which is an estimate. A payment that drops to nothing is left out.
+ */
+export function applyChange(items: ForecastItem[], changes: AmountChange[] | undefined): ForecastItem[] {
+  if (!changes?.length) return items;
+  const sorted = [...changes].sort((a, b) => a.from.localeCompare(b.from));
+  return items.flatMap((i) => {
+    const ch = sorted.filter((c) => c.from <= i.date).pop();
+    if (!ch) return [i];
+    if (ch.amount === 0) return [];
+    return [{ ...i, amount: Math.sign(i.amount) * ch.amount, min: ch.amount, max: ch.amount, certainty: Math.min(i.certainty, 0.5), note: ch.note }];
+  });
 }
 
 /** Typical day-to-day spending: the median of the daily average of the last six full months. */
