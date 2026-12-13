@@ -12,7 +12,7 @@ import { ensureGoalExamples, goalStatus } from './goals.js';
 import { ingest, type IncomingTransaction } from './ledger.js';
 import { rng } from './seed.js';
 import { setShared } from './shares.js';
-import { exampleMortgage, exampleSavingsMortgage, warnMortgages } from './products.js';
+import { examplesFor, warnMortgages, type MortgageType } from './products.js';
 
 const MONTHS = 24;
 type Range = [number, number];
@@ -53,7 +53,7 @@ export interface Prototype {
   /** Recent card payments split with others, and the repayments that already came in. */
   splits?: SplitSample[];
   /** Products behind a recurring payment, filled in with example figures: the payment's counterparty and the kind. */
-  products?: { counterparty: string; type: 'annuity' | 'savings' }[];
+  products?: { counterparty: string; type: MortgageType }[];
 }
 
 /** A payment request in the example data: a card payment, who owes what, and who already paid it back. */
@@ -231,14 +231,16 @@ export const PROTOTYPES: Prototype[] = [
     summary: 'Two salaries, a mortgage, and a baby born a year ago: the partner works fewer hours since, childcare and its allowance started, eating out became rare and less can be saved.',
     low: 42_000, savings: 1_950_000, buffer: 40_000,
     goals: [['House maintenance fund', 'shopping.home', 600_000, 240_000, 300, 400], ['Family car', 'transport.car', 900_000, 180_000, 150, 600]],
-    products: [{ counterparty: 'HYPOTHEEKBANK NEDERLAND', type: 'annuity' }, { counterparty: 'SPAARHYPOTHEEK DIRECT', type: 'savings' }],
+    products: [{ counterparty: 'HYPOTHEEKBANK NEDERLAND', type: 'annuity' }, { counterparty: 'WONINGFONDS HYPOTHEKEN', type: 'interest_only' }, { counterparty: 'SPAARHYPOTHEEK DIRECT', type: 'savings' }],
     monthly(k, m) {
       const born = m.ago <= 13, care = m.ago <= 9;
       k.inn(m.payday(24), m.ago < 12 ? 2980 : 2860, `SALARIS ${m.ym} EMPLOYER BV`, 'EMPLOYER BV');
       k.inn(m.payday(25), m.ago > 9 ? 1980 : 1490, `SALARIS ${m.ym} ZORGGROEP WEST`, 'ZORGGROEP WEST');
       if (m.month === 4) { k.inn(m.payday(24), 2350, 'VAKANTIEGELD EMPLOYER BV', 'EMPLOYER BV'); k.inn(m.payday(25), 1350, 'VAKANTIEGELD ZORGGROEP WEST', 'ZORGGROEP WEST'); }
-      // Two loan parts: an annuity and an interest-only part with a blocked savings account (ROH + ROS).
-      k.debit(m.day(1), 1045, 'HYPOTHEEKBANK NEDERLAND', 'HYPOTHEEK 4471200');
+      // Three loan parts: an annuity, an older interest-only part that is due at once in twenty years,
+      // and an interest-only part with a blocked savings account (ROH + ROS).
+      k.debit(m.day(1), 845, 'HYPOTHEEKBANK NEDERLAND', 'HYPOTHEEK 4471200');
+      k.debit(m.day(1), 200, 'WONINGFONDS HYPOTHEKEN', 'AFLOSSINGSVRIJ 20931');
       k.debit(m.day(1), 612.4, 'SPAARHYPOTHEEK DIRECT', 'BANKSPAARHYPOTHEEK 88301');
       k.debit(m.day(27, 1), WINTER.includes(m.month) ? k.between(185, 240) : k.between(110, 150), 'NOORDENERGIE', 'TERMIJN');
       k.debit(m.day(15), 26.8, 'WATERNET REGIO', 'TERMIJNBEDRAG');
@@ -380,7 +382,7 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
       `SELECT s.id, s.amount_expected::float8 AS amount FROM recurring_series s WHERE s.user_id = $1 AND s.status = 'active' AND s.cadence = 'monthly' AND s.direction = 'out'
          AND s.id IN (SELECT recurring_series_id FROM transaction WHERE user_id = $1 AND counterparty_name ILIKE $2) LIMIT 1`, [userId, x.counterparty])).rows[0];
     if (!s) continue;
-    const facts = x.type === 'savings' ? exampleSavingsMortgage(s.amount, day) : exampleMortgage(s.amount, day);
+    const facts = examplesFor(s.amount, day)[x.type];
     await c.query(`INSERT INTO financial_product (user_id, series_id, kind, facts, example) VALUES ($1,$2,'mortgage',$3,true) ON CONFLICT (user_id, series_id) DO NOTHING`, [userId, s.id, JSON.stringify(facts)]);
     n++;
   }

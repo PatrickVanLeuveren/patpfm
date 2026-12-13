@@ -5,6 +5,21 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Four ways to repay a mortgage
+- Under *How is it repaid?* choose **Annuity**, **Linear**, **Interest only** or **Savings
+  mortgage**.
+- **Linear**: the same repayment every month. The card shows how much the payment falls each month,
+  and the outlook follows it month by month.
+- **Interest only**: nothing is repaid. With **Repaid at once on**, the whole loan is due on that
+  day:
+  - the card shows what to set aside each month to have it by then;
+  - the outlook counts the full amount in that month;
+  - a nudge comes two years, one year and three months before.
+- Annuity and linear payments now also stop in the outlook once the mortgage is paid off. Under the
+  next payment, *Changes ahead* lists when.
+- The example family *Married, a baby, own house* has three loan parts: an annuity, an
+  interest-only part due in twenty years, and a savings mortgage.
+
 ### What stops when the savings of a savings mortgage pay out
 - When the blocked savings pay off the loan, the predicted payments drop the deposit and the
   interest on the part that was paid off. What remains is interest on whatever the savings did not

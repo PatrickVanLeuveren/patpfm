@@ -181,3 +181,29 @@ Not done:
   now, enter the new savings rate yourself).
 - Tax rules, such as the *kapitaalverzekering eigen woning* (KEW) exemption.
 - The savings value as part of net worth.
+
+## Four ways of repaying
+
+*Added later, on request.* The facts form asks **How is it repaid?**, with four answers:
+
+| | The payment | What the app adds |
+|---|---|---|
+| **Annuity** | The same every month: interest falls and repayment rises | Mortgage-free date; the payment stops after the last one |
+| **Linear** | The same repayment every month: the payment falls a little each month | The monthly drop; each of the next 15 months gets its own amount in the forecast |
+| **Interest only** | Interest only; optionally an end date when the whole loan is due at once | The amount due and what to set aside each month; the full amount in that month of the forecast; nudges 24, 12 and 3 months before |
+| **Savings mortgage** | Interest only, plus a deposit into blocked savings | See the section above |
+
+They fit the same model: one question and one card, with the rows that matter for the type. That is
+the same reasoning that kept the savings mortgage inside the mortgage card. The repayment always
+follows from today's payment and today's interest, so the bank data and the user's facts stay
+consistent.
+
+| The choice | Linear | Interest only with an end date |
+|---|---|---|
+| ![How is it repaid?](mortgage/built-types-form.jpg) | ![Linear mortgage card](mortgage/built-linear-card.jpg) | ![Interest-only mortgage card](mortgage/built-interest-only-card.jpg) |
+
+The example family now has three loan parts, each with its own lender in the example data, because
+the app finds patterns per lender:
+- an annuity (Hypotheekbank Nederland);
+- an interest-only part due at once in twenty years (Woningfonds Hypotheken);
+- a savings mortgage (Spaarhypotheek Direct).
