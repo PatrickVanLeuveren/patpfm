@@ -957,8 +957,27 @@ interest only, and the rest of the payment is the deposit. `view.savings` holds:
 The prediction lists these as `changes` (`from`, `kind` `rate` or `payoff`, `before`, `amount`,
 `note`), also when they are years ahead.
 
+**The tax at the payout (KEW, SEW, BEW).** A savings part taken out before 2013 can be a
+*kapitaalverzekering*, *spaarrekening* or *beleggingsrecht eigen woning*. Its payout is free of
+income tax up to an exemption. `savings.tax` holds `product` (`kew`, `sew` or `bew`), `startedOn` (not
+after today), `partner` (both fiscal partners are beneficiaries), `premiumsPaid` (optional, from the
+yearly statement) and `exemptionUsed` (optional, 0 by default). Wrong values give 400 with a `field`
+such as `savings.tax.startedOn`. `view.savings.taxView` then holds, by the rules of the
+Belastingdienst for 2026:
+- `eligible` (started before 2013), `year` of the payout and `exemptionKnown` (false past 2026: the
+  2026 amount is used, it rises with inflation);
+- `exemption`: €207,500 per person (€204,000 in 2025, €202,000 in 2024), twice with a partner, less
+  what was used; `available`: that, but never more than what the payout repays of the loan;
+- `payout` (a projection up to €1,000 over the loan counts as the loan: the rounding of the deposit)
+  and `repays`;
+- `premiums` (paid so far plus the deposits to come), `interest` (payout minus premiums) and
+  `taxable`: the accrued interest taxed in box 1, (payout − available) / payout × interest. It is 0
+  within the exemption, all the interest when not eligible, and null without `premiumsPaid`;
+- `taxFree` and `conditions` (`key` `started`, `yearly`, `band` or `repays`; `ok` true, false or null
+  when the bank data can't show it; `text`).
+
 The nudge rule `mortgage_savings_target` fires a year and a month before the target date, saying
-whether the savings will be enough. The prediction carries `exampleSavings`: figures that fit the
+whether the savings will be enough, and with tax facts whether the payout is tax-free. The prediction carries `exampleSavings`: figures that fit the
 payment and are on track. The example family has an annuity part and a savings part, both filled
 in with example figures.
 

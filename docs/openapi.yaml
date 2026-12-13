@@ -7462,10 +7462,110 @@ components:
               type: string
               format: date
               description: After today and within 30 years
+            tax:
+              $ref: '#/components/schemas/SavingsTax'
       required:
       - balance
       - ratePct
       - fixedUntil
+    SavingsTax:
+      type:
+      - object
+      - 'null'
+      description: For the tax at the payout, a savings part taken out before 2013 as a KEW, SEW or BEW; null or left out when unknown. Each wrong value gives 400 with a field such as savings.tax.startedOn
+      required:
+      - product
+      - startedOn
+      properties:
+        product:
+          type: string
+          enum:
+          - kew
+          - sew
+          - bew
+          description: kapitaalverzekering (kew), spaarrekening (sew) or beleggingsrecht (bew) eigen woning
+        startedOn:
+          type: string
+          format: date
+          description: The day it started, not after today; from 2013 on there is no exemption
+        partner:
+          type: boolean
+          description: Both fiscal partners are beneficiaries, so there is an exemption each
+        premiumsPaid:
+          type:
+          - integer
+          - 'null'
+          description: All premiums paid so far, from the yearly statement; null when unknown
+        exemptionUsed:
+          type: integer
+          description: Exemption already used for an earlier payout (together with a partner), 0 by default
+    KewView:
+      type: object
+      description: The tax at the payout of a savings part from before 2013, by the rules of the Belastingdienst for 2026; amounts in cents
+      properties:
+        product:
+          type: string
+        startedOn:
+          type: string
+          format: date
+        partner:
+          type: boolean
+        eligible:
+          type: boolean
+          description: Started before 2013; otherwise the savings count in box 3 and there is no exemption
+        year:
+          type: integer
+          description: The year of the payout
+        exemptionKnown:
+          type: boolean
+          description: False when the year is past the latest known amount (2026), which is then used; it rises with inflation
+        exemption:
+          type: integer
+          description: The exemption per person times the persons, less what was used
+        available:
+          type: integer
+          description: The exemption, never more than what the payout repays of the loan; 0 when not eligible
+        payout:
+          type: integer
+          description: What the savings pay out; a projection up to 1,000 euros over the loan is taken as the loan (the rounding of the deposit)
+        repays:
+          type: integer
+        premiums:
+          type:
+          - integer
+          - 'null'
+          description: Premiums paid so far plus the deposits still to come
+        interest:
+          type:
+          - integer
+          - 'null'
+          description: The accrued interest in the payout
+        taxable:
+          type:
+          - integer
+          - 'null'
+          description: The accrued interest taxed in box 1, (payout − available) / payout × interest; null when the premiums are unknown
+        taxFree:
+          type: boolean
+        conditions:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                enum:
+                - started
+                - yearly
+                - band
+                - repays
+              ok:
+                type:
+                - boolean
+                - 'null'
+                description: null when the bank data can't show it
+              text:
+                type: string
     PaymentShare:
       type: object
       description: Someone's share of a payment you made, that they pay back
@@ -7658,6 +7758,11 @@ components:
                     type: string
                     format: date
                     description: The first day of the month after the target date
+                  taxView:
+                    oneOf:
+                    - $ref: '#/components/schemas/KewView'
+                    - type: 'null'
+                    description: The tax at the payout when savings.tax is filled in, else null
     InvestmentFacts:
       type: object
       description: The value of an investment plan as the user read it; amounts in cents

@@ -80,6 +80,31 @@ function MortgageCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onF
   );
 }
 
+const KEW_NAME: Record<string, string> = { kew: 'kapitaalverzekering eigen woning (KEW)', sew: 'spaarrekening eigen woning (SEW)', bew: 'beleggingsrecht eigen woning (BEW)' };
+
+/**
+ * The tax at the payout of the savings of a savings mortgage from before 2013 (KEW, SEW or BEW): the exemption, the
+ * accrued interest above it by the Belastingdienst's formula, and the conditions with what the bank data can and can't show.
+ */
+function KewBlock({ k, onEdit }: { k: any; onEdit: () => void }) {
+  const mark = (ok: boolean | null) => (ok === true ? '✓' : ok === false ? '✗' : '?');
+  return (
+    <div className="notice" data-kew>
+      <h3>Tax at the payout <span className="muted small">· {KEW_NAME[k.product]}</span></h3>
+      {!k.eligible
+        ? <p data-kew-verdict>This started in 2013 or later. Since 2013 no new KEW, SEW or BEW can be taken out, so the savings count in box 3 and there is no exemption at the payout.</p>
+        : k.taxFree
+          ? <p data-kew-verdict>✓ <b>No income tax expected.</b> The payout of {money0(k.payout)} stays within your exemption of {money0(k.available)}{k.partner ? ' (you and your partner each have one)' : ''}, as long as the conditions below hold.</p>
+          : k.taxable !== null
+            ? <p data-kew-verdict>About <b>{money0(k.taxable)}</b> of accrued interest is above your exemption of {money0(k.available)} and is taxed in box 1, as income from your home. That is (payout − exemption) ÷ payout × interest: ({money0(k.payout)} − {money0(k.available)}) ÷ {money0(k.payout)} × {money0(k.interest)}.</p>
+            : <p data-kew-verdict>The payout of {money0(k.payout)} is more than your exemption of {money0(k.available)}. <button className="link" onClick={onEdit}>Fill in the premiums paid</button> from your yearly statement to see the interest that is taxed.</p>}
+      {k.eligible && <p className="muted small">Exemption: €{(k.exemption / 100).toLocaleString('en-IE')} {k.partner ? 'for the two of you' : 'per person'}, once in a lifetime{k.exemptionKnown ? ` (${k.year})` : `, the 2026 amount: it rises with inflation, so in ${k.year} it will be a little higher`}. It never covers more than the payout repays of the loan.{k.premiums !== null && ` Premiums by then: ${money0(k.premiums)}, so ${money0(k.interest)} of the payout is interest.`}</p>}
+      <ul className="kew-conditions" data-kew-conditions>{k.conditions.map((c: any) => <li key={c.key} data-ok={String(c.ok)}><span aria-hidden>{mark(c.ok)}</span> {c.text}</li>)}</ul>
+      <p className="muted small">The rules of the Belastingdienst for 2026. The app works it out from your figures; it does not fill in your tax return and this is not tax advice. Your provider's statement at the payout gives the exact amounts.</p>
+    </div>
+  );
+}
+
 /** The card of a savings mortgage: an interest-only loan and the blocked savings that pay it off at the target date. */
 function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForget: () => void }) {
   const f = s.product.facts, v = s.product.view, sv = v.savings;
@@ -109,6 +134,8 @@ function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onFo
         <h3>Your fixed rate ends {v.monthsToRateEnd <= 1 ? 'next month' : `in ${v.monthsToRateEnd} months`}.</h3>
         <p>At {pct(v.newRatePct)}{v.newRateIsExample ? ' (what a new 10-year fixed rate costs in this example)' : ' (the rate you expect)'} the interest changes and your payment would be about <b>{money0(v.newPayment)}</b>: <b>{v.change >= 0 ? '+' : '−'}{money0(Math.abs(v.change))}</b> a month. Ask your lender whether the savings rate changes with it.</p>
       </div>}
+      {sv.taxView ? <KewBlock k={sv.taxView} onEdit={onEdit} />
+        : <p className="muted small" data-kew-ask>Taken out before 2013? Then it is probably a KEW or SEW, and the payout can be tax-free. <button className="link" onClick={onEdit}>Add the tax facts</button> to see it.</p>}
       <p className="muted small">Worked out from the facts you entered and the payment in your transactions: interest on the loan, the rest into the savings with monthly interest. Calculations, not advice: your lender's figures decide.</p>
       <div className="row"><button onClick={onEdit}>Change the figures</button><button className="link" onClick={() => confirm('Forget the mortgage facts? It stays an ordinary recurring payment.') && onForget()}>Not a mortgage</button></div>
     </section>
@@ -129,6 +156,13 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
   const [sRate, setSRate] = useState(asPct(sf.ratePct));
   const [sTarget, setSTarget] = useState(asEuros(sf.target));
   const [sDate, setSDate] = useState(sf.targetDate ?? '');
+  const tf = sf.tax ?? null;
+  const [hasTax, setHasTax] = useState<boolean>(!!tf);
+  const [tProduct, setTProduct] = useState<string>(tf?.product ?? 'kew');
+  const [tStart, setTStart] = useState<string>(tf?.startedOn ?? '');
+  const [tPartner, setTPartner] = useState<boolean>(tf?.partner ?? false);
+  const [tPaid, setTPaid] = useState(asEuros(tf?.premiumsPaid));
+  const [tUsed, setTUsed] = useState(asEuros(tf?.exemptionUsed));
   const [example, setExample] = useState<boolean>(!!s.product?.example);
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
   const fill = () => {
@@ -136,13 +170,16 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
     setEnd(e.endDate ?? '');
     setBalance(asEuros(e.balance)); setRate(asPct(e.ratePct)); setUntil(e.fixedUntil); setHome(asEuros(e.homeValue)); setNewRate(''); setExample(true); setError(null);
     if (e.savings) { setSBalance(String(Math.round(e.savings.balance / 100))); setSRate(asPct(e.savings.ratePct)); setSTarget(asEuros(e.savings.target)); setSDate(e.savings.targetDate); }
+    const et = e.savings?.tax;
+    if (et) { setHasTax(true); setTProduct(et.product); setTStart(et.startedOn); setTPartner(et.partner); setTPaid(asEuros(et.premiumsPaid)); setTUsed(asEuros(et.exemptionUsed)); }
   };
   const mine = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { set(e.target.value); setExample(false); setError(null); };
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const facts = { type, balance: euros(balance), ratePct: percent(rate), fixedUntil: until, homeValue: home.trim() ? euros(home) : null, newRatePct: newRate.trim() ? percent(newRate) : null,
       endDate: type === 'interest_only' && end ? end : null,
-      savings: type === 'savings' ? { balance: sBalance.trim() ? euros(sBalance) : 0, ratePct: percent(sRate), target: euros(sTarget), targetDate: sDate } : null };
+      savings: type === 'savings' ? { balance: sBalance.trim() ? euros(sBalance) : 0, ratePct: percent(sRate), target: euros(sTarget), targetDate: sDate,
+        tax: hasTax ? { product: tProduct, startedOn: tStart, partner: tPartner, premiumsPaid: tPaid.trim() ? euros(tPaid) : null, exemptionUsed: tUsed.trim() ? euros(tUsed) : 0 } : null } : null };
     api(`/recurring/${s.id}/product`, { method: 'PUT', body: { kind: 'mortgage', facts, example } }).then(onDone).catch((x) => setError({ text: x.message, field: x.field }));
   };
   const bad = (k: string) => (error?.field === k ? 'bad' : '');
@@ -173,6 +210,15 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
           <label>Target amount<input className={bad('savings.target')} inputMode="decimal" placeholder="usually the loan" value={sTarget} onChange={mine(setSTarget)} required /></label>
           <label>Target date<input className={bad('savings.targetDate')} type="date" value={sDate} onChange={mine(setSDate)} required /></label>
         </div>
+        <label className="inline" data-kew-toggle><input type="checkbox" checked={hasTax} onChange={(e) => { setHasTax(e.target.checked); setExample(false); setError(null); }} /> Taken out before 2013 as a KEW, SEW or BEW <span className="muted small">(for the tax at the payout)</span></label>
+        {hasTax && <div className="mortgage-fields" data-kew-fields>
+          <label>Kind<select className={bad('savings.tax.product')} value={tProduct} onChange={(e) => { setTProduct(e.target.value); setExample(false); }}>
+            <option value="kew">KEW · insurer</option><option value="sew">SEW · bank savings</option><option value="bew">BEW · investing</option></select></label>
+          <label>Started on<input className={bad('savings.tax.startedOn')} type="date" value={tStart} onChange={mine(setTStart)} required /></label>
+          <label>Premiums paid so far <span className="muted small">(optional)</span><input className={bad('savings.tax.premiumsPaid')} inputMode="decimal" placeholder="on your yearly statement" value={tPaid} onChange={mine(setTPaid)} /></label>
+          <label>Exemption used before <span className="muted small">(optional)</span><input className={bad('savings.tax.exemptionUsed')} inputMode="decimal" placeholder="€ 0" value={tUsed} onChange={mine(setTUsed)} /></label>
+        </div>}
+        {hasTax && <label className="inline" data-kew-partner><input type="checkbox" checked={tPartner} onChange={(e) => { setTPartner(e.target.checked); setExample(false); }} /> My partner and I are both beneficiaries <span className="muted small">(an exemption each)</span></label>}
       </>}
       {(s.examples?.[type] ?? s.example) && <p className="muted small">No papers at hand? <button type="button" className="link" data-mortgage-example onClick={fill}>Fill in example figures</button> that fit your payment of {money(s.amount)}.</p>}
       {error && <p className="error">{error.text}</p>}

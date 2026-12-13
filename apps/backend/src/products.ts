@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { exampleInvestment, investmentView, InvestmentError, looksLikeInvestment, readInvestmentFacts, warnInvestments, type InvestmentFacts } from './investments.js';
 import { exampleInsurance, insuranceView, InsuranceError, looksLikeInsurance, readInsuranceFacts, warnInsurance, type InsuranceFacts } from './insurance.js';
 import { exampleLoan, LOAN_KINDS, loanChanges, LoanError, loanView, looksLikeLoan, readLoanFacts, warnLoans, type LoanFacts } from './loans.js';
+import { exampleSavingsTax, kewView, readSavingsTax, TaxError, type KewView, type SavingsTax } from './kew.js';
 import { pool, tx, type Client } from './db.js';
 import { addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { recompute } from './budget.js';
@@ -49,6 +50,8 @@ export interface SavingsPart {
   /** What it should hold at the target date, in cents (usually the loan). */
   target: number;
   targetDate: Day;
+  /** Taken out before 2013 as a KEW, SEW or BEW: the tax facts for the exemption at the payout (optional). */
+  tax?: SavingsTax | null;
 }
 
 /** What a new 10-year fixed rate costs in the example: used when the user does not say what to expect. */
@@ -87,7 +90,9 @@ export function readMortgageFacts(v: unknown, t: Day): MortgageFacts {
   if (!cents(v2.target)) throw new FactsError('The target amount must be more than €0', 'savings.target');
   if ((v2.balance as number) > (v2.target as number)) throw new FactsError('The savings now are more than the target: the loan would be paid off already', 'savings.balance');
   if (!isDay(v2.targetDate) || v2.targetDate <= t || v2.targetDate > addMonths(t, 360)) throw new FactsError('The target date must be a date within 30 years from today', 'savings.targetDate');
-  return { ...base, type: 'savings', savings: { balance: v2.balance as number, ratePct: Math.round((v2.ratePct as number) * 100) / 100, target: v2.target as number, targetDate: v2.targetDate } };
+  let tax: SavingsTax | null;
+  try { tax = readSavingsTax(v2.tax, t); } catch (e) { if (e instanceof TaxError) throw new FactsError(e.message, e.field); throw e; }
+  return { ...base, type: 'savings', savings: { balance: v2.balance as number, ratePct: Math.round((v2.ratePct as number) * 100) / 100, target: v2.target as number, targetDate: v2.targetDate, tax } };
 }
 
 /** The monthly payment that repays a balance in a number of months (an annuity). */
@@ -145,6 +150,8 @@ export interface SavingsView {
   interestBefore: number; paymentBefore: number; depositStops: number; interestStops: number;
   /** The first day without the deposit and with less (or no) interest: the month after the target date. */
   payoutFrom: Day;
+  /** The tax at the payout, when the tax facts are given. */
+  taxView: KewView | null;
 }
 
 /** What a balance grows to with a deposit at the end of each month, after a number of months. */
@@ -184,7 +191,8 @@ export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: 
     ltv: f.homeValue ? Math.round((net / f.homeValue) * 100) : null, equity: f.homeValue ? f.homeValue - net : null,
     savings: { ...sv, deposit, earned, netCost: interest - earned, monthsToTarget: n, projected, shortfall: sv.target - projected, depositNeeded,
       paysOff, loanLeft, paymentAfter, interestBefore, paymentBefore: interestBefore + deposit, depositStops: deposit, interestStops: interestBefore - paymentAfter,
-      payoutFrom: addMonths(monthStart(sv.targetDate), 1) },
+      payoutFrom: addMonths(monthStart(sv.targetDate), 1),
+      taxView: sv.tax ? kewView(sv.tax, { projected, paysOff, deposit, monthsToTarget: n, targetDate: sv.targetDate }, t) : null },
   };
 }
 
@@ -283,7 +291,7 @@ export function exampleSavingsMortgage(payment: number, t: Day): MortgageFacts {
   const saved = Math.ceil((balance - (deposit * (g - 1)) / r) / g / 10_000) * 10_000;
   const targetDate = addMonths(monthStart(t), months);
   return { type: 'savings', balance, ratePct, fixedUntil: addMonths(monthStart(t), 24), homeValue: Math.round((balance * 1.6) / 100_000) * 100_000, newRatePct: null,
-    savings: { balance: saved, ratePct, target: balance, targetDate } };
+    savings: { balance: saved, ratePct, target: balance, targetDate, tax: exampleSavingsTax({ balance: saved, ratePct, targetDate }, t) } };
 }
 
 /** Example figures for a linear mortgage that fit the payment: 1.9% fixed for three more months, 25½ years left. */
@@ -432,6 +440,13 @@ export const MORTGAGE_SAVINGS_RULE: RuleInput = {
   message: { title: '{{headline}} 🏠', body: 'On {{date}} the blocked savings are expected to hold {{projected}}. {{verdict}}' },
 };
 
+/** The tax at the payout in one sentence, for the nudge; empty without tax facts. */
+export const taxSentence = (k: KewView | null) => !k ? ''
+  : !k.eligible ? ' It started in 2013 or later, so it is not a KEW, SEW or BEW: the savings count in box 3.'
+  : k.taxFree ? ` Tax: the payout stays within the exemption of ${money0(k.available)}, so no income tax, as long as the premiums were paid every year within the 1:10 band.`
+  : k.taxable !== null ? ` Tax: about ${money0(k.taxable)} of accrued interest is above the exemption and is taxed in box 1; your provider's statement gives the exact figures.`
+  : ` Tax: the payout is more than the exemption of ${money0(k.available)}; fill in the premiums paid to see what is taxed.`;
+
 /** Nudges a year and a month before the savings of a savings mortgage pay off the loan, saying whether they will be enough. */
 export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
   const rows = (await c.query(
@@ -449,9 +464,9 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
     subjects.push({ id: r.series_id, name: r.name, amount: sv.projected, date: sv.targetDate, key: stage, vars: {
       headline: short ? `Your mortgage savings fall ${money0(sv.shortfall)} short` : 'Your savings will pay off your mortgage',
       projected: money0(sv.projected),
-      verdict: short
+      verdict: (short
         ? `That is ${money0(sv.shortfall)} less than the target of ${money0(sv.target)}${sv.loanLeft ? `, so ${money0(sv.loanLeft)} of the loan stays` : ''}. Ask your lender in time: a higher deposit (about ${money0(sv.depositNeeded)} a month) or keeping the rest as a loan.`
-        : `Enough for the target of ${money0(sv.target)}: ${sv.loanLeft ? `the loan goes down to ${money0(sv.loanLeft)}` : 'the loan is paid off and the monthly payment stops'}. Your outlook already counts with it.`,
+        : `Enough for the target of ${money0(sv.target)}: ${sv.loanLeft ? `the loan goes down to ${money0(sv.loanLeft)}` : 'the loan is paid off and the monthly payment stops'}. Your outlook already counts with it.`) + taxSentence(sv.taxView),
     } });
   }
   if (!subjects.length) return 0;

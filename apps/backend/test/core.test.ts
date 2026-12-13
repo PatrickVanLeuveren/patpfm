@@ -1054,6 +1054,45 @@ test('loans: facts, what is left after the repayments, the last payment and exam
   assert.equal(exampleLoan({ name: 'Mum', amount: 15000, cadence: 'monthly', nextExpected: '2026-12-15' as never, endDate: '2027-05-31' as never }, t, 'family').balance, 90000, 'the payments up to the end date');
 });
 
+test('KEW: the exemption at the payout, and the accrued interest above it', async () => {
+  const { kewView, readSavingsTax, exemptionFor, exampleSavingsTax, TaxError } = await import('../src/kew.js');
+  const t = '2026-12-13' as never;
+  assert.equal(exemptionFor(2026), 207_500_00);
+  assert.equal(exemptionFor(2040), 207_500_00, 'a later year gets the latest amount known');
+  const tax = (o: object = {}) => ({ product: 'kew' as const, startedOn: '1998-07-01' as never, partner: false, premiumsPaid: 0, exemptionUsed: 0, ...o });
+  const at = (payout: number, premiums: number, o: object = {}, repays = payout) =>
+    kewView(tax({ premiumsPaid: premiums, ...o }), { projected: payout, paysOff: repays, deposit: 0, monthsToTarget: 0, targetDate: '2026-07-01' as never }, t);
+  // The Belastingdienst's examples: €160,000 with €79,500 premiums is within the exemption;
+  // €500,000 with €100,000 accrued interest and a partner: (500,000 − 415,000) / 500,000 × 100,000 = €17,000.
+  assert.deepEqual([at(160_000_00, 79_500_00).taxFree, at(160_000_00, 79_500_00).taxable], [true, 0]);
+  const big = at(500_000_00, 400_000_00, { partner: true });
+  assert.deepEqual([big.available, big.interest, big.taxable, big.taxFree], [415_000_00, 100_000_00, 17_000_00, false]);
+  assert.equal(at(500_000_00, 400_000_00, { partner: true, exemptionUsed: 15_000_00 }).available, 400_000_00, 'less what was used before');
+  assert.equal(at(300_000_00, 200_000_00, {}, 150_000_00).available, 150_000_00, 'never more than what the payout repays');
+  const round = at(150_056_00, 80_000_00, {}, 150_000_00);
+  assert.deepEqual([round.payout, round.taxFree, round.conditions[3].ok], [150_000_00, true, true], 'a projection a little over the loan is the rounding of the deposit');
+  const over = at(160_000_00, 80_000_00, {}, 150_000_00);
+  assert.deepEqual([over.payout, over.taxFree, over.taxable, over.conditions[3].ok], [160_000_00, false, 5_000_00, false], 'a real surplus is paid out and taxed pro rata');
+  const { taxSentence } = await import('../src/products.js');
+  assert.equal(taxSentence(null), '', 'no sentence without tax facts');
+  assert.match(taxSentence(round), /within the exemption of €150,000/);
+  assert.match(taxSentence(big), /about €17,000 of accrued interest .* box 1/);
+  assert.match(taxSentence(at(100_000_00, 80_000_00, { startedOn: '2014-01-01' })), /box 3/);
+  const late = at(100_000_00, 80_000_00, { startedOn: '2014-03-01' });
+  assert.deepEqual([late.eligible, late.taxable, late.conditions[0].ok], [false, 20_000_00, false], 'from 2013 there is no exemption');
+  assert.equal(at(300_000_00, 0, { premiumsPaid: null }).taxable, null, 'without premiums paid the interest is unknown');
+  assert.deepEqual(readSavingsTax({ product: 'sew', startedOn: '2009-05-01', partner: true, premiumsPaid: 100 }, t),
+    { product: 'sew', startedOn: '2009-05-01', partner: true, premiumsPaid: 100, exemptionUsed: 0 });
+  assert.equal(readSavingsTax(null, t), null);
+  for (const [f, field] of [[{ product: 'x', startedOn: '2009-05-01' }, 'savings.tax.product'], [{ product: 'kew', startedOn: '2027-01-01' }, 'savings.tax.startedOn'],
+    [{ product: 'kew', startedOn: '2009-05-01', premiumsPaid: 1.5 }, 'savings.tax.premiumsPaid'], [{ product: 'kew', startedOn: '2009-05-01', exemptionUsed: 300_000_00 }, 'savings.tax.exemptionUsed']] as const)
+    assert.throws(() => readSavingsTax(f, t), (e: unknown) => e instanceof TaxError && e.field === field, JSON.stringify(f));
+  const ex = exampleSavingsTax({ balance: 5_760_000, ratePct: 3.9, targetDate: '2038-12-01' as never }, t);
+  assert.equal(ex.startedOn, '2008-12-01');
+  assert.ok(ex.premiumsPaid! < 5_760_000 && ex.premiumsPaid! > 3_000_000, 'premiums are less than the savings: the rest is interest');
+  assert.equal(exampleSavingsTax({ balance: 1000, ratePct: 3, targetDate: '2045-01-01' as never }, t).startedOn, '2012-12-01', 'always before 2013');
+});
+
 test('an extra bill from the same counterparty stays out of the rhythm', () => {
   const occ = ['2026-01-28', '2026-02-28', '2026-03-28', '2026-04-20', '2026-04-28', '2026-05-28', '2026-06-28']
     .map((d, i) => ({ id: String(i), date: d as never, amount: d === '2026-04-20' ? -12840 : -15280 }));
