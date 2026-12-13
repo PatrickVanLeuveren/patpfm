@@ -487,9 +487,10 @@ These came with features built after the draft. All user-owned ones carry `user_
 | `custom_widget` | A widget on a screen, built on a calculation and its named outputs | `calculation_id`, `screen`, `title`, `body`, `visual`, `fields`, `show_when` |
 | `measure_action` | What the user did with a measure in a period (moved money, dismissed) | `key`, `period`, `action`, `amount`, `transfer_id` |
 | `payday` | An income that starts *pay yourself first*, with the plan and the decision | `transaction_id`, `pay_date`, `income`, `plan`, `total`, `status`, `decided_by` |
-| `payment_commitment` | Announced direct debits and scheduled payment orders from the feeds | `kind`, `external_id`, `amount`, `due_date`, `cadence`, `status`, `replaces_series_id` |
+| `payment_commitment` | Announced direct debits and scheduled payment orders from the feeds, and payments scheduled on the Pay page (`origin` app) | `kind`, `origin`, `external_id`, `amount`, `due_date`, `cadence`, `status`, `paused_at`, `to_account_id`, `replaces_series_id` |
 | `commitment_settlement` | Which transaction settled which due date of a commitment | `commitment_id`, `transaction_id`, `due_date` |
-| `transfer_request` | A transfer the app asked the bank for, with its state | `purpose`, `from_account_id`, `to_account_id`, `amount`, `status`, `confirmed_by`, `expires_on` |
+| `transfer_request` | A transfer the app asked the bank for, with its state | `purpose`, `from_account_id`, `to_account_id`, `creditor_ref`, `amount`, `status`, `confirmed_by`, `expires_on`, `commitment_id` + `due_on` (one request per scheduled date) |
+| `payee` | People and companies the user pays, with the latest name check | `name`, `iban`, `holder_name`, `name_check`, `last_paid_at` |
 | `transfer_event` | The outcomes received for a request, applied once | `request_id`, `event_id`, `status`, `reason_code`, `occurred_at` |
 | `recompute_run` | The run log: one row each time a user is brought up to date | `cause_type`, `cause_detail`, `duration_ms`, `steps`, `stats`, `rules`, `value_before`, `value_after`, `batch_id` |
 | `refresh_batch` | A round over all users (start, day changed) | `cause`, `users`, `concurrency`, `duration_ms`, `failed` |

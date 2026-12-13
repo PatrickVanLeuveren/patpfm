@@ -286,6 +286,17 @@ const UPGRADES = `
       created_at    timestamptz NOT NULL DEFAULT now()
   );
   CREATE UNIQUE INDEX IF NOT EXISTS payee_user_iban ON payee (user_id, iban);
+  ALTER TABLE payment_commitment ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT 'bank';
+  ALTER TABLE payment_commitment ADD COLUMN IF NOT EXISTS to_account_id uuid REFERENCES account ON DELETE CASCADE;
+  ALTER TABLE payment_commitment ADD COLUMN IF NOT EXISTS payee_id uuid;
+  ALTER TABLE payment_commitment ADD COLUMN IF NOT EXISTS name_check text;
+  ALTER TABLE payment_commitment ADD COLUMN IF NOT EXISTS confirmed_with text;
+  ALTER TABLE payment_commitment ADD COLUMN IF NOT EXISTS paused_at timestamptz;
+  ALTER TABLE payment_commitment ADD COLUMN IF NOT EXISTS client_key text;
+  CREATE UNIQUE INDEX IF NOT EXISTS payment_commitment_client_key ON payment_commitment (user_id, client_key) WHERE client_key IS NOT NULL;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS commitment_id uuid;
+  ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS due_on date;
+  CREATE UNIQUE INDEX IF NOT EXISTS transfer_request_due ON transfer_request (commitment_id, due_on) WHERE commitment_id IS NOT NULL;
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

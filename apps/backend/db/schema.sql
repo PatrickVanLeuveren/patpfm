@@ -377,11 +377,19 @@ CREATE TABLE payment_commitment (      -- announced direct debits and scheduled 
     replaces_series_id    uuid,                         -- the predicted payment it stands in for, if any
     replaces_amount       bigint,
     replaces_date         date,
+    origin                text NOT NULL DEFAULT 'bank' CHECK (origin IN ('bank','app')), -- app: scheduled on the Pay page; the app asks the bank on each date
+    to_account_id         uuid REFERENCES account ON DELETE CASCADE,   -- app: one of the user's own accounts, or NULL when paying someone else
+    payee_id              uuid,
+    name_check            text,                         -- app: the name check the user saw when scheduling
+    confirmed_with        text,                         -- app: password | own_accounts
+    paused_at             timestamptz,                  -- app: paused; left out of the outlook and not asked for
+    client_key            text,                         -- app: the key the screen sends, so a double click schedules once
     created_at            timestamptz NOT NULL DEFAULT now(),
     updated_at            timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, kind, external_id)
 );
 CREATE INDEX ON payment_commitment (user_id, status, due_date);
+CREATE UNIQUE INDEX payment_commitment_client_key ON payment_commitment (user_id, client_key) WHERE client_key IS NOT NULL;
 CREATE TABLE commitment_settlement (    -- which booking paid which commitment
     commitment_id   uuid NOT NULL REFERENCES payment_commitment ON DELETE CASCADE,
     transaction_id  uuid NOT NULL PRIMARY KEY,
@@ -729,6 +737,8 @@ CREATE TABLE transfer_request (          -- a transfer the app asked the bank to
     name_check       text,                             -- outcome of the check of name and account number: match | close_match | no_match | not_possible
     confirmed_with   text,                             -- how the user confirmed: password | own_accounts | system
     client_key       text,                             -- the key the screen sends, so a double click asks once
+    commitment_id    uuid,                             -- a scheduled payment (payment_commitment, origin app) …
+    due_on           date,                             -- … and the date of it this request carries out
     amount           bigint NOT NULL CHECK (amount > 0),
     currency         char(3) NOT NULL,
     description      text,
@@ -755,6 +765,7 @@ CREATE TABLE payee (                   -- someone the user pays: the address boo
 );
 CREATE UNIQUE INDEX payee_user_iban ON payee (user_id, iban);
 CREATE UNIQUE INDEX transfer_request_client_key ON transfer_request (user_id, client_key) WHERE client_key IS NOT NULL;
+CREATE UNIQUE INDEX transfer_request_due ON transfer_request (commitment_id, due_on) WHERE commitment_id IS NOT NULL;
 CREATE TABLE transfer_event (            -- every outcome received, once
     request_id   uuid NOT NULL REFERENCES transfer_request ON DELETE CASCADE,
     event_id     text NOT NULL,

@@ -22,6 +22,8 @@ import { addDays, today as todayIs, type Day } from './dates.js';
 import { pool, tx, type Client } from './db.js';
 import { ingest } from './ledger.js';
 import { applyResult, EXPIRES_AFTER_DAYS, loadTransfers, TRANSFER_TOPICS } from './transfers.js';
+import { CADENCES, dueDates, settleByReference } from './commitments.js';
+import { listScheduled, readSchedule, runScheduledNow, schedulePayment, type Schedule } from './scheduled.js';
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
@@ -106,18 +108,18 @@ export async function verifyPayee(c: Pick<Client, 'query'>, userId: string, name
 
 // ---- Orders ---------------------------------------------------------------------------------------
 
-interface OwnAccount { id: string; ref: string; name: string; type: string; balance: number; inFreeToSpend: boolean }
-type Order = {
+export interface OwnAccount { id: string; ref: string; name: string; type: string; balance: number; inFreeToSpend: boolean }
+export type Order = {
   from: OwnAccount; amount: number; description: string;
   to: { kind: 'own'; account: OwnAccount } | { kind: 'other'; name: string; iban: string; payeeId: string | null };
 };
 
-const ownAccounts = async (c: Pick<Client, 'query'>, userId: string): Promise<OwnAccount[]> =>
+export const ownAccounts = async (c: Pick<Client, 'query'>, userId: string): Promise<OwnAccount[]> =>
   (await c.query(`SELECT id, external_ref AS ref, coalesce(nullif(brand_name, ''), name) AS name, type, coalesce(balance, 0)::float8 AS balance, in_free_to_spend AS "inFreeToSpend"
                   FROM account WHERE user_id = $1 AND status = 'active' ORDER BY in_free_to_spend DESC, type, created_at`, [userId])).rows;
 
 /** Reads and checks an order from the screen. Every refusal is a sentence for the user. */
-async function readOrder(c: Pick<Client, 'query'>, userId: string, body: unknown): Promise<Order | { error: string; field?: string }> {
+export async function readOrder(c: Pick<Client, 'query'>, userId: string, body: unknown): Promise<Order | { error: string; field?: string }> {
   const b = (body ?? {}) as { fromId?: unknown; toAccountId?: unknown; payeeId?: unknown; name?: unknown; iban?: unknown; amount?: unknown; description?: unknown };
   const accounts = await ownAccounts(c, userId);
   const from = accounts.find((a) => a.id === b.fromId);
@@ -156,16 +158,18 @@ async function readOrder(c: Pick<Client, 'query'>, userId: string, body: unknown
 }
 
 /** What the order does: the name check, the balance after, free to spend after, and anything that deserves a second look. */
-async function review(c: Pick<Client, 'query'>, userId: string, o: Order) {
+export async function review(c: Pick<Client, 'query'>, userId: string, o: Order, when: Schedule | null = null) {
   const fts = (await c.query(`SELECT r.value FROM calculation_result r JOIN calculation k ON k.id = r.calculation_id WHERE r.user_id = $1 AND k.ref = 'sys.free_to_spend'`, [userId])).rows[0]?.value;
   const intoSpending = o.to.kind === 'own' && o.to.account.inFreeToSpend;
-  const ftsDelta = o.from.inFreeToSpend === intoSpending ? 0 : o.from.inFreeToSpend ? -o.amount : o.amount;
+  // Scheduled: only the dates before the end of this period change free to spend now.
+  const times = when && fts ? dueDates(when.start, when.cadence, when.end, addDays(fts.periodEnd, -1)).length : 1;
+  const ftsDelta = (o.from.inFreeToSpend === intoSpending ? 0 : o.from.inFreeToSpend ? -o.amount : o.amount) * times;
   const check = o.to.kind === 'other' ? await verifyPayee(c, userId, o.to.name, o.to.iban) : null;
   const warnings: string[] = [];
-  if (o.amount > o.from.balance) warnings.push(`That is more than the ${eur.format(o.from.balance / 100)} in ${o.from.name}. The bank will probably refuse it.`);
+  if (o.amount > o.from.balance && !when) warnings.push(`That is more than the ${eur.format(o.from.balance / 100)} in ${o.from.name}. The bank will probably refuse it.`);
   if (fts && ftsDelta < 0 && fts.amount + ftsDelta < 0 && o.amount <= o.from.balance)
     warnings.push(`After this your free to spend is ${eur.format((fts.amount + ftsDelta) / 100)} until ${new Date(`${fts.periodEnd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}: less than you need for what is still coming.`);
-  if (o.to.kind === 'other') {
+  if (o.to.kind === 'other' && !when) {
     const same = (await c.query(
       `SELECT 1 FROM transfer_request WHERE user_id = $1 AND creditor_ref = $2 AND amount = $3 AND created_at > now() - interval '1 day' AND status IN ('requested','accepted','executed') LIMIT 1`, [userId, o.to.iban, o.amount])).rowCount;
     if (same) warnings.push(`You sent ${eur.format(o.amount / 100)} to this account in the last 24 hours as well. Is this a second payment?`);
@@ -176,6 +180,7 @@ async function review(c: Pick<Client, 'query'>, userId: string, o: Order) {
       ? { kind: 'own' as const, id: o.to.account.id, name: o.to.account.name, ref: o.to.account.ref, balance: o.to.account.balance, balanceAfter: o.to.account.balance + o.amount }
       : { kind: 'other' as const, name: o.to.name, iban: o.to.iban, payeeId: o.to.payeeId },
     amount: o.amount, description: o.description,
+    when: when ? { ...when, timesThisPeriod: times, nextDates: dueDates(when.start, when.cadence, when.end, addDays(when.start, 400)).slice(0, 3) } : null,
     nameCheck: check,
     freeToSpend: fts ? { now: fts.amount, after: fts.amount + ftsDelta, periodEnd: fts.periodEnd } : null,
     // A payment to someone else is confirmed with the password: the stand-in for the bank's strong authentication.
@@ -189,11 +194,46 @@ const listPayees = async (c: Pick<Client, 'query'>, userId: string) =>
   (await c.query(`SELECT ${payeeColumns} FROM payee WHERE user_id = $1 ORDER BY last_paid_at DESC NULLS LAST, lower(name)`, [userId])).rows;
 
 /** Checks the password once more. Wrong attempts count with the sign-in attempts. */
-async function passwordOk(userId: string, password: unknown, ip: string) {
+export async function passwordOk(userId: string, password: unknown, ip: string) {
   const u = (await pool.query(`SELECT password_hash FROM app_user WHERE id = $1`, [userId])).rows[0];
   const ok = u?.password_hash ? verifyPassword(password, u.password_hash) : checkPassword(password);
   if (!ok) recordFailure(ip);
   return ok;
+}
+
+/** Writes a transfer request and its event in one go. Returns null when the client key or the scheduled date was used already. */
+export async function insertRequest(c: Client, userId: string, a: {
+  o: Order; nameCheck: string | null; payeeId: string | null; clientKey: string | null; commitmentId?: string | null; dueOn?: Day | null;
+}) {
+  const currency = (await c.query(`SELECT base_currency FROM app_user WHERE id = $1`, [userId])).rows[0].base_currency as string;
+  const expires = addDays(todayIs(), EXPIRES_AFTER_DAYS);
+  const other = a.o.to.kind === 'other' ? a.o.to : null, own = a.o.to.kind === 'own' ? a.o.to.account : null;
+  const purpose = other ? 'payment' : 'own_transfer', confirmedWith = other ? 'password' : 'own_accounts';
+  const row = (await c.query(
+    `INSERT INTO transfer_request (user_id, purpose, from_account_id, to_account_id, payee_id, creditor_name, creditor_ref, name_check, confirmed_with, client_key, commitment_id, due_on, amount, currency, description, expires_on)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT DO NOTHING RETURNING id`,
+    [userId, purpose, a.o.from.id, own?.id ?? null, a.payeeId, other?.name ?? null, other?.iban ?? null, a.nameCheck, confirmedWith, a.clientKey,
+      a.commitmentId ?? null, a.dueOn ?? null, a.o.amount, currency, a.o.description || null, expires])).rows[0];
+  if (!row) return null;
+  // The event the relay publishes; requestId is the idempotency key at the bank.
+  const event = {
+    requestId: row.id, userId, purpose, fromAccountRef: a.o.from.ref, toAccountRef: own?.ref ?? other!.iban, creditorName: other?.name ?? null,
+    nameCheck: a.nameCheck, amount: a.o.amount, currency, description: a.o.description || null, confirmedWith,
+    ...(a.commitmentId ? { scheduledPaymentId: a.commitmentId, dueOn: a.dueOn } : {}),
+    requestedAt: new Date().toISOString(), expiresOn: expires,
+  };
+  await c.query(`INSERT INTO outbox (user_id, topic, event_type, payload) VALUES ($1,$2,'transfer.requested',$3)`, [userId, TRANSFER_TOPICS.requests, JSON.stringify(event)]);
+  return row.id as string;
+}
+
+/** Keeps the payee: saved when asked, and the outcome of the latest name check remembered. */
+export async function keepPayee(c: Client, userId: string, other: { name: string; iban: string; payeeId: string | null }, check: { result: string; holder: string | null } | null, save: boolean, paid: boolean) {
+  if (!other.payeeId && !save) return null;
+  return (await c.query(
+    `INSERT INTO payee (user_id, name, iban, holder_name, name_check, checked_at, last_paid_at) VALUES ($1,$2,$3,$4,$5, now(), CASE WHEN $6 THEN now() END)
+     ON CONFLICT (user_id, iban) DO UPDATE SET last_paid_at = coalesce(EXCLUDED.last_paid_at, payee.last_paid_at), holder_name = coalesce(EXCLUDED.holder_name, payee.holder_name),
+       name_check = EXCLUDED.name_check, checked_at = now()
+     RETURNING id`, [userId, other.name, other.iban, check?.holder ?? null, check?.result ?? null, paid])).rows[0].id as string;
 }
 
 // ---- The emulated payment service ------------------------------------------------------------------
@@ -211,9 +251,12 @@ export const EMULATED_STEPS_MS = { accept: 900, execute: 1600 };
 export async function emulatePaymentService(userId: string, requestId: string, steps = EMULATED_STEPS_MS) {
   const load = (c: Client) => c.query(
     `SELECT r.status, r.amount::float8 AS amount, r.description, r.creditor_name AS "creditorName", r.creditor_ref AS "creditorRef", r.currency,
-            f.external_ref AS "fromRef", f.name AS "fromName", coalesce(f.balance, 0)::float8 AS balance, t.external_ref AS "toRef"
+            f.external_ref AS "fromRef", f.name AS "fromName", coalesce(f.balance, 0)::float8 AS balance, t.external_ref AS "toRef",
+            (SELECT k.external_id FROM payment_commitment k WHERE k.id = r.commitment_id) AS "orderId"
      FROM transfer_request r JOIN account f ON f.id = r.from_account_id LEFT JOIN account t ON t.id = r.to_account_id WHERE r.id = $1 AND r.user_id = $2 FOR UPDATE OF r`, [requestId, userId]);
   try {
+    // A request written inside a longer transaction (the daily run) becomes visible when that one ends.
+    for (let i = 0; i < 60 && !(await pool.query(`SELECT 1 FROM transfer_request WHERE id = $1`, [requestId])).rowCount; i++) await wait(500);
     await wait(steps.accept);
     const go = await tx(async (c) => {
       const r = (await load(c)).rows[0];
@@ -236,6 +279,8 @@ export async function emulatePaymentService(userId: string, requestId: string, s
         const items = [{ externalId: `pay-${requestId}`, accountRef: r.fromRef, bookingDate: day, amount: -r.amount, currency: r.currency, description: text, counterpartyName: r.creditorName ?? null, counterpartyAccount: r.creditorRef ?? r.toRef }];
         if (r.toRef) items.push({ externalId: `pay-${requestId}-in`, accountRef: r.toRef, bookingDate: day, amount: r.amount, currency: r.currency, description: text, counterpartyName: null, counterpartyAccount: r.fromRef });
         await ingest(c, userId, items, { source: 'bank' });
+        // The booking names the scheduled payment it carries out, as a bank's booking names its order.
+        if (r.orderId) await settleByReference(c, userId, 'payment_order', r.orderId, `pay-${requestId}`);
         await applyResult(c, userId, { requestId, eventId: `emu-${requestId}-executed`, status: 'EXECUTED', bankReference: `EMU-${requestId.slice(0, 8).toUpperCase()}` }, day);
       }
       await recompute(c, userId, day, { type: 'transaction', detail: { transfer: requestId } });
@@ -255,6 +300,8 @@ export async function paymentRoutes(api: FastifyInstance) {
       accounts: accounts.map((a) => ({ ...a, canPayFrom: a.type !== 'credit_card', canPayOthers: a.type !== 'credit_card' && a.type !== 'savings', emulated: isMadeUp(a.ref) })),
       payees: await listPayees(pool, req.userId),
       transfers: await loadTransfers(pool, req.userId),
+      scheduled: await listScheduled(pool, req.userId),
+      cadences: CADENCES,
       examples: accounts.some((a) => isMadeUp(a.ref)) ? EXAMPLE_PAYEES : [],
       maxAmount: MAX_AMOUNT,
     };
@@ -264,7 +311,9 @@ export async function paymentRoutes(api: FastifyInstance) {
   api.post('/api/payments/check', async (req, reply) => {
     const o = await readOrder(pool, req.userId, req.body);
     if ('error' in o) return reply.code(400).send(o);
-    return review(pool, req.userId, o);
+    const when = readSchedule((req.body as { schedule?: unknown }).schedule, todayIs());
+    if (when && 'error' in when) return reply.code(400).send(when);
+    return review(pool, req.userId, o, when);
   });
 
   /**
@@ -277,42 +326,32 @@ export async function paymentRoutes(api: FastifyInstance) {
     if (!isUuid(b.key)) return reply.code(400).send({ error: 'Send a key for this order (a uuid), so sending it twice asks the bank once' });
     const again = (await pool.query(`SELECT id FROM transfer_request WHERE user_id = $1 AND client_key = $2`, [req.userId, b.key])).rows[0];
     if (again) return { id: again.id, repeated: true, transfer: (await loadTransfers(pool, req.userId)).find((t) => t.id === again.id) };
+    const planned = (await pool.query(`SELECT id FROM payment_commitment WHERE user_id = $1 AND client_key = $2`, [req.userId, b.key])).rows[0];
+    if (planned) return { repeated: true, scheduled: (await listScheduled(pool, req.userId)).find((x) => x.id === planned.id) };
     const o = await readOrder(pool, req.userId, req.body);
     if ('error' in o) return reply.code(400).send(o);
-    const r = await review(pool, req.userId, o);
+    const when = readSchedule((req.body as { schedule?: unknown }).schedule, todayIs());
+    if (when && 'error' in when) return reply.code(400).send(when);
+    const r = await review(pool, req.userId, o, when);
     if (r.confirm === 'password') {
       if (tooManyAttempts(req.ip)) return reply.code(429).send({ error: 'Too many wrong passwords. Try again in 15 minutes.', field: 'password' });
       if (!(await passwordOk(req.userId, b.password, req.ip))) return reply.code(403).send({ error: 'That is not your password', field: 'password' });
     }
     if (r.nameCheck && (r.nameCheck.result === 'no_match' || r.nameCheck.result === 'close_match') && b.acceptName !== true)
       return reply.code(409).send({ error: r.nameCheck.result === 'close_match' ? `The bank knows this account as "${r.nameCheck.holder}". Use that name, or confirm that you still want to pay.` : 'The name does not match this account. Check both, or confirm that you still want to pay.', field: 'name', review: r });
+    if (when) {
+      const k = await tx(async (c) => {
+        const payeeId = o.to.kind === 'other' ? await keepPayee(c, req.userId, o.to, r.nameCheck, b.savePayee === true, false) : null;
+        return schedulePayment(c, req.userId, { o, when, nameCheck: r.nameCheck?.result ?? null, payeeId, clientKey: b.key as string });
+      });
+      if (!k) return reply.code(409).send({ error: 'This order was scheduled already' });
+      // A first date of today is asked for at once; the rest on their day.
+      if (when.start <= todayIs()) await runScheduledNow(req.userId);
+      return reply.code(201).send({ scheduled: (await listScheduled(pool, req.userId)).find((x) => x.id === k) });
+    }
     const id = await tx(async (c) => {
-      const today = todayIs();
-      const currency = (await c.query(`SELECT base_currency FROM app_user WHERE id = $1`, [req.userId])).rows[0].base_currency as string;
-      const expires = addDays(today, EXPIRES_AFTER_DAYS);
-      const other = o.to.kind === 'other' ? o.to : null, own = o.to.kind === 'own' ? o.to.account : null;
-      let payeeId = other?.payeeId ?? null;
-      if (other && (payeeId || b.savePayee === true)) {
-        payeeId = (await c.query(
-          `INSERT INTO payee (user_id, name, iban, holder_name, name_check, checked_at, last_paid_at) VALUES ($1,$2,$3,$4,$5, now(), now())
-           ON CONFLICT (user_id, iban) DO UPDATE SET last_paid_at = now(), holder_name = coalesce(EXCLUDED.holder_name, payee.holder_name), name_check = EXCLUDED.name_check, checked_at = now()
-           RETURNING id`, [req.userId, other.name, other.iban, r.nameCheck?.holder ?? null, r.nameCheck?.result ?? null])).rows[0].id;
-      }
-      const purpose = other ? 'payment' : 'own_transfer';
-      const row = (await c.query(
-        `INSERT INTO transfer_request (user_id, purpose, from_account_id, to_account_id, payee_id, creditor_name, creditor_ref, name_check, confirmed_with, client_key, amount, currency, description, expires_on)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING RETURNING id`,
-        [req.userId, purpose, o.from.id, own?.id ?? null, payeeId, other?.name ?? null, other?.iban ?? null, r.nameCheck?.result ?? null, other ? 'password' : 'own_accounts', b.key,
-          o.amount, currency, o.description || null, expires])).rows[0];
-      if (!row) return null;
-      // The event the relay publishes; requestId is the idempotency key at the bank.
-      const event = {
-        requestId: row.id, userId: req.userId, purpose, fromAccountRef: o.from.ref, toAccountRef: own?.ref ?? other!.iban, creditorName: other?.name ?? null,
-        nameCheck: r.nameCheck?.result ?? null, amount: o.amount, currency, description: o.description || null, confirmedWith: other ? 'password' : 'own_accounts',
-        requestedAt: new Date().toISOString(), expiresOn: expires,
-      };
-      await c.query(`INSERT INTO outbox (user_id, topic, event_type, payload) VALUES ($1,$2,'transfer.requested',$3)`, [req.userId, TRANSFER_TOPICS.requests, JSON.stringify(event)]);
-      return row.id as string;
+      const payeeId = o.to.kind === 'other' ? await keepPayee(c, req.userId, o.to, r.nameCheck, b.savePayee === true, true) : null;
+      return insertRequest(c, req.userId, { o, nameCheck: r.nameCheck?.result ?? null, payeeId, clientKey: b.key as string });
     });
     if (!id) return reply.code(409).send({ error: 'This order was sent already' });
     void emulatePaymentService(req.userId, id);

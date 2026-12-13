@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Schedule payments and standing orders
+- On **Pay**, choose under *When*: **Now**, **Later** (a date up to a year ahead) or **Repeat**
+  (every week, 4 weeks, month, quarter, half year or year, with an optional last date).
+- The check says when it goes, the next dates, and how often it falls before your next payday;
+  those times count in free to spend at once.
+- **Scheduled** on Pay lists what is planned, with the next date and about how much goes out per
+  month. Pause, resume, change (amount, next date, last date) or cancel it there.
+- Scheduled payments count in *Coming up* on Home, in the Outlook and in free to spend, like the
+  payment orders your bank tells the app about (also in the list, marked *at your bank*).
+- On each date the app asks your bank and you follow it under *Sent lately*. A date the bank
+  refuses is skipped, with a nudge; the next one goes ahead.
+
 ### Pay and transfer
 - A new page, **Pay**, to send money to someone else or between your own accounts.
 - Fill in, check, send: before anything is sent you see who gets what, your balance before and

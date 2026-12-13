@@ -36,6 +36,15 @@ Pay is where you send money: to someone else, or between your own accounts.
 4. **Confirm.** Money to someone else is confirmed with your password: your bank asks for this, or for your fingerprint, before money leaves your account. Between your own accounts no password is needed.
 5. **Sent.** The bar shows the steps at your bank: asked, accepted, money moved. It usually takes a few seconds. If the bank refuses, the reason is shown and nothing was moved; you also get a nudge.
 
+**When.** Under *When* choose **Now**, **Later** (a date up to a year ahead) or **Repeat** (every week, 4 weeks, month, quarter, half year or year, from a first date, optionally until a last date). The check then says when it goes and how often it falls before your next payday: those times count in free to spend from now on. A scheduled payment to someone else is confirmed with your password once, when you schedule it.
+
+**Scheduled** lists the payments planned for later, with the next date and about how much goes out per month. They count in *Coming up* on Home, in the Outlook and in free to spend. On each date the app asks your bank, and you follow it under *Sent lately* (marked *scheduled*). If the bank refuses a date, you get a nudge and that date is skipped; the next one goes ahead as planned. You can:
+- **Pause** and **Resume**: while paused it is left out of free to spend and nothing is asked. Dates that pass while paused are skipped.
+- **Change** the amount, the next date or the last date. A new amount for someone else asks for your password.
+- **Cancel**: no more dates; what was paid stays.
+
+Payment orders your bank told the app about are in the list too, marked *at your bank*. Change those at your bank.
+
 **Payees** lists the people and companies you pay, with their account number and the outcome of the last name check. Tick *Save as a payee* when you pay someone new, or add one with **+ Add**. **Pay** fills in the form for them; you can rename or remove a payee, and payments already made stay.
 
 **Sent lately** lists what you sent, including the transfers to your goals and for bill cover, with the status at the bank.
