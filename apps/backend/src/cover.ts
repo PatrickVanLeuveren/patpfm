@@ -93,7 +93,7 @@ async function expectedItems(c: Db, userId: string, until: Day, today: Day): Pro
             coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), f.label, 'A payment') AS name
      FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend AND a.status = 'active'
      LEFT JOIN recurring_series s ON s.id = f.recurring_series_id LEFT JOIN merchant m ON m.id = s.merchant_id
-     WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date <= $2`, [userId, until, today])).rows;
+     WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date <= $2 AND f.source <> 'payment_request'`, [userId, until, today])).rows;
 }
 
 /** The payments that do not fit, up to a day; with what would happen to each. Transfers already under way count as arrived. */

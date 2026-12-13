@@ -3,6 +3,7 @@ import { api, day, dayLong, money } from './api';
 import { useData } from './main';
 import { Logo, MerchantCard } from './merchant';
 import { payLink } from './pay';
+import { SplitCard } from './split';
 
 const who = (t: any) => (t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant);
 export const Amt = ({ v }: { v: number }) => <span className={v > 0 ? 'pos' : ''}>{v > 0 ? '+' : ''}{money(v)}</span>;
@@ -20,7 +21,7 @@ export function TxTable({ title, query }: { title: string; query: string }) {
             {data.items.map((t: any) => (
               <tr key={t.id} className="click" onClick={() => (location.hash = `transactions/${t.id}`)}>
                 <td className="ava-cell"><Logo src={t.logo} icon={t.icon} /></td>
-                <td><span className="muted small nowrap">{day(t.date)} · </span><b>{who(t)}</b> <TagChips tags={t.tags} /><div className="muted small">{t.category}</div></td>
+                <td><span className="muted small nowrap">{day(t.date)} · </span><b>{who(t)}</b> <TagChips tags={t.tags} /><div className="muted small">{t.category}{t.sharedOut > 0 ? ` · your share ${money(-t.amount - t.sharedOut)}` : ''}</div></td>
                 <td className="right"><Amt v={t.amount} /></td>
               </tr>
             ))}
@@ -79,6 +80,7 @@ export function TransactionDetail({ id }: { id: string }) {
             </div>
           )}
         </section>
+        <SplitCard t={data} reload={reload} />
         {!data.internal && <MerchantCard tx={data} canEdit={me.data?.role === 'administrator'} onChange={reload} />}
         <section className="card">
           <h2>Category</h2>

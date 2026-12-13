@@ -683,3 +683,15 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 @media (max-width:640px) { .facts-table td:first-child { white-space:normal; } .facts-table td.right { text-align:left; } }
 .chart .marker-warn .marker { stroke:var(--bad); stroke-dasharray:5 3; } .chart .marker-warn text { fill:var(--bad); font-weight:700; }
 .mortgage-fields label { justify-content:flex-end; }
+
+/* Split payments and what is owed to you */
+.split-row { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.4fr) auto; gap:8px; margin:8px 0; align-items:center; }
+.split-row input { min-width:0; } .split-row input.bad, .split-meta input.bad { border-color:var(--bad); }
+.split-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:12px 0; }
+.split-meta label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; } .split-meta input { min-width:0; }
+.owed-actions { margin-top:10px; display:flex; flex-direction:column; gap:8px; } .owed-actions p { margin:0; }
+.owed-actions blockquote { margin:0; padding:10px 12px; border-radius:12px; background:var(--card2); font-size:14px; border-left:3px solid var(--accent); }
+.owed-actions .chip { text-align:left; }
+@media (max-width:640px) { .split-row { grid-template-columns:minmax(0,1fr) minmax(0,.7fr) auto; } .split-row input:nth-child(3) { grid-column:1 / span 2; } }
+.owed .payee-list li > .row.between { width:100%; }
+.owed .payee-list li:not(.row) { display:flex; flex-direction:column; align-items:stretch; gap:0; }

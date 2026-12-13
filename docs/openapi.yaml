@@ -51,6 +51,8 @@ tags:
   description: Goals, pay yourself first, budgets, covering bills, transfers
 - name: Payments
   description: Paying someone, moving money between your own accounts, payees
+- name: Payment requests
+  description: Splitting a payment over people who pay you back
 - name: Preferences and accounts
   description: Settings, accounts, starting again
 - name: Nudges
@@ -1546,6 +1548,9 @@ paths:
                           type: boolean
                         internal:
                           type: boolean
+                        sharedOut:
+                          type: integer
+                          description: What others pay back of this payment (cents); the own share is the amount minus this
                         category:
                           type: string
                         icon:
@@ -1655,6 +1660,19 @@ paths:
                           type: integer
                   descriptor:
                     type: string
+                  sharedOut:
+                    type: integer
+                    description: What others pay back of this payment (cents)
+                  paysBackShare:
+                    type:
+                    - string
+                    - 'null'
+                    format: uuid
+                    description: The payment request this incoming payment paid back
+                  shares:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PaymentShare'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -1697,6 +1715,221 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/transactions/{id}/split:
+    put:
+      tags:
+      - Payment requests
+      summary: Split a payment over people who pay you back; replaces the shares not paid yet
+      operationId: put_transactions_id_split
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shares:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 60
+                      amount:
+                        type: integer
+                        description: Cents, more than 0
+                      iban:
+                        type:
+                        - string
+                        - 'null'
+                    required:
+                    - name
+                    - amount
+                expectedOn:
+                  type: string
+                  format: date
+                  description: Expected back by; today up to half a year ahead
+                note:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 80
+                  description: What it was for, used in the reminder text
+              required:
+              - shares
+              - expectedOn
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  shares:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PaymentShare'
+                  own:
+                    type: integer
+                    description: Your own share in cents
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Payment requests
+      summary: Undo a split; shares already paid back stay
+      operationId: delete_transactions_id_split
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/payment-requests:
+    get:
+      tags:
+      - Payment requests
+      summary: What others owe you, with incoming payments that could be theirs, and what was settled lately
+      operationId: get_payment_requests
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  today:
+                    type: string
+                    format: date
+                  me:
+                    type:
+                    - string
+                    - 'null'
+                  open:
+                    type: array
+                    items:
+                      allOf:
+                      - $ref: '#/components/schemas/PaymentShare'
+                      - type: object
+                        properties:
+                          transactionId:
+                            type: string
+                            format: uuid
+                          paidOn:
+                            type: string
+                            format: date
+                          total:
+                            type: integer
+                          what:
+                            type: string
+                          late:
+                            type: integer
+                            description: Days past the expected date
+                          payTo:
+                            type:
+                            - string
+                            - 'null'
+                            description: Your IBAN for the reminder, when the account has a valid one
+                          candidates:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  format: uuid
+                                amount:
+                                  type: integer
+                                date:
+                                  type: string
+                                  format: date
+                                name:
+                                  type: string
+                  settled:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PaymentShare'
+                  totals:
+                    type: object
+                    properties:
+                      open:
+                        type: integer
+                      people:
+                        type: integer
+                      late:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/payment-requests/{id}:
+    patch:
+      tags:
+      - Payment requests
+      summary: Mark a share paid (optionally with the payment that paid it), let it go, open it again or move its date
+      operationId: patch_payment_requests_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - paid
+                  - forgiven
+                  - open
+                transactionId:
+                  type: string
+                  format: uuid
+                  description: With paid, the incoming payment that paid it back
+                expectedOn:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: OK
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/tags:
     get:
       tags:
@@ -6882,6 +7115,47 @@ components:
       - balance
       - ratePct
       - fixedUntil
+    PaymentShare:
+      type: object
+      description: Someone's share of a payment you made, that they pay back
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        iban:
+          type:
+          - string
+          - 'null'
+        amount:
+          type: integer
+        note:
+          type:
+          - string
+          - 'null'
+        expectedOn:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - open
+          - paid
+          - forgiven
+        settledTransactionId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        settledOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        createdAt:
+          type: string
+          format: date-time
     FinancialProduct:
       type: object
       description: The product behind a recurring pattern with what follows from its facts

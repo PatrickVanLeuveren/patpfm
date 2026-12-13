@@ -17,7 +17,7 @@ import { Logo, Seasonal } from './merchant';
 export const CADENCE: Record<string, string> = { weekly: 'Weekly', four_weekly: 'Every 4 weeks', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' };
 const CAUSE: Record<string, string> = { initial: 'First calculation', transaction: 'Transactions received', recurring_detected: 'New recurring pattern detected', forecast_missed: 'Expected payment did not arrive', day_passed: 'A day passed', settings: 'You changed a setting' };
 
-const SOURCE_TAG: Record<string, string> = { direct_debit: 'announced', payment_order: 'scheduled', one_off: 'planned' };
+const SOURCE_TAG: Record<string, string> = { direct_debit: 'announced', payment_order: 'scheduled', one_off: 'planned', payment_request: 'owed to you' };
 export const Loading = ({ error }: { error?: string }) => <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
 export const Amount = ({ v }: { v: number }) => <span className={`num ${v > 0 ? 'pos' : ''}`}>{v > 0 ? '+' : ''}{money(v)}</span>;
 function Delta({ now, before, moreIsBad = true }: { now: number; before: number; moreIsBad?: boolean }) {
@@ -32,8 +32,8 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
     <table>
       <tbody>
         {items.map((i) => (
-          <tr key={i.id} className={i.source === 'recurring' || i.origin === 'app' ? 'click' : ''} title={i.source === 'recurring' ? 'Show how this is predicted' : i.origin === 'app' ? 'Scheduled by you: pause, change or cancel it under Pay' : undefined}
-            onClick={() => { if (i.source === 'recurring') location.hash = `#recurring/${i.seriesId}`; else if (i.origin === 'app') location.hash = '#pay'; }}>
+          <tr key={i.id} className={i.source === 'recurring' || i.origin === 'app' || i.source === 'payment_request' ? 'click' : ''} title={i.source === 'recurring' ? 'Show how this is predicted' : i.origin === 'app' ? 'Scheduled by you: pause, change or cancel it under Pay' : i.source === 'payment_request' ? 'Your share of a split payment: remind or settle it under Pay → Owed to you' : undefined}
+            onClick={() => { if (i.source === 'recurring') location.hash = `#recurring/${i.seriesId}`; else if (i.origin === 'app' || i.source === 'payment_request') location.hash = '#pay'; }}>
             <td className="ava-cell"><span className="ava">{i.icon}</span></td>
             <td>{i.source === 'recurring' ? <a className="plain" href={`#recurring/${i.seriesId}`}><b>{i.name}</b></a> : <b>{i.name}</b>}{i.origin === 'app' ? <span className="tag">scheduled by you</span> : SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>} <span className="muted small nowrap">· {dayLong(i.date)}</span><div className="muted small">{i.category}{i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}{i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}{i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}{i.note ? ` · ${i.note}` : ''}</div></td>
             <td className="right"><Amount v={i.amount} /></td>
@@ -353,7 +353,7 @@ export function Transactions() {
               {data.items.map((t: any) => (
                 <tr key={t.id}>
                   <td className="ava-cell"><Logo src={t.logo} icon={t.icon} /></td>
-                  <td><span className="muted small nowrap">{day(t.date)} · </span><a className="plain" href={`#transactions/${t.id}`} title="Open the details"><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b></a>{t.recurring && <span className="tag">recurring</span>} <TagChips tags={t.tags} /><div className="muted small">{t.description} · {t.account}</div></td>
+                  <td><span className="muted small nowrap">{day(t.date)} · </span><a className="plain" href={`#transactions/${t.id}`} title="Open the details"><b>{t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant}</b></a>{t.recurring && <span className="tag">recurring</span>}{t.sharedOut > 0 && <span className="tag" data-split-tag>split · yours {money(-t.amount - t.sharedOut)}</span>} <TagChips tags={t.tags} /><div className="muted small">{t.description} · {t.account}</div></td>
                   <td>
                     <select className="quiet" value={t.categoryId} onChange={(e) => setCat(t.id, e.target.value)} aria-label="Category">
                       {leaf.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}

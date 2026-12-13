@@ -824,3 +824,22 @@ test('mortgages: the facts give what is left, the split of a payment and the pay
   assert.equal(looksLikeMortgage({ direction: 'in', name: 'Hypotheekbank Nederland' }), false);
   assert.equal(looksLikeMortgage({ direction: 'out', name: 'Woonstad Housing' }), false);
 });
+
+test('payment requests: a split is read with every refusal as a sentence, and names fit as a bank gives them', async () => {
+  const { readSplit, nameFits } = await import('../src/shares.js');
+  const t = '2026-12-13';
+  const ok = readSplit({ shares: [{ name: ' Sam  ', amount: 2500 }, { name: 'Noor', amount: 2500, iban: 'nl91 abna 0417 1643 00' }], expectedOn: '2026-12-20', note: ' Dinner ' }, 7500, t);
+  assert.deepEqual(ok, { shares: [{ name: 'Sam', amount: 2500, iban: null }, { name: 'Noor', amount: 2500, iban: 'NL91ABNA0417164300' }], expectedOn: '2026-12-20', note: 'Dinner' });
+  assert.equal(readSplit({ shares: [{ name: 'Sam', amount: 7500 }], expectedOn: t }, 7500, t).shares.length, 1, 'paid entirely for someone else');
+  assert.throws(() => readSplit({ shares: [], expectedOn: t }, 7500, t), /at least one person/);
+  assert.throws(() => readSplit({ shares: [{ name: 'Sam', amount: 5000 }, { name: 'Noor', amount: 5000 }], expectedOn: t }, 7500, t), /more than the €75.00/);
+  assert.throws(() => readSplit({ shares: [{ name: '', amount: 5 }], expectedOn: t }, 7500, t), /Person 1: give a name/);
+  assert.throws(() => readSplit({ shares: [{ name: 'Sam', amount: 0 }], expectedOn: t }, 7500, t), /Sam: the amount/);
+  assert.throws(() => readSplit({ shares: [{ name: 'Sam', amount: 5, iban: 'NL00ABNA0417164300' }], expectedOn: t }, 7500, t), /^Error: Sam: /);
+  assert.throws(() => readSplit({ shares: [{ name: 'Sam', amount: 5 }], expectedOn: '2026-12-12' }, 7500, t), /Expected back by/);
+  assert.equal(nameFits('Sam', 'Sam de Jong'), true);
+  assert.equal(nameFits('Sam de Jong', 'S. de Jong'), true);
+  assert.equal(nameFits('S de Jong', 'SAM DE JONG'), true);
+  assert.equal(nameFits('Noor', 'Tikkie Sam de Jong via Tikkie'), false);
+  assert.equal(nameFits('Sam', null), false);
+});

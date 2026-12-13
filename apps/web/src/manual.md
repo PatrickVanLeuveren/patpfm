@@ -51,6 +51,17 @@ Payment orders your bank told the app about are in the list too, marked *at your
 
 The app asks your bank to carry out a payment; it never holds or moves money itself. With the example data a pretend bank answers, so you can try it safely.
 
+### Owed to you: split a payment
+
+Paid the whole bill for a dinner, groceries for the house or a trip? Split it, and only your own part counts as your spending.
+
+1. **Split.** Open the payment under Transactions and choose **Split this payment**. Add each person with their share (and, if you like, their account number), or press **Split equally with me**. Say what it was for and by when you expect the money back (a week from now, unless you change it). *Your share* shows what is left for you. Together the shares can't be more than the payment.
+2. **Your spending.** From then on Insights, Budgets and tags count only your share. What others still owe shows as *owed to you* in Coming up and the Outlook. Free to spend does not count on it until it has arrived: that way you are never short when someone pays late.
+3. **Paid back.** When money comes in of exactly someone's share, from a name that fits (*Sam* fits *S. de Jong*, also when it comes through a payment-request app with the name in the description) or from the account number you gave, the app links it by itself. It goes under *Paid back to you*, which is not income, and you get a nudge. If it is not the right payment, choose **Not this payment** under *Lately* on Pay.
+4. **Not paid?** On the expected day, and once more a week later, a nudge reminds you. **Pay → Owed to you → Remind or settle** writes a friendly reminder with the amount, what it was for and your account number, to send yourself in a chat app or by text message. There you can also link a payment that came in, mark it **Paid another way** (cash, for example), give them **A week more**, or **Let it go**: then that part counts as your own spending again.
+
+The app never sends anything to the people you split with, and it does not keep their details beyond the name and the account number you typed. Why, and what would be needed to remind someone inside the app, is in *Questions and answers*.
+
 ## Free to spend
 
 Free to spend is what you can spend until your next income without running short.
@@ -119,6 +130,7 @@ All your transactions, newest first.
 
 - **Search** by merchant or description, and filter by category, account or tag.
 - **Open a transaction** to see its details. There you can:
+    - **split** a payment over people who pay you back (see *Owed to you* under Pay); the list then shows *split · yours €…*;
     - change the **category**; your insights follow straight away, and the page says how the category was chosen (by you, by the bank, or recognised automatically);
     - add **tags** (words of your own, such as holiday or work) to follow spending across categories;
     - see whether it belongs to a **recurring** pattern;
@@ -189,7 +201,7 @@ Nudges are short messages from the app. The number on the bell shows how many ar
 - Each nudge says which rule sent it.
 - **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox.
 
-Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through.
+Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, someone paid back their share of a split payment or has not yet.
 
 ## Preferences
 
@@ -216,6 +228,8 @@ Preferences tell the app how to look at your money. Open them with 👤.
 **An expected payment is listed that I cancelled.** Pause or remove the pattern under Recurring.
 
 **The app expects my salary on the wrong day.** Predictions follow the pattern in your transactions and banking days. After a change it takes one or two payments for the pattern to follow. Check Preferences → *When your month starts* as well.
+
+**Can the app remind the person who owes me, if they use patpfm too?** Not now, on purpose. The app never tells anyone whether someone else uses it, and it never sends messages to people who did not ask for them. So you send the reminder yourself; the app writes the text. A later version could add a link in that text that someone with patpfm can choose to add to their own app.
 
 **Does the app move my money?** No. Where a transfer is useful it sends a request to your bank and follows the outcome. You see the status with the goal or the bill it was for.
 

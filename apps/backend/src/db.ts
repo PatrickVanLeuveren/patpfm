@@ -72,7 +72,7 @@ const UPGRADES = `
   CREATE INDEX IF NOT EXISTS commitment_settlement_commitment_idx ON commitment_settlement (commitment_id);
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS commitment_id uuid;
   ALTER TABLE forecast_item DROP CONSTRAINT IF EXISTS forecast_item_source_check;
-  ALTER TABLE forecast_item ADD CONSTRAINT forecast_item_source_check CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order'));
+  ALTER TABLE forecast_item ADD CONSTRAINT forecast_item_source_check CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order','payment_request'));
   DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'goal' AND column_name = 'reserved_amount') THEN
       ALTER TABLE goal RENAME COLUMN reserved_amount TO balance;
@@ -310,6 +310,26 @@ const UPGRADES = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS financial_product_series ON financial_product (user_id, series_id);
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;
+  ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS share_id uuid;
+  ALTER TABLE transaction ADD COLUMN IF NOT EXISTS shared_out bigint NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS payment_share (
+      id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id                 uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      transaction_id          uuid NOT NULL,
+      name                    text NOT NULL,
+      iban                    text,
+      amount                  bigint NOT NULL CHECK (amount > 0),
+      note                    text,
+      expected_on             date NOT NULL,
+      status                  text NOT NULL DEFAULT 'open' CHECK (status IN ('open','paid','forgiven')),
+      settled_transaction_id  uuid,
+      settled_on              date,
+      not_matches             uuid[] NOT NULL DEFAULT '{}',
+      created_at              timestamptz NOT NULL DEFAULT now(),
+      updated_at              timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS payment_share_user_status ON payment_share (user_id, status);
+  CREATE INDEX IF NOT EXISTS payment_share_transaction ON payment_share (transaction_id);
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

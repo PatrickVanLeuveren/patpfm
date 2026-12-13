@@ -5,6 +5,22 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Split a payment: payment requests
+- Paid for others? Open the payment and choose **Split this payment**. Add who pays back how
+  much, what it was for and when you expect it, or press **Split equally with me**.
+- Only your own share counts in Insights, Budgets and tags. The list shows *split · yours €…*.
+- What others still owe shows as *owed to you* in Coming up and the Outlook. Free to spend counts
+  it only once the money has arrived.
+- A repayment of the exact amount from a name that fits is recognised by itself. It goes under
+  *Paid back to you*, which is not income, and a nudge tells you.
+- If someone has not paid, a nudge comes on the expected day and once more a week later.
+- **Pay → Owed to you** writes a friendly reminder for you to send yourself. There you can also
+  link a payment, mark it paid another way, give a week more or let it go.
+- The example households *First job, sharing a flat* and *Studying, renting a room* have a split
+  dinner to try it with.
+- Why the app does not message the other person itself, and the rules that apply, is in
+  [docs/designs/payment-requests.md](docs/designs/payment-requests.md).
+
 ### Your mortgage, recognised from your payments
 - The monthly payment to a mortgage lender asks **Is this your mortgage?** With three facts from
   the yearly statement (still to repay, the rate and until when it is fixed) the pattern shows what

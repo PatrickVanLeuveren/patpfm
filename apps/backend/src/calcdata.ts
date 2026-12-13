@@ -132,7 +132,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
     const bal = Number((await c.query(`SELECT coalesce(sum(balance), 0)::bigint AS v FROM account WHERE user_id = $1 AND status = 'active' AND in_free_to_spend`, [userId])).rows[0].v);
     const items = (await c.query(
       `SELECT f.expected_date AS date, f.amount_expected::bigint AS amount FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
-       WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date <= $2`, [userId, addDays(today, days)])).rows;
+       WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date <= $2 AND f.source <> 'payment_request'`, [userId, addDays(today, days)])).rows;
     const perDay = await dayToDayPerDay(c, userId, today);
     const out: number[] = [];
     let b = bal;
@@ -149,7 +149,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
     const before = await windowEnd(w);
     const r = await c.query(
       `SELECT coalesce(sum(abs(f.amount_expected)), 0)::bigint AS v FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
-       WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date < $2 AND sign(f.amount_expected) = $3`, [userId, before, sign]);
+       WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date < $2 AND sign(f.amount_expected) = $3 AND f.source <> 'payment_request'`, [userId, before, sign]);
     return money(r.rows[0].v);
   };
   return async (n) => {
@@ -177,7 +177,7 @@ export function dataResolver(c: Client, userId: string, today: Day, stack: strin
         const tag = n.params?.tag;
         if (typeof tag !== 'string' || !tag) throw new CalcError('Choose a tag');
         const r = await c.query(
-          `SELECT coalesce(sum(-t.amount), 0)::bigint AS v FROM transaction t JOIN category k ON k.id = t.category_id
+          `SELECT coalesce(sum(-t.amount - t.shared_out), 0)::bigint AS v FROM transaction t JOIN category k ON k.id = t.category_id
            WHERE t.user_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND t.amount < 0 AND k.kind <> 'transfer' AND t.tags @> ARRAY[$4::text]`, [userId, from, to, tag]);
         return money(Math.round(r.rows[0].v / divide));
       }

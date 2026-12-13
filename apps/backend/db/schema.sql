@@ -212,6 +212,7 @@ CREATE TABLE transaction (
     recurring_series_id   uuid,
     is_internal_transfer  boolean NOT NULL DEFAULT false,
     is_split              boolean NOT NULL DEFAULT false,
+    shared_out            bigint NOT NULL DEFAULT 0,      -- the part of a payment others pay back: categories count the rest
     is_historical         boolean NOT NULL DEFAULT false,
     tags                  text[] NOT NULL DEFAULT '{}',
     created_at            timestamptz NOT NULL DEFAULT now(),
@@ -343,7 +344,7 @@ CREATE TABLE forecast_item (
     amount_min           bigint NOT NULL,
     amount_max           bigint NOT NULL,
     currency             char(3) NOT NULL,
-    source               text NOT NULL CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order')),
+    source               text NOT NULL CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order','payment_request')),
     recurring_series_id  uuid REFERENCES recurring_series ON DELETE CASCADE,
     category_id          uuid REFERENCES category,
     certainty            real NOT NULL,
@@ -352,7 +353,8 @@ CREATE TABLE forecast_item (
     commitment_id        uuid,                         -- the announced direct debit or payment order behind it
     nominal_date         date,                         -- the date it is meant for, when moved because that is not a banking day
     status               text NOT NULL DEFAULT 'expected' CHECK (status IN ('expected','matched','missed','cancelled')),
-    note                 text                          -- why the amount differs from the pattern, e.g. a new mortgage rate
+    note                 text,                         -- why the amount differs from the pattern, e.g. a new mortgage rate
+    share_id             uuid                          -- the share of a split payment someone is expected to pay back
 );
 CREATE INDEX ON forecast_item (user_id, expected_date);
 
@@ -370,6 +372,26 @@ CREATE TABLE financial_product (
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX financial_product_series ON financial_product (user_id, series_id);
+
+-- A payment split over people: each share is money someone is expected to pay back.
+CREATE TABLE payment_share (
+    id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id                 uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    transaction_id          uuid NOT NULL,              -- the payment that was split
+    name                    text NOT NULL,
+    iban                    text,
+    amount                  bigint NOT NULL CHECK (amount > 0),
+    note                    text,                       -- what it was for, used in the reminder text
+    expected_on             date NOT NULL,
+    status                  text NOT NULL DEFAULT 'open' CHECK (status IN ('open','paid','forgiven')),  -- forgiven: let go, it is the user's own cost again
+    settled_transaction_id  uuid,                       -- the incoming payment that paid it back
+    settled_on              date,
+    not_matches             uuid[] NOT NULL DEFAULT '{}',  -- incoming payments the user said are not this one
+    created_at              timestamptz NOT NULL DEFAULT now(),
+    updated_at              timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON payment_share (user_id, status);
+CREATE INDEX ON payment_share (transaction_id);
 
 CREATE TABLE payment_commitment (      -- announced direct debits and scheduled payment orders
     id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),

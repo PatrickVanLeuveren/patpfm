@@ -76,7 +76,7 @@ export async function dayToDayMonths(c: Pick<Client, 'query'>, userId: string, t
   const from = addMonths(monthStart(today), -6);
   const { rows } = await c.query(
     `SELECT m::date AS month, extract(day FROM m + interval '1 month' - interval '1 day')::int AS days,
-            coalesce((SELECT sum(-t.amount) FROM transaction t
+            coalesce((SELECT sum(-t.amount - t.shared_out) FROM transaction t
                       JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
                       LEFT JOIN recurring_series s ON s.id = t.recurring_series_id AND s.status IN ('active','ended','paused')
                       WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND s.id IS NULL
