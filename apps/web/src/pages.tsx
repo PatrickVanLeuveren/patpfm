@@ -7,6 +7,7 @@ const dayYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en
 import { Bars, Line, Ranked, TrendLine } from './charts';
 import { useData } from './main';
 import { NudgeList } from './nudges';
+import { Empty, Moments } from './art';
 import { Tiles } from './admin';
 import { CoverHome } from './cover';
 import { InlineMoney } from './inline';
@@ -33,7 +34,7 @@ function Delta({ now, before, moreIsBad = true }: { now: number; before: number;
 const toPattern = (i: any) => !!i.seriesId && i.origin !== 'app';
 
 function Items({ items, empty }: { items: any[]; empty: string }) {
-  if (!items.length) return <p className="muted">{empty}</p>;
+  if (!items.length) return empty ? <Empty art="outlook">{empty}</Empty> : null;
   return (
     <table>
       <tbody>
@@ -211,6 +212,7 @@ export function Insights() {
             </div>
           )}
           <div className="grid2">
+            <div className="stack">
             <section className="card">
               <h2>{direction === 'out' ? 'Where the money went' : 'Where the money came from'}</h2>
               <p className="crumbs"><button className="link" onClick={() => drill('')}>All categories</button>{data.trail.map((t: any) => <span key={t.id}> › <button className="link" onClick={() => drill(t.id)}>{t.name}</button></span>)}</p>
@@ -219,6 +221,10 @@ export function Insights() {
               <Ranked rows={data.categories.map((c: any) => ({ id: c.id, name: `${c.icon} ${c.name}`, value: c.amount, pick: true, note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} /> }))} format={money0}
                 onPick={(id) => { const c = data.categories.find((x: any) => x.id === id); c.drill ? drill(id) : setPick({ kind: 'category', id, name: c.name }); }} />
             </section>
+            <Moments items={data.moments ?? []} period={`${sel ? sel.name.split(' (')[0] : period.name} · ${day(data.from)} – ${day(data.to)}`} money={money}
+              picked={pick?.kind === 'category' ? pick.id : undefined}
+              onPick={(m) => { setPick({ kind: 'category', id: m.id, name: m.name }); setTimeout(() => document.querySelector('[data-tx-pick]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} />
+            </div>
             <section className="card">
               <h2>Per {financial ? 'financial month' : 'month'}{data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}</h2>
               <p className="muted small">Click a month to see the categories, merchants and transactions of that month only{sel ? '; click it again to let go' : ''}.</p>
@@ -235,8 +241,8 @@ export function Insights() {
             </section>
           </div>
           {(pick || parent) && (
-            <TxTable title={`Transactions: ${pick ? pick.name : data.trail[data.trail.length - 1]?.name ?? ''}`}
-              query={`from=${shown.from}&to=${shown.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`} />
+            <div data-tx-pick><TxTable title={`Transactions: ${pick ? pick.name : data.trail[data.trail.length - 1]?.name ?? ''}`}
+              query={`from=${shown.from}&to=${shown.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`} /></div>
           )}
           {!pick && !parent && <p className="muted small">Tip: click a category, merchant or tag to see the transactions behind it.</p>}
         </>
