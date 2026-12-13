@@ -12,13 +12,14 @@ const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric'
 function Field({ f, save, rev }: { f: any; save: (v: unknown) => void; rev: number }) {
   if (f.kind === 'boolean') return <button className={`switch ${f.value ? 'on' : ''}`} role="switch" aria-checked={f.value} aria-label={f.label} onClick={() => save(!f.value)}><i /></button>;
   if (f.kind === 'choice') return <select aria-label={f.label} value={f.value ?? ''} onChange={(e) => save(e.target.value)}>{Object.entries(f.options).map(([k, v]) => <option key={k} value={k}>{v as string}</option>)}</select>;
-  const money = f.kind === 'money';
-  const parse = (s: string) => (money ? Math.round(Number(s.replace(',', '.')) * 100) : Number(s));
+  const money = f.kind === 'money', rate = f.kind === 'rate';
+  // A rate may have decimals and may be left empty.
+  const parse = (s: string) => (money ? Math.round(Number(s.replace(',', '.')) * 100) : rate ? (s.trim() ? Math.round(Number(s.replace(',', '.')) * 100) / 100 : null) : Number(s));
   return (
     <span className="unit-input">{money && <span>€</span>}
-      <input key={`${f.value}:${rev}`} aria-label={f.label} inputMode={money ? 'decimal' : 'numeric'} defaultValue={money ? (f.value / 100).toFixed(2) : f.value}
-        onBlur={(e) => { const v = parse(e.target.value); if (!Number.isNaN(v) && v !== f.value) save(v); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      {f.kind === 'percentage' && <span>%</span>}{f.kind === 'number' && f.unit && <span>{f.unit}</span>}</span>
+      <input key={`${f.value}:${rev}`} aria-label={f.label} inputMode={money || rate ? 'decimal' : 'numeric'} defaultValue={money ? (f.value / 100).toFixed(2) : f.value ?? ''} placeholder={rate ? 'not set' : undefined}
+        onBlur={(e) => { const v = parse(e.target.value); if (!(typeof v === 'number' && Number.isNaN(v)) && v !== f.value) save(v); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+      {(f.kind === 'percentage' || rate) && <span>%</span>}{f.kind === 'number' && f.unit && <span>{f.unit}</span>}</span>
   );
 }
 

@@ -19,7 +19,8 @@ export interface PreferenceDef {
   group: string;
   label: string;
   hint: string;
-  kind: 'money' | 'number' | 'percentage' | 'boolean' | 'choice';
+  /** rate: a percentage with up to two decimals that may be left empty (null), such as an interest rate. */
+  kind: 'money' | 'number' | 'percentage' | 'rate' | 'boolean' | 'choice';
   min?: number; max?: number;
   options?: Record<string, string>;
   /** Shown only when another preference has one of these values. */
@@ -35,6 +36,8 @@ export const PREFERENCES: PreferenceDef[] = [
     hint: 'The share of your income you want to keep. Calculations and nudges can compare your real savings rate with it.' },
   { key: 'windfallShare', column: 'windfall_share', group: 'Saving', label: 'Share of extra money to set aside', kind: 'percentage', min: 0, max: 100,
     hint: 'When clearly more than usual comes in, such as a bonus or a tax refund, the app offers to move this share to savings.' },
+  { key: 'savingsInterestPct', column: 'savings_interest_pct', group: 'Saving', label: 'Interest your savings earn', kind: 'rate', min: 0, max: 10,
+    hint: 'The yearly rate on your savings account, from your bank. Extra repayment offers compare a debt with it. Left empty, the app works it out from the interest your bank paid, or assumes 1.5%.' },
   { key: 'offerExtraRepay', column: 'offer_extra_repay', group: 'Saving', label: 'Offer extra repayments on debts', kind: 'boolean',
     hint: 'When extra money comes in or is left over before payday, also offer to repay it on the debt that costs the most interest, when that costs clearly more than savings earn.' },
   { key: 'financialMonth', column: 'fin_month_mode', group: 'Your financial month', label: 'When your month starts', kind: 'choice',
@@ -58,7 +61,7 @@ const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' 
 export function showPreference(d: PreferenceDef, v: unknown): string {
   if (v === null || v === undefined) return '—';
   if (d.kind === 'money') return eur.format(Number(v) / 100);
-  if (d.kind === 'percentage') return `${Number(v)}%`;
+  if (d.kind === 'percentage' || d.kind === 'rate') return `${Number(v)}%`;
   if (d.kind === 'boolean') return v ? 'on' : 'off';
   if (d.kind === 'choice') return d.options?.[String(v)] ?? String(v);
   return String(v);
@@ -68,6 +71,12 @@ export function showPreference(d: PreferenceDef, v: unknown): string {
 export function checkPreference(d: PreferenceDef, v: unknown): { value: unknown } | { error: string } {
   if (d.kind === 'boolean') return typeof v === 'boolean' ? { value: v } : { error: `${d.label}: choose on or off` };
   if (d.kind === 'choice') return typeof v === 'string' && d.options && v in d.options ? { value: v } : { error: `${d.label}: choose one of the options` };
+  if (d.kind === 'rate') {
+    if (v === null) return { value: null };
+    if (typeof v !== 'number' || !Number.isFinite(v) || Math.round(v * 100) / 100 !== v) return { error: `${d.label}: a percentage with at most two decimals, for example 2.25, or empty` };
+    if ((d.min !== undefined && v < d.min) || (d.max !== undefined && v > d.max)) return { error: `${d.label}: between ${d.min}% and ${d.max}%` };
+    return { value: v };
+  }
   if (!Number.isInteger(v)) return { error: `${d.label}: fill in a whole ${d.kind === 'money' ? 'amount in cents' : 'number'}` };
   const n = v as number;
   if ((d.min !== undefined && n < d.min) || (d.max !== undefined && n > d.max)) {
@@ -77,7 +86,7 @@ export function checkPreference(d: PreferenceDef, v: unknown): { value: unknown 
   return { value: n };
 }
 
-const COLS = PREFERENCES.map((p) => `${p.column}${p.kind === 'money' ? '::float8' : ''} AS "${p.key}"`).join(', ');
+const COLS = PREFERENCES.map((p) => `${p.column}${p.kind === 'money' || p.kind === 'rate' ? '::float8' : ''} AS "${p.key}"`).join(', ');
 export async function loadPreferences(c: Pick<Client, 'query'>, userId: string): Promise<Record<string, unknown>> {
   await c.query(`INSERT INTO budget_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [userId]);
   return (await c.query(`SELECT ${COLS} FROM budget_settings WHERE user_id = $1`, [userId])).rows[0];
@@ -90,7 +99,7 @@ export async function preferenceValue(c: Pick<Client, 'query'>, userId: string, 
   const v = (await loadPreferences(c, userId))[d.key];
   if (d.kind === 'boolean') return { type: 'boolean', value: v === true };
   if (d.kind === 'choice') return null;
-  return { type: d.kind === 'money' ? 'money' : d.kind === 'percentage' ? 'percentage' : 'number', value: v === null ? null : Number(v) };
+  return { type: d.kind === 'money' ? 'money' : d.kind === 'percentage' || d.kind === 'rate' ? 'percentage' : 'number', value: v === null ? null : Number(v) };
 }
 /** Preferences a calculation can read: everything with a number or a yes/no. */
 export const PREFERENCE_BLOCKS = () => Object.fromEntries(PREFERENCES.filter((p) => p.kind !== 'choice').map((p) => [p.key, p.label]));

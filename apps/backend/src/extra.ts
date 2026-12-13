@@ -1,7 +1,8 @@
 /**
  * Extra repayment: when extra money comes in or is left over before payday, the app offers to move it to
  * savings. Next to that it can offer to repay it extra on the debt that costs the most interest, when that
- * debt costs clearly more than savings earn. The app works out what it saves (interest, payments) from the
+ * debt costs clearly more than the user's savings earn (their own rate, else worked out from the interest
+ * their bank paid, else an assumed rate). The app works out what it saves (interest, payments) from the
  * facts the user filled in; the user pays it through Pay or at the lender. It never moves money by itself.
  *
  * Which debt: consumer loans first (their interest is not deductible), the highest rate first, then a
@@ -14,8 +15,34 @@ import { diffDays, type Day } from './dates.js';
 import { loansOf, payoff, PER_YEAR, type LoanKind } from './loans.js';
 import { viewOf, type MortgageFacts, type MortgageType } from './products.js';
 
-/** About what an instant-access savings account in the Netherlands earns now, in percent a year. */
+/** About what an instant-access savings account in the Netherlands earns now, in percent a year: used only when the user's own rate is unknown. */
 export const SAVINGS_EARN_PCT = 1.5;
+
+/** What the user's savings earn, and where that figure comes from. */
+export interface SavingsRate { pct: number; source: 'yours' | 'bank' | 'assumed'; account?: string | null }
+
+/**
+ * The rate on the interest a savings account was paid over the last year: interest bookings (rente,
+ * interest) on the user's savings accounts against their balance now. Null without such bookings.
+ */
+export function rateFromInterest(interest: number, balance: number): number | null {
+  if (!(interest > 0) || !(balance > 0)) return null;
+  return Math.round((interest / balance) * 10000) / 100;
+}
+
+/** The user's own rate when filled in; otherwise worked out from the interest the bank paid; otherwise the assumed rate. */
+export async function savingsRateOf(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<SavingsRate> {
+  const own = (await c.query(`SELECT savings_interest_pct::float8 AS v FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.v;
+  if (own !== null && own !== undefined) return { pct: Number(own), source: 'yours' };
+  const r = (await c.query(
+    `SELECT coalesce(sum(t.amount), 0)::float8 AS interest, (SELECT coalesce(sum(balance), 0)::float8 FROM account WHERE user_id = $1 AND status = 'active' AND type = 'savings') AS balance,
+            min(a.name) AS account
+     FROM transaction t JOIN account a ON a.id = t.account_id AND a.type = 'savings'
+     WHERE t.user_id = $1 AND t.status = 'booked' AND t.amount > 0 AND NOT t.is_internal_transfer AND t.booking_date > $2::date - 365
+       AND t.description ~* '(^|[^a-z])(rente|interest|creditrente|spaarrente)'`, [userId, t])).rows[0];
+  const pct = rateFromInterest(r.interest, r.balance);
+  return pct !== null ? { pct, source: 'bank', account: r.account } : { pct: SAVINGS_EARN_PCT, source: 'assumed' };
+}
 /** A debt is offered only when its rate is at least this many percentage points above what savings earn. */
 export const MIN_GAP_PCT = 1;
 /** Below this an extra repayment is not worth the trouble, in cents. */
@@ -37,6 +64,8 @@ export interface Debt {
 export interface ExtraRepay {
   seriesId: string; name: string; product: 'loan' | 'mortgage'; kind: string;
   ratePct: number; savingsPct: number; balance: number;
+  /** Where savingsPct comes from: the user's preference, the interest the bank paid, or the assumed rate. */
+  savingsSource: SavingsRate['source'];
   /** What to repay: the offer, never more than the debt or the mortgage's fee-free part. */
   amount: number;
   /** Interest less each month from now on. */
@@ -75,7 +104,8 @@ export function rankDebts(debts: Debt[], savingsPct = SAVINGS_EARN_PCT): Debt[] 
 }
 
 /** What repaying an amount extra on a debt does. */
-export function extraEffect(d: Debt, offer: number, savingsPct = SAVINGS_EARN_PCT, iban: string | null = null): ExtraRepay | null {
+export function extraEffect(d: Debt, offer: number, savings: SavingsRate = { pct: SAVINGS_EARN_PCT, source: 'assumed' }, iban: string | null = null): ExtraRepay | null {
+  const savingsPct = savings.pct;
   const amount = Math.min(offer, d.balance, d.product === 'mortgage' ? d.freeLeft ?? 0 : Infinity);
   if (amount < MIN_EXTRA) return null;
   const monthlyLess = Math.round(amount * d.ratePct / 1200);
@@ -103,7 +133,7 @@ export function extraEffect(d: Debt, offer: number, savingsPct = SAVINGS_EARN_PC
   } else {
     note = `Most lenders let you repay ${MORTGAGE_FREE_SHARE * 100}% of the loan a year without a fee; ${money0(d.freeLeft ?? 0)} of that is left this year by the balance you filled in. Mortgage interest is usually deductible, so you gain a little less than shown. Your lender usually lowers the payment afterwards; change the balance here when they confirm it.`;
   }
-  return { seriesId: d.seriesId, name: d.name, product: d.product, kind: d.kind, ratePct: d.ratePct, savingsPct, balance: d.balance, amount, monthlyLess, interestSaved, paymentsSooner, maxFee,
+  return { seriesId: d.seriesId, name: d.name, product: d.product, kind: d.kind, ratePct: d.ratePct, savingsPct, savingsSource: savings.source, balance: d.balance, amount, monthlyLess, interestSaved, paymentsSooner, maxFee,
     freeLeft: d.product === 'mortgage' ? d.freeLeft ?? 0 : null, iban, note };
 }
 
@@ -138,8 +168,9 @@ export async function extraRepayOffer(c: Pick<Client, 'query'>, userId: string, 
   if (!(offer >= MIN_EXTRA)) return null;
   const on = (await c.query(`SELECT offer_extra_repay AS on FROM budget_settings WHERE user_id = $1`, [userId])).rows[0]?.on ?? true;
   if (!on) return null;
-  for (const d of rankDebts(await debtsOf(c, userId, t))) {
-    const e = extraEffect(d, offer, SAVINGS_EARN_PCT, await lenderAccount(c, userId, d.seriesId));
+  const savings = await savingsRateOf(c, userId, t);
+  for (const d of rankDebts(await debtsOf(c, userId, t), savings.pct)) {
+    const e = extraEffect(d, offer, savings, await lenderAccount(c, userId, d.seriesId));
     if (e) return e;
   }
   return null;

@@ -467,6 +467,7 @@ CREATE TABLE budget_settings (
     missed_grace_days     smallint NOT NULL DEFAULT 3,
     smooth_bills          boolean NOT NULL DEFAULT false,      -- build up a reserve for quarterly to yearly bills
     offer_extra_repay     boolean NOT NULL DEFAULT true,       -- offer an extra repayment on a debt next to moving money to savings
+    savings_interest_pct  numeric(5,2),                        -- the yearly rate the savings earn, from the user; null: worked out or assumed
     measures_added        boolean NOT NULL DEFAULT false,      -- the example measures were added once
     measures_keys         text[] NOT NULL DEFAULT '{}',        -- which measures were added; each is added once
     rules_added           text[] NOT NULL DEFAULT '{}',        -- event rules that were added on their first event; each once
