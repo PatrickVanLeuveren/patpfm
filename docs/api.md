@@ -30,7 +30,7 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/transactions` | Search and page through the ledger |
 | `PATCH /api/transactions/{id}` | Body `{"categoryId": "…"}`. Corrects the category |
 | `GET /api/recurring` | Detected recurring payments and incomes |
-| `PATCH /api/recurring/{id}` | Body `{"status": "active" \| "paused" \| "rejected"}` |
+| `PATCH /api/recurring/{id}` | Body with `status` (`active`, `paused`, `rejected`), `purpose` (text, at most 60 characters) and/or `endDate` (the last payment, today up to 40 years ahead); `null` clears one. A wrong one gives 400 with `field`. See [What a pattern is for and when it ends](#what-a-pattern-is-for-and-when-it-ends) |
 | `GET /api/categories` | The category tree |
 | `GET /api/accounts` | Your accounts with balances: payment accounts, savings accounts and credit cards (`type`), each with `ref` (the IBAN), `name` (your alias), `source` (`internal`, or `psd2` for an account at another bank), `brandName`, `logoUrl` and `connection` ([accounts at other banks](#accounts-at-other-banks-psd2)) |
 | `PATCH /api/accounts/{id}` | Body with any of `name`, `balance` (cents), `inFreeToSpend`, `source`, `brandName`, `logoUrl` (https; empty text clears it) |
@@ -607,9 +607,9 @@ of transactions ending today, a buffer and one or two goals.
 | `student_home` | 19, studying, living with parents | A basic grant, a delivery job with changing hours (more in summer), tuition in ten terms |
 | `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car, a fixed amount saved each month |
 | `student_room` | 22, studying, renting a room | A grant with a loan and a café job; the month is tight and savings are sometimes used |
-| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year |
+| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month |
 | `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house |
-| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit |
+| `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035 |
 
 | Call | What it does |
 |---|---|
@@ -829,6 +829,32 @@ reserve of all bills that are not due before the next income (block `bill_reserv
 "Set aside for yearly bills"); a bill that is due before then is already counted in full as an expected
 payment. So free to spend drops a little every day and does not fall off a cliff in the month the
 bill lands. Switching it on lowers free to spend at once by what should have been put by so far.
+
+### What a pattern is for and when it ends
+
+Bank data shows who is paid, not what for or until when. A recurring pattern carries both:
+
+- `purpose`: the user's own name for it, such as *Solar panels* for a payment to Warmtefonds.
+- `endDate`: the last payment. The forecast (`forecast_item`, the outlook and `upcoming`) stops
+  after it.
+- `endSource`: `user` when the user gave the date, `bank` when it comes from a payment order or
+  direct debit the bank announced (`payment_commitment`) that matches the pattern (same merchant, or
+  same counterparty on the same account). That order is in `bankOrder`
+  (`kind`, `endDate`, `cadence`, `counterparty`).
+
+The user's date wins over the bank's. Sending `endDate: null` clears the user's date, and the
+bank's date comes back at the next recompute. `GET /api/recurring`, `GET /api/recurring/{id}/prediction`
+return these fields; outlook items of a pattern carry its `purpose`.
+
+In the month before the last payment the event `pattern_ending` fires once per pattern, with a
+nudge such as *Your last payment for Solar panels (Warmtefonds) is in 12 days*. Placeholders:
+`{{headline}}`, `{{what}}`, `{{after}}`, plus `{{name}}`, `{{amount}}` and `{{date}}`.
+
+![A payment to Warmtefonds named Solar panels, with its last payment](app/pattern-details.jpg)
+
+![Changing what it is for and the last payment; the bank's date is used when it is left empty](app/pattern-details-form.jpg)
+
+![On a phone: an end date from the payment order at the bank](app/pattern-details-phone.jpg)
 
 ### Mortgages and other products behind a pattern
 

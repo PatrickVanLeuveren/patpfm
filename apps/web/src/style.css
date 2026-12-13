@@ -705,3 +705,8 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .mortgage p.good { color:var(--good); font-weight:600; }
 .mortgage .notice { margin:14px 0 8px; padding:14px 16px; border-radius:14px; border:1px solid var(--warn-line); }
 .mortgage-note { margin:14px 0 8px; padding:14px 16px; border-radius:14px; background:var(--card2); border:1px solid var(--line); } .mortgage-note h3 { margin:0; font-size:15px; } .mortgage-note p { margin:4px 0 0; }
+
+/* What a recurring pattern is for and when it ends */
+.pattern-details .row.between { flex-wrap:nowrap; } .pattern-details h2 { margin:0; } .pattern-details .how { margin-top:10px; }
+.pattern-ask { margin:0 0 14px; } .pattern-ask p { margin:4px 0; }
+.tag.purpose { background:var(--card2); color:var(--text); }

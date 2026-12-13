@@ -310,6 +310,10 @@ const UPGRADES = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS financial_product_series ON financial_product (user_id, series_id);
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS purpose text;
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS end_date date;
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS end_source text CHECK (end_source IN ('user','bank'));
+  ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS commitment_id uuid;
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS share_id uuid;
   ALTER TABLE transaction ADD COLUMN IF NOT EXISTS shared_out bigint NOT NULL DEFAULT 0;
   CREATE TABLE IF NOT EXISTS payment_share (

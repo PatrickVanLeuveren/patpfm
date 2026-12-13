@@ -5,7 +5,8 @@ import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, ty
 import { CATALOG } from '../src/calc.js';
 import { addMonths } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
-import { dayToDayFromMonths, projectSeries } from '../src/forecast.js';
+import { dayToDayFromMonths, projectSeries, untilEnd } from '../src/forecast.js';
+import { readDetails } from '../src/patterns.js';
 import { periodRange } from '../src/calcdata.js';
 import { cleanTags } from '../src/plans.js';
 import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
@@ -961,4 +962,19 @@ test('payment requests: a split is read with every refusal as a sentence, and na
   assert.equal(nameFits('S de Jong', 'SAM DE JONG'), true);
   assert.equal(nameFits('Noor', 'Tikkie Sam de Jong via Tikkie'), false);
   assert.equal(nameFits('Sam', null), false);
+});
+
+test('pattern details: purpose and last payment, and the forecast stops after it', () => {
+  const t = '2026-12-13';
+  assert.deepEqual(readDetails({ purpose: '  Solar   panels ', endDate: '2035-10-01' }, t), { purpose: 'Solar panels', endDate: '2035-10-01' });
+  assert.deepEqual(readDetails({ purpose: '' }, t), { purpose: null }, 'empty clears it; endDate untouched');
+  assert.deepEqual(readDetails({ endDate: null }, t), { endDate: null });
+  assert.deepEqual(readDetails({}, t), {});
+  assert.throws(() => readDetails({ purpose: 'x'.repeat(61) }, t), /at most 60/);
+  assert.throws(() => readDetails({ purpose: 5 }, t), /must be text/);
+  for (const bad of ['2026-12-12', '2026-02-30', 'soon', '2067-01-01']) assert.throws(() => readDetails({ endDate: bad }, t), /from today up to 40 years/, bad);
+  assert.equal(readDetails({ endDate: t }, t).endDate, t, 'today is fine');
+  const items = [{ date: '2027-01-28' }, { date: '2027-02-28' }, { date: '2027-03-28' }];
+  assert.deepEqual(untilEnd(items, '2027-02-28').map((i) => i.date), ['2027-01-28', '2027-02-28'], 'the end date itself still counts');
+  assert.equal(untilEnd(items, null).length, 3);
 });

@@ -75,6 +75,9 @@ export function applyChange(items: ForecastItem[], changes: AmountChange[] | und
   });
 }
 
+/** Nothing after the last payment of a pattern (an end date from the user or from the bank's payment order). */
+export const untilEnd = <T extends { date: Day }>(items: T[], endDate: Day | null | undefined): T[] => (endDate ? items.filter((i) => i.date <= endDate) : items);
+
 /** Typical day-to-day spending: the median of the daily average of the last six full months. */
 export function dayToDayFromMonths(months: { total: number; days: number }[]): number {
   return Math.round(median(months.map((m) => m.total / m.days)));
@@ -109,7 +112,7 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
   // One-off items the user planned drop out once their date is more than the grace period ago.
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'one_off' AND expected_date < $2::date - $3::int`, [userId, today, graceDays]);
   const { rows } = await c.query(
-    `SELECT id, account_id, cadence, direction, amount_expected, amount_min, amount_max, next_expected, confidence, category_id, currency, day_rule, next_nominal
+    `SELECT id, account_id, cadence, direction, amount_expected, amount_min, amount_max, next_expected, confidence, category_id, currency, day_rule, next_nominal, end_date
      FROM recurring_series WHERE user_id = $1 AND status = 'active' AND next_expected IS NOT NULL`,
     [userId],
   );
@@ -117,11 +120,11 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
   const changes = await amountChanges(c, userId, today);
   const newlyMissed: { seriesId: string; date: Day; amount: number }[] = [];
   for (const r of rows) {
-    const items = applyChange(projectSeries(
+    const items = untilEnd(applyChange(projectSeries(
       { id: r.id, accountId: r.account_id, cadence: r.cadence, direction: r.direction, amountExpected: r.amount_expected,
         amountMin: r.amount_min, amountMax: r.amount_max, nextExpected: r.next_expected, confidence: r.confidence, dayRule: r.day_rule, nextNominal: r.next_nominal },
       today, graceDays,
-    ), changes.get(r.id));
+    ), changes.get(r.id)), r.end_date);
     stat('predictionsWritten', items.length);
     for (const it of items) {
       await c.query(

@@ -1,3 +1,4 @@
+import { DetailsError, readDetails, saveDetails, warnEndingPatterns, type PatternDetails } from './patterns.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { accountExtras, adminRoutes, SLOTS } from './admin.js';
 import { planRoutes } from './plans.js';
@@ -152,7 +153,7 @@ export async function routes(app: FastifyInstance) {
     const forecastItems = async (userId: string, until: Day) =>
       (await pool.query(
         `SELECT f.id, f.expected_date AS date, f.amount_expected AS amount, f.amount_min AS min, f.amount_max AS max, f.certainty, f.status,
-                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal, f.note,
+                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.purpose, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal, f.note,
                 (SELECT k.origin FROM payment_commitment k WHERE k.id = f.commitment_id) AS origin
          FROM forecast_item f LEFT JOIN recurring_series s ON s.id = f.recurring_series_id
          JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
@@ -339,7 +340,8 @@ export async function routes(app: FastifyInstance) {
       (await pool.query(
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
                 s.next_expected AS "nextExpected", s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status,
-                s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account,
+                s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
+                (SELECT json_build_object('kind', k.kind, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder",
                 (SELECT p.kind FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active') AS product
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id
          WHERE s.user_id = $1 AND a.in_free_to_spend ORDER BY (s.status = 'active') DESC, s.direction, s.amount_expected DESC`, [req.userId])
@@ -352,7 +354,8 @@ export async function routes(app: FastifyInstance) {
       const s = (await pool.query(
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
                 s.next_expected AS "nextExpected", s.next_nominal AS "nextNominal", s.day_of_month AS "dayOfMonth", s.day_rule AS "dayRule",
-                s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status, s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account
+                s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status, s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
+                (SELECT json_build_object('kind', k.kind, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder"
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id JOIN account a ON a.id = s.account_id WHERE s.user_id = $1 AND s.id = $2`, [req.userId, id])).rows[0];
       if (!s) return reply.code(404).send({ error: 'Not found' });
       const t = today();
@@ -370,7 +373,7 @@ export async function routes(app: FastifyInstance) {
       const change = product.product?.kind === 'mortgage' && s.nextExpected ? mortgageChanges(product.product.facts, s.amount, s.nextExpected, t) : undefined;
       const upcoming = s.status === 'active' && s.nextExpected
         ? applyChange(projectSeries({ id: s.id, accountId: '', cadence: s.cadence, direction: s.direction, amountExpected: s.amount, amountMin: s.min, amountMax: s.max,
-            nextExpected: s.nextExpected, confidence: s.confidence, dayRule: rule, nextNominal: s.nextNominal }, t, 9999, 400).slice(0, 4), change)
+            nextExpected: s.nextExpected, confidence: s.confidence, dayRule: rule, nextNominal: s.nextNominal }, t, 9999, 400).slice(0, 4), change).filter((i) => !s.endDate || i.date <= s.endDate)
             .map((i) => ({ date: i.date, nominal: i.nominal ?? null, why: i.nominal ? whyNoBanking(i.nominal) : null, amount: i.amount, overdue: i.date < t, note: i.note ?? null }))
         : [];
       // The days the payment changes further ahead (a fixed rate ending, savings paying off the loan), with the amount before and after.
@@ -383,12 +386,21 @@ export async function routes(app: FastifyInstance) {
 
     api.patch('/api/recurring/:id', async (req, reply) => {
       const { id } = req.params as { id: string };
-      const status = (req.body as { status?: string } | null)?.status;
-      if (!isUuid(id) || !['active', 'rejected', 'paused'].includes(status ?? '')) return reply.code(400).send({ error: 'status must be active, paused or rejected' });
+      const b = (req.body ?? {}) as Record<string, unknown>;
+      const status = b.status as string | undefined;
+      if (!isUuid(id)) return reply.code(400).send({ error: 'Unknown pattern' });
+      if (status === undefined && b.purpose === undefined && b.endDate === undefined) return reply.code(400).send({ error: 'Send status, purpose and/or endDate' });
+      if (status !== undefined && !['active', 'rejected', 'paused'].includes(status)) return reply.code(400).send({ error: 'status must be active, paused or rejected', field: 'status' });
+      let details: PatternDetails;
+      try { details = readDetails(b, today()); } catch (e) { if (e instanceof DetailsError) return reply.code(400).send({ error: e.message, field: e.field }); throw e; }
       const n = await tx(async (c) => {
-        const r = await c.query(`UPDATE recurring_series SET status = $3, confirmed_by_user = ($3 = 'active'), updated_at = now() WHERE user_id = $1 AND id = $2`, [req.userId, id, status]);
-        if (r.rowCount) await recompute(c, req.userId, today(), { type: 'settings', detail: { series: id, status } });
-        return r.rowCount;
+        const r = await c.query(`SELECT 1 FROM recurring_series WHERE user_id = $1 AND id = $2`, [req.userId, id]);
+        if (!r.rowCount) return 0;
+        if (status) await c.query(`UPDATE recurring_series SET status = $3, confirmed_by_user = ($3 = 'active'), updated_at = now() WHERE user_id = $1 AND id = $2`, [req.userId, id, status]);
+        await saveDetails(c, req.userId, id, details);
+        await recompute(c, req.userId, today(), { type: 'settings', detail: { series: id, ...(status ? { status } : {}), ...details } });
+        if (details.endDate !== undefined) await warnEndingPatterns(c, req.userId, today());
+        return 1;
       });
       return n ? { ok: true } : reply.code(404).send({ error: 'Not found' });
     });
