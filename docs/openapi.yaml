@@ -1929,6 +1929,10 @@ paths:
                             - string
                             - 'null'
                             description: Your IBAN for the reminder, when the account has a valid one
+                          link:
+                            anyOf:
+                            - $ref: '#/components/schemas/RequestLink'
+                            - type: 'null'
                           candidates:
                             type: array
                             items:
@@ -2003,6 +2007,252 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/payment-requests/{id}/link:
+    post:
+      tags:
+      - Payment requests
+      summary: Make the link of a share, to send with the reminder (or open a withdrawn one again)
+      description: The link holds only a token made from the link's id with the server's secret, so it is the same
+        every time. Anyone with it sees the amount, your account number, your name on it and what it was for.
+      operationId: post_payment_requests_id_link
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fromName:
+                  type: string
+                  maxLength: 60
+                  description: Your name on the request
+              required:
+              - fromName
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  link:
+                    $ref: '#/components/schemas/RequestLink'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Payment requests
+      summary: Withdraw the link of a share
+      description: The page then says the request is closed, and it leaves the outlook of whoever added it.
+      operationId: delete_payment_requests_id_link
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/incoming-requests:
+    get:
+      tags:
+      - Payment requests
+      summary: Requests to you that you added from a link, and who you muted
+      operationId: get_incoming_requests
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  today:
+                    type: string
+                    format: date
+                  open:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IncomingRequest'
+                  done:
+                    type: array
+                    description: Paid, not paid, or closed by the asker, in the last 60 days
+                    items:
+                      $ref: '#/components/schemas/IncomingRequest'
+                  muted:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/incoming-requests/{id}:
+    patch:
+      tags:
+      - Payment requests
+      summary: Mark a request to you paid another way, not paying it, open again, or whether the asker may see you have it
+      operationId: patch_incoming_requests_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - paid
+                  - dismissed
+                  - open
+                tellSender:
+                  type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Payment requests
+      summary: Remove a request to you from your app
+      operationId: delete_incoming_requests_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/incoming-requests/{id}/mute:
+    post:
+      tags:
+      - Payment requests
+      summary: Mute whoever sent this request
+      description: No reminders for their requests, and their links are not offered to add.
+      operationId: post_incoming_requests_id_mute
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/request-mutes/{userId}:
+    delete:
+      tags:
+      - Payment requests
+      summary: Unmute someone
+      operationId: delete_request_mutes_userId
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/tags:
     get:
       tags:
@@ -6948,7 +7198,7 @@ paths:
       - 'Admin: reporting and users'
       summary: 'The connection with Camunda: deployed processes and forms, events waiting to be sent, open Tasklist
         tasks, parked messages and what the processes reported back (administrator)'
-      description: When `CAMUNDA_URL` is not set the answer is `{"enabled": false}`. See `docs/camunda.md`.
+      description: 'When `CAMUNDA_URL` is not set the answer is `{"enabled": false}`. See `docs/camunda.md`.'
       operationId: get_admin_camunda
       responses:
         '200':
@@ -6972,15 +7222,17 @@ paths:
                       in Tasklist (ISO 8601 duration)
                     example: PT4H
                   openTasks:
-                    type: integer
-                    nullable: true
+                    type:
+                    - integer
+                    - 'null'
                     description: Tasks waiting in Tasklist; null when Camunda cannot be asked now
                   auth:
                     type: string
                     enum: [basic, oauth, none]
                   deployed:
-                    type: object
-                    nullable: true
+                    type:
+                    - object
+                    - 'null'
                     properties:
                       at:
                         type: string
@@ -7000,38 +7252,44 @@ paths:
                           type: string
                         example: [pfm-transfer-stuck v1]
                   deployError:
-                    type: string
-                    nullable: true
+                    type:
+                    - string
+                    - 'null'
                   relay:
                     type: object
                     properties:
                       at:
-                        type: string
-                        nullable: true
+                        type:
+                        - string
+                        - 'null'
                       sent:
                         type: integer
                       error:
-                        type: string
-                        nullable: true
+                        type:
+                        - string
+                        - 'null'
                   worker:
                     type: object
                     properties:
                       at:
-                        type: string
-                        nullable: true
+                        type:
+                        - string
+                        - 'null'
                       reported:
                         type: integer
                       nudged:
                         type: integer
                         description: Reminders the pfm.nudge worker sent since start
                       error:
-                        type: string
-                        nullable: true
+                        type:
+                        - string
+                        - 'null'
                   waiting:
                     type: integer
                   oldestWaiting:
-                    type: string
-                    nullable: true
+                    type:
+                    - string
+                    - 'null'
                   parked:
                     type: array
                     items:
@@ -7061,14 +7319,16 @@ paths:
                         outcome:
                           type: string
                         subjectId:
-                          type: string
+                          type:
+                          - string
+                          - 'null'
                           format: uuid
-                          nullable: true
                         reportedAt:
                           type: string
                         link:
-                          type: string
-                          nullable: true
+                          type:
+                          - string
+                          - 'null'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -7903,6 +8163,79 @@ components:
           anyOf:
           - $ref: '#/components/schemas/MortgageSimFigures'
           - type: 'null'
+    RequestLink:
+      type: object
+      description: The link of a share. Opening it tells the asker nothing; addedAt only when the person asked let them see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromName:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - withdrawn
+        createdAt:
+          type: string
+          format: date-time
+        addedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        url:
+          type:
+          - string
+          - 'null'
+          description: The link, while open
+    IncomingRequest:
+      type: object
+      description: A request someone sent you as a link, that you added to your app
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromName:
+          type: string
+        iban:
+          type: string
+        amount:
+          type: integer
+        what:
+          type: string
+        description:
+          type: string
+          description: The description to pay with
+        dueOn:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - open
+          - paid
+          - dismissed
+        paidOn:
+          type:
+          - string
+          - 'null'
+          format: date
+        tellSender:
+          type: boolean
+        addedAt:
+          type: string
+          format: date-time
+        muted:
+          type: boolean
+        closed:
+          type:
+          - string
+          - 'null'
+          description: Why the asker closed it (withdrew, marked it paid, let it go, removed it), or null
+        late:
+          type: integer
     FinancialProduct:
       type: object
       description: The product behind a recurring pattern with what follows from its facts

@@ -7,6 +7,7 @@ import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryByPath, categoryIcon, categoryLabel, UNCATEGORISED } from './reference.js';
 import { checkIban, compareNames, formatIban, MAX_AMOUNT } from './payments.js';
+import { linkOf } from './requestlinks.js';
 
 /**
  * Payment requests: a payment split over people. The user's own share is what counts in categories;
@@ -211,10 +212,12 @@ export function shareRoutes(api: FastifyInstance) {
          AND t.amount = ANY($3::bigint[]) AND NOT EXISTS (SELECT 1 FROM payment_share s WHERE s.user_id = $1 AND s.settled_transaction_id = t.id)
        ORDER BY t.booking_date DESC`, [req.userId, t, open.map((r) => r.amount)])).rows : [];
     const me = (await pool.query(`SELECT display_name AS name FROM app_user WHERE id = $1`, [req.userId])).rows[0];
+    const base = `${req.protocol}://${req.host}`;
+    const links = new Map(await Promise.all(open.map(async (r) => [r.id, await linkOf(pool, base, r.id)] as const)));
     return {
       today: t, me: me?.name ?? null,
       open: open.map((r) => ({ ...r, iban: r.iban ? formatIban(r.iban) : null, late: Math.max(0, diffDays(t, r.expectedOn)), icon: categoryIcon(r.categoryId), category: categoryLabel(r.categoryId),
-        payTo: checkIban(r.accountRef).ok ? formatIban(r.accountRef) : null,
+        payTo: checkIban(r.accountRef).ok ? formatIban(r.accountRef) : null, link: links.get(r.id) ?? null,
         candidates: candidates.filter((x) => Number(x.amount) === Number(r.amount) && x.date >= r.paidOn).slice(0, 5) })),
       settled: rows.filter((r) => r.status !== 'open').map((r) => ({ ...r, iban: r.iban ? formatIban(r.iban) : null, icon: categoryIcon(r.categoryId) })),
       totals: { open: open.reduce((a, r) => a + Number(r.amount), 0), people: new Set(open.map((r) => r.name.toLowerCase())).size, late: open.filter((r) => r.expectedOn < t).length },

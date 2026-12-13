@@ -53,6 +53,14 @@ export function useData<T>(path: string) {
   return { ...state, reload: load };
 }
 
+/** Signed in from a payment request link (/?r=token): back to the request, to add it. */
+const backToRequest = () => {
+  const r = new URLSearchParams(location.search).get('r');
+  if (!r || !/^[A-Za-z0-9_-]{44}$/.test(r)) return false;
+  location.replace(`/r/${r}`);
+  return true;
+};
+
 function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -97,7 +105,8 @@ function App() {
     return () => window.removeEventListener('nudges-seen', load);
   }, [signedIn, page]);
   if (signedIn === null) return null;
-  if (!signedIn) return <Login onDone={() => api('/me').then((m) => { setMe(m); adoptLook(m.look); setSignedIn(true); })} />;
+  if (!signedIn) return <Login onDone={() => backToRequest() || api('/me').then((m) => { setMe(m); adoptLook(m.look); setSignedIn(true); })} />;
+  if (backToRequest()) return null;
   const showAdmin = !!me?.adminParts;
   const adminArea = isAdminPage(page, sub);
   const link = ([id, name, icon]: readonly [string, string, string], adm = false) => <a key={id} href={`#${id}`} className={`${id === page && (adm || id !== 'nudges' || !sub) ? 'on' : ''} ${adm ? 'adm' : ''}`} title={adm ? `${name} (admin)` : undefined}><span className="nav-icon">{icon}</span><span className={id === 'calculations' ? 'long' : id === 'transactions' ? 'long tx' : ''}>{name}</span>{id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}</a>;

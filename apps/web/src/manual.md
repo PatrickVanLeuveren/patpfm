@@ -60,6 +60,12 @@ Paid the whole bill for a dinner, groceries for the house or a trip? Split it, a
 3. **Paid back.** When money comes in of exactly someone's share, from a name that fits (*Sam* fits *S. de Jong*, also when it comes through a payment-request app with the name in the description) or from the account number you gave, the app links it by itself. It goes under *Paid back to you*, which is not income, and you get a nudge. If it is not the right payment, choose **Not this payment** under *Lately* on Pay.
 4. **Not paid?** On the expected day, and once more a week later, a nudge reminds you. **Pay → Owed to you → Remind or settle** writes a friendly reminder with the amount, what it was for and your account number, to send yourself in a chat app or by text message. There you can also link a payment that came in, mark it **Paid another way** (cash, for example), give them **A week more**, or **Let it go**: then that part counts as your own spending again.
 
+5. **Send a link.** Under **Remind or settle**, **Add a link** puts a link at the end of the reminder. It opens a plain page with the amount, your account number and the description to use, also for people without this app. Someone who uses this app can add it to theirs. You see *in their app* only when they allow it; you never see whether they opened it. **Withdraw** ends the link.
+
+### Asked of you
+
+When someone sends you a link and you use this app too, open it and choose **Add to my app** (sign in first if the page asks). Tick the box if they may see that it is in your app. It then shows under **Pay → Asked of you** and in Coming up as *Pay back …*. **Pay** fills in the payment for you; once it has gone out, the request is marked paid by itself. On the day and once more a week later a nudge reminds you, no more. You can also choose **Paid another way**, **Not paying it**, or **Mute** that person: then you get no reminders from their requests and their links no longer offer to add them.
+
 The app never sends anything to the people you split with, and it does not keep their details beyond the name and the account number you typed. Why, and what would be needed to remind someone inside the app, is in *Questions and answers*.
 
 ## Free to spend

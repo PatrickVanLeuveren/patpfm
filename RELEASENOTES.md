@@ -5,6 +5,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Send a link with your payment request
+- Under *Owed to you → Remind or settle* you can add a link to the reminder. It opens a plain page
+  with the amount, your account number and the description, also for people who don't use this
+  app. Opening it tells you nothing; you see *in their app* only when they allow it.
+- Got such a link and use this app too? Choose *Add to my app*. It shows under *Pay → Asked of
+  you* and in Coming up, *Pay* fills in the payment, and it is marked paid once it has gone out.
+  At most two reminders, and you can mute anyone.
+- The example households now have account numbers that pass the bank check, so you can try this
+  with them.
+
 ### Your bike always in your month
 - *Your month in moments* in Insights now always shows your bike when you paid for it in that
   period, also when other things cost more.

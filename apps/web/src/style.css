@@ -753,3 +753,9 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .mortgage-sim h3 { margin:0 0 4px; } .sim-switch { justify-content:space-between; flex-basis:auto; margin:8px 0; }
 .sim-mode { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:4px 0 8px; } .sim-mode .seg button { padding:6px 12px; font-size:13px; }
 .sim-table th { white-space:nowrap; font-size:12px; font-weight:600; color:var(--muted); padding-bottom:4px; } .sim-table td { font-variant-numeric:tabular-nums; } .sim-tag { background:var(--accent); color:#fff; }
+
+/* Payment request links: the asker's link, and requests others sent you */
+.request-link { margin:10px 0; padding:10px 12px; border:1px dashed var(--line); border-radius:12px; } .request-link .row { align-items:center; flex-wrap:wrap; gap:8px; }
+.request-link label { display:flex; align-items:center; gap:8px; } .request-link label input { width:12em; } .link-row input { flex:1 1 220px; min-width:0; font-family:ui-monospace,monospace; font-size:12px; }
+.request-link .status { margin-left:8px; } .asked .asked-tell { justify-content:space-between; flex-basis:auto; margin:6px 0; }
+.owed blockquote[data-reminder-text] { overflow-wrap:anywhere; }

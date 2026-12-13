@@ -507,6 +507,9 @@ These came with features built after the draft. All user-owned ones carry `user_
 | `care_score` | How well the app looks after a user, per day, for the Care page | `day`, `total`, `parts`, `traits` |
 | `financial_product` | The product behind a recurring pattern (`kind` `mortgage`, `investment`, `insurance` or `loan`), with the facts the user entered, or `dismissed` when the user said it is not one. For a mortgage `facts.type` is `annuity`, `linear`, `interest_only` (with an optional `facts.endDate`) or `savings` (with `facts.savings`: balance, rate, target, target date, and optionally `tax`: `{ product, startedOn, partner, premiumsPaid, exemptionUsed }` for a KEW, SEW or BEW from before 2013). For an investment plan `facts` is `{ value, valueOn, history }`: the user's latest value in cents and the day it was read, and up to 24 earlier ones. For an insurance `facts` is `{ covers, renewsOn, deductible, newPremium, newFrom }`. For a loan (a debt paid off from outside) `facts` is `{ kind, balance, balanceOn, ratePct, limit }`: the balance in cents on `balanceOn`, from which later repayments come off | `series_id` (unique per user), `kind`, `status`, `facts` (jsonb), `example`, `simulate` (jsonb `{ on, mode }`, mortgage only: show extra repayments made after `updated_at` as processed by the lender, `mode` `payment` or `term`) |
 | `payment_share` | Someone's share of a payment the user made, that they pay back | `transaction_id`, `name`, `iban`, `amount`, `note`, `expected_on`, `status` (`open`, `paid`, `forgiven`), `settled_transaction_id`, `settled_on`, `not_matches` (incoming payments the user said are not this one) |
+| `request_link` | A link to an open share, to send with the reminder | `share_id` (unique, removed with the share), `from_name`, `status` (`open`, `withdrawn`) |
+| `incoming_request` | A request someone sent as a link, that the user added to their app (a copy: it stays when the link goes) | `link_id`, `from_user`, `from_name`, `iban`, `amount`, `what`, `due_on`, `status` (`open`, `paid`, `dismissed`), `paid_transaction_id`, `paid_on`, `tell_sender` |
+| `request_mute` | Senders the user muted | `from_user`, `from_name` |
 | `bill_cover` | Each time an expected payment did not fit the balance, and what was done | `item_key`, `due_date`, `amount`, `short`, `account_id`, `from_account_id`, `outcome`, `reason`, `transfer_id` |
 
 Columns added to tables of the draft include `account.refreshed_at` and
@@ -515,7 +518,8 @@ the status of a recurring series, tags on transactions, and the preferences in `
 (buffer, financial month, bill smoothing, savings rate, grace days, share of extra money,
 covering bills from another account), `forecast_item.note` (why an expected amount differs
 from its pattern, such as a new mortgage rate), `forecast_item.share_id` with source
-`payment_request` (a share someone still has to pay back), and `transaction.shared_out` (what
+`payment_request` (a share someone still has to pay back), `forecast_item.request_id` with source
+`request_in` (a request someone sent the user), and `transaction.shared_out` (what
 others pay back of a payment: rollups count `|amount| − shared_out`).
 `schema.sql` is the reference.
 

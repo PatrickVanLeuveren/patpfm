@@ -1213,6 +1213,45 @@ Nudge rules, added the first time they apply:
 The example households *First job, sharing a flat* and *Studying, renting a room* each have a split
 payment with one share paid back and one open.
 
+#### Request links
+
+An open share can get a link to send with the reminder. Someone who also uses patpfm can add the
+request to their own app. Why it works this way is in
+[designs/payment-requests.md](designs/payment-requests.md#request-links-as-built).
+
+| Call | What it does |
+|---|---|
+| `POST /api/payment-requests/{id}/link` with `{ "fromName": "Noor" }` | Makes the link, or opens a withdrawn one again (the same link). `fromName` is the name shown on it, 1–60 characters. 404 for a share that is not yours, 409 when it is not open or the account has no valid IBAN. Returns `link` |
+| `DELETE /api/payment-requests/{id}/link` | Withdraws the link (404 when there is no open one) |
+| `GET /api/incoming-requests` | Requests you added: `open` (with `late` in days), `done` in the last 60 days, and open ones the sender closed (`closed`: a sentence such as *Noor withdrew the request*), and the senders you `muted` |
+| `PATCH /api/incoming-requests/{id}` with `{ "status": "paid" }` / `"dismissed"` / `"open"` and/or `{ "tellSender": true }` | Paid another way, not paying it, open again; whether the sender may see that it is in your app |
+| `DELETE /api/incoming-requests/{id}` | Removes it from your app |
+| `POST /api/incoming-requests/{id}/mute` | Mutes its sender: no reminders, and their pages no longer offer *Add to my app* (409 when the sender's account is gone) |
+| `DELETE /api/request-mutes/{userId}` | Unmutes |
+
+`GET /api/payment-requests` gives each open share `link`: `{ id, fromName, status, createdAt,
+addedAt, url }`. `addedAt` is when the first receiver who allowed it added the request, else
+null; `url` only while the link is open.
+
+The token in `/r/{token}` is the link's id (22 characters, base64url) followed by 22 characters of
+an HMAC over it with `SESSION_SECRET`. Nothing secret is stored; a changed token gives 404.
+
+Pages outside `/api`, without signing in:
+- `GET /r/{token}` is a plain page with who asks, the amount, the IBAN, the description and the
+  date (200), *not found* (404) or *no longer open* (410). No scripts, `Content-Security-Policy:
+  default-src 'none'`, `no-store`, `no-referrer`, `noindex`. Signed in, it shows *Add to my app*.
+- `POST /r/{token}/add` (form, `tell=1` to tell the sender) adds it and redirects to `/#pay`.
+  It needs an `Origin` of the app itself (else 403). Without a session it redirects to
+  `/?r={token}`, which after signing in returns to the page.
+
+Each recompute of the receiver marks a request paid when an outgoing payment of exactly the amount
+went to the IBAN after it was added, and turns open requests into `forecast_item`s with source
+`request_in`, `request_id` and certainty 0.8, label *Pay back {name}*, for up to 14 days after the
+date. Free to spend counts them, as any expected payment. The nudge rule
+`payment_request_asked` (*A payment someone asked of you*) fires on the date (`r1`) and once
+more 7 days or later (`r2`), not for muted senders. When the sender withdraws, settles or splits
+again, the receivers who added it are recomputed at once.
+
 ### Measures to save more and avoid running short
 
 Eight ready-made measures are added once to every household. Each is ordinary configuration: a

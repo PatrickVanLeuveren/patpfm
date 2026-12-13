@@ -72,7 +72,7 @@ const UPGRADES = `
   CREATE INDEX IF NOT EXISTS commitment_settlement_commitment_idx ON commitment_settlement (commitment_id);
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS commitment_id uuid;
   ALTER TABLE forecast_item DROP CONSTRAINT IF EXISTS forecast_item_source_check;
-  ALTER TABLE forecast_item ADD CONSTRAINT forecast_item_source_check CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order','payment_request'));
+  ALTER TABLE forecast_item ADD CONSTRAINT forecast_item_source_check CHECK (source IN ('recurring','one_off','estimate','direct_debit','payment_order','payment_request','request_in'));
   DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'goal' AND column_name = 'reserved_amount') THEN
       ALTER TABLE goal RENAME COLUMN reserved_amount TO balance;
@@ -338,6 +338,43 @@ const UPGRADES = `
   );
   CREATE INDEX IF NOT EXISTS payment_share_user_status ON payment_share (user_id, status);
   CREATE INDEX IF NOT EXISTS payment_share_transaction ON payment_share (transaction_id);
+  ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS request_id uuid;
+  CREATE TABLE IF NOT EXISTS request_link (
+      id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,         -- who asks
+      share_id    uuid NOT NULL UNIQUE REFERENCES payment_share ON DELETE CASCADE,
+      from_name   text NOT NULL,                                               -- the name the asker shows on the request
+      status      text NOT NULL DEFAULT 'open' CHECK (status IN ('open','withdrawn')),
+      created_at  timestamptz NOT NULL DEFAULT now(),
+      updated_at  timestamptz NOT NULL DEFAULT now()
+  );
+
+  CREATE TABLE IF NOT EXISTS incoming_request (
+      id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id              uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,  -- who is asked
+      link_id              uuid REFERENCES request_link ON DELETE SET NULL,      -- gone when the asker removed it
+      from_user            uuid REFERENCES app_user ON DELETE SET NULL,
+      from_name            text NOT NULL,
+      iban                 text NOT NULL,
+      amount               bigint NOT NULL CHECK (amount > 0),
+      what                 text NOT NULL,
+      due_on               date NOT NULL,
+      status               text NOT NULL DEFAULT 'open' CHECK (status IN ('open','paid','dismissed')),
+      paid_transaction_id  uuid,
+      paid_on              date,
+      tell_sender          boolean NOT NULL DEFAULT false,   -- the asker may see that it is in this app
+      created_at           timestamptz NOT NULL DEFAULT now(),
+      updated_at           timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, link_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS request_mute (
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      from_user   uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      from_name   text NOT NULL,
+      created_at  timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, from_user)
+  );
   ALTER TABLE transfer_request ADD COLUMN IF NOT EXISTS process_instance_key text;
   ALTER TABLE outbox ADD COLUMN IF NOT EXISTS camunda_at timestamptz;     -- forwarded to Camunda (or nothing to forward)
   -- The events Camunda gets (PROCESS_EVENTS in camunda/messages.ts). Made again when that list grew.

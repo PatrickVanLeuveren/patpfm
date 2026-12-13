@@ -1233,3 +1233,26 @@ test('month in moments: the largest three categories with a photo, each with eve
   // A bike plan counts too, in its place by amount.
   assert.deepEqual(pickMoments(cats, [{ l2: 'pub', l3: null, amount: 1200, count: 2 }, { l2: 'bik', l3: null, amount: 1690, count: 1 }]).map((m) => m.name), ['Bike', 'Public transport']);
 });
+
+test('Request links: the token opens only its own request, and the page escapes what people typed', async () => {
+  const { linkToken, readLinkToken } = await import('../src/auth.js');
+  const { _test } = await import('../src/requestlinks.js');
+  const id = '3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e6f';
+  const tok = linkToken(id);
+  assert.match(tok, /^[A-Za-z0-9_-]{44}$/);
+  assert.equal(readLinkToken(tok), id);
+  assert.equal(linkToken(id), tok, 'the same link every time');
+  // Another id with a copied signature, a changed character, a short token: nothing.
+  const other = linkToken('3f2b8c1e-9a4d-4c6b-8e2f-1a2b3c4d5e60');
+  assert.equal(readLinkToken(other.slice(0, 22) + tok.slice(22)), null);
+  assert.equal(readLinkToken(tok.slice(0, 43) + (tok[43] === 'A' ? 'B' : 'A')), null);
+  assert.equal(readLinkToken(tok.slice(0, 40)), null);
+  assert.equal(readLinkToken('../../etc/passwd'), null);
+  assert.equal(_test.esc(`<b>"Sam" & 'co'</b>`), '&lt;b&gt;&quot;Sam&quot; &amp; &#39;co&#39;&lt;/b&gt;');
+  const c = (linkStatus: string | null, shareStatus: string | null) => _test.closedBy({ fromName: 'Noor', linkStatus, shareStatus });
+  assert.equal(c('open', 'open'), null);
+  assert.equal(c('withdrawn', 'open'), 'Noor withdrew the request');
+  assert.equal(c('open', 'paid'), 'Noor marked it as paid');
+  assert.equal(c('open', 'forgiven'), 'Noor let it go');
+  assert.equal(c(null, null), 'Noor removed the request');
+});
