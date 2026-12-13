@@ -496,6 +496,20 @@ export async function sampleProducts(c: Client, userId: string, p: Prototype, da
   return n;
 }
 
+/**
+ * The rest of a prototype, once it is loaded and recalculated: what the example user wrote on their
+ * patterns, their example products and home, and the nudges about them. Used when an administrator
+ * adds a user with example data and when a user starts again with an example.
+ */
+export async function finishPrototype(c: Client, userId: string, p: Prototype, day: Day) {
+  if (await sampleDetails(c, userId, p, day) + (p.products?.length || p.collateral ? await sampleProducts(c, userId, p, day) : 0)) {
+    await recompute(c, userId, day, { type: 'settings', detail: { products: 'example' } });
+    await warnMortgages(c, userId, day); await warnInsurance(c, userId, day); await warnLoans(c, userId, day);
+  }
+  // After the example user's own details, so the nudge says what the payment is for.
+  await warnEndingPatterns(c, userId, day);
+}
+
 export async function prototypeRoutes(api: FastifyInstance) {
   api.get('/api/prototypes', async () => prototypeList());
 
@@ -509,12 +523,7 @@ export async function prototypeRoutes(api: FastifyInstance) {
       await clearData(c, req.userId, !!p);
       const loaded = p ? await loadPrototype(c, req.userId, p, today()) : { accounts: 0, transactions: 0, goals: 0 };
       await recompute(c, req.userId, today(), { type: 'initial' });
-      if (p && await sampleDetails(c, req.userId, p, today()) + (p.products?.length || p.collateral ? await sampleProducts(c, req.userId, p, today()) : 0)) {
-        await recompute(c, req.userId, today(), { type: 'settings', detail: { products: 'example' } });
-        await warnMortgages(c, req.userId, today()); await warnInsurance(c, req.userId, today()); await warnLoans(c, req.userId, today());
-      }
-      // After the example user's own details, so the nudge says what the payment is for.
-      if (p) await warnEndingPatterns(c, req.userId, today());
+      if (p) await finishPrototype(c, req.userId, p, today());
       return { prototype: p?.key ?? null, ...loaded };
     });
   });
