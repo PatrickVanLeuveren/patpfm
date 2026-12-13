@@ -91,6 +91,10 @@ fewer, never more, and a new file has none. When you have taken some out, `pnpm 
 ESLint reads TypeScript with the TypeScript 6 of the repository root, because typescript-eslint does
 not read TypeScript 7 yet; the apps are built with TypeScript 7.
 
+The commit that gave all code this layout is listed in [.git-blame-ignore-revs](.git-blame-ignore-revs),
+so `git blame` shows who last changed a line before that. GitHub does this by itself; locally, run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
+
 | In this version | Not yet (specified, see the roadmap in [docs/capabilities.md](docs/capabilities.md)) |
 |---|---|
 | Ingestion with duplicate detection, through an upload endpoint and through manual entry of the feed records (transactions as reservations and bookings, announced direct debits, scheduled payment orders, categories, merchants) | Kafka consumers that read the same records from the topics |
