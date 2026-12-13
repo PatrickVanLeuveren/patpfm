@@ -726,7 +726,8 @@ test('openapi: every route of the backend is described in docs/openapi.yaml, and
   const { readFileSync, readdirSync } = await import('node:fs');
   const src = new URL('../src/', import.meta.url);
   const inCode = new Set<string>();
-  for (const f of readdirSync(src).filter((n) => n.endsWith('.ts'))) {
+  // Routes may live in a folder of src, such as src/camunda.
+  for (const f of (readdirSync(src, { recursive: true }) as string[]).filter((n) => n.endsWith('.ts'))) {
     const text = readFileSync(new URL(f, src), 'utf8');
     for (const m of text.matchAll(/\b(?:api|app)\.(get|post|put|patch|delete)\('([^']+)'/g)) inCode.add(`${m[1]} ${m[2].replace(/:(\w+)/g, '{$1}')}`);
   }

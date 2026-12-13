@@ -770,7 +770,8 @@ CREATE TABLE outbox (                                  -- domain events, relayed
 );
 CREATE INDEX ON outbox (id) WHERE published_at IS NULL;
 CREATE INDEX outbox_camunda_waiting ON outbox (id) WHERE camunda_at IS NULL
-    AND event_type IN ('transfer.requested','transfer.status_changed','bill_cover.checked','scheduled_payment.created','scheduled_payment.ended');
+    AND event_type IN ('transfer.requested','transfer.status_changed','bill_cover.checked','scheduled_payment.created','scheduled_payment.ended',
+                       'account.consent_period','account.consent_stopped');
 
 CREATE TABLE transfer_request (          -- a transfer the app asked the bank to make
     id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),   -- also the idempotency key on the topic
@@ -830,10 +831,10 @@ CREATE TABLE transfer_event (            -- every outcome received, once
 CREATE TABLE process_trace (
     job_key              text PRIMARY KEY,
     process_instance_key text NOT NULL,
-    process_id           text NOT NULL,                  -- pfm-transfer-request | pfm-bill-cover | pfm-scheduled-payment
+    process_id           text NOT NULL,                  -- pfm-transfer-request | pfm-bill-cover | pfm-scheduled-payment | pfm-bank-consent
     element_id           text NOT NULL,
     outcome              text NOT NULL,
-    subject_id           uuid,                           -- the transfer request, bill cover or scheduled payment it is about
+    subject_id           uuid,                           -- the transfer request, bill cover, scheduled payment or account it is about
     user_id              uuid,
     variables            jsonb NOT NULL DEFAULT '{}',
     reported_at          timestamptz NOT NULL DEFAULT now()

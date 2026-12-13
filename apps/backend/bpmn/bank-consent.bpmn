@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_pfm-bank-consent" targetNamespace="https://patpfm.vanleuveren.nl/bpmn" exporter="patpfm" exporterVersion="1" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:message id="Message_Period" name="account.consent_period" />
+  <bpmn:message id="Message_Renewed" name="account.consent_renewed">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=consentKey" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:message id="Message_Stopped" name="account.consent_stopped">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=consentKey" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:process id="pfm-bank-consent" name="Permission to read an account at another bank" isExecutable="true">
+    <bpmn:documentation>One period of permission (consent) to read an account at another bank. Reminds the user two weeks and three days before it ends, and when it has ended. Renewing or no longer reading the account ends this period's process; a renewal starts the next one.</bpmn:documentation>
+    <bpmn:startEvent id="StartPeriod" name="Permission given">
+      <bpmn:outgoing>Flow_ToRemind</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_Period" messageRef="Message_Period" />
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_ToRemind" sourceRef="StartPeriod" targetRef="RemindBeforeEnd" />
+    <bpmn:subProcess id="RemindBeforeEnd" name="Remind before the permission ends">
+      <bpmn:incoming>Flow_ToRemind</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToReportExpired</bpmn:outgoing>
+      <bpmn:startEvent id="StartRemind" name="Period runs">
+        <bpmn:outgoing>Flow_ToTimerSoon</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:sequenceFlow id="Flow_ToTimerSoon" sourceRef="StartRemind" targetRef="TimerSoon" />
+      <bpmn:intermediateCatchEvent id="TimerSoon" name="Two weeks before">
+        <bpmn:incoming>Flow_ToTimerSoon</bpmn:incoming>
+        <bpmn:outgoing>Flow_ToNudgeSoon</bpmn:outgoing>
+        <bpmn:timerEventDefinition id="TimerDef_Soon">
+          <bpmn:timeDate xsi:type="bpmn:tFormalExpression">=date and time(expiresAt) - duration("P14D")</bpmn:timeDate>
+        </bpmn:timerEventDefinition>
+      </bpmn:intermediateCatchEvent>
+      <bpmn:sequenceFlow id="Flow_ToNudgeSoon" sourceRef="TimerSoon" targetRef="NudgeSoon" />
+      <bpmn:serviceTask id="NudgeSoon" name="Remind: ends in two weeks">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="pfm.nudge" retries="5" />
+          <zeebe:taskHeaders>
+            <zeebe:header key="nudge" value="consent_soon" />
+          </zeebe:taskHeaders>
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_ToNudgeSoon</bpmn:incoming>
+        <bpmn:outgoing>Flow_ToTimerLast</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="Flow_ToTimerLast" sourceRef="NudgeSoon" targetRef="TimerLast" />
+      <bpmn:intermediateCatchEvent id="TimerLast" name="Three days before">
+        <bpmn:incoming>Flow_ToTimerLast</bpmn:incoming>
+        <bpmn:outgoing>Flow_ToNudgeLast</bpmn:outgoing>
+        <bpmn:timerEventDefinition id="TimerDef_Last">
+          <bpmn:timeDate xsi:type="bpmn:tFormalExpression">=date and time(expiresAt) - duration("P3D")</bpmn:timeDate>
+        </bpmn:timerEventDefinition>
+      </bpmn:intermediateCatchEvent>
+      <bpmn:sequenceFlow id="Flow_ToNudgeLast" sourceRef="TimerLast" targetRef="NudgeLast" />
+      <bpmn:serviceTask id="NudgeLast" name="Remind: ends in three days">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="pfm.nudge" retries="5" />
+          <zeebe:taskHeaders>
+            <zeebe:header key="nudge" value="consent_last" />
+          </zeebe:taskHeaders>
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_ToNudgeLast</bpmn:incoming>
+        <bpmn:outgoing>Flow_ToTimerEnd</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="Flow_ToTimerEnd" sourceRef="NudgeLast" targetRef="TimerEnd" />
+      <bpmn:intermediateCatchEvent id="TimerEnd" name="Permission ends">
+        <bpmn:incoming>Flow_ToTimerEnd</bpmn:incoming>
+        <bpmn:outgoing>Flow_ToNudgeEnded</bpmn:outgoing>
+        <bpmn:timerEventDefinition id="TimerDef_End">
+          <bpmn:timeDate xsi:type="bpmn:tFormalExpression">=date and time(expiresAt)</bpmn:timeDate>
+        </bpmn:timerEventDefinition>
+      </bpmn:intermediateCatchEvent>
+      <bpmn:sequenceFlow id="Flow_ToNudgeEnded" sourceRef="TimerEnd" targetRef="NudgeEnded" />
+      <bpmn:serviceTask id="NudgeEnded" name="Tell: the permission has ended">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="pfm.nudge" retries="5" />
+          <zeebe:taskHeaders>
+            <zeebe:header key="nudge" value="consent_ended" />
+          </zeebe:taskHeaders>
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_ToNudgeEnded</bpmn:incoming>
+        <bpmn:outgoing>Flow_ToEndRemind</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="Flow_ToEndRemind" sourceRef="NudgeEnded" targetRef="EndRemind" />
+      <bpmn:endEvent id="EndRemind" name="Period over">
+        <bpmn:incoming>Flow_ToEndRemind</bpmn:incoming>
+      </bpmn:endEvent>
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="BoundaryRenewed" name="Renewed" attachedToRef="RemindBeforeEnd">
+      <bpmn:outgoing>Flow_ToReportRenewed</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_Renewed" messageRef="Message_Renewed" />
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="BoundaryStopped" name="Account no longer read" attachedToRef="RemindBeforeEnd">
+      <bpmn:outgoing>Flow_ToReportStopped</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageDef_Stopped" messageRef="Message_Stopped" />
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_ToReportExpired" sourceRef="RemindBeforeEnd" targetRef="ReportExpired" />
+    <bpmn:serviceTask id="ReportExpired" name="Tell the app: permission ended">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="pfm.report" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="outcome" value="expired" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToReportExpired</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEndExpired</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ToEndExpired" sourceRef="ReportExpired" targetRef="EndExpired" />
+    <bpmn:endEvent id="EndExpired" name="Permission ended">
+      <bpmn:incoming>Flow_ToEndExpired</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_ToReportRenewed" sourceRef="BoundaryRenewed" targetRef="ReportRenewed" />
+    <bpmn:serviceTask id="ReportRenewed" name="Tell the app: renewed">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="pfm.report" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="outcome" value="renewed" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToReportRenewed</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEndRenewed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ToEndRenewed" sourceRef="ReportRenewed" targetRef="EndRenewed" />
+    <bpmn:endEvent id="EndRenewed" name="Renewed">
+      <bpmn:incoming>Flow_ToEndRenewed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_ToReportStopped" sourceRef="BoundaryStopped" targetRef="ReportStopped" />
+    <bpmn:serviceTask id="ReportStopped" name="Tell the app: no longer read">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="pfm.report" retries="5" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="outcome" value="stopped" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToReportStopped</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEndStopped</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ToEndStopped" sourceRef="ReportStopped" targetRef="EndStopped" />
+    <bpmn:endEvent id="EndStopped" name="No longer read">
+      <bpmn:incoming>Flow_ToEndStopped</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_pfm-bank-consent">
+    <bpmndi:BPMNPlane id="Plane_pfm-bank-consent" bpmnElement="pfm-bank-consent">
+      <bpmndi:BPMNShape id="StartPeriod_di" bpmnElement="StartPeriod">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="128" y="225" width="84" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RemindBeforeEnd_di" bpmnElement="RemindBeforeEnd" isExpanded="true">
+        <dc:Bounds x="240" y="90" width="880" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartRemind_di" bpmnElement="StartRemind">
+        <dc:Bounds x="272" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="261" y="225" width="58" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TimerSoon_di" bpmnElement="TimerSoon">
+        <dc:Bounds x="352" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="327" y="225" width="86" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NudgeSoon_di" bpmnElement="NudgeSoon">
+        <dc:Bounds x="430" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TimerLast_di" bpmnElement="TimerLast">
+        <dc:Bounds x="572" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="547" y="225" width="86" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NudgeLast_di" bpmnElement="NudgeLast">
+        <dc:Bounds x="650" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TimerEnd_di" bpmnElement="TimerEnd">
+        <dc:Bounds x="792" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="769" y="225" width="82" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NudgeEnded_di" bpmnElement="NudgeEnded">
+        <dc:Bounds x="870" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndRemind_di" bpmnElement="EndRemind">
+        <dc:Bounds x="1032" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1022" y="225" width="56" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_ToTimerSoon_di" bpmnElement="Flow_ToTimerSoon">
+        <di:waypoint x="308" y="200" />
+        <di:waypoint x="352" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToNudgeSoon_di" bpmnElement="Flow_ToNudgeSoon">
+        <di:waypoint x="388" y="200" />
+        <di:waypoint x="430" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToTimerLast_di" bpmnElement="Flow_ToTimerLast">
+        <di:waypoint x="530" y="200" />
+        <di:waypoint x="572" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToNudgeLast_di" bpmnElement="Flow_ToNudgeLast">
+        <di:waypoint x="608" y="200" />
+        <di:waypoint x="650" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToTimerEnd_di" bpmnElement="Flow_ToTimerEnd">
+        <di:waypoint x="750" y="200" />
+        <di:waypoint x="792" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToNudgeEnded_di" bpmnElement="Flow_ToNudgeEnded">
+        <di:waypoint x="828" y="200" />
+        <di:waypoint x="870" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToEndRemind_di" bpmnElement="Flow_ToEndRemind">
+        <di:waypoint x="970" y="200" />
+        <di:waypoint x="1032" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="ReportExpired_di" bpmnElement="ReportExpired">
+        <dc:Bounds x="1180" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndExpired_di" bpmnElement="EndExpired">
+        <dc:Bounds x="1342" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1317" y="225" width="86" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReportRenewed_di" bpmnElement="ReportRenewed">
+        <dc:Bounds x="470" y="380" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndRenewed_di" bpmnElement="EndRenewed">
+        <dc:Bounds x="632" y="402" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="620" y="445" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReportStopped_di" bpmnElement="ReportStopped">
+        <dc:Bounds x="790" y="380" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndStopped_di" bpmnElement="EndStopped">
+        <dc:Bounds x="952" y="402" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="932" y="445" width="76" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BoundaryRenewed_di" bpmnElement="BoundaryRenewed">
+        <dc:Bounds x="402" y="292" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="338" y="335" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BoundaryStopped_di" bpmnElement="BoundaryStopped">
+        <dc:Bounds x="722" y="292" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="610" y="335" width="110" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_ToRemind_di" bpmnElement="Flow_ToRemind">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="240" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToReportExpired_di" bpmnElement="Flow_ToReportExpired">
+        <di:waypoint x="1120" y="200" />
+        <di:waypoint x="1180" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToEndExpired_di" bpmnElement="Flow_ToEndExpired">
+        <di:waypoint x="1280" y="200" />
+        <di:waypoint x="1342" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToReportRenewed_di" bpmnElement="Flow_ToReportRenewed">
+        <di:waypoint x="420" y="328" />
+        <di:waypoint x="420" y="420" />
+        <di:waypoint x="470" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToEndRenewed_di" bpmnElement="Flow_ToEndRenewed">
+        <di:waypoint x="570" y="420" />
+        <di:waypoint x="632" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToReportStopped_di" bpmnElement="Flow_ToReportStopped">
+        <di:waypoint x="740" y="328" />
+        <di:waypoint x="740" y="420" />
+        <di:waypoint x="790" y="420" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToEndStopped_di" bpmnElement="Flow_ToEndStopped">
+        <di:waypoint x="890" y="420" />
+        <di:waypoint x="952" y="420" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

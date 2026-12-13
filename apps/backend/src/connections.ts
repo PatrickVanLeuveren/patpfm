@@ -78,21 +78,52 @@ export const CONSENT_RULE: RuleInput = {
   message: { title: '{{name}}: permission to read it {{when}} 🔑', body: 'It {{valid}} until {{date}}. Without it the balance and transactions of this account no longer come in. Renewing takes a moment: Preferences, under Accounts.' },
 };
 
-/** Nudges once when a consent comes within two weeks of its end, and once when it has ended. */
+/**
+ * The nudge subject for one consent. `key` keeps one nudge per occasion: 'soon' (within two weeks),
+ * 'last' (three days before, sent by the Camunda process) and 'ended'.
+ */
+function consentSubject(r: { id: string; name: string; balance: number; expires: Date | string }, now: Date, key?: 'soon' | 'last' | 'ended') {
+  const { daysLeft, state } = consentState(r.expires, now);
+  const ended = state === 'expired';
+  return {
+    id: r.id, name: r.name, amount: r.balance, date: new Date(r.expires).toISOString().slice(0, 10) as Day, key: key ?? (ended ? 'ended' : 'soon'),
+    vars: { when: ended ? 'has ended' : daysLeft === 1 ? 'ends tomorrow' : `ends in ${daysLeft} days`, valid: ended ? 'was valid' : 'is valid', days: String(Math.max(0, daysLeft ?? 0)) },
+  };
+}
+
+const CONSENT_COLUMNS = `id, user_id AS "userId", coalesce(brand_name, name) AS name, coalesce(balance, 0)::float8 AS balance, consent_expires_at AS expires`;
+
+/**
+ * Nudges once when a consent comes within two weeks of its end, and once when it has ended. Runs
+ * every day; with Camunda on, the process pfm-bank-consent sends the same nudges at the exact
+ * moment (and one three days before), and the rule's dedupe keeps it to one of each.
+ */
 export async function trackConsents(c: Client, userId: string, day: Day): Promise<number> {
   const rows = (await c.query(
-    `SELECT id, coalesce(brand_name, name) AS name, coalesce(balance, 0)::float8 AS balance, consent_expires_at AS expires FROM account
+    `SELECT ${CONSENT_COLUMNS} FROM account
      WHERE user_id = $1 AND source = 'psd2' AND status = 'active' AND consent_expires_at < now() + make_interval(days => $2)`, [userId, WARN_DAYS])).rows;
   if (!rows.length) return 0;
   await ensureRule(c, userId, 'consent_expiring', CONSENT_RULE);
   const now = new Date();
-  return evaluateRules(c, userId, day, 'consent_expiring', rows.map((r) => {
-    const { daysLeft, state } = consentState(r.expires, now);
-    return {
-      id: r.id, name: r.name, amount: r.balance, date: new Date(r.expires).toISOString().slice(0, 10) as Day, key: state === 'expired' ? 'ended' : 'soon',
-      vars: { when: state === 'expired' ? 'has ended' : daysLeft === 1 ? 'ends tomorrow' : `ends in ${daysLeft} days`, valid: state === 'expired' ? 'was valid' : 'is valid', days: String(Math.max(0, daysLeft ?? 0)) },
-    };
-  }));
+  return evaluateRules(c, userId, day, 'consent_expiring', rows.map((r) => consentSubject(r, now)));
+}
+
+/**
+ * A reminder the Camunda process asks for (worker pfm.nudge). Sent only when it still applies: the
+ * account is still read and its permission still ends at `expiresAt` (not renewed meanwhile).
+ */
+export async function remindConsent(c: Client, accountId: string, expiresAt: string, stage: 'soon' | 'last' | 'ended'): Promise<{ nudged: boolean; why: string }> {
+  if (!isUuid(accountId)) return { nudged: false, why: 'no such account' };
+  const r = (await c.query(`SELECT ${CONSENT_COLUMNS} FROM account WHERE id = $1 AND source = 'psd2' AND status = 'active'`, [accountId])).rows[0];
+  if (!r) return { nudged: false, why: 'the account is no longer read' };
+  if (!r.expires || Math.abs(new Date(r.expires).getTime() - new Date(expiresAt).getTime()) >= 1000) return { nudged: false, why: 'the permission was renewed' };
+  const now = new Date();
+  const { daysLeft } = consentState(r.expires, now);
+  // A process that started late (a consent that was already running) does not send two reminders at once.
+  if (stage === 'soon' && daysLeft !== null && daysLeft <= 3) return { nudged: false, why: 'the last reminder follows' };
+  await ensureRule(c, r.userId, 'consent_expiring', CONSENT_RULE);
+  const sent = await evaluateRules(c, r.userId, today(), 'consent_expiring', [consentSubject(r, now, stage)]);
+  return { nudged: sent > 0, why: sent ? 'sent' : 'sent before, or the rule is off or muted' };
 }
 
 export async function connectionRoutes(api: FastifyInstance) {

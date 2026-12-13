@@ -187,6 +187,9 @@ importers:
 
   apps/backend:
     dependencies:
+      '@camunda8/orchestration-cluster-api':
+        specifier: ^10.4.7
+        version: 10.4.7
       '@fastify/cookie':
         specifier: ^11.1.5
         version: 11.1.5
@@ -245,6 +248,15 @@ importers:
         version: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)
 
 packages:
+
+  '@camunda8/orchestration-cluster-api@10.4.7':
+    resolution: {integrity: sha512-LnmOhtKQOrWUe+FBojPsqjeSkdtLxXhVh9Uej9IBAdd3IGmgPrMiiYoGwe9d1/Ct4lwS1SwGJXKRSAT9rBiZhg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      effect: '>=4.0.0-rc.110 <5.0.0'
+    peerDependenciesMeta:
+      effect:
+        optional: true
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -1196,6 +1208,10 @@ packages:
     engines: {node: '>=18.0.0'}
     hasBin: true
 
+  typed-env@2.0.0:
+    resolution: {integrity: sha512-9nP+7+pctDlpFNKS4nkXPVkCOdAj7Ax8QeHhQkQ0hEGzsJ5ClgfhjwGN89q6s/EukHqyq9rDRzZ2yctCIEJGxA==}
+    engines: {node: ^14.18.0 || >=16.0.0}
+
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -1203,6 +1219,10 @@ packages:
 
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
+
+  undici@6.29.2:
+    resolution: {integrity: sha512-C+UmjyhIX6k9Mtr3VtxoPU6FmxV44MSEX/y/TSJG67OkAAYdrCUyBf9V9WGGejinKm/x3vj9CYCTmF5NV0cq2w==}
+    engines: {node: '>=18.17'}
 
   vite@8.4.2:
     resolution: {integrity: sha512-d4dCHvfwICKgIMhjM/z7jeDck0b8i/Wx+gXXKNPeJ/kWiwssd8b0euHVSV1AXPJfnT/WcTIaxsueWBemexUpzw==}
@@ -1251,6 +1271,9 @@ packages:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
     engines: {node: '>=0.4'}
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
   zustand@5.1.0:
     resolution: {integrity: sha512-ciJZlP48M1PTQbVQq81CGVFxHTLpZNrFjKqwjtCU34AWuXTZT/jrF3p9+fI84Cf1eSCMLapxqBy/SNTfwOBuqA==}
     engines: {node: '>=12.20.0'}
@@ -1270,6 +1293,12 @@ packages:
         optional: true
 
 snapshots:
+
+  '@camunda8/orchestration-cluster-api@10.4.7':
+    dependencies:
+      typed-env: 2.0.0
+      undici: 6.29.2
+      zod: 4.6.7
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -2027,6 +2056,8 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
 
+  typed-env@2.0.0: {}
+
   typescript@7.0.2:
     optionalDependencies:
       '@typescript/typescript-aix-ppc64': 7.0.2
@@ -2052,6 +2083,8 @@ snapshots:
 
   undici-types@8.9.0: {}
 
+  undici@6.29.2: {}
+
   vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15):
     dependencies:
       lightningcss: 1.33.0
@@ -2067,6 +2100,8 @@ snapshots:
       tsx: 4.23.15
 
   xtend@4.0.2: {}
+
+  zod@4.6.7: {}
 
   zustand@5.1.0(@types/react@19.3.3)(react@19.3.1):
     optionalDependencies:

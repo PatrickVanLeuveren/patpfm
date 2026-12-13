@@ -23,6 +23,10 @@ export const config = {
     tokenUrl: process.env.CAMUNDA_OAUTH_URL ?? '',
     audience: process.env.CAMUNDA_TOKEN_AUDIENCE ?? 'orchestration-api',
     relayMs: Math.max(500, Number(process.env.CAMUNDA_RELAY_MS ?? 2000) || 2000),
+    // Where administrators handle tasks the processes give them; defaults to CAMUNDA_URL + /tasklist.
+    tasklistUrl: (process.env.CAMUNDA_TASKLIST_URL || `${(process.env.CAMUNDA_URL ?? '').replace(/\/+$/, '')}/tasklist`).replace(/\/+$/, ''),
+    // How long a transfer may wait for the bank before an administrator gets a task (ISO 8601 duration).
+    escalateAfter: process.env.CAMUNDA_ESCALATE_AFTER || 'PT4H',
     bpmnDir: process.env.BPMN_DIR ?? new URL('../bpmn', import.meta.url).pathname,
   },
 };

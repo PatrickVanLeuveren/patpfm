@@ -14,7 +14,7 @@ const NUDGE_ART: Record<string, ArtName> = {
   income_received: 'nudge-payday',
   scheduled_payment_soon: 'nudge-bill-due',
   bill_not_covered: 'nudge-buffer',
-  payment_missed: 'nudge-payment-issue', transfer_failed: 'nudge-payment-issue', scheduled_payment_failed: 'nudge-payment-issue',
+  payment_missed: 'nudge-payment-issue', transfer_failed: 'nudge-payment-issue', transfer_delayed: 'nudge-payment-issue', scheduled_payment_failed: 'nudge-payment-issue',
   goal_milestone: 'nudge-goal-milestone', goal_checked: 'nudge-goal-milestone',
   price_increased: 'nudge-subscription-change',
   pattern_ending: 'recurring-bills',

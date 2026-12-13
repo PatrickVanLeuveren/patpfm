@@ -22,7 +22,7 @@ import { prototypeRoutes } from './prototypes.js';
 import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 import { careRoutes } from './care.js';
 import { coverRoutes } from './cover.js';
-import { camundaRoutes } from './camunda.js';
+import { camundaRoutes } from './camunda/index.js';
 import { pictureRoutes } from './picture.js';
 import { CONNECTION_COLUMNS, connectionRoutes, withConnection } from './connections.js';
 import { explainRoutes } from './explain.js';

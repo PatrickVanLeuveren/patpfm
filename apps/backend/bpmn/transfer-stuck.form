@@ -1,0 +1,45 @@
+{
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "exporter": {
+    "name": "patpfm",
+    "version": "1"
+  },
+  "schemaVersion": 18,
+  "id": "pfm-transfer-stuck",
+  "type": "default",
+  "components": [
+    {
+      "type": "text",
+      "id": "Text_Intro",
+      "text": "### The bank has not carried out this transfer yet\n\nTransfer request **{{requestId}}** of **{{currency}} {{floor(amount / 100)}}.{{substring(string(100 + modulo(amount, 100)), 2)}}** is still waiting for the bank. Look into it with the bank. This task disappears by itself as soon as the bank answers."
+    },
+    {
+      "type": "radio",
+      "id": "Field_Decision",
+      "key": "decision",
+      "label": "What should happen now?",
+      "defaultValue": "wait",
+      "validate": {
+        "required": true
+      },
+      "values": [
+        {
+          "label": "Tell the user it takes longer than usual",
+          "value": "tell_user"
+        },
+        {
+          "label": "Keep waiting, don't tell the user",
+          "value": "wait"
+        }
+      ]
+    },
+    {
+      "type": "textarea",
+      "id": "Field_Note",
+      "key": "note",
+      "label": "Note (optional)",
+      "description": "For other administrators. Don't put the user's name or account number here."
+    }
+  ]
+}

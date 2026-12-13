@@ -4776,6 +4776,8 @@ paths:
                         type: string
                       transfer_failed:
                         type: string
+                      transfer_delayed:
+                        type: string
                       bill_covered:
                         type: string
                       bill_not_covered:
@@ -6939,8 +6941,8 @@ paths:
     get:
       tags:
       - 'Admin: reporting and users'
-      summary: 'The connection with Camunda: deployed processes, events waiting to be sent, parked messages and what
-        the processes reported back (administrator)'
+      summary: 'The connection with Camunda: deployed processes and forms, events waiting to be sent, open Tasklist
+        tasks, parked messages and what the processes reported back (administrator)'
       description: When `CAMUNDA_URL` is not set the answer is `{"enabled": false}`. See `docs/camunda.md`.
       operationId: get_admin_camunda
       responses:
@@ -6957,6 +6959,17 @@ paths:
                     type: string
                   operateUrl:
                     type: string
+                  tasklistUrl:
+                    type: string
+                  escalateAfter:
+                    type: string
+                    description: How long a transfer may go without an answer from the bank before it becomes a task
+                      in Tasklist (ISO 8601 duration)
+                    example: PT4H
+                  openTasks:
+                    type: integer
+                    nullable: true
+                    description: Tasks waiting in Tasklist; null when Camunda cannot be asked now
                   auth:
                     type: string
                     enum: [basic, oauth, none]
@@ -6976,6 +6989,11 @@ paths:
                               type: string
                             version:
                               type: integer
+                      forms:
+                        type: array
+                        items:
+                          type: string
+                        example: [pfm-transfer-stuck v1]
                   deployError:
                     type: string
                     nullable: true
@@ -6998,6 +7016,9 @@ paths:
                         nullable: true
                       reported:
                         type: integer
+                      nudged:
+                        type: integer
+                        description: Reminders the pfm.nudge worker sent since start
                       error:
                         type: string
                         nullable: true
