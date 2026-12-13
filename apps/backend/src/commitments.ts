@@ -141,7 +141,28 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
   await c.query(
     `UPDATE recurring_series SET commitment_id = NULL, end_date = CASE WHEN end_source = 'bank' THEN NULL ELSE end_date END,
             end_source = CASE WHEN end_source = 'bank' THEN NULL ELSE end_source END WHERE user_id = $1 AND (commitment_id IS NOT NULL OR end_source = 'bank')`, [userId]);
+  // A payment order to the account number of one of your own accounts is a transfer between your accounts:
+  // it is predicted on both sides.
+  await c.query(
+    `UPDATE payment_commitment k SET to_account_id = o.id FROM account o
+     WHERE k.user_id = $1 AND k.to_account_id IS NULL AND k.counterparty_account IS NOT NULL AND o.user_id = k.user_id AND o.status = 'active'
+       AND o.id <> k.account_id AND upper(replace(o.external_ref, ' ', '')) = upper(replace(k.counterparty_account, ' ', ''))`, [userId]);
+  const own = (await c.query(`SELECT id FROM category WHERE owner_user_id IS NULL AND path = 'transfers.own_accounts'`)).rows[0]?.id ?? null;
   const until = addDays(today, HORIZON_DAYS);
+  /**
+   * The pattern on the receiving account of a transfer between your own accounts: money coming in
+   * from the account it leaves, or a transfer pattern there, the closest amount first.
+   */
+  const incomingFor = async (k: { account_id: string; to_account_id: string | null; amount: number }) => k.to_account_id
+    ? (await c.query(
+      `SELECT s.id, s.cadence, s.last_seen FROM recurring_series s
+       WHERE s.user_id = $1 AND s.account_id = $2 AND s.direction = 'in' AND s.status = 'active'
+         AND (s.type = 'transfer' OR EXISTS (SELECT 1 FROM transaction t JOIN account f ON f.id = $3
+                WHERE t.user_id = $1 AND t.recurring_series_id = s.id AND t.booking_date > $4::date - 400
+                  AND upper(replace(t.counterparty_account, ' ', '')) = upper(replace(f.external_ref, ' ', ''))))
+       ORDER BY abs(abs(s.amount_expected) - abs($5::bigint)) LIMIT 1`, [userId, k.to_account_id, k.account_id, today, k.amount])).rows[0] as
+      { id: string; cadence: string; last_seen: Day | null } | undefined
+    : undefined;
   /**
    * The pattern a payment belongs to: same account, and the same merchant, the same counterparty
    * text, or a recent transaction of the pattern to the same account number or name. With several,
@@ -161,26 +182,32 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
   // A standing order that ran out or was cancelled still says when its pattern stopped: the last
   // payment. Unless payments went on after it, the pattern is not predicted beyond that date.
   const ended = (await c.query(
-    `SELECT k.id, k.account_id, k.amount, k.merchant_id, k.counterparty_name, k.counterparty_account,
+    `SELECT k.id, k.account_id, k.to_account_id, k.amount, k.merchant_id, k.counterparty_name, k.counterparty_account,
             CASE WHEN k.status = 'collected' THEN k.end_date
                  ELSE coalesce((SELECT max(x.due_date) FROM commitment_settlement x WHERE x.commitment_id = k.id), k.updated_at::date) END AS stop
      FROM payment_commitment k
      WHERE k.user_id = $1 AND k.kind = 'payment_order' AND k.cadence IS NOT NULL AND k.updated_at > now() - interval '400 days'
        AND (k.status = 'cancelled' OR (k.status = 'collected' AND k.end_date IS NOT NULL)) ORDER BY k.updated_at`, [userId])).rows;
   for (const k of ended) {
-    const series = await seriesFor(k);
-    if (!series || (series.last_seen && series.last_seen > addDays(k.stop, WINDOW[series.cadence] ?? 12))) continue;
-    await c.query(`UPDATE recurring_series SET commitment_id = $2, end_date = $3, end_source = 'bank' WHERE id = $1`, [series.id, k.id, k.stop]);
-    await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 AND expected_date > $3`, [userId, series.id, k.stop]);
+    for (const series of [await seriesFor(k), await incomingFor(k)]) {
+      if (!series || (series.last_seen && series.last_seen > addDays(k.stop, WINDOW[series.cadence] ?? 12))) continue;
+      await c.query(`UPDATE recurring_series SET commitment_id = $2, end_date = $3, end_source = 'bank' WHERE id = $1`, [series.id, k.id, k.stop]);
+      await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 AND expected_date > $3`, [userId, series.id, k.stop]);
+    }
   }
 
   const open = (await c.query(
     `SELECT k.id, k.kind, k.account_id, k.amount, k.currency, k.due_date, k.cadence, k.end_date, k.merchant_id, k.category_id, k.counterparty_name,
-            k.counterparty_account, k.to_account_id, coalesce(nullif(a.brand_name, ''), a.name) AS from_name
-     FROM payment_commitment k JOIN account a ON a.id = k.account_id AND a.status = 'active'
+            k.counterparty_account, k.to_account_id, coalesce(nullif(a.brand_name, ''), a.name) AS from_name, coalesce(nullif(ta.brand_name, ''), ta.name) AS to_name
+     FROM payment_commitment k JOIN account a ON a.id = k.account_id AND a.status = 'active' LEFT JOIN account ta ON ta.id = k.to_account_id
      WHERE k.user_id = $1 AND k.status = 'open' AND k.paused_at IS NULL ORDER BY k.due_date`, [userId])).rows;
   for (const k of open) {
     const series = await seriesFor(k);
+    // The receiving side of a transfer between your own accounts follows the order the same way.
+    const incoming = await incomingFor(k);
+    if (incoming && k.cadence)
+      await c.query(`UPDATE recurring_series SET commitment_id = $2, end_date = $3::date, end_source = CASE WHEN $3::date IS NULL THEN NULL ELSE 'bank' END WHERE id = $1`,
+        [incoming.id, k.id, k.end_date]);
     let stop: Day | null = k.end_date;
     // A repeating payment order is the pattern itself, as the bank knows it, and comes before what the
     // detection found: its amount, its dates and its last date. The predicted payments of the pattern
@@ -217,16 +244,24 @@ export async function applyCommitments(c: Client, userId: string, today: Day, gr
         `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source, recurring_series_id,
                                     category_id, certainty, status, label, commitment_id)
          VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,$9,1,$10,$11,$12)`,
-        [userId, k.account_id, date, k.amount, Math.abs(k.amount), k.currency, k.kind, series?.id ?? null, k.category_id,
-         diffDays(today, date) > graceDays ? 'missed' : 'expected', k.counterparty_name, k.id]);
+        [userId, k.account_id, date, k.amount, Math.abs(k.amount), k.currency, k.kind, series?.id ?? null, k.to_account_id ? own ?? k.category_id : k.category_id,
+         diffDays(today, date) > graceDays ? 'missed' : 'expected', k.to_name ? `To ${k.to_name}` : k.counterparty_name, k.id]);
       // A transfer to one of your own accounts arrives there too: without it free to spend would count
       // money moved between two accounts that both count as money gone.
-      if (k.to_account_id)
+      if (k.to_account_id) {
+        if (incoming)
+          await c.query(
+            `DELETE FROM forecast_item WHERE id = (
+               SELECT id FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 AND abs(expected_date - $3::date) <= $4
+               ORDER BY abs(expected_date - $3::date) LIMIT 1)`, [userId, incoming.id, date, WINDOW[incoming.cadence] ?? 12]);
         await c.query(
-          `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source, certainty, status, label, commitment_id)
-           SELECT $1, a.id, $3, $4, $4, $4, $5, $6, 1, $7, $8, $9 FROM account a WHERE a.id = $2 AND a.status = 'active'`,
-          [userId, k.to_account_id, date, Math.abs(k.amount), k.currency, k.kind, diffDays(today, date) > graceDays ? 'missed' : 'expected', `From ${k.from_name}`, k.id]);
+          `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source, recurring_series_id, category_id, certainty, status, label, commitment_id)
+           SELECT $1, a.id, $3, $4, $4, $4, $5, $6, $10, $11, 1, $7, $8, $9 FROM account a WHERE a.id = $2 AND a.status = 'active'`,
+          [userId, k.to_account_id, date, Math.abs(k.amount), k.currency, k.kind, diffDays(today, date) > graceDays ? 'missed' : 'expected', `From ${k.from_name}`, k.id, incoming?.id ?? null, own]);
+      }
     }
+    if (incoming && k.cadence)
+      await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2`, [userId, incoming.id]);
     if (leads) {
       // Whatever the detection still predicts for the pattern is not on the order: the order leads.
       const rest = (await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring' AND recurring_series_id = $2 RETURNING amount_expected, expected_date`,

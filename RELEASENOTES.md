@@ -5,6 +5,17 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Transfers between your own accounts, on both sides
+- A scheduled transfer between your own accounts is now expected on both: going out of the account
+  it leaves and coming in on the one it arrives on. That also goes for a standing order at your
+  bank to your own savings account, and for a transfer pattern the app found.
+- Rows show where it goes, such as *Current account → Savings account*, in the category *Between own
+  accounts*.
+- The Outlook lists what is expected on accounts outside free to spend under **On your other
+  accounts**, outside the totals.
+- On the pattern of either side, a link takes you to the other side. Each side counts once.
+- Example data: the shared starters' €200 a month to savings is a standing order at the bank.
+
 ### A scheduled payment comes before what the app predicts
 - When a recurring payment is a payment order at your bank, or a payment you scheduled under Pay,
   the order counts instead of the pattern the app found: its amount, its dates and its last date.

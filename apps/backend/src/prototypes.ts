@@ -59,7 +59,7 @@ export interface Prototype {
   /** What the user wrote on a pattern: what it is for, and the last payment in months from today. */
   details?: { counterparty: string; purpose: string; endInMonths?: number }[];
   /** Repeating payment orders the bank knows, with their last date: the pattern of the same payment takes them along. */
-  orders?: { counterparty: string; description: string; euros: number; dayOfMonth: number; lastInMonths: number }[];
+  orders?: { counterparty: string; description: string; euros: number; dayOfMonth: number; lastInMonths?: number; toSavings?: boolean }[];
 }
 
 /** A payment request in the example data: a card payment, who owes what, and who already paid it back. */
@@ -200,7 +200,9 @@ export const PROTOTYPES: Prototype[] = [
       k.save(m.day(26), 200);
     },
     habits: () => ({ shop: [38, 70], midweek: [0.7, 14, 32], small: [0.14, 4, 14], coffee: 0.22, eatOut: [0.22, 25, 55], takeaway: [0.08, 16, 30], nights: [0.22, 15, 42], ov: [0.3, 4, 13], clothes: [0.035, 25, 110], online: [0.045, 12, 70], electronics: 0.01, drugstore: 0.04, cash: 0.012, requests: 0.05, home: 0.01 }),
-    orders: [{ counterparty: 'P DE BOER', description: 'TERUGBETALING LENING OUDERS', euros: 150, dayOfMonth: 15, lastInMonths: 0 }],
+    orders: [{ counterparty: 'P DE BOER', description: 'TERUGBETALING LENING OUDERS', euros: 150, dayOfMonth: 15, lastInMonths: 0 },
+      // The monthly €200 to savings is a standing order at the bank, to the own savings account.
+      { counterparty: 'EIGEN REKENING', description: 'SPAREN', euros: 200, dayOfMonth: 26, toSavings: true }],
     details: [{ counterparty: 'P DE BOER', purpose: 'Paying back my parents' }],
     splits: [{ daysAgo: 9, euros: 96.6, merchant: 'REST DE KADE', note: 'Birthday dinner', shares: [
       { name: 'Lotte', euros: 32.2, expectedInDays: 7, paidBack: { daysAgo: 6, counterparty: 'L. SMIT', description: 'Etentje De Kade' } },
@@ -382,12 +384,13 @@ export async function loadPrototype(c: Client, userId: string, p: Prototype, day
         [userId, id, x.name, Math.round(x.euros * 100), s.note, addDays(day, -s.daysAgo + x.expectedInDays), addDays(day, -s.daysAgo)]);
     await setShared(c, userId, id);
   }
-  // A standing order at the bank for the next payment, with its last date.
+  // Standing orders at the bank for the next payment, with their last date if they have one.
   const orders: CommitmentInput[] = (p.orders ?? []).map((o, i) => {
     const thisMonth = addDays(monthStart(day), o.dayOfMonth - 1);
     const due = thisMonth > day ? thisMonth : addMonths(thisMonth, 1);
     return { kind: 'payment_order', externalId: `syn-order-${userId}-${i}`, accountRef: current, counterpartyName: o.counterparty, description: o.description,
-      amount: Math.round(o.euros * 100), dueDate: due, cadence: 'monthly', endDate: addMonths(due, o.lastInMonths) };
+      counterpartyAccount: o.toSavings ? savings : null, amount: Math.round(o.euros * 100), dueDate: due, cadence: 'monthly',
+      endDate: o.lastInMonths === undefined ? null : addMonths(due, o.lastInMonths) };
   });
   if (orders.length) await upsertCommitments(c, userId, orders);
   return { accounts: 2, transactions: res.inserted, goals: p.goals.length };

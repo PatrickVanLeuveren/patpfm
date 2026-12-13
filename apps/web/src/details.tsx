@@ -27,7 +27,7 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
       .catch((x) => setError({ text: x.message, field: x.field }));
   };
   const bad = (k: string) => (error?.field === k ? 'bad' : '');
-  const bankLine = bank && <p className="muted small" data-pattern-bank>Your bank has {ORDER[bank.kind] ?? 'an order'} for this{bank.counterparty ? ` to ${bank.counterparty}` : ''}{bank.endDate ? <>, with its last payment on <b>{dateYear(bank.endDate)}</b></> : ', without an end date'}.</p>;
+  const bankLine = bank && <p className="muted small" data-pattern-bank>Your bank has {ORDER[bank.kind] ?? 'an order'} for this{bank.toAccount ? (out ? ` to your ${bank.toAccount}` : ` from your ${bank.fromAccount}`) : bank.counterparty ? ` to ${bank.counterparty}` : ''}{bank.endDate ? <>, with its last payment on <b>{dateYear(bank.endDate)}</b></> : ', without an end date'}.</p>;
 
   if (editing) return (
     <form className="card pattern-details" data-pattern-details="form" onSubmit={save}>

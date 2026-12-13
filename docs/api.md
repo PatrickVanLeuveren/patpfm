@@ -607,7 +607,7 @@ of transactions ending today, a buffer and one or two goals.
 | `student_home` | 19, studying, living with parents | A basic grant, a delivery job with changing hours (more in summer), tuition in ten terms |
 | `working_home` | 21, working, living with parents | A full-time wage, board paid to the parents, a first car, a fixed amount saved each month |
 | `student_room` | 22, studying, renting a room | A grant with a loan and a café job; the month is tight and savings are sometimes used |
-| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month |
+| `starter_shared` | 25, first job, sharing a flat | A salary with a raise after a year, a student loan being paid off, two trips a year, paying back the parents €150 a month with a payment order at the bank that ends this month, and a standing order of €200 a month to the own savings account |
 | `couple_renting` | 28, living together, renting | One salary plus a monthly contribution from the partner, a car, saving for a house |
 | `family_baby` | 30, married, a baby, own house | Two salaries and a mortgage; since the birth a lower second salary, childcare and its allowance, child benefit; €89.50 a month to Warmtefonds named *Solar panels*, last payment in October 2035 |
 
@@ -851,6 +851,21 @@ or name; with several, the closest amount. The order is then the pattern as the 
   changed where the order is;
 - an order that ran out (`collected`) or was cancelled still ends the pattern at its last payment,
   unless payments went on after it.
+
+**Transfers between your own accounts are predicted on both sides.** A payment order to the account
+number of one of your own accounts gets `to_account_id`, like a transfer scheduled under Pay. Each
+date is then expected twice: going out on the account it leaves (label *To Savings account*) and
+coming in on the account it arrives on (*From Current account*), both in category *Between own
+accounts*. A pattern of the incoming money on the receiving account follows the order as well
+(linked, its own predictions make way), so each side counts once. Forecast items carry `account`,
+`counts` (whether that account is in free to spend) and `between` (`from`, `to`), also for a
+transfer pattern found without an order. `GET /api/outlook` adds `elsewhere`: what is expected on
+accounts outside free to spend, such as the arriving side on savings, not in the totals or the
+projection. The prediction of such a pattern has `otherSide`, the pattern on the other account.
+
+![The arriving side of a standing order to savings, under On your other accounts](app/own-transfer-outlook.jpg)
+
+![The savings side of the transfer, with a link to the other side](app/own-transfer-phone.jpg)
 
 **Direct debits** (and patterns without an order) take the user's details: `purpose` and `endDate`.
 An announced direct debit replaces the predicted payment around its date and counts even after a
