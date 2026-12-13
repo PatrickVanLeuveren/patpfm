@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Safer in your browser
+- The app now tells your browser to always use a secure connection, to run only the app's own
+  code, and not to let other websites show the app inside their pages.
+- Opening a merchant's website or the map no longer tells that site which page of the app you came
+  from. The app does not ask for your camera, microphone or location.
+
 ### A joint account in both your apps
 - Do you share an account with your partner? Now you can both add it, each in your own app, with
   the same account number. Before, the second one was told the account already existed.

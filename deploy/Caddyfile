@@ -1,11 +1,19 @@
 # Caddy requests and renews the certificate for DOMAIN automatically.
 {$DOMAIN} {
 	encode gzip
+	# The same security headers as Traefik (deploy/vps/docker-compose.traefik.yml, where each is
+	# explained); apps/backend/test/headers.test.ts keeps the two equal.
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()"
+		Cross-Origin-Opener-Policy same-origin
 	}
+	# The content security policy for the app. The payment-request page /r/... sends a stricter one
+	# itself (no scripts at all).
+	@app not path /r/*
+	header @app Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	reverse_proxy app:3000
 }
