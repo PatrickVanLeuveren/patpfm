@@ -41,7 +41,7 @@ const MOMENT_PHOTO: Record<string, string> = {
 export interface Moment { id: string; path: string; name: string; amount: number; count: number }
 
 /**
- * Your month in moments: at most three categories with a photo, the booked amount and the number of payments.
+ * Your month in moments: the largest three categories with a photo, and the bike whenever it was paid for, with the booked amount and the number of payments.
  * A tile opens the transactions behind it. The text stays outside the photo.
  */
 export function Moments({ items, period, picked, money, onPick }: { items: Moment[]; period: string; picked?: string; money: (v: number) => string; onPick: (m: Moment) => void }) {
@@ -56,7 +56,7 @@ export function Moments({ items, period, picked, money, onPick }: { items: Momen
           <button key={m.id} className={`moment ${picked === m.id ? 'on' : ''}`} onClick={() => onPick(m)} title={`Show the ${m.name.toLowerCase()} payments`}>
             <img src={`/images/${MOMENT_PHOTO[m.path]}.webp`} alt="" width={512} height={512} loading="lazy" decoding="async" />
             <b>{m.name}</b>
-            <span>{money(m.amount)} · {m.count} {m.count === 1 ? 'payment' : 'payments'}</span>
+            <span>{money(m.amount)} · <span className="nowrap">{m.count} {m.count === 1 ? 'payment' : 'payments'}</span></span>
           </button>
         ))}
       </div>

@@ -130,10 +130,10 @@ how the screen drills down through the levels. Defaults: this month, `out`.
 }
 ```
 
-`moments` is *Your month in moments*: at most three of the categories that have a photo in the
+`moments` is *Your month in moments*: the largest three of the categories that have a photo in the
 app (groceries, restaurants, takeaway, coffee, going out, hobbies and sport, public transport, bike),
 largest first, each with everything below it, with the booked amount and the number of payments in
-the period. Only for spending without `parent`; the accounts chosen still count. Otherwise empty.
+the period, and the bike as a fourth whenever something was spent on it and it is not among those three. Only for spending without `parent`; the accounts chosen still count. Otherwise empty.
 
 It reads only the rollup tables (`spend_daily`, `spend_monthly`), never the ledger. Transfers
 between own accounts are left out.
