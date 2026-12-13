@@ -147,7 +147,8 @@ export async function routes(app: FastifyInstance) {
     const forecastItems = async (userId: string, until: Day) =>
       (await pool.query(
         `SELECT f.id, f.expected_date AS date, f.amount_expected AS amount, f.amount_min AS min, f.amount_max AS max, f.certainty, f.status,
-                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal
+                CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal,
+                (SELECT k.origin FROM payment_commitment k WHERE k.id = f.commitment_id) AS origin
          FROM forecast_item f LEFT JOIN recurring_series s ON s.id = f.recurring_series_id
          JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
          LEFT JOIN merchant m ON m.id = s.merchant_id

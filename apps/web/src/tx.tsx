@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, day, dayLong, money } from './api';
 import { useData } from './main';
 import { Logo, MerchantCard } from './merchant';
+import { payLink } from './pay';
 
 const who = (t: any) => (t.merchant === 'Unknown' ? t.counterparty ?? t.description : t.merchant);
 export const Amt = ({ v }: { v: number }) => <span className={v > 0 ? 'pos' : ''}>{v > 0 ? '+' : ''}{money(v)}</span>;
@@ -70,6 +71,13 @@ export function TransactionDetail({ id }: { id: string }) {
           <div className="row"><Logo src={data.merchantLogo} icon={data.icon} /><div className="hero small"><Amt v={data.amount} /></div></div>
           {data.internal && <p className="muted">Transfer between your own accounts; not counted as spending or income.</p>}
           <dl className="facts">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          {!data.internal && data.counterpartyAccount && /^[A-Z]{2}\d\d/.test(data.counterpartyAccount.replace(/\s/g, '')) && (
+            <div className="row quick-pay">
+              <a className="button primary" data-pay-again href={payLink({ from: data.amount < 0 ? data.accountId : undefined, iban: data.counterpartyAccount, name: data.counterparty ?? who(data), amount: data.amount < 0 ? -data.amount : undefined, desc: data.amount < 0 ? data.description : undefined })}>
+                {data.amount < 0 ? 'Pay again' : `Send money to ${data.counterparty ?? who(data)}`}</a>
+              <span className="muted small">{data.amount < 0 ? 'Opens Pay with the same account, amount and description, to check before you send.' : 'Opens Pay with their account number filled in.'}</span>
+            </div>
+          )}
         </section>
         {!data.internal && <MerchantCard tx={data} canEdit={me.data?.role === 'administrator'} onChange={reload} />}
         <section className="card">

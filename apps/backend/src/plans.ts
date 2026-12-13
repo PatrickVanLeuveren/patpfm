@@ -107,7 +107,7 @@ export async function planRoutes(api: FastifyInstance) {
       `SELECT t.id, t.booking_date AS date, t.value_date AS "valueDate", t.amount, t.currency, t.status, t.description, t.counterparty_name AS counterparty,
               t.counterparty_account AS "counterpartyAccount", m.display_name AS merchant, t.merchant_id AS "merchantId",
               m.logo_url AS "merchantLogo", m.website AS "merchantWebsite", m.latitude, m.longitude, m.address AS "merchantAddress", m.city AS "merchantCity", t.category_id AS "categoryId",
-              t.category_source AS "categorySource", t.tags, a.name AS account, a.external_ref AS "accountRef", t.is_internal_transfer AS internal,
+              t.category_source AS "categorySource", t.tags, a.name AS account, a.external_ref AS "accountRef", t.account_id AS "accountId", t.is_internal_transfer AS internal,
               t.is_historical AS historical, t.created_at AS "receivedAt", t.recurring_series_id AS "seriesId",
               (SELECT coalesce(nullif(sm.display_name, 'Unknown'), initcap(s.label)) FROM recurring_series s LEFT JOIN merchant sm ON sm.id = s.merchant_id WHERE s.id = t.recurring_series_id) AS "seriesName",
               (SELECT k.source FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS source,

@@ -24,6 +24,24 @@ import { Enricher } from './enrich.js';
 import { emulatePaymentService, insertRequest, MAX_AMOUNT, ownAccounts, passwordOk, type Order } from './payments.js';
 import { nextDate, type Cadence } from './recurring.js';
 import { tooManyAttempts } from './auth.js';
+import { evaluateRules, type RuleInput } from './nudges.js';
+import { ensureRule } from './subscriptions.js';
+
+export const SCHEDULED_SOON_RULE: RuleInput = {
+  name: "A scheduled payment won't fit", trigger: { type: 'event', event: 'scheduled_payment_soon' }, condition: null, firingMode: 'level', cooldownDays: 0,
+  message: { title: 'Tomorrow {{amount}} to {{name}} does not fit ⚠️', body: '{{account}} has {{balance}}: {{short}} short. Add money to it, or change the date or pause the payment under Pay → Scheduled.' },
+};
+export const SCHEDULED_DONE_RULE: RuleInput = {
+  name: 'A scheduled payment was made', trigger: { type: 'event', event: 'scheduled_payment_done' }, condition: null, firingMode: 'level', cooldownDays: 0,
+  message: { title: '{{amount}} to {{name}} paid as planned ✅', body: 'From {{account}}. {{next}}' },
+};
+export const SCHEDULED_FAILED_RULE: RuleInput = {
+  name: "A scheduled payment didn't go through", trigger: { type: 'event', event: 'scheduled_payment_failed' }, condition: null, firingMode: 'level', cooldownDays: 0,
+  message: { title: 'Scheduled {{amount}} to {{name}} did not go through ⚠️', body: '{{reason}} Nothing was moved and this date is skipped. {{next}} Make this one yourself under Pay if it is still needed.' },
+};
+const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const money = (cents: number) => eur.format(cents / 100);
+const longDay = (d: Day) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export interface Schedule { start: Day; cadence: Cadence | null; end: Day | null }
 
@@ -132,6 +150,47 @@ export async function runScheduled(c: Client, userId: string, today: Day): Promi
     }
   }
   return written;
+}
+
+/** The day before: warns about scheduled payments that the account they come from cannot pay. */
+export async function warnScheduled(c: Client, userId: string, today: Day) {
+  const tomorrow = addDays(today, 1);
+  const soon = (await c.query(
+    `SELECT k.id, k.counterparty_name AS name, (-k.amount)::float8 AS amount, k.due_date, coalesce(nullif(a.brand_name, ''), a.name) AS account, coalesce(a.balance, 0)::float8 AS balance,
+            coalesce(nullif(t.brand_name, ''), t.name) AS to_name
+     FROM payment_commitment k JOIN account a ON a.id = k.account_id LEFT JOIN account t ON t.id = k.to_account_id
+     WHERE k.user_id = $1 AND k.origin = 'app' AND k.kind = 'payment_order' AND k.status = 'open' AND k.paused_at IS NULL AND k.due_date = $2`, [userId, tomorrow])).rows;
+  // Several on one day share the balance: each is checked against what the earlier ones leave.
+  const left = new Map<string, number>();
+  const short = [];
+  for (const k of soon) {
+    const has = left.get(k.account) ?? k.balance;
+    left.set(k.account, has - k.amount);
+    if (k.amount > has) short.push({ id: k.id, name: k.to_name ?? k.name, amount: k.amount, date: k.due_date, key: 'soon',
+      vars: { amount: money(k.amount), name: k.to_name ?? k.name, account: k.account, balance: money(Math.max(0, has)), short: money(k.amount - Math.max(0, has)) } });
+  }
+  if (!short.length) return 0;
+  await ensureRule(c, userId, 'scheduled_payment_soon', SCHEDULED_SOON_RULE);
+  return evaluateRules(c, userId, today, 'scheduled_payment_soon', short);
+}
+
+/** Tells how a date of a scheduled payment ended: paid, or not (the date is then skipped). */
+export async function scheduledOutcome(c: Client, userId: string, requestId: string, today: Day, outcome: 'done' | 'failed', reason?: string) {
+  const r = (await c.query(
+    `SELECT r.amount::float8 AS amount, r.due_on, coalesce(nullif(t.brand_name, ''), t.name, r.creditor_name) AS name, coalesce(nullif(f.brand_name, ''), f.name) AS account,
+            k.id AS order_id, k.status, k.due_date, k.cadence, k.end_date
+     FROM transfer_request r JOIN account f ON f.id = r.from_account_id LEFT JOIN account t ON t.id = r.to_account_id JOIN payment_commitment k ON k.id = r.commitment_id
+     WHERE r.id = $1`, [requestId])).rows[0];
+  if (!r) return;
+  // The next date after this one, whether or not the order moved on already.
+  const next = r.status === 'open' ? dueDates(r.due_date, r.cadence, r.end_date, addDays(r.due_date, 800)).find((d) => d > r.due_on) : undefined;
+  const vars = {
+    amount: money(r.amount), name: r.name, account: r.account, reason: reason ? (/[.!?]$/.test(reason) ? reason : `${reason}.`) : '',
+    next: next ? `The next one is on ${longDay(next)}.` : r.cadence ? 'That was the last one.' : '',
+  };
+  const rule = outcome === 'done' ? SCHEDULED_DONE_RULE : SCHEDULED_FAILED_RULE, event = outcome === 'done' ? 'scheduled_payment_done' : 'scheduled_payment_failed';
+  await ensureRule(c, userId, event, rule);
+  await evaluateRules(c, userId, today, event, [{ id: r.order_id, name: r.name, amount: r.amount, date: r.due_on, key: outcome, vars }]);
 }
 
 /** Hands the requests of a run to the stand-in bank (it only answers for the example accounts). */

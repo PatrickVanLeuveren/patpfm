@@ -386,7 +386,7 @@ A rule says when to look, what must be true, and what to tell you.
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "consent_expiring" | "transfer_failed" | "goal_milestone" | "goal_checked"}` or
+- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "consent_expiring" | "transfer_failed" | "goal_milestone" | "goal_checked" | "scheduled_payment_soon" | "scheduled_payment_done" | "scheduled_payment_failed"}` or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in
@@ -776,6 +776,17 @@ today) the app writes one transfer request per due date (`commitment_id`, `due_o
 for a payment now. The booking settles the date and the order moves to its next date; a date the bank
 refused or did not answer is skipped at once, with the usual `transfer_failed` nudge. Paused orders are
 left out of the outlook; on resume, dates that passed are skipped.
+
+Three nudge rules are added the first time they apply: `scheduled_payment_soon` (the day before, when
+the account a scheduled payment comes from does not hold enough; several on one day share the balance),
+`scheduled_payment_done` (paid, with the next date) and `scheduled_payment_failed` (refused or no
+answer; the date is skipped and the message says the next one). A failed scheduled date sends this
+message instead of the general `transfer_failed` one.
+
+**Quick pay.** `#pay?from=&iban=&name=&amount=&desc=` opens Pay filled in (the address bar is cleaned
+afterwards); an IBAN of a payee or of an own account picks that one. The transaction detail
+(`GET /api/transactions/{id}`, now with `accountId`) offers *Pay again*, an account row on Home offers
+*Transfer*, and items of `/api/home` → `upcoming` carry `origin` (`app` for payments scheduled in the app).
 
 An IBAN is checked on its length per country and its check digits (mod 97). The name check ignores
 case, accents, dots and legal forms such as B.V., allows a few typing errors, and treats initials

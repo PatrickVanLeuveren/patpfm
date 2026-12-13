@@ -71,7 +71,8 @@ export function AccountList({ accounts, onCount, busy }: { accounts: any[]; onCo
             {rows.map((a) => (
               <div className={`row between account-row ${onCount ? 'countable' : ''}`} key={a.id}>
                 <AccountLine a={a} />
-                <div className="right"><b className="num">{money(a.balance)}</b>{!onCount && a.inFreeToSpend && <div className="muted small">in free to spend</div>}</div>
+                <div className="right"><b className="num">{money(a.balance)}</b>{!onCount && a.inFreeToSpend && <div className="muted small">in free to spend</div>}
+                  {onCount && a.type !== 'credit_card' && <div><a className="small" href={`#pay?from=${a.id}`} data-transfer-from={a.id}>Transfer</a></div>}</div>
                 {onCount && (
                   <label className="count-switch small" data-count={a.id}><span className={a.inFreeToSpend ? '' : 'muted'}>{a.inFreeToSpend ? 'in free to spend' : 'not in free to spend'}</span>
                     <button className={`switch mini ${a.inFreeToSpend ? 'on' : ''}`} role="switch" aria-checked={a.inFreeToSpend} disabled={busy === a.id} aria-label={`${accountName(a)} counts in free to spend`} onClick={() => onCount(a, !a.inFreeToSpend)}><i /></button></label>
