@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { day, money, money0 } from './api';
+import { axisMoney, ticks, useWidth } from './charts';
+import { useData } from './main';
+import { Loading } from './pages';
+
+const TYPE: Record<string, string> = { annuity: 'annuity', linear: 'linear', interest_only: 'interest only', savings: 'savings mortgage' };
+/** The series colours in a fixed order: the first part always gets the first colour. */
+const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+const pct = (p: number) => `${p.toLocaleString('en-GB', { maximumFractionDigits: 2 })}%`;
+const yearOf = (y: number | null) => (y === null ? 'Now' : `End of ${y}`);
+
+interface Part { id: string; name: string; type: string; balance: number; payment: number; ratePct: number; fixedUntil: string; newRatePct: number | null; repaidOn: string | null; leftAtEnd: number;
+  endDate: string | null; example: boolean; simulated: boolean; interestYear: number; savings: { balance: number; target: number; targetDate: string } | null; view: any }
+interface Year { year: number | null; balances: Record<string, number>; total: number; savings: number; interest: number; repaid: number }
+
+/** The Mortgage page: every loan part, what is left of it, and how it comes down year by year. */
+export function MortgagePage() {
+  const { data, error } = useData<any>('/mortgage');
+  if (!data) return <Loading error={error} />;
+  const parts: Part[] = data.parts, t = data.totals;
+  return (
+    <>
+      <div className="page-head"><div><h1>Your mortgage</h1><p className="muted">Every loan part, what is still to repay and how it comes down, worked out from your payments and the figures you filled in.</p></div></div>
+      {!parts.length ? <NoMortgage candidates={data.candidates} /> : (
+        <>
+          <div className="stats" data-mortgage-totals>
+            <Tile label="Still to repay" value={money0(t.balance)} note={t.savings ? `${money0(t.savings)} saved towards it: ${money0(t.net)} net` : `${parts.length === 1 ? 'one part' : `${parts.length} parts`}`} />
+            <Tile label="Each month" value={money0(t.payment)} note={`${money0(t.interest)} interest · ${money0(t.repayment)} ${t.savings ? 'repaid or saved' : 'repaid'}`} />
+            <Tile label="Mortgage-free" value={t.freeOn ? monthYear(t.freeOn) : '—'} note={t.freeOn ? `in ${yearsFrom(data.today, t.freeOn)}` : 'a part is not repaid by its payments'} />
+            <Tile label="Interest, next 12 months" value={money0(parts.reduce((x, p) => x + p.interestYear, 0))} note="before any tax relief" />
+          </div>
+          <section className="card">
+            <h2>Loan parts</h2>
+            <div className="table-wrap"><table className="mortgage-parts">
+              <thead><tr><th>Part</th><th className="right">Still to repay</th><th>Interest</th><th className="right">Each month</th><th>Repaid</th><th /></tr></thead>
+              <tbody>{parts.map((p, i) => (
+                <tr key={p.id} data-part={p.id}>
+                  <td><i className="key-box" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" /><b>{p.name}</b> <span className="tag">{TYPE[p.type] ?? p.type}</span>{p.example && <span className="tag">example figures</span>}{p.simulated && <span className="tag sim-tag">simulated</span>}</td>
+                  <td className="right num" data-label="Still to repay">{money0(p.balance)}{p.savings && <div className="muted small">{money0(p.savings.balance)} saved</div>}</td>
+                  <td className="nowrap" data-label="Interest">{pct(p.ratePct)}<div className="muted small">{p.fixedUntil > data.today ? `fixed until ${day(p.fixedUntil)}` : 'fixed period ended'}</div></td>
+                  <td className="right num" data-label="Each month">{money(p.payment)}{p.view && <div className="muted small">{money0(p.view.interest)} interest</div>}</td>
+                  <td className="nowrap" data-label="Repaid">{repaidText(p)}</td>
+                  <td className="right"><a href={`#recurring/${p.id}`} title="The figures of this part, and change them">Details ›</a></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+            <p className="muted small">After a fixed period the part counts with {parts.some((p) => p.newRatePct === null) ? 'an example rate of 3.8%, or ' : ''}the rate you expect then, filled in under Details. These are calculations with your figures, not advice: your lender's statement decides.</p>
+          </section>
+          <section className="card">
+            <h2>How it comes down</h2>
+            <p className="muted">What is left of each part at the end of every year{t.savings ? '; a savings mortgage stays the same until its savings pay it off' : ''}.</p>
+            <Afbouw years={data.years} parts={parts} />
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
+function NoMortgage({ candidates }: { candidates: { id: string; name: string; amount: number }[] }) {
+  return (
+    <section className="card" data-no-mortgage>
+      <h2>No mortgage filled in yet</h2>
+      <p>Your bank shows the monthly payment to your lender, not the mortgage itself. Open that payment under <a href="#recurring">Recurring</a> and answer <b>Is this your mortgage?</b> with its figures. Each loan part with its own payment is a part here.</p>
+      {candidates.length > 0 && (<>
+        <p>These payments look like a mortgage:</p>
+        <ul className="plain-list">{candidates.map((c) => <li key={c.id}><a href={`#recurring/${c.id}`}>{c.name}</a> <span className="muted">{money(c.amount)} a month</span></li>)}</ul>
+      </>)}
+      <p className="muted small">Want to see how it works first? Under Preferences → Start again, the example family <i>Married, a baby, own house</i> has three loan parts.</p>
+    </section>
+  );
+}
+
+function repaidText(p: Part) {
+  if (p.type === 'interest_only') return p.endDate ? <>at once, {monthYear(p.endDate)}<div className="muted small">{money0(p.balance)} due then</div></> : <>not repaid<div className="muted small">until the home is sold</div></>;
+  if (p.type === 'savings') return p.repaidOn ? <>{monthYear(p.repaidOn)}<div className="muted small">{p.leftAtEnd ? `${money0(p.leftAtEnd)} left after the savings` : 'by the savings'}</div></> : '—';
+  return p.repaidOn ? monthYear(p.repaidOn) : <>not repaid<div className="muted small">the payment does not cover the interest</div></>;
+}
+
+const monthYear = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const yearsFrom = (a: string, b: string) => { const m = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)); const y = Math.floor(m / 12), r = m % 12; return y ? `${y} year${y === 1 ? '' : 's'}${r ? ` and ${r} month${r === 1 ? '' : 's'}` : ''}` : `${r} month${r === 1 ? '' : 's'}`; };
+
+function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+  return <div className="card stat pic-tile"><span>{label}</span><b>{value}</b><small className="muted">{note}</small></div>;
+}
+
+/** Stacked columns: what is left of each part, now and at the end of every year. */
+function Afbouw({ years, parts }: { years: Year[]; parts: Part[] }) {
+  const { ref, width } = useWidth();
+  const [hover, setHover] = useState<number | null>(null);
+  const [table, setTable] = useState(false);
+  // Stop at the first year end where everything is repaid.
+  const end = years.findIndex((y, i) => i > 0 && y.total === 0);
+  const rows = end > 0 ? years.slice(0, end + 1) : years;
+  const n = rows.length, height = 240;
+  const marks = ticks(0, Math.max(1, ...rows.map((r) => r.total)));
+  const hi = Math.max(1, marks[marks.length - 1]);
+  const compact = hi >= 1_000_000;
+  const pad = { l: compact ? 46 : 54, r: 10, t: 10, b: 24 };
+  const slot = (width - pad.l - pad.r) / Math.max(1, n);
+  const X = (i: number) => pad.l + slot * (i + 0.5);
+  const Y = (v: number) => pad.t + (1 - v / hi) * (height - pad.t - pad.b);
+  const bar = Math.max(3, Math.min(26, slot - 3));
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((width - pad.l) / 44))));
+  const at = (clientX: number, box: DOMRect) => Math.max(0, Math.min(n - 1, Math.floor((clientX - box.left - pad.l) / slot)));
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setHover((h) => Math.max(0, Math.min(n - 1, (h ?? 0) + (e.key === 'ArrowRight' ? 1 : -1)))); }
+    if (e.key === 'Escape') setHover(null);
+  };
+  const column = (r: Year, i: number) => {
+    const segs: React.ReactElement[] = [];
+    let base = 0;
+    const filled = parts.map((p, k) => ({ v: r.balances[p.id] ?? 0, k })).filter((s) => s.v > 0);
+    filled.forEach((s, j) => {
+      const y0 = Y(base), y1 = Y(base + s.v), top = j === filled.length - 1;
+      // A 2px gap between segments; the top one gets the rounded data end.
+      const h = Math.max(0, y0 - y1 - (j > 0 ? 2 : 0)), x = X(i) - bar / 2, yTop = y0 - (j > 0 ? 2 : 0) - h, rr = top ? Math.min(4, bar / 2, h) : 0;
+      if (h >= 0.5) segs.push(<path key={s.k} d={`M${x},${yTop + h} V${yTop + rr} Q${x},${yTop} ${x + rr},${yTop} H${x + bar - rr} Q${x + bar},${yTop} ${x + bar},${yTop + rr} V${yTop + h} Z`}
+        fill={COLORS[s.k % COLORS.length]} opacity={hover === null || hover === i ? 1 : 0.55} />);
+      base += s.v;
+    });
+    return <g key={i}>{segs}</g>;
+  };
+  const shown = hover ?? 0;
+  return (
+    <div className="pic-chart" data-afbouw>
+      <div className="pic-legend">{parts.map((p, k) => <span key={p.id}><i className="key-box" style={{ background: COLORS[k % COLORS.length] }} />{p.name} <b>{money0(rows[shown].balances[p.id] ?? 0)}</b></span>)}<span className="muted">{yearOf(rows[shown].year)}</span></div>
+      <div ref={ref} className="pic-plot">
+        <svg width={width} height={height} role="img" tabIndex={0} aria-label="What is left of each loan part, now and at the end of every year. Use the arrow keys to read a year; the table below has every value."
+          onPointerMove={(e) => setHover(at(e.clientX, e.currentTarget.getBoundingClientRect()))} onPointerLeave={() => setHover(null)} onKeyDown={key} onBlur={() => setHover(null)}>
+          {marks.map((v) => <g key={v}><line x1={pad.l} x2={width - pad.r} y1={Y(v)} y2={Y(v)} className={v === 0 ? 'pic-axis' : 'pic-grid'} /><text x={pad.l - 8} y={Y(v) + 4} textAnchor="end" className="pic-tick">{axisMoney(v, compact)}</text></g>)}
+          {rows.map(column)}
+          {rows.map((r, i) => (i % every === 0 || i === n - 1) && (i === n - 1 || n - 1 - i >= every * 0.6) && <text key={i} x={X(i)} y={height - 6} textAnchor="middle" className="pic-tick">{r.year === null ? 'now' : `’${String(r.year).slice(2)}`}</text>)}
+        </svg>
+        {hover !== null && (
+          <div className="pic-tip" style={{ left: Math.max(80, Math.min(width - 80, X(hover))) }} role="status">
+            <span className="muted">{yearOf(rows[hover].year)}</span>
+            {parts.map((p, k) => <span key={p.id}><i className="key-box" style={{ background: COLORS[k % COLORS.length] }} /><b>{money0(rows[hover].balances[p.id] ?? 0)}</b> {p.name}</span>)}
+            <span><b>{money0(rows[hover].total)}</b> together{rows[hover].year !== null ? ` · ${money0(rows[hover].interest)} interest that year` : ''}</span>
+          </div>
+        )}
+      </div>
+      <div className="row between pic-foot"><span className="muted small">After the fixed periods with the rate expected then.</span><button className="link small" aria-expanded={table} onClick={() => setTable(!table)}>{table ? 'Hide the table' : 'Show as a table'}</button></div>
+      {table && (
+        <div className="pic-table"><table data-afbouw-table>
+          <thead><tr><th>Year</th>{parts.map((p) => <th key={p.id} className="right">{p.name}</th>)}<th className="right">Together</th><th className="right">Interest</th><th className="right">Repaid</th></tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}><td className="nowrap">{yearOf(r.year)}</td>{parts.map((p) => <td key={p.id} className="right num">{money0(r.balances[p.id] ?? 0)}</td>)}<td className="right num"><b>{money0(r.total)}</b></td><td className="right num">{r.year === null ? '' : money0(r.interest)}</td><td className="right num">{r.year === null ? '' : money0(r.repaid)}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}

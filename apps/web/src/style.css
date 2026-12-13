@@ -768,3 +768,16 @@ header a.icon.help { display:inline-grid; place-items:center; width:30px; height
 .request-link label { display:flex; align-items:center; gap:8px; } .request-link label input { width:12em; } .link-row input { flex:1 1 220px; min-width:0; font-family:ui-monospace,monospace; font-size:12px; }
 .request-link .status { margin-left:8px; } .asked .asked-tell { justify-content:space-between; flex-basis:auto; margin:6px 0; }
 .owed blockquote[data-reminder-text] { overflow-wrap:anywhere; }
+
+/* The Mortgage page */
+.mortgage-parts td { vertical-align:top; padding-top:10px; padding-bottom:10px; } .mortgage-parts .tag { margin-left:4px; }
+.plain-list { list-style:none; padding:0; margin:6px 0 12px; display:grid; gap:6px; }
+.table-wrap { overflow-x:auto; }
+@media (max-width:640px) {
+  .mortgage-parts thead { display:none; } .mortgage-parts, .mortgage-parts tbody { display:block; }
+  .mortgage-parts tr { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; padding:12px 0; border-top:1px solid var(--line); }
+  .mortgage-parts td { display:block; padding:0; border:0; text-align:left; white-space:normal; } .mortgage-parts td:first-child { grid-column:1 / -1; }
+  .mortgage-parts td[data-label]::before { content:attr(data-label); display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2px; }
+  .mortgage-parts td:last-child { grid-column:1 / -1; }
+}
+.all-parts { margin-right:8px; }

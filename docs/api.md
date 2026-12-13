@@ -938,6 +938,30 @@ that fit the payment (1.9% fixed until the first of the month three months ahead
 | `DELETE /api/recurring/{id}/product` | Forgets the facts or the answer: an ordinary pattern again |
 | `PUT /api/recurring/{id}/simulate` with `{ "on": true, "mode": "payment" }` | Shows extra repayments as processed by the lender, or not (`on`); `mode` `payment` (a lower payment over the same term, the default) or `term` (the same payment, repaid sooner), left out keeps it. The facts and `updated_at` stay. The outlook is worked out again. 400 for a wrong value, 404 without an active mortgage |
 
+**The Mortgage page.** `GET /api/mortgage` puts the loan parts together: every pattern with an active
+mortgage is a part, the largest first, with its figures as on its card (`view`), what it costs in
+interest over the next twelve payments (`interestYear`) and when it is repaid (`repaidOn`,
+`leftAtEnd`). `totals` adds them up (`net` is what is left minus what savings mortgages saved;
+`freeOn` is the last payment of all parts, or null when a part is not repaid by its payments).
+`years` has, now and at the end of every year, what is left of each part (`balances` by pattern
+id), and the interest and repayments of that year. The schedule follows the card's rules: before
+the fixed rate ends at today's rate, after it at `newRatePct` (3.8% as an example when it is not
+given), an annuity then with the payment that repays the rest in the same time; linear with the
+same repayment every month; interest only repaid at once on `endDate` (without one, the schedule
+shows 30 years of interest); a savings mortgage paid off by its savings on the target date, and
+what the savings hold above the loan is paid out. With the simulate switch on, a part counts as
+processed. `candidates` are monthly payments that look like a mortgage and are not filled in.
+
+```json
+{ "today": "2026-12-13",
+  "parts": [{ "id": "…", "name": "Hypotheekbank Nederland", "type": "annuity", "balance": 20480600, "payment": 84500, "ratePct": 1.9,
+              "fixedUntil": "2027-03-01", "newRatePct": null, "repaidOn": "2052-06-04", "leftAtEnd": 0, "interestYear": 704283, "example": true, "simulated": false, "view": { "…": "…" } }],
+  "totals": { "balance": 40770600, "savings": 5760000, "net": 35010600, "payment": 165740, "interest": 93996, "repayment": 71744, "freeOn": "2052-06-04" },
+  "years": [{ "year": null, "balances": { "…": 20480600 }, "total": 40770600, "savings": 5760000, "interest": 0, "repaid": 0 },
+            { "year": 2027, "balances": { "…": 19971017 }, "total": 40261017, "savings": 6229035, "interest": 1443099, "repaid": 509584 }],
+  "candidates": [] }
+```
+
 **Extra repayments, simulated as processed.** The app sends payment orders; the lender lowers the
 balance later. `product.simulation` lists the booked payments to the lender's account (the account
 of the pattern) outside the pattern, made after the facts were last saved (`updated_at`), and the
