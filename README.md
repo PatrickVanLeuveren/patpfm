@@ -43,8 +43,8 @@ apps/
   backend/         TypeScript backend (Fastify, PostgreSQL); one process in this version
   web/             Web app (React, Vite), served by the backend
   ios/             SwiftUI iPhone app (not started: a description only)
-packages/          Planned shared contracts and types (descriptions only for now)
-  api-contract/    OpenAPI spec → generated TypeScript and Swift clients
+packages/          Shared contracts and types
+  api-contract/    The API's requests and answers as schemas: backend checks, web types, OpenAPI
   stream-contract/ Avro schemas for the Kafka topics
   domain/          Shared TypeScript domain types (money, categories, periods)
   design-tokens/   Shared colours/typography for web and iOS

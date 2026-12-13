@@ -93,11 +93,12 @@ paths:
               properties:
                 name:
                   type: string
+                  maxLength: 200
                   description: Sign-in name; empty for the owner
                 password:
                   type: string
-              required:
-              - password
+                  maxLength: 1000
+                  description: Without it, or when it is wrong, the answer is 401
       responses:
         '200':
           description: OK
@@ -105,6 +106,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -125,6 +133,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/me:
@@ -140,13 +155,27 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - name
+                - login
+                - role
+                - currency
+                - today
+                - timeZone
+                - adminParts
+                - adminAccess
+                - look
                 properties:
                   name:
                     type: string
                   login:
-                    type: 'null'
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   role:
-                    type: string
+                    enum:
+                    - administrator
+                    - user
                   currency:
                     type: string
                   today:
@@ -159,14 +188,30 @@ paths:
                   adminParts:
                     type: boolean
                   adminAccess:
-                    type: string
+                    enum:
+                    - everyone
+                    - administrators
                   look:
                     type: object
+                    required:
+                    - theme
+                    - mode
                     properties:
                       theme:
-                        type: string
+                        enum:
+                        - violet
+                        - ocean
+                        - forest
+                        - sunset
+                        - rose
+                        - slate
                       mode:
-                        type: string
+                        enum:
+                        - system
+                        - light
+                        - dark
+                    additionalProperties: false
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/look:
@@ -181,9 +226,11 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - theme
+              - mode
               properties:
                 theme:
-                  type: string
                   enum:
                   - violet
                   - ocean
@@ -192,14 +239,10 @@ paths:
                   - rose
                   - slate
                 mode:
-                  type: string
                   enum:
                   - system
                   - light
                   - dark
-              required:
-              - theme
-              - mode
       responses:
         '200':
           description: OK
@@ -207,6 +250,24 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - theme
+                - mode
+                properties:
+                  theme:
+                    enum:
+                    - violet
+                    - ocean
+                    - forest
+                    - sunset
+                    - rose
+                    - slate
+                  mode:
+                    enum:
+                    - system
+                    - light
+                    - dark
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1512,27 +1573,44 @@ paths:
                 type: array
                 items:
                   type: object
+                  required:
+                  - id
+                  - path
+                  - level
+                  - name
+                  - label
+                  - icon
+                  - kind
+                  - parentId
                   properties:
                     id:
                       type: string
                       format: uuid
                     path:
                       type: string
+                      description: Where it sits in the tree, e.g. living.housing.energy
                     level:
                       type: integer
+                      minimum: 1
+                      maximum: 4
                     name:
                       type: string
                     label:
                       type: string
+                      description: The names from the top down to this one, e.g. Living › Housing
                     icon:
                       type: string
                     kind:
-                      type: string
+                      enum:
+                      - income
+                      - expense
+                      - transfer
                     parentId:
-                      type:
-                      - 'null'
-                      - string
-                      format: uuid
+                      anyOf:
+                      - type: string
+                        format: uuid
+                      - type: 'null'
+                  additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/transactions:
@@ -4285,11 +4363,36 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - goals
+                - milestones
+                - onTrackFrom
                 properties:
                   goals:
                     type: array
                     items:
                       type: object
+                      required:
+                      - id
+                      - name
+                      - categoryId
+                      - target
+                      - balance
+                      - startBalance
+                      - startDate
+                      - targetDate
+                      - monthlyReservation
+                      - category
+                      - icon
+                      - progress
+                      - remaining
+                      - expectedByNow
+                      - pace
+                      - neededPerMonth
+                      - daysLeft
+                      - milestone
+                      - state
+                      - nextMilestone
                       properties:
                         id:
                           type: string
@@ -4297,14 +4400,17 @@ paths:
                         name:
                           type: string
                         categoryId:
-                          type: string
-                          format: uuid
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
                         target:
                           type: integer
                         balance:
                           type: integer
                         startBalance:
                           type: integer
+                          description: What was already saved on the start date
                         startDate:
                           type: string
                           format: date
@@ -4314,33 +4420,52 @@ paths:
                         monthlyReservation:
                           type: integer
                         category:
-                          type: string
+                          anyOf:
+                          - type: string
+                          - type: 'null'
                         icon:
                           type: string
                         progress:
                           type: number
+                          description: Percent of the target that is saved, one decimal
                         remaining:
                           type: integer
                         expectedByNow:
                           type: integer
+                          description: What a steady saver would have by today
                         pace:
-                          type: integer
+                          anyOf:
+                          - type: integer
+                            description: Saved as a percentage of expectedByNow; null while nothing is expected yet
+                          - type: 'null'
                         neededPerMonth:
                           type: integer
                         daysLeft:
                           type: integer
                         milestone:
                           type: integer
+                          description: The highest milestone reached, 0 when none
                         state:
-                          type: string
+                          enum:
+                          - reached
+                          - overdue
+                          - not_started
+                          - ahead
+                          - on_track
+                          - behind
                         nextMilestone:
-                          type: integer
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                      additionalProperties: false
                   milestones:
                     type: array
                     items:
                       type: integer
                   onTrackFrom:
                     type: integer
+                    description: The pace from which a goal is on track
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -4354,11 +4479,25 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - name
+              - targetAmount
+              - targetDate
               properties:
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                categoryId:
+                  anyOf:
+                  - type: string
+                    format: uuid
+                  - type: 'null'
                 targetAmount:
                   type: integer
+                  minimum: 1
+                  maximum: 1000000000000
                   description: Target. In cents.
                 targetDate:
                   type: string
@@ -4368,12 +4507,14 @@ paths:
                   format: date
                 balance:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: What is saved. In cents.
                 monthlyReservation:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: Set aside per month. In cents.
-                categoryId:
-                  type: string
       responses:
         '201':
           description: Created
@@ -4381,6 +4522,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4407,8 +4555,18 @@ paths:
               properties:
                 name:
                   type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                categoryId:
+                  anyOf:
+                  - type: string
+                    format: uuid
+                  - type: 'null'
                 targetAmount:
                   type: integer
+                  minimum: 1
+                  maximum: 1000000000000
                   description: Target. In cents.
                 targetDate:
                   type: string
@@ -4418,17 +4576,21 @@ paths:
                   format: date
                 balance:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: What is saved. In cents.
                 monthlyReservation:
                   type: integer
+                  minimum: 0
+                  maximum: 1000000000000
                   description: Set aside per month. In cents.
-                categoryId:
-                  type: string
                 deposit:
                   type: integer
-                  description: Add to what is saved. In cents.
-                status:
-                  type: string
+                  minimum: -1000000000000
+                  maximum: 1000000000000
+                  not:
+                    const: 0
+                  description: Add to what is saved; negative takes out. In cents. Not together with `balance`
       responses:
         '200':
           description: OK
@@ -4436,6 +4598,17 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                - nudges
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  nudges:
+                    type: integer
+                    description: How many milestone messages this sent
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4461,6 +4634,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -4478,26 +4658,236 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - payday
+                - transfer
+                - transferFrom
+                - transferTo
+                - nextIncome
+                - plan
+                - planTotal
+                - goals
+                - bills
                 properties:
                   payday:
-                    type: 'null'
+                    anyOf:
+                    - type: object
+                      required:
+                      - id
+                      - payDate
+                      - income
+                      - status
+                      - plan
+                      - total
+                      - decidedAt
+                      - decidedBy
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        payDate:
+                          type: string
+                          format: date
+                        income:
+                          type: integer
+                        status:
+                          enum:
+                          - open
+                          - done
+                          - skipped
+                        plan:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - goalId
+                            - name
+                            - amount
+                            properties:
+                              goalId:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              amount:
+                                type: integer
+                            additionalProperties: false
+                        total:
+                          type: integer
+                        decidedAt:
+                          anyOf:
+                          - type: string
+                            format: date-time
+                          - type: 'null'
+                        decidedBy:
+                          anyOf:
+                          - enum:
+                            - you
+                            - transfer
+                            - next payday
+                          - type: 'null'
+                      additionalProperties: false
+                    - type: 'null'
                   transfer:
-                    type: 'null'
+                    anyOf:
+                    - type: object
+                      required:
+                      - id
+                      - purpose
+                      - amount
+                      - currency
+                      - status
+                      - reason
+                      - confirmedBy
+                      - description
+                      - requestedAt
+                      - updatedAt
+                      - expiresOn
+                      - paydayId
+                      - fromAccount
+                      - toAccount
+                      - toRef
+                      - toSomeoneElse
+                      - nameCheck
+                      - bankReference
+                      - scheduledId
+                      - dueOn
+                      - publishedAt
+                      - processInstanceKey
+                      - processOutcome
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        purpose:
+                          type: string
+                          description: 'What asked for it: pay_yourself_first, bill_cover, scheduled, payment, …'
+                        amount:
+                          type: integer
+                        currency:
+                          type: string
+                        status:
+                          enum:
+                          - requested
+                          - accepted
+                          - executed
+                          - rejected
+                          - failed
+                          - expired
+                        reason:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        confirmedBy:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        description:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        requestedAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                        expiresOn:
+                          type: string
+                          format: date
+                        paydayId:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                        fromAccount:
+                          type: string
+                        toAccount:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        toRef:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        toSomeoneElse:
+                          type: boolean
+                        nameCheck:
+                          anyOf:
+                          - enum:
+                            - match
+                            - close_match
+                            - no_match
+                            - not_possible
+                          - type: 'null'
+                        bankReference:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        scheduledId:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                        dueOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                        publishedAt:
+                          anyOf:
+                          - type: string
+                            format: date-time
+                          - type: 'null'
+                        processInstanceKey:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        processOutcome:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                    - type: 'null'
                   transferFrom:
-                    type: string
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   transferTo:
-                    type: string
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   nextIncome:
                     type: string
                     format: date
                   plan:
                     type: array
+                    items:
+                      type: object
+                      required:
+                      - goalId
+                      - name
+                      - amount
+                      properties:
+                        goalId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                      additionalProperties: false
                   planTotal:
                     type: integer
                   goals:
                     type: array
                     items:
                       type: object
+                      required:
+                      - id
+                      - name
+                      - monthly
+                      - neededPerMonth
                       properties:
                         id:
                           type: string
@@ -4508,8 +4898,15 @@ paths:
                           type: integer
                         neededPerMonth:
                           type: integer
+                      additionalProperties: false
                   bills:
                     type: object
+                    required:
+                    - smoothing
+                    - items
+                    - monthly
+                    - shouldHold
+                    - reserved
                     properties:
                       smoothing:
                         type: boolean
@@ -4517,6 +4914,16 @@ paths:
                         type: array
                         items:
                           type: object
+                          required:
+                          - id
+                          - name
+                          - amount
+                          - cadence
+                          - next
+                          - monthly
+                          - reserve
+                          - dueThisPeriod
+                          - daysToNext
                           properties:
                             id:
                               type: string
@@ -4528,22 +4935,32 @@ paths:
                             cadence:
                               type: string
                             next:
-                              type: string
-                              format: date
+                              anyOf:
+                              - type: string
+                                format: date
+                              - type: 'null'
                             monthly:
                               type: integer
+                              description: The share of the bill per month
                             reserve:
                               type: integer
+                              description: What should be put by today
                             dueThisPeriod:
                               type: boolean
+                              description: 'Due before the next income: free to spend already counts the whole bill'
                             daysToNext:
-                              type: integer
+                              anyOf:
+                              - type: integer
+                              - type: 'null'
+                          additionalProperties: false
                       monthly:
                         type: integer
                       shouldHold:
                         type: integer
                       reserved:
                         type: integer
+                    additionalProperties: false
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
     patch:
@@ -4557,11 +4974,11 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - smoothBills
               properties:
                 smoothBills:
                   type: boolean
-              required:
-              - smoothBills
       responses:
         '200':
           description: OK
@@ -4569,6 +4986,17 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                - freeToSpend
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  freeToSpend:
+                    type: integer
+                    description: Free to spend after the change
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4593,20 +5021,22 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - action
               properties:
                 action:
-                  type: string
                   enum:
                   - done
                   - skip
                   - transfer
                 amounts:
                   type: object
-                  additionalProperties:
-                    type: integer
+                  patternProperties:
+                    ^.*$:
+                      type: integer
+                      minimum: 0
+                      maximum: 1000000000000
                   description: Cents per goal id, to change what was proposed
-              required:
-              - action
       responses:
         '200':
           description: OK
@@ -4614,14 +5044,49 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                - nudges
+                - freeToSpend
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  nudges:
+                    type: integer
+                  freeToSpend:
+                    type: integer
+                    description: Free to spend after the change
+                additionalProperties: false
         '202':
-          description: The transfer was requested
+          description: The bank is asked; the payday stays open until it answers
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                - transferId
+                - status
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  transferId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    const: requested
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/budgets:
     get:
       tags:

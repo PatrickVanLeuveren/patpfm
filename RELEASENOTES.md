@@ -5,6 +5,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Clearer messages when a goal is filled in wrong
+- When something on a savings goal, the bill smoothing switch or your colour theme is not right,
+  the message now names the field, and an amount typed as text is no longer taken as a number.
+
+### For developers: one description of the API
+- What the app sends to the server and gets back is now written down once, in one place, for
+  signing in, the look, the categories, savings goals and setting aside. The server checks each
+  request against it, the tests check each answer, and the web app and the API description take it
+  from there. The other parts of the API follow step by step.
+
 ### For developers: routes apart from the logic
 - The backend's web routes now live in files of their own, apart from the code that works things
   out, and its modules no longer depend on each other in circles. A test keeps it that way.

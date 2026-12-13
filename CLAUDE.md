@@ -44,6 +44,14 @@ Without "ship it", stop after step 3 and ask whether to merge.
   `recompute.ts`. The details are under *Where code goes* in `apps/backend/README.md`;
   `test/structure.test.ts` checks them. Break a cycle by moving what both modules use to a module
   below them or by passing the function in, never with a dynamic `import()`.
+- What a route takes and answers is described once, as TypeBox schemas in `packages/api-contract`,
+  and the route is registered with that schema (`{ schema: Goals.change.schema }` on
+  `withTypeProvider<ContractTypes>()`). A new route goes into the contract, never onto
+  `apps/backend/test/not-in-contract.txt`; when you rework a route on that list, move it in and
+  take it off. A request field gets an `errorMessage`; an answer is an `Answer({...})` with exactly
+  the fields it sends. After a change run `pnpm --filter @patpfm/api-contract openapi` and commit
+  `docs/openapi.yaml`. The web app takes these types with `import type` instead of `any`.
+  The steps are in `packages/api-contract/README.md`; `apps/backend/test/contract.test.ts` checks it.
 - The security headers are set by the proxy: Traefik in `deploy/vps/docker-compose.traefik.yml`
   and Caddy in `deploy/Caddyfile`, kept equal by `apps/backend/test/headers.test.ts`. When the web
   app needs something from another address (a script, a frame, a font, an API it calls), widen the

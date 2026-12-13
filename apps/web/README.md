@@ -1,8 +1,9 @@
 # apps/web
 
 Web app (React + TypeScript, built with Vite and served by the backend). It calls the endpoints
-in [docs/api.md](../../docs/api.md) directly; a generated client from `packages/api-contract` and
-shared tokens from `packages/design-tokens` are planned.
+in [docs/api.md](../../docs/api.md) directly. For the routes in `packages/api-contract` it takes the
+types of what it sends and gets from there (`import type` only); shared tokens from
+`packages/design-tokens` are planned.
 
 | Files in `src/` | Screens |
 |---|---|

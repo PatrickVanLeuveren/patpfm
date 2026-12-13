@@ -12,6 +12,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `index.ts`, `app.ts`, `config.ts`, `db.ts` | Start-up (`index.ts`); the server with its routes and the database preparation, without side effects (`app.ts`, also used by the tests), and `connectParts`, which connects what cannot be imported (see below); settings from the environment; the database pool, the schema and its upgrades |
 | `auth.ts`, `admin.ts` | Sign-in and sessions; users, accounts and the feeds by hand for an administrator |
 | `api.ts` | Sign-in, the session check in front of every `/api/` route, and the registration of the route files |
+| `validation.ts` | Checks requests (and in the tests answers) against the schemas of `packages/api-contract`; the sentence and the field for a request that does not follow them |
 | `routes/*.ts` | The HTTP layer, one file per area (`routes/home.ts` for Home, Insights and Outlook, `routes/transactions.ts`, `routes/goals.ts`, …): reads the request, calls the logic, shapes the answer |
 | `ledger.ts`, `commitments.ts` | Ingestion: duplicate check, enrichment, ledger insert, rollup update, re-categorisation; announced direct debits and scheduled orders |
 | `enrich.ts`, `merchants.ts`, `reference.ts` | Descriptor cleaning, merchant recognition, categorisation; the merchant register; categories and merchants that are seeded |
@@ -35,6 +36,11 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 - **Routes** are in `src/routes/`, in the file of their area. A route reads and checks the request,
   calls the logic and shapes the answer. Only `api.ts` imports a route file, and only `app.ts`,
   `api.ts` and `src/routes/` import Fastify.
+- **Requests and answers** of a route are described in `packages/api-contract` and the route is
+  registered with that schema: the request is checked before the handler runs (`400 { error,
+  field }`), and in the tests every answer is checked too. A new route goes into the contract; the
+  routes that are not in it yet are listed in `test/not-in-contract.txt`. How: the contract's
+  README.
 - **The logic** is in the other files. It takes plain values and a database client, never a request.
   What two route files both need goes into the logic, not into one of them.
 - **No import cycles**, also not through a type or a dynamic `import()`. When two modules need each
@@ -47,7 +53,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
   `nudges.ts`), and the outcome of a transfer goes to the part that asked for it (`followTransfers`
   in `transfers.ts`: the payday, a scheduled payment, a bill to cover).
 
-`test/structure.test.ts` checks these rules on every test run.
+`test/structure.test.ts` checks these rules on every test run, `test/contract.test.ts` the contract.
 
 The endpoints are in [docs/api.md](../../docs/api.md). The schema is `db/schema.sql`; a change goes
 there and in `UPGRADES` in `src/db.ts`.

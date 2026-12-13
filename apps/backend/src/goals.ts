@@ -5,7 +5,6 @@
 import { addDays, diffDays, toDate, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput, type Subject } from './nudges.js';
-import { categoryById } from './reference.js';
 import type { Graph } from './calc.js';
 
 export const MILESTONES = [25, 50, 75, 100];
@@ -113,21 +112,6 @@ export async function ensureGoalExamples(c: Client, userId: string) {
 }
 
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
-const isDay = (v: unknown): v is Day => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(toDate(v).getTime());
-const cents = (v: unknown, min: number): v is number => Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= 1e12;
-
-/** Checks the fields that are present. Returns a message for the user, or null when they are fine. */
-export function validateGoal(b: Record<string, unknown>, whole: boolean): string | null {
-  const has = (k: string) => whole || b[k] !== undefined;
-  if (has('name') && !(typeof b.name === 'string' && b.name.trim() && b.name.length <= 80)) return 'Give the goal a name (80 characters at most)';
-  if (b.categoryId !== undefined && b.categoryId !== null && !(isUuid(b.categoryId) && categoryById(b.categoryId))) return 'Unknown category';
-  if (has('targetAmount') && !cents(b.targetAmount, 1)) return 'Fill in the amount you want to save';
-  if (has('targetDate') && !isDay(b.targetDate)) return 'Choose the date you want to have it by';
-  if (b.startDate !== undefined && !isDay(b.startDate)) return 'Choose the date you start saving';
-  if (b.balance !== undefined && !cents(b.balance, 0)) return 'Fill in what you have saved so far (0 or more)';
-  if (b.monthlyReservation !== undefined && !cents(b.monthlyReservation, 0)) return 'Fill in what to set aside each month (0 or more)';
-  return null;
-}
 
 /** Two demo goals: one comfortably on schedule, one that fell behind. */
 export async function seedDemoGoals(c: Client, userId: string, today: Day) {

@@ -262,7 +262,7 @@ test('a scheduled order lists its dates inside the horizon and stops at its end 
 });
 
 test('a savings goal knows its progress, pace and what is needed per month', async () => {
-  const { goalStatus, validateGoal, goalSubject } = await import('../src/goals.js');
+  const { goalStatus, goalSubject } = await import('../src/goals.js');
   const g = { target: 120_000, balance: 30_000, startDate: '2026-01-01', targetDate: '2026-07-20' };
   // Half-way through the period with a quarter saved: half of where a steady saver would be.
   const half = goalStatus(g, '2026-04-11');
@@ -285,10 +285,6 @@ test('a savings goal knows its progress, pace and what is needed per month', asy
   assert.deepEqual([goalStatus(g, '2025-12-01').pace, goalStatus(g, '2025-12-01').state], [null, 'not_started']);
   const late = goalStatus(g, '2026-08-20');
   assert.deepEqual([late.state, late.neededPerMonth, late.expectedByNow], ['overdue', 90_000, 120_000]);
-  assert.equal(validateGoal({ name: 'Trip', targetAmount: 100_000, targetDate: '2027-06-01' }, true), null);
-  assert.match(validateGoal({ name: 'Trip', targetAmount: 0, targetDate: '2027-06-01' }, true)!, /amount/);
-  assert.match(validateGoal({ name: 'Trip', targetAmount: 100, targetDate: '2027-02-31x' }, true)!, /date/);
-  assert.equal(validateGoal({ balance: 500 }, false), null);
   const s = goalSubject({ id: 'x', name: 'Trip', categoryId: null, monthlyReservation: 0, lastMilestone: 0, ...g, balance: 60_000 }, '2026-04-11', 50);
   assert.deepEqual([s.key, s.vars!.milestone, s.vars!.goal, s.vars!.pace], ['m50', '50%', 'Trip', '100%']);
 });
@@ -732,7 +728,8 @@ test('openapi: every route of the backend is described in docs/openapi.yaml, and
   // Routes may live in a folder of src, such as src/camunda.
   for (const f of (readdirSync(src, { recursive: true }) as string[]).filter((n) => n.endsWith('.ts'))) {
     const text = readFileSync(new URL(f, src), 'utf8');
-    for (const m of text.matchAll(/\b(?:api|app)\.(get|post|put|patch|delete)\('([^']+)'/g)) inCode.add(`${m[1]} ${m[2].replace(/:(\w+)/g, '{$1}')}`);
+    // `web` is the app with the contract's types (api.ts).
+    for (const m of text.matchAll(/\b(?:api|app|web)\.(get|post|put|patch|delete)\('([^']+)'/g)) inCode.add(`${m[1]} ${m[2].replace(/:(\w+)/g, '{$1}')}`);
   }
   // The two feeds for announced payments share one handler with the path filled in.
   for (const p of ['direct-debits', 'payment-orders']) inCode.add(`post /api/feeds/${p}`);

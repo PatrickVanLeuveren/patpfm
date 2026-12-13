@@ -1,0 +1,31 @@
+{
+  "name": "@patpfm/api-contract",
+  "private": true,
+  "description": "The API's requests and answers as TypeBox schemas: validation in the backend, types in the web app, docs/openapi.yaml",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./openapi": {
+      "types": "./dist/openapi.d.ts",
+      "default": "./dist/openapi.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "openapi": "tsc -p tsconfig.json && node dist/write-openapi.js"
+  },
+  "dependencies": {
+    "typebox": "^1.4.9",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

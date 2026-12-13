@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "dev": "pnpm --filter @patpfm/api-contract build && vite",
+    "build": "pnpm --filter @patpfm/api-contract build && tsc --noEmit && vite build"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
@@ -13,6 +13,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@patpfm/api-contract": "workspace:*",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

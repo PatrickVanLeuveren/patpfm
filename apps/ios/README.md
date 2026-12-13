@@ -1,7 +1,8 @@
 # apps/ios
 
-Native iPhone app (Swift + SwiftUI). Uses the Swift client generated from
-`packages/api-contract` and tokens exported from `packages/design-tokens`.
+Native iPhone app (Swift + SwiftUI). Uses a Swift client generated from `docs/openapi.yaml`
+(which `packages/api-contract` keeps in step with its schemas) and tokens exported from
+`packages/design-tokens`.
 
 The iPhone app is the "glance and act" surface: free-to-spend, upcoming payments,
 nudges via push notifications, home-screen widgets.

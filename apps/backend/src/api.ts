@@ -1,3 +1,4 @@
+import { Session, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { adminRoutes } from './routes/admin.js';
 import { planRoutes } from './routes/plans.js';
@@ -56,10 +57,11 @@ export async function routes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post('/api/login', async (req, reply) => {
+  const web = app.withTypeProvider<ContractTypes>();
+  web.post('/api/login', { schema: Session.login.schema }, async (req, reply) => {
     if (tooManyAttempts(req.ip)) return reply.code(429).send({ error: 'Too many attempts. Try again in 15 minutes.' });
-    const b = (req.body ?? {}) as { name?: unknown; password?: unknown };
-    const name = typeof b.name === 'string' ? b.name.trim().toLowerCase() : '';
+    const b = req.body;
+    const name = b.name?.trim().toLowerCase() ?? '';
     // With a name: an added user with their own password. Without: the first user, with the password set on the server.
     let userId: string | undefined;
     if (name) {
@@ -72,13 +74,13 @@ export async function routes(app: FastifyInstance) {
     }
     const s = issueSession(userId);
     reply.setCookie(COOKIE, s.value, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.secureCookie, maxAge: s.maxAge });
-    return { ok: true };
+    return { ok: true as const };
   });
   // A payment request link opens without signing in.
   requestPageRoutes(app);
-  app.post('/api/logout', async (_req, reply) => {
+  web.post('/api/logout', { schema: Session.logout.schema }, async (_req, reply) => {
     reply.clearCookie(COOKIE, { path: '/' });
-    return { ok: true };
+    return { ok: true as const };
   });
 
   const guard = async (req: FastifyRequest, reply: FastifyReply) => {
@@ -94,7 +96,8 @@ export async function routes(app: FastifyInstance) {
   };
 
   app.register(async (api) => {
-    api.addHook('preHandler', guard);
+    // Before anything else: a request without a session is refused before its body is read or checked.
+    api.addHook('onRequest', guard);
     await adminRoutes(api);
     await planRoutes(api);
     await merchantRoutes(api);

@@ -50,7 +50,8 @@ export async function startApp(): Promise<TestApp> {
   await prepareDatabase();
   // The first user, as at a first start without demo data: the owner, an administrator.
   await src.db.pool.query(`INSERT INTO app_user (external_ref, display_name, role) VALUES ('owner', 'Owner', 'administrator')`);
-  const { app, routeList } = await buildApp({ logger: false });
+  // Answers are checked against the contract: one that does not follow it fails the test with 500.
+  const { app, routeList } = await buildApp({ logger: false, checkAnswers: true });
   await app.ready();
   return {
     app, routes: routeList, pool: src.db.pool, src,
