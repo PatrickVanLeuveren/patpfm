@@ -120,6 +120,11 @@ tr.click { cursor:pointer; } tr.click:hover td { background:var(--card2); } a.pl
 .nudge { display:flex; gap:14px; align-items:flex-start; padding:14px 0; border-bottom:1px solid var(--line); } .nudge:last-child { border-bottom:0; } .nudge > div { flex:1; min-width:0; } .nudge p { margin:2px 0 4px; color:var(--muted); }
 .nudge.new .ava { background:var(--grad); } .nudge.new b::after { content:"new"; margin-left:8px; padding:1px 8px; border-radius:99px; background:#ff5ca8; color:#fff; font-size:10px; font-weight:800; text-transform:uppercase; vertical-align:middle; }
 .nudge.preview { background:var(--card2); border:1px solid var(--line); border-radius:18px; padding:14px; margin:12px 0; }
+/* Illustrations: on a neutral tile, so their own colours also sit well in the other themes and in dark mode */
+.art { flex:none; display:inline-grid; place-items:center; width:52px; height:52px; padding:3px; border-radius:16px; background:var(--card2); }
+.art img { display:block; width:100%; height:100%; object-fit:contain; }
+.nudge.new .art { box-shadow:0 0 0 2px #ff5ca8; } .nudge.preview .art { background:var(--card); }
+.empty { display:flex; gap:16px; align-items:center; margin:0 0 12px; } .empty .art { width:88px; height:88px; padding:6px; } .empty p { margin:0; }
 .verdict { font-weight:800; font-size:17px; } .verdict.yes { color:var(--good); }
 .rule-form label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:10px; } .rule-form label.inline { flex-direction:row; align-items:center; margin:0; gap:8px; } .rule-form label.inline input { width:90px; }
 .rule-form textarea { font:inherit; color:var(--text); background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:9px 12px; resize:vertical; }

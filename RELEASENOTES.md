@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### Pictures for nudges and empty screens
+- Each nudge now shows a picture for what it is about: your salary arriving, a payment due
+  tomorrow, a bill that does not fit, a payment that did not go through, a savings milestone, a
+  price rise, a last payment, an insurance renewal. Other nudges keep the bell. A new nudge has a
+  pink ring around its picture.
+- Screens with nothing in them yet show a picture next to the sentence: an empty nudge inbox,
+  nothing coming up, no budgets and no goals.
+
 ### See an extra mortgage repayment as processed
 - The app only sends payment orders; your lender takes an extra repayment off the balance later.
   Until you fill in the new balance, the mortgage card now lists what you paid extra since.

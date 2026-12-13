@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, day, money0 } from './api';
 import { useData } from './main';
+import { Empty } from './art';
 
 const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
 const STATUS: Record<string, [string, string]> = { on_track: ['on track', 'good'], fast: ['going fast', 'warn'], over: ['used up', 'bad'] };
@@ -47,7 +48,7 @@ export function Budgets() {
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      {!data.budgets.length && !form && <p className="muted">No budgets yet. A budget for one or two categories you want to keep an eye on is enough to start.</p>}
+      {!data.budgets.length && !form && <Empty art="spending-insights">No budgets yet. A budget for one or two categories you want to keep an eye on is enough to start.</Empty>}
       {data.budgets.map((b: any) => (
         <div className="budget" key={b.id}>
           <div className="row between">

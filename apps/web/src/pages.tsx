@@ -7,6 +7,7 @@ const dayYear = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en
 import { Bars, Line, Ranked, TrendLine } from './charts';
 import { useData } from './main';
 import { NudgeList } from './nudges';
+import { Empty } from './art';
 import { Tiles } from './admin';
 import { CoverHome } from './cover';
 import { InlineMoney } from './inline';
@@ -33,7 +34,7 @@ function Delta({ now, before, moreIsBad = true }: { now: number; before: number;
 const toPattern = (i: any) => !!i.seriesId && i.origin !== 'app';
 
 function Items({ items, empty }: { items: any[]; empty: string }) {
-  if (!items.length) return <p className="muted">{empty}</p>;
+  if (!items.length) return empty ? <Empty art="outlook">{empty}</Empty> : null;
   return (
     <table>
       <tbody>
