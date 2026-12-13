@@ -30,7 +30,7 @@ export function startCamunda(log: { info: (m: string) => void; warn: (m: string)
   // processes back by itself. Unchanged files make no new version, so repeating costs nothing.
   void (async () => {
     let shown = '';
-    for (let pause = 5_000; ; ) {
+    for (let pause = 5_000; ;) {
       try {
         const d = await deploy();
         const versions = d.processes.map((p) => `${p.id} v${p.version}`).join(', ');
@@ -49,7 +49,7 @@ export function startCamunda(log: { info: (m: string) => void; warn: (m: string)
     // A message that starts a process starts nothing when it arrives before that process is
     // deployed, so the relay waits for the first deployment. The events wait safely in the outbox.
     while (!state.deployed) await sleep(1_000);
-    for (let pause = config.camunda.relayMs; ; ) {
+    for (let pause = config.camunda.relayMs; ;) {
       try {
         const r = await relayOnce();
         pause = r.waiting ? Math.min(pause * 2, 60_000) : config.camunda.relayMs;
@@ -67,10 +67,12 @@ export function startCamunda(log: { info: (m: string) => void; warn: (m: string)
 /** Tasks waiting for an administrator in Tasklist; null when Camunda cannot be asked now. */
 export async function openTasks(): Promise<number | null> {
   try {
-    const r = await camunda().searchUserTasks({ filter: { state: 'CREATED' }, page: { limit: 1 } }, { consistency: { waitUpToMs: 0 } });
+    const r = await camunda().searchUserTasks(
+      { filter: { state: 'CREATED' }, page: { limit: 1 } },
+      { consistency: { waitUpToMs: 0 } },
+    );
     return Number((r as { page?: { totalItems?: number } }).page?.totalItems ?? 0);
   } catch {
     return null;
   }
 }
-

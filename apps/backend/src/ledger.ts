@@ -65,7 +65,12 @@ export async function applyRollup(c: Client, userId: string, ids: string[], sign
 }
 
 /** Idempotent ingestion: dedupe → enrich → ledger → rollups, in the caller's database transaction. */
-export async function ingest(c: Client, userId: string, items: IncomingTransaction[], opts: { source: string; historical?: boolean; createAccounts?: boolean }): Promise<IngestResult> {
+export async function ingest(
+  c: Client,
+  userId: string,
+  items: IncomingTransaction[],
+  opts: { source: string; historical?: boolean; createAccounts?: boolean },
+): Promise<IngestResult> {
   const res: IngestResult = { received: items.length, inserted: 0, duplicates: 0, unknownAccount: 0, booked: 0 };
   if (!items.length) return res;
   const enricher = await Enricher.load(c);
@@ -100,23 +105,37 @@ export async function ingest(c: Client, userId: string, items: IncomingTransacti
     if (!key.rowCount) {
       // Known already. A reservation (pending) may become a booking, with the final date and amount;
       // a booking is final and is never changed by a later record.
-      const was = (it.status ?? 'booked') === 'booked'
-        ? (await c.query(
-            `SELECT t.id, t.amount, t.booking_date FROM transaction_key x JOIN transaction t ON t.id = x.transaction_id AND t.booking_date = x.booking_date
-             WHERE x.source = $1 AND x.external_id = $2 AND x.user_id = $3 AND t.status = 'pending'`, [opts.source, it.externalId, userId])).rows[0]
-        : undefined;
-      if (!was) { res.duplicates++; continue; }
+      const was =
+        (it.status ?? 'booked') === 'booked'
+          ? (
+              await c.query(
+                `SELECT t.id, t.amount, t.booking_date FROM transaction_key x JOIN transaction t ON t.id = x.transaction_id AND t.booking_date = x.booking_date
+             WHERE x.source = $1 AND x.external_id = $2 AND x.user_id = $3 AND t.status = 'pending'`,
+                [opts.source, it.externalId, userId],
+              )
+            ).rows[0]
+          : undefined;
+      if (!was) {
+        res.duplicates++;
+        continue;
+      }
       await c.query(
         `UPDATE transaction SET status = 'booked', amount = $3, booking_date = $4, description = $5, counterparty_name = coalesce($6, counterparty_name), updated_at = now()
-         WHERE user_id = $1 AND id = $2 AND booking_date = $7`, [userId, was.id, it.amount, it.bookingDate, it.description, it.counterpartyName ?? null, was.booking_date]);
-      await c.query(`UPDATE transaction_key SET booking_date = $3 WHERE source = $1 AND external_id = $2 AND user_id = $4`, [opts.source, it.externalId, it.bookingDate, userId]);
+         WHERE user_id = $1 AND id = $2 AND booking_date = $7`,
+        [userId, was.id, it.amount, it.bookingDate, it.description, it.counterpartyName ?? null, was.booking_date],
+      );
+      await c.query(
+        `UPDATE transaction_key SET booking_date = $3 WHERE source = $1 AND external_id = $2 AND user_id = $4`,
+        [opts.source, it.externalId, it.bookingDate, userId],
+      );
       ids.push(was.id);
       delta.set(account.id, (delta.get(account.id) ?? 0) + it.amount - Number(was.amount));
       res.booked++;
       continue;
     }
     const id = key.rows[0].transaction_id as string;
-    const internal = !!it.counterpartyAccount && accounts.has(it.counterpartyAccount) && it.counterpartyAccount !== it.accountRef;
+    const internal =
+      !!it.counterpartyAccount && accounts.has(it.counterpartyAccount) && it.counterpartyAccount !== it.accountRef;
     const e = enricher.enrich(it.description, it.counterpartyName, it.amount);
     const categoryId = internal ? transferCat : e.categoryId;
     await c.query(
@@ -124,9 +143,23 @@ export async function ingest(c: Client, userId: string, items: IncomingTransacti
                                 counterparty_account, description, merchant_id, category_id, category_source,
                                 category_confidence, system_category_id, is_internal_transfer, is_historical)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'system',$13,$12,$14,$15)`,
-      [id, userId, account.id, it.bookingDate, it.status ?? 'booked', it.amount, it.currency ?? account.currency,
-       it.counterpartyName ?? null, it.counterpartyAccount ?? null, it.description, e.merchantId, categoryId,
-       e.confidence, internal, !!opts.historical],
+      [
+        id,
+        userId,
+        account.id,
+        it.bookingDate,
+        it.status ?? 'booked',
+        it.amount,
+        it.currency ?? account.currency,
+        it.counterpartyName ?? null,
+        it.counterpartyAccount ?? null,
+        it.description,
+        e.merchantId,
+        categoryId,
+        e.confidence,
+        internal,
+        !!opts.historical,
+      ],
     );
     ids.push(id);
     delta.set(account.id, (delta.get(account.id) ?? 0) + it.amount);
@@ -134,10 +167,11 @@ export async function ingest(c: Client, userId: string, items: IncomingTransacti
   }
   await applyRollup(c, userId, ids, 1);
   for (const [accountId, d] of delta)
-    if (d !== 0 || res.inserted) await c.query(
-      `UPDATE account SET balance = coalesce(balance, 0) + $2, balance_at = now(), last_transaction_at = now(), updated_at = now() WHERE id = $1`,
-      [accountId, d],
-    );
+    if (d !== 0 || res.inserted)
+      await c.query(
+        `UPDATE account SET balance = coalesce(balance, 0) + $2, balance_at = now(), last_transaction_at = now(), updated_at = now() WHERE id = $1`,
+        [accountId, d],
+      );
   await c.query(`UPDATE app_user SET data_version = data_version + 1, updated_at = now() WHERE id = $1`, [userId]);
   return res;
 }
@@ -169,17 +203,33 @@ async function dropEmptyRollups(c: Client, userId: string) {
  * A category from the category feed. It is always remembered on the transaction; it replaces the
  * current category unless the user chose that one (a user correction outranks everything).
  */
-export async function applyExternalCategory(c: Client, userId: string, transactionId: string, categoryId: string, confidence: number | null): Promise<'applied' | 'kept' | 'missing'> {
-  const t = (await c.query(`SELECT category_source, is_internal_transfer FROM transaction WHERE user_id = $1 AND id = $2`, [userId, transactionId])).rows[0];
+export async function applyExternalCategory(
+  c: Client,
+  userId: string,
+  transactionId: string,
+  categoryId: string,
+  confidence: number | null,
+): Promise<'applied' | 'kept' | 'missing'> {
+  const t = (
+    await c.query(`SELECT category_source, is_internal_transfer FROM transaction WHERE user_id = $1 AND id = $2`, [
+      userId,
+      transactionId,
+    ])
+  ).rows[0];
   if (!t) return 'missing';
   if (t.category_source === 'user' || t.category_source === 'user_rule' || t.is_internal_transfer) {
-    await c.query(`UPDATE transaction SET external_category_id = $3, updated_at = now() WHERE user_id = $1 AND id = $2`, [userId, transactionId, categoryId]);
+    await c.query(
+      `UPDATE transaction SET external_category_id = $3, updated_at = now() WHERE user_id = $1 AND id = $2`,
+      [userId, transactionId, categoryId],
+    );
     return 'kept';
   }
   await applyRollup(c, userId, [transactionId], -1);
   await c.query(
     `UPDATE transaction SET category_id = $3, external_category_id = $3, category_source = 'external', category_confidence = $4, updated_at = now()
-     WHERE user_id = $1 AND id = $2`, [userId, transactionId, categoryId, confidence]);
+     WHERE user_id = $1 AND id = $2`,
+    [userId, transactionId, categoryId, confidence],
+  );
   await applyRollup(c, userId, [transactionId], 1);
   await dropEmptyRollups(c, userId);
   return 'applied';
@@ -189,7 +239,13 @@ export async function applyExternalCategory(c: Client, userId: string, transacti
  * Moves transactions to a merchant that became known after they were booked. The merchant's usual
  * category comes with it, except where the user or the category feed already decided.
  */
-export async function assignMerchant(c: Client, userId: string, ids: string[], merchantId: string, categoryId: string | null) {
+export async function assignMerchant(
+  c: Client,
+  userId: string,
+  ids: string[],
+  merchantId: string,
+  categoryId: string | null,
+) {
   if (!ids.length) return;
   await applyRollup(c, userId, ids, -1);
   await c.query(
@@ -197,7 +253,9 @@ export async function assignMerchant(c: Client, userId: string, ids: string[], m
             system_category_id = coalesce($4, system_category_id),
             category_id = CASE WHEN $4::uuid IS NOT NULL AND category_source IN ('system','none') AND NOT is_internal_transfer THEN $4 ELSE category_id END,
             category_confidence = CASE WHEN $4::uuid IS NOT NULL AND category_source IN ('system','none') THEN 0.95 ELSE category_confidence END
-     WHERE user_id = $1 AND id = ANY($2::uuid[])`, [userId, ids, merchantId, categoryId]);
+     WHERE user_id = $1 AND id = ANY($2::uuid[])`,
+    [userId, ids, merchantId, categoryId],
+  );
   await applyRollup(c, userId, ids, 1);
   await dropEmptyRollups(c, userId);
 }

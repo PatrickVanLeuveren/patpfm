@@ -5,4 +5,3 @@
  */
 
 export const SERIES = `CASE WHEN s.type = 'transfer' THEN 'Transfer to own account' WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
-

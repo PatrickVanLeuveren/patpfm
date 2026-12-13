@@ -5,7 +5,7 @@
 When the owner says **ship it** (or "ship het", "zet het live"), take the change all the way to
 production without asking again in between:
 
-1. **Build and test** what you changed, the same steps CI runs:
+1. **Build and test** what you changed, the same steps CI runs: `pnpm format:check`, `pnpm lint`,
    `pnpm --filter @patpfm/backend build`, `pnpm --filter @patpfm/backend test` (with
    `DATABASE_URL` pointing at PostgreSQL, see *Tests* below) and `pnpm --filter @patpfm/web build`.
    For a change people see, look at it in a browser as well.
@@ -52,6 +52,17 @@ Without "ship it", stop after step 3 and ask whether to merge.
   the fields it sends. After a change run `pnpm --filter @patpfm/api-contract openapi` and commit
   `docs/openapi.yaml`. The web app takes these types with `import type` instead of `any`.
   The steps are in `packages/api-contract/README.md`; `apps/backend/test/contract.test.ts` checks it.
+- Run `pnpm format` and `pnpm lint` at the root before a commit; CI checks both. Write no `any`: use
+  a type from `packages/api-contract`, a type of your own or `unknown`. `eslint-suppressions.json`
+  counts the `any`s of older code per file and only goes down: after you take some out, run
+  `pnpm lint --prune-suppressions` and commit it. Never run `--suppress-all` or raise a count to get
+  green, and silence a rule with an `eslint-disable` comment only where the rule is wrong for that
+  line, with the reason on the line.
+- Use the shared helpers instead of a copy in your own file: `isUuid`, `isDay`, `money` and `money0`
+  from `apps/backend/src/values.ts`; in the web app `useData` and `useAction` from `usedata.ts`, and
+  dates and amounts from `api.ts`. The admin pages (`calc.tsx`, `reporting.tsx`, `care.tsx`,
+  `admin.tsx`) load only when opened, so a customer screen never imports from them: move what both
+  need into a file of its own.
 - The security headers are set by the proxy: Traefik in `deploy/vps/docker-compose.traefik.yml`
   and Caddy in `deploy/Caddyfile`, kept equal by `apps/backend/test/headers.test.ts`. When the web
   app needs something from another address (a script, a frame, a font, an API it calls), widen the

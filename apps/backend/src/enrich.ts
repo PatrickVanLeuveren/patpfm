@@ -41,7 +41,9 @@ export class Enricher {
   static async load(c: Client) {
     const e = new Enricher();
     const a = await c.query(`SELECT value, merchant_id FROM merchant_alias WHERE kind = 'descriptor'`);
-    e.aliases = a.rows.map((r) => [r.value as string, r.merchant_id as string] as [string, string]).sort((x, y) => y[0].length - x[0].length);
+    e.aliases = a.rows
+      .map((r) => [r.value as string, r.merchant_id as string] as [string, string])
+      .sort((x, y) => y[0].length - x[0].length);
     const m = await c.query(`SELECT id, default_category_id FROM merchant WHERE default_category_id IS NOT NULL`);
     for (const r of m.rows) e.merchantCategory.set(r.id, r.default_category_id);
     return e;
@@ -55,7 +57,8 @@ export class Enricher {
       return { merchantId: hit[1], categoryId: cat ?? categoryByPath(UNCATEGORISED).id, confidence: 0.95, descriptor };
     }
     for (const [re, path] of KEYWORDS)
-      if (re.test(descriptor)) return { merchantId: UNKNOWN_MERCHANT, categoryId: categoryByPath(path).id, confidence: 0.6, descriptor };
+      if (re.test(descriptor))
+        return { merchantId: UNKNOWN_MERCHANT, categoryId: categoryByPath(path).id, confidence: 0.6, descriptor };
     const fallback = amount > 0 ? 'income.other' : UNCATEGORISED;
     return { merchantId: UNKNOWN_MERCHANT, categoryId: categoryByPath(fallback).id, confidence: 0.2, descriptor };
   }

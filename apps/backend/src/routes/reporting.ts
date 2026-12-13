@@ -5,12 +5,20 @@ import { pool } from '../db.js';
 import { adminAccess } from '../reporting.js';
 
 export async function reportingRoutes(api: FastifyInstance) {
-  api.get('/api/admin-access', async (req) => ({ access: await adminAccess(), canChange: req.role === 'administrator' }));
+  api.get('/api/admin-access', async (req) => ({
+    access: await adminAccess(),
+    canChange: req.role === 'administrator',
+  }));
   api.put('/api/admin-access', async (req, reply) => {
-    if (req.role !== 'administrator') return reply.code(403).send({ error: 'Only an administrator can change who sees the admin parts' });
+    if (req.role !== 'administrator')
+      return reply.code(403).send({ error: 'Only an administrator can change who sees the admin parts' });
     const access = (req.body as { access?: unknown } | null)?.access;
-    if (access !== 'everyone' && access !== 'administrators') return reply.code(400).send({ error: 'Choose everyone or administrators' });
-    await pool.query(`INSERT INTO app_setting (key, value) VALUES ('admin_access', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(access)]);
+    if (access !== 'everyone' && access !== 'administrators')
+      return reply.code(400).send({ error: 'Choose everyone or administrators' });
+    await pool.query(
+      `INSERT INTO app_setting (key, value) VALUES ('admin_access', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [JSON.stringify(access)],
+    );
     return { access };
   });
 
@@ -42,9 +50,22 @@ export async function reportingRoutes(api: FastifyInstance) {
                 (SELECT count(*)::int FROM outbox o WHERE o.topic IS NOT NULL AND ($1::uuid IS NULL OR o.user_id = $1)) AS messages`),
     ]);
     return {
-      scope: all ? 'all users' : 'you', today: today(), totals: totals[0], runs, rounds, changes, results, nudges, messages,
+      scope: all ? 'all users' : 'you',
+      today: today(),
+      totals: totals[0],
+      runs,
+      rounds,
+      changes,
+      results,
+      nudges,
+      messages,
       // How the predictions are made, as the code does it today. Nothing here is a setting.
-      method: { refreshConcurrency: config.refreshConcurrency, window: 'all booked transactions', preparedData: false, canRelay: all },
+      method: {
+        refreshConcurrency: config.refreshConcurrency,
+        window: 'all booked transactions',
+        preparedData: false,
+        canRelay: all,
+      },
     };
   });
 }

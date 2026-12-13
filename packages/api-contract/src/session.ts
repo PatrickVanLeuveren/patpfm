@@ -19,7 +19,9 @@ export const Me = Answer({
   role: Type.Enum(['administrator', 'user']),
   currency: Type.String(),
   today: Day({ description: "Today in the app's time zone" }),
-  timeZone: Type.String({ description: 'The time zone the app counts days in (APP_TIME_ZONE, default Europe/Amsterdam)' }),
+  timeZone: Type.String({
+    description: 'The time zone the app counts days in (APP_TIME_ZONE, default Europe/Amsterdam)',
+  }),
   adminParts: Type.Boolean(),
   adminAccess: Type.Enum(['everyone', 'administrators']),
   look: Look,
@@ -27,14 +29,29 @@ export const Me = Answer({
 export type Me = Static<typeof Me>;
 
 export const LoginBody = Body({
-  name: Type.Optional(Type.String({ maxLength: 200, errorMessage: 'Fill in your name', description: 'Sign-in name; empty for the owner' })),
-  password: Type.Optional(Type.String({ maxLength: 1000, errorMessage: 'Fill in your password', description: 'Without it, or when it is wrong, the answer is 401' })),
+  name: Type.Optional(
+    Type.String({
+      maxLength: 200,
+      errorMessage: 'Fill in your name',
+      description: 'Sign-in name; empty for the owner',
+    }),
+  ),
+  password: Type.Optional(
+    Type.String({
+      maxLength: 1000,
+      errorMessage: 'Fill in your password',
+      description: 'Without it, or when it is wrong, the answer is 401',
+    }),
+  ),
 });
 export type LoginBody = Static<typeof LoginBody>;
 
 export const Session = {
   /** Signs in: with a name, an added user with their own password; without, the first user with the server's password. */
-  login: route('POST', '/api/login', { body: LoginBody, response: { 200: Ok, 400: Problem, 401: Problem, 429: Problem } }),
+  login: route('POST', '/api/login', {
+    body: LoginBody,
+    response: { 200: Ok, 400: Problem, 401: Problem, 429: Problem },
+  }),
   logout: route('POST', '/api/logout', { response: { 200: Ok } }),
   me: route('GET', '/api/me', { response: { 200: Me } }),
   /** How the app looks for this user: a colour theme, and light, dark or as the device has it. */

@@ -26,8 +26,23 @@ describe('import, totals and recalculation', { skip }, () => {
     today = d.today();
     for (let i = 6; i >= 1; i--) months.push(d.addMonths(d.monthStart(today), -i));
     let n = 0;
-    const add = (accountRef: string, bookingDate: string, amount: number, description: string, counterpartyName: string | null, counterpartyAccount: string | null = null) =>
-      items.push({ externalId: `t-${++n}`, accountRef, bookingDate, amount, description, counterpartyName, counterpartyAccount });
+    const add = (
+      accountRef: string,
+      bookingDate: string,
+      amount: number,
+      description: string,
+      counterpartyName: string | null,
+      counterpartyAccount: string | null = null,
+    ) =>
+      items.push({
+        externalId: `t-${++n}`,
+        accountRef,
+        bookingDate,
+        amount,
+        description,
+        counterpartyName,
+        counterpartyAccount,
+      });
     for (const m of months) {
       add(CURRENT, d.addDays(m, 23), 300000, `SALARIS ${m.slice(0, 7)} EMPLOYER BV`, 'EMPLOYER BV');
       add(CURRENT, m, -100000, 'SEPA INCASSO WOONSTAD HUUR KLANT 44812', 'WOONSTAD');
@@ -43,11 +58,19 @@ describe('import, totals and recalculation', { skip }, () => {
   after(() => t?.close());
 
   const sum = (ref: string) => items.filter((i) => i.accountRef === ref).reduce((s, i) => s + (i.amount as number), 0);
-  const balances = async () => Object.fromEntries(((await owner.get('/api/accounts')) as { ref: string; balance: number }[]).map((a) => [a.ref, a.balance]));
+  const balances = async () =>
+    Object.fromEntries(
+      ((await owner.get('/api/accounts')) as { ref: string; balance: number }[]).map((a) => [a.ref, a.balance]),
+    );
   /** Spending of one whole month in Insights, per category name. */
   const spending = async (m: string, direction = 'out') => {
-    const r = await owner.get(`/api/insights?from=${m}&to=${d.addDays(d.addMonths(m, 1), -1)}&direction=${direction}&parent=`);
-    return { total: r.total as number, byName: Object.fromEntries((r.categories as { name: string; amount: number }[]).map((c) => [c.name, c.amount])) };
+    const r = await owner.get(
+      `/api/insights?from=${m}&to=${d.addDays(d.addMonths(m, 1), -1)}&direction=${direction}&parent=`,
+    );
+    return {
+      total: r.total as number,
+      byName: Object.fromEntries((r.categories as { name: string; amount: number }[]).map((c) => [c.name, c.amount])),
+    };
   };
   /** The totals per day and per month must always be the sum of the booked transactions they stand for. */
   const totalsMatchLedger = async () => {
@@ -55,7 +78,8 @@ describe('import, totals and recalculation', { skip }, () => {
       `SELECT (SELECT coalesce(sum(abs(amount) - shared_out), 0)::bigint FROM transaction WHERE status = 'booked' AND NOT is_internal_transfer) AS ledger,
               (SELECT coalesce(sum(amount_sum), 0)::bigint FROM spend_daily) AS daily, (SELECT coalesce(sum(amount_sum), 0)::bigint FROM spend_monthly) AS monthly,
               (SELECT count(*)::int FROM transaction WHERE status = 'booked' AND NOT is_internal_transfer) AS n,
-              (SELECT coalesce(sum(txn_count), 0)::int FROM spend_daily) AS "nDaily"`);
+              (SELECT coalesce(sum(txn_count), 0)::int FROM spend_daily) AS "nDaily"`,
+    );
     const r = rows[0];
     assert.equal(r.daily, r.ledger, 'spend_daily against the ledger');
     assert.equal(r.monthly, r.ledger, 'spend_monthly against the ledger');
@@ -81,7 +105,9 @@ describe('import, totals and recalculation', { skip }, () => {
   });
 
   test('a record without the required fields is refused with its position', async () => {
-    const r = await owner.call('POST', '/api/transactions/batch', { transactions: [items[0], { ...items[1], amount: 12.5 }] });
+    const r = await owner.call('POST', '/api/transactions/batch', {
+      transactions: [items[0], { ...items[1], amount: 12.5 }],
+    });
     assert.equal(r.statusCode, 400);
     assert.match(r.json().error, /transactions\[1\]/);
   });
@@ -101,7 +127,9 @@ describe('import, totals and recalculation', { skip }, () => {
     const list = await owner.get(`/api/transactions?from=${m}&to=${d.addDays(m, 6)}&q=SUPERMARKT`);
     assert.equal(list.total, 1);
     const groceries = list.items[0];
-    const clothing = ((await owner.get('/api/categories')) as { id: string; path: string }[]).find((c) => c.path === 'shopping.clothing')!;
+    const clothing = ((await owner.get('/api/categories')) as { id: string; path: string }[]).find(
+      (c) => c.path === 'shopping.clothing',
+    )!;
     const before = await spending(m);
     await owner.ok('PATCH', `/api/transactions/${groceries.id}`, { categoryId: clothing.id });
     const now = await spending(m);
@@ -114,7 +142,14 @@ describe('import, totals and recalculation', { skip }, () => {
   });
 
   test('the recalculation finds the monthly patterns and puts the next ones in the outlook', async () => {
-    const patterns = (await owner.get('/api/recurring')) as { id: string; name: string; cadence: string; status: string; amount: number; direction: string }[];
+    const patterns = (await owner.get('/api/recurring')) as {
+      id: string;
+      name: string;
+      cadence: string;
+      status: string;
+      amount: number;
+      direction: string;
+    }[];
     const rent = patterns.find((p) => p.direction === 'out' && p.amount === 100000);
     assert.ok(rent, `rent among ${JSON.stringify(patterns.map((p) => [p.name, p.amount]))}`);
     assert.equal(rent.cadence, 'monthly');
@@ -125,7 +160,9 @@ describe('import, totals and recalculation', { skip }, () => {
     assert.equal(streaming?.amount, 1199);
 
     const outlook = await owner.get('/api/outlook?days=60');
-    const next = (outlook.items as { seriesId: string; amount: number; date: string }[]).filter((i) => i.seriesId === rent.id);
+    const next = (outlook.items as { seriesId: string; amount: number; date: string }[]).filter(
+      (i) => i.seriesId === rent.id,
+    );
     assert.ok(next.length >= 1, 'the next rent is expected');
     assert.equal(next[0].amount, -100000);
     assert.ok(next[0].date >= today);
@@ -145,7 +182,15 @@ describe('import, totals and recalculation', { skip }, () => {
   });
 
   test('a reservation counts in the balance, and in the totals only once it is booked, with its final amount', async () => {
-    const pending = { externalId: 'card-1', accountRef: CURRENT, bookingDate: today, amount: -2500, description: 'BEA NR:1 SUPERMARKT PLEIN PAS012', counterpartyName: 'SUPERMARKT PLEIN', status: 'pending' };
+    const pending = {
+      externalId: 'card-1',
+      accountRef: CURRENT,
+      bookingDate: today,
+      amount: -2500,
+      description: 'BEA NR:1 SUPERMARKT PLEIN PAS012',
+      counterpartyName: 'SUPERMARKT PLEIN',
+      status: 'pending',
+    };
     const thisMonth = d.monthStart(today);
     const before = await spending(thisMonth);
     const r1 = await owner.ok('POST', '/api/transactions/batch', { source: 'test', transactions: [pending] });
@@ -153,12 +198,18 @@ describe('import, totals and recalculation', { skip }, () => {
     assert.equal((await balances())[CURRENT], sum(CURRENT) - 2500);
     assert.deepEqual(await spending(thisMonth), before);
 
-    const r2 = await owner.ok('POST', '/api/transactions/batch', { source: 'test', transactions: [{ ...pending, amount: -2750, status: 'booked' }] });
+    const r2 = await owner.ok('POST', '/api/transactions/batch', {
+      source: 'test',
+      transactions: [{ ...pending, amount: -2750, status: 'booked' }],
+    });
     assert.equal(r2.booked, 1);
     assert.equal((await balances())[CURRENT], sum(CURRENT) - 2750);
     assert.equal((await spending(thisMonth)).total, before.total + 2750);
 
-    const r3 = await owner.ok('POST', '/api/transactions/batch', { source: 'test', transactions: [{ ...pending, amount: -9999, status: 'booked' }] });
+    const r3 = await owner.ok('POST', '/api/transactions/batch', {
+      source: 'test',
+      transactions: [{ ...pending, amount: -9999, status: 'booked' }],
+    });
     assert.equal(r3.duplicates, 1, 'a booking is final');
     assert.equal((await balances())[CURRENT], sum(CURRENT) - 2750);
     await totalsMatchLedger();

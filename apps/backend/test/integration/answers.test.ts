@@ -30,7 +30,12 @@ describe('answers come after the commit', { skip }, () => {
   test('a user who was added can sign in at once', async () => {
     for (let i = 0; i < 10; i++) {
       const login = `quick${i}`;
-      await owner.ok('POST', '/api/admin/users', { name: login, login, password: `${login}-password`, role: 'user' }, 201);
+      await owner.ok(
+        'POST',
+        '/api/admin/users',
+        { name: login, login, password: `${login}-password`, role: 'user' },
+        201,
+      );
       await signIn(t, login, `${login}-password`);
     }
   });
@@ -52,7 +57,8 @@ test('no route answers from inside tx: it uses txAnswer, so the answer waits for
   const found: string[] = [];
   for (const f of (readdirSync(src, { recursive: true }) as string[]).filter((n) => n.endsWith('.ts'))) {
     for (const body of txCallbacks(readFileSync(new URL(f, src), 'utf8')))
-      if (/\breply\s*\.\s*(code|status|send|header|headers|type|redirect)\b/.test(body)) found.push(`${f}: ${body.split('\n')[0]}`);
+      if (/\breply\s*\.\s*(code|status|send|header|headers|type|redirect)\b/.test(body))
+        found.push(`${f}: ${body.split('\n')[0]}`);
   }
   assert.deepEqual(found, []);
 });

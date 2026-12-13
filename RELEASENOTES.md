@@ -5,6 +5,17 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### The app opens faster
+- The app now loads about a third less when you open it. The admin pages (Calculations,
+  Reporting, Care and Admin) are fetched only when you open one of them.
+- A date that does not exist, such as 30 February, now gets a clear message instead of an error.
+
+### For developers: one layout and checked rules
+- All code now has the same layout, and a check on every change keeps it that way. The same check
+  keeps out new loose types and modules that depend on each other in circles.
+- Helpers that were copied into many files (checking an id or a date, showing an amount in euros)
+  now live in one place.
+
 ### Clearer messages when a goal is filled in wrong
 - When something on a savings goal, the bill smoothing switch or your colour theme is not right,
   the message now names the field, and an amount typed as text is no longer taken as a number.

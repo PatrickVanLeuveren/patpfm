@@ -24,15 +24,37 @@ export function generateDemoTransactions(today: Day): IncomingTransaction[] {
   const start = addMonths(monthStart(today), -24);
   const out: IncomingTransaction[] = [];
   let n = 0;
-  const add = (date: Day, euros: number, description: string, counterparty?: string, counterpartyAccount?: string, accountRef = CURRENT) => {
+  const add = (
+    date: Day,
+    euros: number,
+    description: string,
+    counterparty?: string,
+    counterpartyAccount?: string,
+    accountRef = CURRENT,
+  ) => {
     if (date < start || date > today) return;
-    out.push({ externalId: `demo-${++n}`, accountRef, bookingDate: date, amount: Math.round(euros * 100), description, counterpartyName: counterparty ?? null, counterpartyAccount: counterpartyAccount ?? null });
+    out.push({
+      externalId: `demo-${++n}`,
+      accountRef,
+      bookingDate: date,
+      amount: Math.round(euros * 100),
+      description,
+      counterpartyName: counterparty ?? null,
+      counterpartyAccount: counterpartyAccount ?? null,
+    });
   };
   const between = (a: number, b: number) => a + r() * (b - a);
-  const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
-  const card = (date: Day, euros: number, name: string) => add(date, -euros, `BEA NR:${Math.floor(between(10000, 99999))} ${date.slice(8)}.${date.slice(5, 7)} ${name} PAS012`, name);
+  const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
+  const card = (date: Day, euros: number, name: string) =>
+    add(
+      date,
+      -euros,
+      `BEA NR:${Math.floor(between(10000, 99999))} ${date.slice(8)}.${date.slice(5, 7)} ${name} PAS012`,
+      name,
+    );
   // Collections wait for the next banking day; the salary comes on the banking day before.
-  const debit = (date: Day, euros: number, name: string, ref: string) => add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name);
+  const debit = (date: Day, euros: number, name: string, ref: string) =>
+    add(nextBankingDay(date), -euros, `SEPA INCASSO ${name} ${ref}`, name);
 
   // Fixed monthly items
   for (let m = start, i = 0; m <= today; m = addMonths(m, 1), i++) {
@@ -68,21 +90,34 @@ export function generateDemoTransactions(today: Day): IncomingTransaction[] {
   for (let d = start; d <= today; d = addDays(d, 1)) {
     const dow = toDate(d).getUTCDay();
     const december = d.slice(5, 7) === '12';
-    if (dow === 6 || (dow === 3 && r() < 0.7)) card(d, between(dow === 6 ? 62 : 22, dow === 6 ? 118 : 48), pick(['SUPERMARKT PLEIN', 'SUPERMARKT PLEIN', 'BUDGET FOODS', 'VERSE MARKT']));
+    if (dow === 6 || (dow === 3 && r() < 0.7))
+      card(
+        d,
+        between(dow === 6 ? 62 : 22, dow === 6 ? 118 : 48),
+        pick(['SUPERMARKT PLEIN', 'SUPERMARKT PLEIN', 'BUDGET FOODS', 'VERSE MARKT']),
+      );
     if (r() < 0.16) card(d, between(6, 24), pick(['SM PLEIN', 'VERSE MARKT']));
     if (r() < 0.22 && dow >= 1 && dow <= 5) card(d, between(3.2, 7.8), 'KOFFIEHUIS NOORD');
     if ((dow === 5 || dow === 6) && r() < 0.3) card(d, between(38, 92), pick(['REST DE KADE', 'PIZZERIA NAPOLI']));
-    if (r() < 0.1) add(d, -between(18, 36), `IDEAL BEZORGD ETEN ${Math.floor(between(100000, 999999))}`, 'BEZORGD ETEN');
+    if (r() < 0.1)
+      add(d, -between(18, 36), `IDEAL BEZORGD ETEN ${Math.floor(between(100000, 999999))}`, 'BEZORGD ETEN');
     if (r() < 0.085) card(d, between(48, 78), 'TANKPUNT');
     if (r() < 0.05) card(d, between(2.5, 9), 'PARKEERSERVICE');
     if (r() < 0.04) card(d, between(4, 19), 'OV REIZEN');
     if (r() < (december ? 0.1 : 0.035)) card(d, between(28, 140), 'MODEHUIS LENTE');
-    if (r() < (december ? 0.14 : 0.05)) add(d, -between(12, 85), `IDEAL WEBWINKEL KADO ${Math.floor(between(100000, 999999))}`, 'WEBWINKEL KADO');
+    if (r() < (december ? 0.14 : 0.05))
+      add(d, -between(12, 85), `IDEAL WEBWINKEL KADO ${Math.floor(between(100000, 999999))}`, 'WEBWINKEL KADO');
     if (r() < 0.012) card(d, between(45, 380), 'ELEKTROWERELD');
     if (r() < 0.03) card(d, between(9, 32), 'BOEKHANDEL PAGINA');
     if (r() < 0.04) card(d, between(6, 28), 'DROGIST DE LINDE');
     if (r() < 0.02) add(d, -pick([20, 50, 50, 100]), 'GELDAUTOMAAT CENTRUM', 'GELDAUTOMAAT');
-    if (r() < 0.012) add(d, -between(8, 60), `BETAALVERZOEK ${pick(['J JANSEN', 'M DE VRIES', 'S BAKKER'])}`, null as unknown as string);
+    if (r() < 0.012)
+      add(
+        d,
+        -between(8, 60),
+        `BETAALVERZOEK ${pick(['J JANSEN', 'M DE VRIES', 'S BAKKER'])}`,
+        null as unknown as string,
+      );
     if (r() < 0.006) add(d, between(10, 75), `BETAALVERZOEK ONTVANGEN ${pick(['J JANSEN', 'M DE VRIES'])}`);
   }
   return out.sort((a, b) => a.bookingDate.localeCompare(b.bookingDate));
@@ -91,7 +126,11 @@ export function generateDemoTransactions(today: Day): IncomingTransaction[] {
 export async function seedDemo(c: Client, today: Day): Promise<string | null> {
   const existing = await c.query(`SELECT id FROM app_user WHERE external_ref = 'demo'`);
   if (existing.rowCount) return null;
-  const user = (await c.query(`INSERT INTO app_user (external_ref, display_name, role) VALUES ('demo', 'Demo household', 'administrator') RETURNING id`)).rows[0].id as string;
+  const user = (
+    await c.query(
+      `INSERT INTO app_user (external_ref, display_name, role) VALUES ('demo', 'Demo household', 'administrator') RETURNING id`,
+    )
+  ).rows[0].id as string;
   const items = generateDemoTransactions(today);
   // Opening balances chosen so the current account ends at a believable level.
   const flow = (ref: string) => items.filter((i) => i.accountRef === ref).reduce((s, i) => s + i.amount, 0);
@@ -108,7 +147,9 @@ export async function seedDemo(c: Client, today: Day): Promise<string | null> {
   await c.query(
     `UPDATE account SET refreshed_at = now() - CASE external_ref WHEN 'NL00DEMO0000000003' THEN interval '3 hours' WHEN 'NL00DEMO0000000004' THEN interval '1 day' ELSE interval '4 days' END,
             consent_expires_at = now() + CASE external_ref WHEN 'NL00DEMO0000000003' THEN interval '96 days' WHEN 'NL00DEMO0000000004' THEN interval '9 days' ELSE interval '-2 days' END
-     WHERE user_id = $1 AND source = 'psd2'`, [user]);
+     WHERE user_id = $1 AND source = 'psd2'`,
+    [user],
+  );
   await c.query(`INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, 10000)`, [user]);
   await ingest(c, user, items, { source: 'demo', historical: true });
   return user;

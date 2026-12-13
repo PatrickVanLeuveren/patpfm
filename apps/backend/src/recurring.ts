@@ -19,7 +19,8 @@ const CADENCES: { cadence: Cadence; days: number; tolerance: number; min: number
 
 /** What happens when the day a payment is meant for is not a banking day. */
 export type DayRule = 'none' | 'before' | 'after';
-export const applyDayRule = (d: Day, rule: DayRule): Day => (rule === 'before' ? previousBankingDay(d) : rule === 'after' ? nextBankingDay(d) : d);
+export const applyDayRule = (d: Day, rule: DayRule): Day =>
+  rule === 'before' ? previousBankingDay(d) : rule === 'after' ? nextBankingDay(d) : d;
 const MONTHS: Partial<Record<Cadence, number>> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
 
 /** The day of the month the date belongs to under a rule: the Friday the 23rd can stand for the 25th. */
@@ -79,12 +80,18 @@ export interface DetectedSeries {
 
 export function nextDate(from: Day, cadence: Cadence, dayOfMonth?: number): Day {
   switch (cadence) {
-    case 'weekly': return addDays(from, 7);
-    case 'four_weekly': return addDays(from, 28);
-    case 'monthly': return addMonths(from, 1, dayOfMonth);
-    case 'quarterly': return addMonths(from, 3, dayOfMonth);
-    case 'half_yearly': return addMonths(from, 6, dayOfMonth);
-    case 'yearly': return addMonths(from, 12, dayOfMonth);
+    case 'weekly':
+      return addDays(from, 7);
+    case 'four_weekly':
+      return addDays(from, 28);
+    case 'monthly':
+      return addMonths(from, 1, dayOfMonth);
+    case 'quarterly':
+      return addMonths(from, 3, dayOfMonth);
+    case 'half_yearly':
+      return addMonths(from, 6, dayOfMonth);
+    case 'yearly':
+      return addMonths(from, 12, dayOfMonth);
   }
 }
 
@@ -96,22 +103,29 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
   let occ = [...input].sort((a, b) => a.date.localeCompare(b.date));
   if (occ.length < 2) return null;
   let gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date));
-  const rhythm = () => { const typical = median(gaps); return CADENCES.find((x) => Math.abs(typical - x.days) <= x.tolerance); };
+  const rhythm = () => {
+    const typical = median(gaps);
+    return CADENCES.find((x) => Math.abs(typical - x.days) <= x.tolerance);
+  };
   let c = rhythm();
   if (!c) return null;
   // An extra bill from the same counterparty in between (a deductible bill from the health insurer, a yearly
   // settlement) is not part of the rhythm: of two payments going out closer than half a period, the one
   // nearer the usual amount stays.
   if (occ.every((o) => o.amount < 0)) {
-    const usual = median(occ.map((o) => -o.amount)), kept: Occurrence[] = [];
+    const usual = median(occ.map((o) => -o.amount)),
+      kept: Occurrence[] = [];
     for (const o of occ) {
       const prev = kept[kept.length - 1];
-      if (prev && diffDays(o.date, prev.date) < c.days / 2) { if (Math.abs(-o.amount - usual) < Math.abs(-prev.amount - usual)) kept[kept.length - 1] = o; }
-      else kept.push(o);
+      if (prev && diffDays(o.date, prev.date) < c.days / 2) {
+        if (Math.abs(-o.amount - usual) < Math.abs(-prev.amount - usual)) kept[kept.length - 1] = o;
+      } else kept.push(o);
     }
     if (kept.length < occ.length) {
       // The extra bill shortened the typical gap: find the rhythm again without it.
-      occ = kept; gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date)); c = rhythm();
+      occ = kept;
+      gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date));
+      c = rhythm();
       if (!c) return null;
     }
   }
@@ -120,12 +134,20 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
   if (regular < 0.75) return null;
 
   const recent = occ.slice(-6).map((o) => Math.abs(o.amount));
-  const expected = c.cadence === 'monthly' || c.cadence === 'weekly' || c.cadence === 'four_weekly' ? median(recent.slice(-3)) : recent[recent.length - 1];
+  const expected =
+    c.cadence === 'monthly' || c.cadence === 'weekly' || c.cadence === 'four_weekly'
+      ? median(recent.slice(-3))
+      : recent[recent.length - 1];
   const spread = expected ? (Math.max(...recent) - Math.min(...recent)) / expected : 1;
   const last = occ[occ.length - 1];
   const dom = c.days > 28 ? median(occ.slice(-6).map((o) => toDate(o.date).getUTCDate())) : undefined;
   // A fixed day that moves around weekends and holidays: predict from the day it is meant for.
-  const pattern = MONTHS[c.cadence] ? dayPattern(occ.map((o) => o.date), last.amount < 0 ? 'out' : 'in') : null;
+  const pattern = MONTHS[c.cadence]
+    ? dayPattern(
+        occ.map((o) => o.date),
+        last.amount < 0 ? 'out' : 'in',
+      )
+    : null;
   const nominalLast = pattern && (nominalFor(last.date, pattern.day, pattern.rule) ?? null);
   const nextNominal = pattern && nominalLast ? addMonths(nominalLast, MONTHS[c.cadence]!, pattern.day) : null;
   const next = nextNominal ? applyDayRule(nextNominal, pattern!.rule) : nextDate(last.date, c.cadence, dom);
@@ -152,7 +174,15 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
   };
 }
 
-const TYPE_BY_ROOT: Record<string, string> = { income: 'income', living: 'fixed cost', transport: 'fixed cost', finance: 'fixed cost', leisure: 'subscription', transfers: 'transfer', investing: 'investment' };
+const TYPE_BY_ROOT: Record<string, string> = {
+  income: 'income',
+  living: 'fixed cost',
+  transport: 'fixed cost',
+  finance: 'fixed cost',
+  leisure: 'subscription',
+  transfers: 'transfer',
+  investing: 'investment',
+};
 
 /** Re-runs detection over the whole ledger of a user and stores the outcome. Returns what changed. */
 export async function refreshRecurring(c: Client, userId: string, today: Day) {
@@ -166,24 +196,45 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
   stat('transactionsRead', rows.length);
   const groups = new Map<string, typeof rows>();
   for (const r of rows) {
-    const who = r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${(r.counterparty_name ?? r.description).toUpperCase().replace(/\d+/g, '').trim()}`;
+    const who =
+      r.merchant_id !== UNKNOWN_MERCHANT
+        ? r.merchant_id
+        : `d:${(r.counterparty_name ?? r.description).toUpperCase().replace(/\d+/g, '').trim()}`;
     const key = `${r.account_id}|${who}|${r.amount < 0 ? 'out' : 'in'}`;
     (groups.get(key) ?? groups.set(key, []).get(key)!).push(r);
   }
-  const existing = await c.query(`SELECT id, account_id, merchant_id, direction, label, status, confirmed_by_user FROM recurring_series WHERE user_id = $1 AND NOT manual`, [userId]);
+  const existing = await c.query(
+    `SELECT id, account_id, merchant_id, direction, label, status, confirmed_by_user FROM recurring_series WHERE user_id = $1 AND NOT manual`,
+    [userId],
+  );
   // Patterns the user added keep their rhythm: the next date moves on once it has passed.
-  const manual = await c.query(`SELECT id, next_expected, cadence FROM recurring_series WHERE user_id = $1 AND manual AND status = 'active' AND next_expected < $2`, [userId, today]);
+  const manual = await c.query(
+    `SELECT id, next_expected, cadence FROM recurring_series WHERE user_id = $1 AND manual AND status = 'active' AND next_expected < $2`,
+    [userId, today],
+  );
   for (const m of manual.rows) {
     let next: Day = m.next_expected;
     while (next < today) next = nextDate(next, m.cadence);
-    await c.query(`UPDATE recurring_series SET next_expected = $2, last_seen = $3, updated_at = now() WHERE id = $1`, [m.id, next, m.next_expected]);
+    await c.query(`UPDATE recurring_series SET next_expected = $2, last_seen = $3, updated_at = now() WHERE id = $1`, [
+      m.id,
+      next,
+      m.next_expected,
+    ]);
   }
-  const byKey = new Map(existing.rows.map((r) => [`${r.account_id}|${r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${r.label}`}|${r.direction}`, r]));
+  const byKey = new Map(
+    existing.rows.map((r) => [
+      `${r.account_id}|${r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${r.label}`}|${r.direction}`,
+      r,
+    ]),
+  );
   const changes = { detected: 0, ended: 0 };
   stat('groupsExamined', groups.size);
 
   for (const [key, g] of groups) {
-    const s = detectSeries(g.map((r) => ({ id: r.id, date: r.booking_date, amount: r.amount })), today);
+    const s = detectSeries(
+      g.map((r) => ({ id: r.id, date: r.booking_date, amount: r.amount })),
+      today,
+    );
     const prev = byKey.get(key);
     if (!s) continue;
     stat('patternsFound', 1);
@@ -199,7 +250,22 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
       await c.query(
         `UPDATE recurring_series SET cadence=$2, amount_expected=$3, amount_min=$4, amount_max=$5, next_expected=$6, last_seen=$7,
                 occurrences=$8, confidence=$9, status=$10, category_id=$11, day_of_month=$12, day_rule=$13, next_nominal=$14, updated_at=now() WHERE id=$1`,
-        [id, s.cadence, s.amountExpected, s.amountMin, s.amountMax, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, lastRow.category_id, s.dayOfMonth, s.dayRule, s.nextNominal],
+        [
+          id,
+          s.cadence,
+          s.amountExpected,
+          s.amountMin,
+          s.amountMax,
+          s.nextExpected,
+          s.lastSeen,
+          s.occurrences,
+          s.confidence,
+          status,
+          lastRow.category_id,
+          s.dayOfMonth,
+          s.dayRule,
+          s.nextNominal,
+        ],
       );
     } else {
       if (status !== 'ended') changes.detected++;
@@ -207,13 +273,35 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
         `INSERT INTO recurring_series (user_id, account_id, merchant_id, category_id, type, direction, cadence, amount_expected,
                 amount_min, amount_max, currency, next_expected, last_seen, occurrences, confidence, status, label, day_of_month, day_rule, next_nominal)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id`,
-        [userId, lastRow.account_id, lastRow.merchant_id, lastRow.category_id,
-         lastRow.is_internal_transfer ? 'transfer' : TYPE_BY_ROOT[lastRow.root] ?? 'other', s.direction, s.cadence,
-         s.amountExpected, s.amountMin, s.amountMax, lastRow.currency, s.nextExpected, s.lastSeen, s.occurrences, s.confidence, status, label, s.dayOfMonth, s.dayRule, s.nextNominal],
+        [
+          userId,
+          lastRow.account_id,
+          lastRow.merchant_id,
+          lastRow.category_id,
+          lastRow.is_internal_transfer ? 'transfer' : (TYPE_BY_ROOT[lastRow.root] ?? 'other'),
+          s.direction,
+          s.cadence,
+          s.amountExpected,
+          s.amountMin,
+          s.amountMax,
+          lastRow.currency,
+          s.nextExpected,
+          s.lastSeen,
+          s.occurrences,
+          s.confidence,
+          status,
+          label,
+          s.dayOfMonth,
+          s.dayRule,
+          s.nextNominal,
+        ],
       );
       id = ins.rows[0].id;
     }
-    await c.query(`UPDATE transaction SET recurring_series_id = $3 WHERE user_id = $1 AND id = ANY($2::uuid[]) AND recurring_series_id IS DISTINCT FROM $3`, [userId, s.transactionIds, id]);
+    await c.query(
+      `UPDATE transaction SET recurring_series_id = $3 WHERE user_id = $1 AND id = ANY($2::uuid[]) AND recurring_series_id IS DISTINCT FROM $3`,
+      [userId, s.transactionIds, id],
+    );
   }
   return changes;
 }

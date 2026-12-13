@@ -36,6 +36,9 @@ export interface ContractTypes {
 }
 
 /** What a route answers with a status, e.g. `AnswerOf<typeof Goals.list, 200>`. */
-export type AnswerOf<R extends Route, Status extends keyof R['schema']['response']> = R['schema']['response'][Status] extends TSchema ? Static<R['schema']['response'][Status]> : never;
+export type AnswerOf<
+  R extends Route,
+  Status extends keyof R['schema']['response'],
+> = R['schema']['response'][Status] extends TSchema ? Static<R['schema']['response'][Status]> : never;
 /** What a route takes as its body. */
 export type BodyOf<R extends Route> = R['schema']['body'] extends TSchema ? Static<R['schema']['body']> : never;

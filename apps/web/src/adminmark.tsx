@@ -1,9 +1,15 @@
 import { api } from './api';
-import { useData } from './main';
+import { useData } from './usedata';
 
 /** Pages that manage the app rather than serve the customer. */
 export function isAdminPage(page: string, sub?: string) {
-  return page === 'calculations' || page === 'reporting' || page === 'care' || page === 'admin' || (page === 'nudges' && !!sub);
+  return (
+    page === 'calculations' ||
+    page === 'reporting' ||
+    page === 'care' ||
+    page === 'admin' ||
+    (page === 'nudges' && !!sub)
+  );
 }
 
 /**
@@ -17,9 +23,20 @@ export function AdminNote() {
     <div className="admin-note" data-admin-note>
       <span className="admin-badge">Admin</span>
       <span className="grow">This part manages the app. It is not a customer screen.</span>
-      {data && (data.canChange
-        ? <label className="inline small">Shown to <select value={data.access} onChange={(e) => set(e.target.value)} aria-label="Who sees the admin parts"><option value="everyone">everyone</option><option value="administrators">administrators only</option></select></label>
-        : <span className="small">Shown to {data.access === 'everyone' ? 'everyone, for now' : 'administrators only'}</span>)}
+      {data &&
+        (data.canChange ? (
+          <label className="inline small">
+            Shown to{' '}
+            <select value={data.access} onChange={(e) => set(e.target.value)} aria-label="Who sees the admin parts">
+              <option value="everyone">everyone</option>
+              <option value="administrators">administrators only</option>
+            </select>
+          </label>
+        ) : (
+          <span className="small">
+            Shown to {data.access === 'everyone' ? 'everyone, for now' : 'administrators only'}
+          </span>
+        ))}
     </div>
   );
 }

@@ -11,18 +11,32 @@ export async function financialMonthRoutes(api: FastifyInstance) {
     const today = todayIs();
     const back = Math.min(36, Math.max(1, Number((req.query as { months?: string }).months) || 12));
     const f = await loadFinancialMonths(pool, req.userId, today, back);
-    const sums = (await pool.query(
-      `SELECT s.day, s.direction, sum(s.amount_sum)::float8 AS amount FROM spend_daily s JOIN category k ON k.id = s.category_id
-       WHERE s.user_id = $1 AND s.day >= $2 AND k.kind <> 'transfer' GROUP BY 1, 2`, [req.userId, f.months[0].start])).rows;
+    const sums = (
+      await pool.query(
+        `SELECT s.day, s.direction, sum(s.amount_sum)::float8 AS amount FROM spend_daily s JOIN category k ON k.id = s.category_id
+       WHERE s.user_id = $1 AND s.day >= $2 AND k.kind <> 'transfer' GROUP BY 1, 2`,
+        [req.userId, f.months[0].start],
+      )
+    ).rows;
     const months = f.months.map((m) => {
       const inside = sums.filter((r) => r.day >= m.start && r.day <= m.end);
       const total = (dir: string) => inside.filter((r) => r.direction === dir).reduce((t, r) => t + r.amount, 0);
       return { ...m, days: diffDays(m.end, m.start) + 1, spent: total('out'), income: total('in') };
     });
-    return { today, mode: f.mode, effectiveMode: f.effectiveMode, day: f.day, shift: f.shift,
-      pattern: { determinable: f.pattern.determinable, description: f.pattern.description }, months,
+    return {
+      today,
+      mode: f.mode,
+      effectiveMode: f.effectiveMode,
+      day: f.day,
+      shift: f.shift,
+      pattern: { determinable: f.pattern.determinable, description: f.pattern.description },
+      months,
       // By income was asked for but is not possible now: say why the fixed day is used.
-      fallback: f.mode === 'income' && f.effectiveMode !== 'income' ? `Your financial month cannot follow your income now: ${f.pattern.description}. It starts on the ${ordinal(f.day)} instead.` : null };
+      fallback:
+        f.mode === 'income' && f.effectiveMode !== 'income'
+          ? `Your financial month cannot follow your income now: ${f.pattern.description}. It starts on the ${ordinal(f.day)} instead.`
+          : null,
+    };
   });
 
   /** Answers the note about a changed income pattern: `apply` takes over the suggestion, `dismiss` only hides it. */
@@ -30,7 +44,9 @@ export async function financialMonthRoutes(api: FastifyInstance) {
     const action = (req.body as { action?: string } | null)?.action;
     if (action !== 'apply' && action !== 'dismiss') return reply.code(400).send({ error: 'Choose apply or dismiss' });
     return txAnswer(reply, async (c, reply) => {
-      const review = (await c.query(`SELECT fin_month_review AS r FROM budget_settings WHERE user_id = $1 FOR UPDATE`, [req.userId])).rows[0]?.r as Review | null;
+      const review = (
+        await c.query(`SELECT fin_month_review AS r FROM budget_settings WHERE user_id = $1 FOR UPDATE`, [req.userId])
+      ).rows[0]?.r as Review | null;
       if (!review) return reply.code(404).send({ error: 'There is nothing to answer' });
       if (action === 'apply' && review.suggest) {
         const r = await changePreferences(c, req.userId, review.suggest, todayIs(), recompute);

@@ -36,7 +36,8 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   const app = Fastify({ logger: opts.logger ?? true, trustProxy: true, bodyLimit: 20 * 1024 * 1024 });
   const routeList: Route[] = [];
   app.addHook('onRoute', (r) => {
-    for (const method of [r.method].flat()) if (method !== 'HEAD') routeList.push({ method, url: r.url, schema: r.schema });
+    for (const method of [r.method].flat())
+      if (method !== 'HEAD') routeList.push({ method, url: r.url, schema: r.schema });
   });
   app.setValidatorCompiler(({ schema, httpPart }) => compileRequest(schema, httpPart ?? 'body'));
   // Answers go out as JSON.stringify writes them, with or without a schema. An error Fastify answers
@@ -50,7 +51,10 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
     app.addHook('preSerialization', async (req, reply, payload) => {
       const schema = (req.routeOptions.schema?.response as Record<number, object> | undefined)?.[reply.statusCode];
       const problem = schema && answerProblem(schema, payload);
-      if (problem) throw new Error(`The answer of ${req.method} ${req.routeOptions.url} (${reply.statusCode}) does not follow the contract: ${problem}`);
+      if (problem)
+        throw new Error(
+          `The answer of ${req.method} ${req.routeOptions.url} (${reply.statusCode}) does not follow the contract: ${problem}`,
+        );
       return payload;
     });
   await app.register(cookie);
@@ -58,12 +62,18 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   if (existsSync(config.webDir)) {
     await app.register(fastifyStatic, { root: config.webDir });
     app.setNotFoundHandler((req, reply) =>
-      req.url.startsWith('/api/') ? reply.code(404).send({ error: 'Not found' }) : reply.sendFile('index.html'));
+      req.url.startsWith('/api/') ? reply.code(404).send({ error: 'Not found' }) : reply.sendFile('index.html'),
+    );
   }
   return { app, routeList };
 }
 
-const fastifyError = (e: Error & { statusCode?: number; code?: string; error?: string }) => ({ statusCode: e.statusCode, code: e.code, error: e.error, message: e.message });
+const fastifyError = (e: Error & { statusCode?: number; code?: string; error?: string }) => ({
+  statusCode: e.statusCode,
+  code: e.code,
+  error: e.error,
+  message: e.message,
+});
 
 /** Waits for the database, creates the schema on an empty one, applies the upgrades and the reference data. */
 export async function prepareDatabase() {

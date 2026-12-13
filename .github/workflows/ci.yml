@@ -28,6 +28,9 @@ jobs:
       # The version in package.json ("packageManager"); the Dockerfile installs the same one.
       - run: npm install -g pnpm@12.28.0
       - run: pnpm install --frozen-lockfile
+      # The layout (Prettier) and the rules (ESLint: no new `any`, no import cycles, the hook rules), for the whole repository.
+      - run: pnpm format:check
+      - run: pnpm lint
       - run: pnpm --filter @patpfm/backend build
       # Unit tests, and integration tests against the PostgreSQL service (each test file makes a database of its own).
       - run: pnpm --filter @patpfm/backend test

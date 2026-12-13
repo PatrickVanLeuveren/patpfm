@@ -11,7 +11,10 @@ export async function prototypeRoutes(api: FastifyInstance) {
   api.post('/api/data/reset', async (req, reply) => {
     const b = (req.body ?? {}) as { prototype?: unknown };
     const p = b.prototype == null || b.prototype === '' ? null : prototype(b.prototype);
-    if (p === undefined) return reply.code(400).send({ error: `Choose one of: ${PROTOTYPES.map((x) => x.key).join(', ')}, or leave it out to empty your data` });
+    if (p === undefined)
+      return reply.code(400).send({
+        error: `Choose one of: ${PROTOTYPES.map((x) => x.key).join(', ')}, or leave it out to empty your data`,
+      });
     return tx(async (c) => {
       await c.query(`SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE`, [req.userId]);
       await clearData(c, req.userId, !!p);

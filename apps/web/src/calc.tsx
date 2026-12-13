@@ -1,9 +1,23 @@
-import { addEdge, Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Connection, type Edge, type Node, type OnEdgesChange, type OnNodesChange } from '@xyflow/react';
+import {
+  addEdge,
+  Background,
+  Controls,
+  Handle,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type Node,
+  type OnEdgesChange,
+  type OnNodesChange,
+} from '@xyflow/react';
 import '@xyflow/react/style.css';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, money } from './api';
 import { AdminNote } from './adminmark';
-import { useData } from './main';
+import { useData } from './usedata';
 
 type Val = { type: string; value: number | boolean | null };
 type Res = { value?: Val; error?: string };
@@ -21,25 +35,57 @@ export function show(v?: Val): string {
 const KIND: Record<string, string> = { money: 'amount', number: 'number', percentage: 'percent', boolean: 'yes / no' };
 
 const Ctx = createContext<{
-  catalog: any; categories: any[]; results: Record<string, Res>; output: string | null; readOnly: boolean; selfId?: string;
-  outputs: { name: string; node: string }[]; nameOutput: (id: string, name: string | null) => string | null;
-  setParam: (id: string, name: string, value: unknown) => void; setOutput: (id: string) => void; remove: (id: string) => void;
+  catalog: any;
+  categories: any[];
+  results: Record<string, Res>;
+  output: string | null;
+  readOnly: boolean;
+  selfId?: string;
+  outputs: { name: string; node: string }[];
+  nameOutput: (id: string, name: string | null) => string | null;
+  setParam: (id: string, name: string, value: unknown) => void;
+  setOutput: (id: string) => void;
+  remove: (id: string) => void;
 }>(null as any);
 
 /** Several choices in one parameter: a summary that opens a list to tick. Nothing ticked means all. */
-function Multi({ options, value, onChange, disabled, all }: { options: [string, string][]; value: unknown; onChange: (v: string[] | undefined) => void; disabled: boolean; all: string }) {
+function Multi({
+  options,
+  value,
+  onChange,
+  disabled,
+  all,
+}: {
+  options: [string, string][];
+  value: unknown;
+  onChange: (v: string[] | undefined) => void;
+  disabled: boolean;
+  all: string;
+}) {
   const chosen: string[] = Array.isArray(value) ? value : value ? [String(value)] : [];
   const name = (id: string) => (options.find(([v]) => v === id)?.[1] ?? '?').trim();
-  const summary = !chosen.length ? all : chosen.length === 1 ? name(chosen[0]) : `${name(chosen[0])} + ${chosen.length - 1} more`;
-  const toggle = (id: string) => { const next = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]; onChange(next.length ? next : undefined); };
+  const summary = !chosen.length
+    ? all
+    : chosen.length === 1
+      ? name(chosen[0])
+      : `${name(chosen[0])} + ${chosen.length - 1} more`;
+  const toggle = (id: string) => {
+    const next = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id];
+    onChange(next.length ? next : undefined);
+  };
   return (
     <details className="multi">
       <summary title={chosen.map(name).join(', ') || all}>{summary}</summary>
       <div className="multi-list nowheel">
-        {chosen.length > 0 && !disabled && <button type="button" className="link small" onClick={() => onChange(undefined)}>Clear: {all.toLowerCase()}</button>}
+        {chosen.length > 0 && !disabled && (
+          <button type="button" className="link small" onClick={() => onChange(undefined)}>
+            Clear: {all.toLowerCase()}
+          </button>
+        )}
         {options.map(([v, l]) => (
           <label key={v} style={{ paddingLeft: 4 + (l.length - l.trimStart().length) * 5 }}>
-            <input type="checkbox" disabled={disabled} checked={chosen.includes(v)} onChange={() => toggle(v)} />{l.trim()}
+            <input type="checkbox" disabled={disabled} checked={chosen.includes(v)} onChange={() => toggle(v)} />
+            {l.trim()}
           </label>
         ))}
       </div>
@@ -48,7 +94,14 @@ function Multi({ options, value, onChange, disabled, all }: { options: [string, 
 }
 
 /** Turns what was typed into an output name: lower case, digits and underscores. */
-const fieldName = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'n$1').slice(0, 30);
+const fieldName = (text: string) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/^(\d)/, 'n$1')
+    .slice(0, 30);
 
 /** The name under which a block's value is offered to other calculations and to widgets. */
 function OutputName({ id }: { id: string }) {
@@ -63,18 +116,46 @@ function OutputName({ id }: { id: string }) {
     setProblem(err ?? '');
     if (!err) setEditing(false);
   };
-  if (editing) return (
-    <div className="block-out nodrag">
-      <input autoFocus defaultValue={current ?? ''} placeholder="name, e.g. spent" aria-label="Output name" onBlur={(e) => done(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setProblem(''); setEditing(false); } }} />
-      {problem && <span className="block-err">{problem}</span>}
-    </div>
-  );
+  if (editing)
+    return (
+      <div className="block-out nodrag">
+        <input
+          autoFocus
+          defaultValue={current ?? ''}
+          placeholder="name, e.g. spent"
+          aria-label="Output name"
+          onBlur={(e) => done(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            if (e.key === 'Escape') {
+              setProblem('');
+              setEditing(false);
+            }
+          }}
+        />
+        {problem && <span className="block-err">{problem}</span>}
+      </div>
+    );
   return (
     <div className="block-out nodrag">
-      {current
-        ? <button className="chip out" disabled={x.readOnly} title="A named output: other calculations and widgets can use this value. Click to rename; empty the name to remove it." onClick={() => setEditing(true)}>⇢ {current}</button>
-        : <button className="link small" title="Give this value a name, so other calculations and widgets can use it next to the result" onClick={() => setEditing(true)}>+ Name this output</button>}
+      {current ? (
+        <button
+          className="chip out"
+          disabled={x.readOnly}
+          title="A named output: other calculations and widgets can use this value. Click to rename; empty the name to remove it."
+          onClick={() => setEditing(true)}
+        >
+          ⇢ {current}
+        </button>
+      ) : (
+        <button
+          className="link small"
+          title="Give this value a name, so other calculations and widgets can use it next to the result"
+          onClick={() => setEditing(true)}
+        >
+          + Name this output
+        </button>
+      )}
     </div>
   );
 }
@@ -84,11 +165,27 @@ function Block({ id, data }: { id: string; data: BlockData }) {
   const def = x.catalog.blocks.find((b: any) => b.type === data.type);
   const r = x.results[id];
   if (!def) return <div className="block">Unknown block</div>;
-  const calc = data.type === 'calculation' ? x.catalog.calculations.find((c: any) => c.id === data.params.calculation) : null;
+  const calc =
+    data.type === 'calculation' ? x.catalog.calculations.find((c: any) => c.id === data.params.calculation) : null;
   const options = (p: any): [string, string][] => {
-    const o = { period: x.catalog.periods, window: x.catalog.windows, op: x.catalog.operators, unit: x.catalog.units, scope: x.catalog.scopes, necessity: x.catalog.necessities, cover_outcome: x.catalog.coverOutcomes, round_step: x.catalog.roundSteps, calendar: x.catalog.calendar, preference: x.catalog.preferences, income_fact: x.catalog.incomeFacts }[p.kind as string];
+    const o = {
+      period: x.catalog.periods,
+      window: x.catalog.windows,
+      op: x.catalog.operators,
+      unit: x.catalog.units,
+      scope: x.catalog.scopes,
+      necessity: x.catalog.necessities,
+      cover_outcome: x.catalog.coverOutcomes,
+      round_step: x.catalog.roundSteps,
+      calendar: x.catalog.calendar,
+      preference: x.catalog.preferences,
+      income_fact: x.catalog.incomeFacts,
+    }[p.kind as string];
     if (o) return Object.entries(o) as [string, string][];
-    if (p.kind === 'category') return x.categories.filter((c) => c.kind !== 'transfer').map((c) => [c.id, `${'  '.repeat(c.level - 1)}${c.icon} ${c.name}`]);
+    if (p.kind === 'category')
+      return x.categories
+        .filter((c) => c.kind !== 'transfer')
+        .map((c) => [c.id, `${'  '.repeat(c.level - 1)}${c.icon} ${c.name}`]);
     if (p.kind === 'merchant') return (x.catalog.merchants ?? []).map((m: any) => [m.id, m.name]);
     if (p.kind === 'account') return (x.catalog.accounts ?? []).map((m: any) => [m.id, m.name]);
     if (p.kind === 'tag') return (x.catalog.tags ?? []).map((t: string) => [t, `#${t}`]);
@@ -96,40 +193,95 @@ function Block({ id, data }: { id: string; data: BlockData }) {
     return x.catalog.calculations.filter((c: any) => c.id !== x.selfId).map((c: any) => [c.id, c.name]);
   };
   return (
-    <div className={`block g-${def.group.replace(/\W+/g, '-').toLowerCase()} ${x.output === id ? 'is-output' : ''} ${r?.error ? 'has-error' : ''}`}>
+    <div
+      className={`block g-${def.group.replace(/\W+/g, '-').toLowerCase()} ${x.output === id ? 'is-output' : ''} ${r?.error ? 'has-error' : ''}`}
+    >
       <div className="block-head">
         <span>{calc ? calc.name : def.label}</span>
-        {!x.readOnly && <button className="nodrag block-x" title="Remove" onClick={() => x.remove(id)}>×</button>}
+        {!x.readOnly && (
+          <button className="nodrag block-x" title="Remove" onClick={() => x.remove(id)}>
+            ×
+          </button>
+        )}
       </div>
-      {def.inputs.map((i: any, n: number) => (
+      {def.inputs.map((i: any) => (
         <div className="block-in" key={i.port}>
           <Handle type="target" position={Position.Left} id={i.port} style={{ top: 'auto' }} />
           {i.label}
         </div>
       ))}
-      {def.params.filter((p: any) => !(p.kind === 'calculation' && calc)).map((p: any) => (
-        <label className="block-param nodrag" key={p.name}>
-          {p.multiple
-            ? <Multi options={options(p)} value={data.params[p.name]} disabled={x.readOnly} all="All categories" onChange={(v) => x.setParam(id, p.name, v)} />
-            : p.kind === 'number'
-            ? <input type="number" step="any" disabled={x.readOnly} value={data.params[p.name] ?? ''} onChange={(e) => x.setParam(id, p.name, e.target.value === '' ? '' : Number(e.target.value))} />
-            : <select disabled={x.readOnly} value={data.params[p.name] ?? ''} onChange={(e) => x.setParam(id, p.name, e.target.value || undefined)}>
-                {(p.optional || data.params[p.name] === undefined) && <option value="">{p.kind === 'category' ? 'All categories' : p.kind === 'goal' ? 'All goals / the nudged goal' : `Choose ${p.label.toLowerCase()}…`}</option>}
-                {options(p).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>}
-        </label>
-      ))}
+      {def.params
+        .filter((p: any) => !(p.kind === 'calculation' && calc))
+        .map((p: any) => (
+          <label className="block-param nodrag" key={p.name}>
+            {p.multiple ? (
+              <Multi
+                options={options(p)}
+                value={data.params[p.name]}
+                disabled={x.readOnly}
+                all="All categories"
+                onChange={(v) => x.setParam(id, p.name, v)}
+              />
+            ) : p.kind === 'number' ? (
+              <input
+                type="number"
+                step="any"
+                disabled={x.readOnly}
+                value={data.params[p.name] ?? ''}
+                onChange={(e) => x.setParam(id, p.name, e.target.value === '' ? '' : Number(e.target.value))}
+              />
+            ) : (
+              <select
+                disabled={x.readOnly}
+                value={data.params[p.name] ?? ''}
+                onChange={(e) => x.setParam(id, p.name, e.target.value || undefined)}
+              >
+                {(p.optional || data.params[p.name] === undefined) && (
+                  <option value="">
+                    {p.kind === 'category'
+                      ? 'All categories'
+                      : p.kind === 'goal'
+                        ? 'All goals / the nudged goal'
+                        : `Choose ${p.label.toLowerCase()}…`}
+                  </option>
+                )}
+                {options(p).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+        ))}
       {calc?.fields?.length > 0 && (
         <label className="block-param nodrag">
-          <select disabled={x.readOnly} value={data.params.field ?? ''} onChange={(e) => x.setParam(id, 'field', e.target.value || undefined)} aria-label="Which output">
+          <select
+            disabled={x.readOnly}
+            value={data.params.field ?? ''}
+            onChange={(e) => x.setParam(id, 'field', e.target.value || undefined)}
+            aria-label="Which output"
+          >
             <option value="">Its result</option>
-            {calc.fields.map((f: any) => <option key={f.name} value={f.name}>⇢ {f.name} ({KIND[f.type]})</option>)}
+            {calc.fields.map((f: any) => (
+              <option key={f.name} value={f.name}>
+                ⇢ {f.name} ({KIND[f.type]})
+              </option>
+            ))}
           </select>
         </label>
       )}
       <div className="block-foot">
         {r?.error ? <span className="block-err">{r.error}</span> : <b>{show(r?.value)}</b>}
-        {x.output === id ? <span className="chip on">Result</span> : !x.readOnly && <button className="nodrag chip" onClick={() => x.setOutput(id)}>Make result</button>}
+        {x.output === id ? (
+          <span className="chip on">Result</span>
+        ) : (
+          !x.readOnly && (
+            <button className="nodrag chip" onClick={() => x.setOutput(id)}>
+              Make result
+            </button>
+          )
+        )}
       </div>
       <OutputName id={id} />
       <Handle type="source" position={Position.Right} />
@@ -139,12 +291,33 @@ function Block({ id, data }: { id: string; data: BlockData }) {
 const nodeTypes = { block: Block };
 
 const toFlow = (g: any): { nodes: BlockNode[]; edges: Edge[] } => ({
-  nodes: g.nodes.map((n: any) => ({ id: n.id, type: 'block', position: { x: n.x ?? 0, y: n.y ?? 0 }, data: { type: n.type, params: n.params ?? {} } })),
-  edges: g.edges.map((e: any) => ({ id: `${e.from}>${e.to}.${e.port}`, source: e.from, target: e.to, targetHandle: e.port })),
+  nodes: g.nodes.map((n: any) => ({
+    id: n.id,
+    type: 'block',
+    position: { x: n.x ?? 0, y: n.y ?? 0 },
+    data: { type: n.type, params: n.params ?? {} },
+  })),
+  edges: g.edges.map((e: any) => ({
+    id: `${e.from}>${e.to}.${e.port}`,
+    source: e.from,
+    target: e.to,
+    targetHandle: e.port,
+  })),
 });
-const toGraph = (nodes: BlockNode[], edges: Edge[], output: string | null, withPositions = true, outputs: { name: string; node: string }[] = []) => ({
+const toGraph = (
+  nodes: BlockNode[],
+  edges: Edge[],
+  output: string | null,
+  withPositions = true,
+  outputs: { name: string; node: string }[] = [],
+) => ({
   ...(outputs.length ? { outputs: outputs.filter((o) => nodes.some((n) => n.id === o.node)) } : {}),
-  nodes: nodes.map((n) => ({ id: n.id, type: n.data.type, params: n.data.params, ...(withPositions ? { x: Math.round(n.position.x), y: Math.round(n.position.y) } : {}) })),
+  nodes: nodes.map((n) => ({
+    id: n.id,
+    type: n.data.type,
+    params: n.data.params,
+    ...(withPositions ? { x: Math.round(n.position.x), y: Math.round(n.position.y) } : {}),
+  })),
   edges: edges.map((e) => ({ from: e.source, to: e.target, port: e.targetHandle })),
   output,
 });
@@ -153,12 +326,20 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
   const isNew = id === 'new';
   const catalog = useData<any>('/calculations/catalog');
   const categories = useData<any[]>('/categories');
-  const [meta, setMeta] = useState<{ name: string; description: string; system: boolean; usedBy: any[] }>({ name: '', description: '', system: false, usedBy: [] });
+  const [meta, setMeta] = useState<{ name: string; description: string; system: boolean; usedBy: any[] }>({
+    name: '',
+    description: '',
+    system: false,
+    usedBy: [],
+  });
   const [nodes, setNodes] = useState<BlockNode[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [output, setOutput] = useState<string | null>(null);
   const [outputs, setOutputs] = useState<{ name: string; node: string }[]>([]);
-  const [preview, setPreview] = useState<{ result: Res; nodes: Record<string, Res>; fields?: Record<string, Res> }>({ result: {}, nodes: {} });
+  const [preview, setPreview] = useState<{ result: Res; nodes: Record<string, Res>; fields?: Record<string, Res> }>({
+    result: {},
+    nodes: {},
+  });
   const [loaded, setLoaded] = useState(isNew);
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -168,94 +349,208 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
 
   useEffect(() => {
     if (isNew) return;
-    api(`/calculations/${id}`).then((c) => {
-      const f = toFlow(c.graph);
-      setNodes(f.nodes); setEdges(f.edges); setOutput(c.graph.output); setOutputs(c.graph.outputs ?? []);
-      setMeta({ name: c.name, description: c.description ?? '', system: c.system, usedBy: c.usedBy });
-      setLoaded(true);
-      setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1 }), 50);
-    }).catch((e) => setMessage(e.message));
+    api(`/calculations/${id}`)
+      .then((c) => {
+        const f = toFlow(c.graph);
+        setNodes(f.nodes);
+        setEdges(f.edges);
+        setOutput(c.graph.output);
+        setOutputs(c.graph.outputs ?? []);
+        setMeta({ name: c.name, description: c.description ?? '', system: c.system, usedBy: c.usedBy });
+        setLoaded(true);
+        setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1 }), 50);
+      })
+      .catch((e) => setMessage(e.message));
   }, [id]);
 
   // Only what changes the outcome triggers a new preview: moving blocks around does not.
-  const logical = useMemo(() => JSON.stringify(toGraph(nodes, edges, output, false, outputs)), [nodes, edges, output, outputs]);
+  const logical = useMemo(
+    () => JSON.stringify(toGraph(nodes, edges, output, false, outputs)),
+    [nodes, edges, output, outputs],
+  );
   useEffect(() => {
     if (!loaded) return;
-    const t = setTimeout(() => api('/calculations/preview', { method: 'POST', body: { graph: JSON.parse(logical), id: isNew ? undefined : id } }).then(setPreview).catch(() => {}), 200);
+    const t = setTimeout(
+      () =>
+        api('/calculations/preview', {
+          method: 'POST',
+          body: { graph: JSON.parse(logical), id: isNew ? undefined : id },
+        })
+          .then(setPreview)
+          .catch(() => {}),
+      200,
+    );
     return () => clearTimeout(t);
   }, [logical, loaded]);
 
   const readOnly = meta.system;
-  const touch = () => { setDirty(true); setMessage(''); };
-  const onNodesChange = useCallback<OnNodesChange<BlockNode>>((ch) => { setNodes((n) => ch.applyTo(n)); if (ch.getByType('remove').length) setDirty(true); }, []);
-  const onEdgesChange = useCallback<OnEdgesChange>((ch) => { setEdges((e) => ch.applyTo(e)); if (ch.getByType('remove').length) setDirty(true); }, []);
+  const touch = () => {
+    setDirty(true);
+    setMessage('');
+  };
+  const onNodesChange = useCallback<OnNodesChange<BlockNode>>((ch) => {
+    setNodes((n) => ch.applyTo(n));
+    if (ch.getByType('remove').length) setDirty(true);
+  }, []);
+  const onEdgesChange = useCallback<OnEdgesChange>((ch) => {
+    setEdges((e) => ch.applyTo(e));
+    if (ch.getByType('remove').length) setDirty(true);
+  }, []);
   const onConnect = useCallback((c: Connection) => {
     if (c.source === c.target) return;
     // An input takes one connection: a new one replaces the old one.
-    setEdges((e) => addEdge({ ...c, id: `${c.source}>${c.target}.${c.targetHandle}` }, e.filter((x) => !(x.target === c.target && x.targetHandle === c.targetHandle))));
+    setEdges((e) =>
+      addEdge(
+        { ...c, id: `${c.source}>${c.target}.${c.targetHandle}` },
+        e.filter((x) => !(x.target === c.target && x.targetHandle === c.targetHandle)),
+      ),
+    );
     touch();
   }, []);
   const add = (type: string, params: Record<string, unknown> = {}) => {
     const def = catalog.data.blocks.find((b: any) => b.type === type);
-    const defaults = Object.fromEntries(def.params.filter((p: any) => p.default !== undefined).map((p: any) => [p.name, p.default]));
+    const defaults = Object.fromEntries(
+      def.params.filter((p: any) => p.default !== undefined).map((p: any) => [p.name, p.default]),
+    );
     const nid = `b${Date.now().toString(36)}${seq.current++}`;
     // New blocks land in a tidy grid inside the visible area, so they never cover each other.
     const el = document.querySelector('.canvas')!.getBoundingClientRect();
     const k = nodes.length;
-    const at = flow.screenToFlowPosition({ x: el.left + 40 + (k % 3) * 260 * flow.getZoom(), y: el.top + 30 + (Math.floor(k / 3) % 3) * 230 * flow.getZoom() });
-    setNodes((n) => [...n, { id: nid, type: 'block', position: at, data: { type, params: { ...defaults, ...params } } }]);
+    const at = flow.screenToFlowPosition({
+      x: el.left + 40 + (k % 3) * 260 * flow.getZoom(),
+      y: el.top + 30 + (Math.floor(k / 3) % 3) * 230 * flow.getZoom(),
+    });
+    setNodes((n) => [
+      ...n,
+      { id: nid, type: 'block', position: at, data: { type, params: { ...defaults, ...params } } },
+    ]);
     if (!nodes.length) setOutput(nid);
     touch();
   };
   const ctx = {
-    catalog: catalog.data, categories: categories.data ?? [], results: preview.nodes, output, readOnly, selfId: isNew ? undefined : id, outputs,
+    catalog: catalog.data,
+    categories: categories.data ?? [],
+    results: preview.nodes,
+    output,
+    readOnly,
+    selfId: isNew ? undefined : id,
+    outputs,
     // Names a block's value, renames it, or (with null) takes the name away. Returns what is wrong, if anything.
     nameOutput: (nid: string, name: string | null) => {
       if (name === 'result') return '"result" is the calculation itself';
       if (name && outputs.some((o) => o.name === name && o.node !== nid)) return `"${name}" is used already`;
       if (name && outputs.length >= 12 && !outputs.some((o) => o.node === nid)) return '12 named outputs at most';
       const rest = outputs.filter((o) => o.node !== nid);
-      setOutputs(name ? [...rest, { name, node: nid }] : rest); touch();
+      setOutputs(name ? [...rest, { name, node: nid }] : rest);
+      touch();
       return null;
     },
-    setParam: (nid: string, name: string, value: unknown) => { setNodes((ns) => ns.map((n) => (n.id === nid ? { ...n, data: { ...n.data, params: { ...n.data.params, [name]: value } } } : n))); touch(); },
-    setOutput: (nid: string) => { setOutput(nid); touch(); },
-    remove: (nid: string) => { setNodes((n) => n.filter((x) => x.id !== nid)); setEdges((e) => e.filter((x) => x.source !== nid && x.target !== nid)); if (output === nid) setOutput(null); setOutputs((o) => o.filter((x) => x.node !== nid)); touch(); },
+    setParam: (nid: string, name: string, value: unknown) => {
+      setNodes((ns) =>
+        ns.map((n) => (n.id === nid ? { ...n, data: { ...n.data, params: { ...n.data.params, [name]: value } } } : n)),
+      );
+      touch();
+    },
+    setOutput: (nid: string) => {
+      setOutput(nid);
+      touch();
+    },
+    remove: (nid: string) => {
+      setNodes((n) => n.filter((x) => x.id !== nid));
+      setEdges((e) => e.filter((x) => x.source !== nid && x.target !== nid));
+      if (output === nid) setOutput(null);
+      setOutputs((o) => o.filter((x) => x.node !== nid));
+      touch();
+    },
   };
   const save = () => {
-    const body = { name: meta.name, description: meta.description || null, graph: toGraph(nodes, edges, output, true, outputs) };
+    const body = {
+      name: meta.name,
+      description: meta.description || null,
+      graph: toGraph(nodes, edges, output, true, outputs),
+    };
     (isNew ? api('/calculations', { method: 'POST', body }) : api(`/calculations/${id}`, { method: 'PUT', body }))
-      .then((r) => { setDirty(false); setMessage('Saved ✓'); setSavedAt(Date.now()); if (isNew) location.hash = `calculations/${r.id}`; })
+      .then((r) => {
+        setDirty(false);
+        setMessage('Saved ✓');
+        setSavedAt(Date.now());
+        if (isNew) location.hash = `calculations/${r.id}`;
+      })
       .catch((e) => setMessage(e.message));
   };
   const duplicate = () => {
-    sessionStorage.setItem('calc-draft', JSON.stringify({ name: `${meta.name} (my version)`, description: meta.description, graph: toGraph(nodes, edges, output, true, outputs) }));
+    sessionStorage.setItem(
+      'calc-draft',
+      JSON.stringify({
+        name: `${meta.name} (my version)`,
+        description: meta.description,
+        graph: toGraph(nodes, edges, output, true, outputs),
+      }),
+    );
     location.hash = 'calculations/new';
   };
-  const del = () => confirm(`Delete "${meta.name}"?`) && api(`/calculations/${id}`, { method: 'DELETE' }).then(() => (location.hash = 'calculations')).catch((e) => setMessage(e.message));
+  const del = () =>
+    confirm(`Delete "${meta.name}"?`) &&
+    api(`/calculations/${id}`, { method: 'DELETE' })
+      .then(() => (location.hash = 'calculations'))
+      .catch((e) => setMessage(e.message));
   useEffect(() => {
     const draft = isNew && sessionStorage.getItem('calc-draft');
     if (!draft) return;
     sessionStorage.removeItem('calc-draft');
-    const d = JSON.parse(draft), f = toFlow(d.graph);
-    setNodes(f.nodes); setEdges(f.edges); setOutput(d.graph.output); setOutputs(d.graph.outputs ?? []); setMeta({ name: d.name, description: d.description, system: false, usedBy: [] }); setDirty(true);
+    const d = JSON.parse(draft),
+      f = toFlow(d.graph);
+    setNodes(f.nodes);
+    setEdges(f.edges);
+    setOutput(d.graph.output);
+    setOutputs(d.graph.outputs ?? []);
+    setMeta({ name: d.name, description: d.description, system: false, usedBy: [] });
+    setDirty(true);
     setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1 }), 50);
   }, []);
 
   if (!catalog.data || !loaded) return <p className={message ? 'error' : 'muted'}>{message || 'Loading…'}</p>;
-  const groups: string[] = [...new Set<string>(catalog.data.blocks.map((b: any) => b.group))].filter((g) => g !== 'Calculations');
+  const groups: string[] = [...new Set<string>(catalog.data.blocks.map((b: any) => b.group))].filter(
+    (g) => g !== 'Calculations',
+  );
   const others = catalog.data.calculations.filter((c: any) => c.id !== id);
   return (
     <Ctx.Provider value={ctx}>
       <div className="editor-bar">
-        <a href="#calculations" className="back">‹ Calculations</a>
-        <input className="name" placeholder="Name your calculation" value={meta.name} disabled={readOnly} onChange={(e) => { setMeta({ ...meta, name: e.target.value }); touch(); }} />
-        <input className="desc" placeholder="What does it tell you? (optional)" value={meta.description} disabled={readOnly} onChange={(e) => { setMeta({ ...meta, description: e.target.value }); touch(); }} />
+        <a href="#calculations" className="back">
+          ‹ Calculations
+        </a>
+        <input
+          className="name"
+          placeholder="Name your calculation"
+          value={meta.name}
+          disabled={readOnly}
+          onChange={(e) => {
+            setMeta({ ...meta, name: e.target.value });
+            touch();
+          }}
+        />
+        <input
+          className="desc"
+          placeholder="What does it tell you? (optional)"
+          value={meta.description}
+          disabled={readOnly}
+          onChange={(e) => {
+            setMeta({ ...meta, description: e.target.value });
+            touch();
+          }}
+        />
         {message && <span className={message.startsWith('Saved') ? 'pos' : 'error'}>{message}</span>}
-        {readOnly ? <button className="primary" onClick={duplicate}>Make my own version</button> : (
+        {readOnly ? (
+          <button className="primary" onClick={duplicate}>
+            Make my own version
+          </button>
+        ) : (
           <>
             {!isNew && <button onClick={del}>Delete</button>}
-            <button className="primary" disabled={!dirty || !meta.name.trim() || !preview.result.value} onClick={save}>Save</button>
+            <button className="primary" disabled={!dirty || !meta.name.trim() || !preview.result.value} onClick={save}>
+              Save
+            </button>
           </>
         )}
       </div>
@@ -265,109 +560,316 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
             {groups.map((g) => (
               <div key={g}>
                 <h4>{g}</h4>
-                {catalog.data.blocks.filter((b: any) => b.group === g).map((b: any) => (
-                  <button key={b.type} className={`pal g-${g.replace(/\W+/g, '-').toLowerCase()}`} title={b.hint} onClick={() => add(b.type)}>{b.label}</button>
-                ))}
+                {catalog.data.blocks
+                  .filter((b: any) => b.group === g)
+                  .map((b: any) => (
+                    <button
+                      key={b.type}
+                      className={`pal g-${g.replace(/\W+/g, '-').toLowerCase()}`}
+                      title={b.hint}
+                      onClick={() => add(b.type)}
+                    >
+                      {b.label}
+                    </button>
+                  ))}
               </div>
             ))}
             <div>
               <h4>Calculations</h4>
-              {others.map((c: any) => <button key={c.id} className="pal g-calculations" title={`Use the result of "${c.name}" (${KIND[c.type]})`} onClick={() => add('calculation', { calculation: c.id })}>{c.name}{c.system && <i> · built in</i>}</button>)}
+              {others.map((c: any) => (
+                <button
+                  key={c.id}
+                  className="pal g-calculations"
+                  title={`Use the result of "${c.name}" (${KIND[c.type]})`}
+                  onClick={() => add('calculation', { calculation: c.id })}
+                >
+                  {c.name}
+                  {c.system && <i> · built in</i>}
+                </button>
+              ))}
               {!others.length && <p className="muted small">Saved calculations show up here, ready to reuse.</p>}
             </div>
           </aside>
         )}
         <div className="canvas">
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect}
-            nodesDraggable nodesConnectable={!readOnly} elementsSelectable deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
-            forceColorMode={dark ? 'dark' : 'light'} defaultViewport={{ x: 0, y: 0, zoom: 1 }} minZoom={0.3} maxZoom={1.5} proOptions={{ hideAttribution: true }} defaultEdgeOptions={{ animated: true }}>
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            nodesDraggable
+            nodesConnectable={!readOnly}
+            elementsSelectable
+            deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
+            forceColorMode={dark ? 'dark' : 'light'}
+            defaultViewport={{ x: 0, y: 0, zoom: 1 }}
+            minZoom={0.3}
+            maxZoom={1.5}
+            proOptions={{ hideAttribution: true }}
+            defaultEdgeOptions={{ animated: true }}
+          >
             <Background gap={20} />
             <Controls showInteractive={false} />
           </ReactFlow>
-          {!nodes.length && <div className="canvas-empty"><b>Start with a block from the left</b><span>Pick some data, then connect it to math or logic blocks by dragging from the dot on the right of a block to a dot on the left of another.</span></div>}
+          {!nodes.length && (
+            <div className="canvas-empty">
+              <b>Start with a block from the left</b>
+              <span>
+                Pick some data, then connect it to math or logic blocks by dragging from the dot on the right of a block
+                to a dot on the left of another.
+              </span>
+            </div>
+          )}
           <div className={`result-bar ${preview.result.error ? 'bad' : ''}`}>
             <span>{readOnly ? 'Built-in calculation · result' : 'Result'}</span>
             {preview.result.error ? <b>{preview.result.error}</b> : <b>{show(preview.result.value)}</b>}
             {preview.result.value && <i>{KIND[preview.result.value.type]}</i>}
-            {outputs.map((o) => <span key={o.name} className="field" title={`Named output "${o.name}"`}>⇢ {o.name} <b>{preview.fields?.[o.name]?.error ? '⚠' : show(preview.fields?.[o.name]?.value)}</b></span>)}
+            {outputs.map((o) => (
+              <span key={o.name} className="field" title={`Named output "${o.name}"`}>
+                ⇢ {o.name} <b>{preview.fields?.[o.name]?.error ? '⚠' : show(preview.fields?.[o.name]?.value)}</b>
+              </span>
+            ))}
           </div>
         </div>
       </div>
       {meta.usedBy.length > 0 && <p className="muted small">Used by: {meta.usedBy.map((u) => u.name).join(', ')}</p>}
-      {!isNew && <CalcWidgets key={savedAt} id={id} name={meta.name} dirty={dirty} outputs={[{ name: 'result', type: preview.result.value?.type }, ...outputs.map((o) => ({ name: o.name, type: preview.fields?.[o.name]?.value?.type }))]} />}
+      {!isNew && (
+        <CalcWidgets
+          key={savedAt}
+          id={id}
+          name={meta.name}
+          dirty={dirty}
+          outputs={[
+            { name: 'result', type: preview.result.value?.type },
+            ...outputs.map((o) => ({ name: o.name, type: preview.fields?.[o.name]?.value?.type })),
+          ]}
+        />
+      )}
     </Ctx.Provider>
   );
 }
 
-const emptyWidget = { screen: 'home', title: '', body: '', visual: 'number', fields: {} as Record<string, string>, showWhen: '' };
+const emptyWidget = {
+  screen: 'home',
+  title: '',
+  body: '',
+  visual: 'number',
+  fields: {} as Record<string, string>,
+  showWhen: '',
+};
 
 /** The widgets made from one calculation: where they show, which picture, and which output fills each part of it. */
-function CalcWidgets({ id, name, outputs, dirty }: { id: string; name: string; outputs: { name: string; type?: string }[]; dirty: boolean }) {
+function CalcWidgets({
+  id,
+  name,
+  outputs,
+  dirty,
+}: {
+  id: string;
+  name: string;
+  outputs: { name: string; type?: string }[];
+  dirty: boolean;
+}) {
   const { data, reload } = useData<any[]>(`/custom-widgets?calculation=${id}`);
   const opts = useData<any>('/custom-widgets/options').data;
   const [form, setForm] = useState<(typeof emptyWidget & { id?: string }) | null>(null);
   const [error, setError] = useState('');
   if (!data || !opts) return null;
-  const numeric = outputs.filter((o) => o.type && o.type !== 'boolean'), yesNo = outputs.filter((o) => o.type === 'boolean');
+  const numeric = outputs.filter((o) => o.type && o.type !== 'boolean'),
+    yesNo = outputs.filter((o) => o.type === 'boolean');
   const label = (o: string) => (o === 'result' ? `Result (${name || 'this calculation'})` : `⇢ ${o}`);
   const slots: { slot: string; label: string }[] = form ? opts.visuals[form.visual].slots : [];
   const save = () => {
     if (!form) return;
-    const body = { calculationId: id, screen: form.screen, title: form.title, body: form.body, visual: form.visual, showWhen: form.showWhen || null,
-      fields: Object.fromEntries(slots.map((s) => [s.slot, form.fields[s.slot] ?? numeric[0]?.name ?? 'result'])) };
-    (form.id ? api(`/custom-widgets/${form.id}`, { method: 'PUT', body }) : api('/custom-widgets', { method: 'POST', body }))
-      .then(() => { setForm(null); setError(''); reload(); }).catch((e) => setError(e.message));
+    const body = {
+      calculationId: id,
+      screen: form.screen,
+      title: form.title,
+      body: form.body,
+      visual: form.visual,
+      showWhen: form.showWhen || null,
+      fields: Object.fromEntries(slots.map((s) => [s.slot, form.fields[s.slot] ?? numeric[0]?.name ?? 'result'])),
+    };
+    (form.id
+      ? api(`/custom-widgets/${form.id}`, { method: 'PUT', body })
+      : api('/custom-widgets', { method: 'POST', body })
+    )
+      .then(() => {
+        setForm(null);
+        setError('');
+        reload();
+      })
+      .catch((e) => setError(e.message));
   };
   return (
     <section className="card calc-widgets">
-      <div className="row between"><div><h2>Widgets</h2><p className="muted small">Show this calculation as a card with a picture on one of your screens. Each part of the picture takes the result or a named output.</p></div>
-        {!form && <button onClick={() => { setForm({ ...emptyWidget, title: name }); setError(''); }}>+ Add a widget</button>}</div>
+      <div className="row between">
+        <div>
+          <h2>Widgets</h2>
+          <p className="muted small">
+            Show this calculation as a card with a picture on one of your screens. Each part of the picture takes the
+            result or a named output.
+          </p>
+        </div>
+        {!form && (
+          <button
+            onClick={() => {
+              setForm({ ...emptyWidget, title: name });
+              setError('');
+            }}
+          >
+            + Add a widget
+          </button>
+        )}
+      </div>
       {data.map((w) => (
         <div className="row between pref" key={w.id}>
-          <div><b>{w.title}</b> <span className="tag">{opts.screens[w.screen]}</span> <span className="tag">{opts.visuals[w.visual]?.label}</span>
-            <div className={`small ${w.problem ? 'error' : 'muted'}`}>{w.problem ?? Object.entries(w.fields).map(([slot, f]) => `${slot}: ${f}`).join(' · ')}{!w.problem && w.showWhen ? ` · only while ${w.showWhen} is yes` : ''}</div></div>
-          <div className="row"><button onClick={() => { setForm({ ...emptyWidget, ...w, showWhen: w.showWhen ?? '' }); setError(''); }}>Change</button>
-            <button onClick={() => api(`/custom-widgets/${w.id}`, { method: 'DELETE' }).then(reload)}>Remove</button></div>
+          <div>
+            <b>{w.title}</b> <span className="tag">{opts.screens[w.screen]}</span>{' '}
+            <span className="tag">{opts.visuals[w.visual]?.label}</span>
+            <div className={`small ${w.problem ? 'error' : 'muted'}`}>
+              {w.problem ??
+                Object.entries(w.fields)
+                  .map(([slot, f]) => `${slot}: ${f}`)
+                  .join(' · ')}
+              {!w.problem && w.showWhen ? ` · only while ${w.showWhen} is yes` : ''}
+            </div>
+          </div>
+          <div className="row">
+            <button
+              onClick={() => {
+                setForm({ ...emptyWidget, ...w, showWhen: w.showWhen ?? '' });
+                setError('');
+              }}
+            >
+              Change
+            </button>
+            <button onClick={() => api(`/custom-widgets/${w.id}`, { method: 'DELETE' }).then(reload)}>Remove</button>
+          </div>
         </div>
       ))}
       {!data.length && !form && <p className="muted">No widgets yet.</p>}
       {form && (
         <div className="widget-form">
-          {dirty && <p className="muted small">Save the calculation first: a widget uses the saved version, so outputs you just named are not there yet.</p>}
+          {dirty && (
+            <p className="muted small">
+              Save the calculation first: a widget uses the saved version, so outputs you just named are not there yet.
+            </p>
+          )}
           <div className="fields">
-            <label>Title<input value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-            <label>Screen<select value={form.screen} onChange={(e) => setForm({ ...form, screen: e.target.value })}>{Object.entries(opts.screens).map(([k, v]) => <option key={k} value={k}>{v as string}</option>)}</select></label>
-            <label>Picture<select value={form.visual} onChange={(e) => setForm({ ...form, visual: e.target.value })}>{Object.entries(opts.visuals).map(([k, v]: any) => <option key={k} value={k}>{v.label}: {v.hint.toLowerCase()}</option>)}</select></label>
+            <label>
+              Title
+              <input value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            </label>
+            <label>
+              Screen
+              <select value={form.screen} onChange={(e) => setForm({ ...form, screen: e.target.value })}>
+                {Object.entries(opts.screens).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v as string}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Picture
+              <select value={form.visual} onChange={(e) => setForm({ ...form, visual: e.target.value })}>
+                {Object.entries(opts.visuals).map(([k, v]: any) => (
+                  <option key={k} value={k}>
+                    {v.label}: {v.hint.toLowerCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
             {slots.map((s) => (
-              <label key={s.slot}>{s.label}<select value={form.fields[s.slot] ?? numeric[0]?.name ?? 'result'} onChange={(e) => setForm({ ...form, fields: { ...form.fields, [s.slot]: e.target.value } })}>
-                {numeric.map((o) => <option key={o.name} value={o.name}>{label(o.name)}</option>)}</select></label>
+              <label key={s.slot}>
+                {s.label}
+                <select
+                  value={form.fields[s.slot] ?? numeric[0]?.name ?? 'result'}
+                  onChange={(e) => setForm({ ...form, fields: { ...form.fields, [s.slot]: e.target.value } })}
+                >
+                  {numeric.map((o) => (
+                    <option key={o.name} value={o.name}>
+                      {label(o.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ))}
-            <label>Show<select value={form.showWhen} onChange={(e) => setForm({ ...form, showWhen: e.target.value })}>
-              <option value="">Always</option>{yesNo.map((o) => <option key={o.name} value={o.name}>Only while {label(o.name)} is yes</option>)}</select></label>
-            <label className="wide">Text <span className="muted small">(optional; quote an output with {'{{name}}'}, for example {outputs.slice(0, 3).map((o) => `{{${o.name}}}`).join(' ')})</span>
-              <input value={form.body} maxLength={300} onChange={(e) => setForm({ ...form, body: e.target.value })} /></label>
+            <label>
+              Show
+              <select value={form.showWhen} onChange={(e) => setForm({ ...form, showWhen: e.target.value })}>
+                <option value="">Always</option>
+                {yesNo.map((o) => (
+                  <option key={o.name} value={o.name}>
+                    Only while {label(o.name)} is yes
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="wide">
+              Text{' '}
+              <span className="muted small">
+                (optional; quote an output with {'{{name}}'}, for example{' '}
+                {outputs
+                  .slice(0, 3)
+                  .map((o) => `{{${o.name}}}`)
+                  .join(' ')}
+                )
+              </span>
+              <input value={form.body} maxLength={300} onChange={(e) => setForm({ ...form, body: e.target.value })} />
+            </label>
           </div>
-          {error && <p className="error" role="alert">{error}</p>}
-          <div className="row"><button className="primary" disabled={!form.title.trim()} onClick={save}>{form.id ? 'Save widget' : 'Add widget'}</button><button onClick={() => setForm(null)}>Cancel</button></div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="row">
+            <button className="primary" disabled={!form.title.trim()} onClick={save}>
+              {form.id ? 'Save widget' : 'Add widget'}
+            </button>
+            <button onClick={() => setForm(null)}>Cancel</button>
+          </div>
         </div>
       )}
     </section>
   );
 }
 
-const SCREENS = [['home.tiles', 'Home'], ['insights.tiles', 'Insights'], ['outlook.tiles', 'Outlook']];
+const SCREENS = [
+  ['home.tiles', 'Home'],
+  ['insights.tiles', 'Insights'],
+  ['outlook.tiles', 'Outlook'],
+];
 
 export function Calculations({ sub, dark }: { sub?: string; dark: boolean }) {
   const { data, error, reload } = useData<any[]>('/calculations');
   // Pin a result to a screen, or take it off again.
-  const pin = (c: any, slot: string) => api(`/calculations/${c.id}/placements`, { method: 'PUT', body: { slots: c.slots.includes(slot) ? c.slots.filter((s: string) => s !== slot) : [...c.slots, slot] } }).then(reload);
-  if (sub) return <ReactFlowProvider key={sub}><Editor id={sub} dark={dark} /></ReactFlowProvider>;
+  const pin = (c: any, slot: string) =>
+    api(`/calculations/${c.id}/placements`, {
+      method: 'PUT',
+      body: { slots: c.slots.includes(slot) ? c.slots.filter((s: string) => s !== slot) : [...c.slots, slot] },
+    }).then(reload);
+  if (sub)
+    return (
+      <ReactFlowProvider key={sub}>
+        <Editor id={sub} dark={dark} />
+      </ReactFlowProvider>
+    );
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
   return (
     <>
       <div className="page-head">
-        <div><h1>Calculations</h1><p className="muted">Your own numbers, built from blocks. No formulas needed.</p></div>
-        <a className="button primary" href="#calculations/new">+ New calculation</a>
+        <div>
+          <h1>Calculations</h1>
+          <p className="muted">Your own numbers, built from blocks. No formulas needed.</p>
+        </div>
+        <a className="button primary" href="#calculations/new">
+          + New calculation
+        </a>
       </div>
       <AdminNote />
       <div className="calc-grid">
@@ -376,11 +878,24 @@ export function Calculations({ sub, dark }: { sub?: string; dark: boolean }) {
             <a href={`#calculations/${c.id}`}>
               <span className="chip">{c.system ? 'Built in' : 'Yours'}</span>
               <h2>{c.name}</h2>
-              <div className={`hero small ${c.result.error ? 'error' : ''}`}>{c.result.error ? 'Needs fixing' : show(c.result.value)}</div>
+              <div className={`hero small ${c.result.error ? 'error' : ''}`}>
+                {c.result.error ? 'Needs fixing' : show(c.result.value)}
+              </div>
               <p className="muted small">{c.description ?? `${c.blocks} blocks`}</p>
             </a>
-            <div className="pins"><span className="muted small">Show on</span>
-              {SCREENS.map(([slot, name]) => <button key={slot} className={`chip pin ${c.slots.includes(slot) ? 'on' : ''}`} aria-pressed={c.slots.includes(slot)} onClick={() => pin(c, slot)}>{c.slots.includes(slot) ? '✓ ' : ''}{name}</button>)}
+            <div className="pins">
+              <span className="muted small">Show on</span>
+              {SCREENS.map(([slot, name]) => (
+                <button
+                  key={slot}
+                  className={`chip pin ${c.slots.includes(slot) ? 'on' : ''}`}
+                  aria-pressed={c.slots.includes(slot)}
+                  onClick={() => pin(c, slot)}
+                >
+                  {c.slots.includes(slot) ? '✓ ' : ''}
+                  {name}
+                </button>
+              ))}
             </div>
           </div>
         ))}

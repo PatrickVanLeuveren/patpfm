@@ -8,12 +8,14 @@ const MAX_AGE = 30 * 24 * 3600;
 
 const sign = (v: string) => createHmac('sha256', secret).update(v).digest('base64url');
 const same = (a: string, b: string) => {
-  const x = Buffer.from(a), y = Buffer.from(b);
+  const x = Buffer.from(a),
+    y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
 export const checkPassword = (p: unknown) => typeof p === 'string' && same(sign(p), sign(password));
-export const checkToken = (t: string | undefined) => !!config.ingestToken && !!t && same(sign(t), sign(config.ingestToken));
+export const checkToken = (t: string | undefined) =>
+  !!config.ingestToken && !!t && same(sign(t), sign(config.ingestToken));
 
 /** Passwords of added users are stored as a salted scrypt hash: "salt:hash". */
 export function hashPassword(p: string) {

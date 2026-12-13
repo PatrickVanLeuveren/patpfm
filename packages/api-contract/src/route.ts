@@ -18,7 +18,11 @@ export interface Route<S extends RouteSchema = RouteSchema> {
 }
 
 /** Declares a route; the backend registers it with `schema`, the web app takes its types from it. */
-export const route = <const S extends RouteSchema>(method: Method, url: string, schema: S): Route<S> => ({ method, url, schema });
+export const route = <const S extends RouteSchema>(method: Method, url: string, schema: S): Route<S> => ({
+  method,
+  url,
+  schema,
+});
 
 /**
  * An answer: an object with exactly these fields. Extra fields are not allowed, so the tests notice
@@ -48,7 +52,10 @@ export const Cents = (options: Options = {}) => Type.Integer(options);
 export const OrNull = <T extends TSchema>(t: T, options: Options = {}) => Type.Union([t, Type.Null()], options);
 
 /** Every refusal: a sentence for the user, and the field it is about when there is one. */
-export const Problem = Answer({ error: Type.String(), field: Type.Optional(Type.String()) }, 'A sentence for the user; `field` names the field it is about');
+export const Problem = Answer(
+  { error: Type.String(), field: Type.Optional(Type.String()) },
+  'A sentence for the user; `field` names the field it is about',
+);
 /** The id in the path. Not checked as a uuid: an id that does not exist is "Not found", whatever it looks like. */
 export const IdParams = Type.Object({ id: Type.String() });
 export const Ok = Answer({ ok: Type.Literal(true) });

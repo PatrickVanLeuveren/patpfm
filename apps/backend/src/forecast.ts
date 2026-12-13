@@ -40,20 +40,31 @@ export interface SeriesForForecast {
  * Projects a series forward. Dates that passed without a payment stay 'expected' during the
  * grace period and become 'missed' after it, so they stop counting towards the outlook.
  */
-export function projectSeries(s: SeriesForForecast, today: Day, graceDays: number, horizon = HORIZON_DAYS): ForecastItem[] {
+export function projectSeries(
+  s: SeriesForForecast,
+  today: Day,
+  graceDays: number,
+  horizon = HORIZON_DAYS,
+): ForecastItem[] {
   const out: ForecastItem[] = [];
   const end = addDays(today, horizon);
   const sign = s.direction === 'out' ? -1 : 1;
   const dom = ['weekly', 'four_weekly'].includes(s.cadence) ? undefined : Number(s.nextExpected.slice(8));
   // With a fixed day that moves around banking days, step through the days it is meant for.
-  const rule = s.nextNominal ? s.dayRule ?? 'none' : 'none';
+  const rule = s.nextNominal ? (s.dayRule ?? 'none') : 'none';
   const nomDay = s.nextNominal ? Number(s.nextNominal.slice(8)) : dom;
   for (let n = s.nextNominal ?? s.nextExpected, i = 0; i < 60; n = nextDate(n, s.cadence, nomDay), i++) {
     const d = applyDayRule(n, rule);
     if (d > end) break;
     out.push({
-      seriesId: s.id, accountId: s.accountId, date: d, nominal: d === n ? null : n, amount: sign * s.amountExpected,
-      min: s.amountMin, max: s.amountMax, certainty: s.confidence,
+      seriesId: s.id,
+      accountId: s.accountId,
+      date: d,
+      nominal: d === n ? null : n,
+      amount: sign * s.amountExpected,
+      min: s.amountMin,
+      max: s.amountMax,
+      certainty: s.confidence,
       status: diffDays(today, d) > graceDays ? 'missed' : 'expected',
     });
   }
@@ -71,12 +82,22 @@ export function applyChange(items: ForecastItem[], changes: AmountChange[] | und
     const ch = sorted.filter((c) => c.from <= i.date).pop();
     if (!ch) return [i];
     if (ch.amount === 0) return [];
-    return [{ ...i, amount: Math.sign(i.amount) * ch.amount, min: ch.amount, max: ch.amount, certainty: Math.min(i.certainty, 0.5), note: ch.note }];
+    return [
+      {
+        ...i,
+        amount: Math.sign(i.amount) * ch.amount,
+        min: ch.amount,
+        max: ch.amount,
+        certainty: Math.min(i.certainty, 0.5),
+        note: ch.note,
+      },
+    ];
   });
 }
 
 /** Nothing after the last payment of a pattern (an end date from the user or from the bank's payment order). */
-export const untilEnd = <T extends { date: Day }>(items: T[], endDate: Day | null | undefined): T[] => (endDate ? items.filter((i) => i.date <= endDate) : items);
+export const untilEnd = <T extends { date: Day }>(items: T[], endDate: Day | null | undefined): T[] =>
+  endDate ? items.filter((i) => i.date <= endDate) : items;
 
 /** Typical day-to-day spending: the median of the daily average of the last six full months. */
 export function dayToDayFromMonths(months: { total: number; days: number }[]): number {
@@ -84,7 +105,11 @@ export function dayToDayFromMonths(months: { total: number; days: number }[]): n
 }
 
 /** Day-to-day spending per month for the last six full months: everything that is not a recurring payment or a transfer. */
-export async function dayToDayMonths(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<{ month: Day; days: number; total: number; perDay: number; used: boolean }[]> {
+export async function dayToDayMonths(
+  c: Pick<Client, 'query'>,
+  userId: string,
+  today: Day,
+): Promise<{ month: Day; days: number; total: number; perDay: number; used: boolean }[]> {
   const from = addMonths(monthStart(today), -6);
   const { rows } = await c.query(
     `SELECT m::date AS month, extract(day FROM m + interval '1 month' - interval '1 day')::int AS days,
@@ -97,7 +122,13 @@ export async function dayToDayMonths(c: Pick<Client, 'query'>, userId: string, t
     [userId, from, monthStart(today)],
   );
   // Months without any spending are left out: they are before the first data, not a month of spending nothing.
-  return rows.map((r) => ({ month: r.month, days: r.days, total: r.total, perDay: Math.round(r.total / r.days), used: r.total > 0 }));
+  return rows.map((r) => ({
+    month: r.month,
+    days: r.days,
+    total: r.total,
+    perDay: Math.round(r.total / r.days),
+    used: r.total > 0,
+  }));
 }
 
 export async function dayToDayPerDay(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<number> {
@@ -106,11 +137,17 @@ export async function dayToDayPerDay(c: Pick<Client, 'query'>, userId: string, t
 
 /** Rebuilds the open forecast items from the active recurring series. Returns newly missed items. */
 export async function refreshForecast(c: Client, userId: string, today: Day, graceDays: number) {
-  const before = await c.query(`SELECT recurring_series_id, expected_date FROM forecast_item WHERE user_id = $1 AND status = 'missed'`, [userId]);
+  const before = await c.query(
+    `SELECT recurring_series_id, expected_date FROM forecast_item WHERE user_id = $1 AND status = 'missed'`,
+    [userId],
+  );
   const known = new Set(before.rows.map((r) => `${r.recurring_series_id}|${r.expected_date}`));
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring'`, [userId]);
   // One-off items the user planned drop out once their date is more than the grace period ago.
-  await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'one_off' AND expected_date < $2::date - $3::int`, [userId, today, graceDays]);
+  await c.query(
+    `DELETE FROM forecast_item WHERE user_id = $1 AND source = 'one_off' AND expected_date < $2::date - $3::int`,
+    [userId, today, graceDays],
+  );
   const { rows } = await c.query(
     `SELECT id, account_id, cadence, direction, amount_expected, amount_min, amount_max, next_expected, confidence, category_id, currency, day_rule, next_nominal, end_date
      FROM recurring_series WHERE user_id = $1 AND status = 'active' AND next_expected IS NOT NULL`,
@@ -120,20 +157,53 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
   const changes = await amountChanges(c, userId, today);
   const newlyMissed: { seriesId: string; date: Day; amount: number }[] = [];
   for (const r of rows) {
-    const items = untilEnd(applyChange(projectSeries(
-      { id: r.id, accountId: r.account_id, cadence: r.cadence, direction: r.direction, amountExpected: r.amount_expected,
-        amountMin: r.amount_min, amountMax: r.amount_max, nextExpected: r.next_expected, confidence: r.confidence, dayRule: r.day_rule, nextNominal: r.next_nominal },
-      today, graceDays,
-    ), changes.get(r.id)), r.end_date);
+    const items = untilEnd(
+      applyChange(
+        projectSeries(
+          {
+            id: r.id,
+            accountId: r.account_id,
+            cadence: r.cadence,
+            direction: r.direction,
+            amountExpected: r.amount_expected,
+            amountMin: r.amount_min,
+            amountMax: r.amount_max,
+            nextExpected: r.next_expected,
+            confidence: r.confidence,
+            dayRule: r.day_rule,
+            nextNominal: r.next_nominal,
+          },
+          today,
+          graceDays,
+        ),
+        changes.get(r.id),
+      ),
+      r.end_date,
+    );
     stat('predictionsWritten', items.length);
     for (const it of items) {
       await c.query(
         `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source,
                                     recurring_series_id, category_id, certainty, status, nominal_date, note)
          VALUES ($1,$2,$3,$4,$5,$6,$7,'recurring',$8,$9,$10,$11,$12,$13)`,
-        [userId, it.accountId, it.date, it.amount, it.min, it.max, r.currency, it.seriesId, r.category_id, it.certainty, it.status, it.nominal ?? null, it.note ?? null],
+        [
+          userId,
+          it.accountId,
+          it.date,
+          it.amount,
+          it.min,
+          it.max,
+          r.currency,
+          it.seriesId,
+          r.category_id,
+          it.certainty,
+          it.status,
+          it.nominal ?? null,
+          it.note ?? null,
+        ],
       );
-      if (it.status === 'missed' && !known.has(`${it.seriesId}|${it.date}`)) newlyMissed.push({ seriesId: it.seriesId, date: it.date, amount: it.amount });
+      if (it.status === 'missed' && !known.has(`${it.seriesId}|${it.date}`))
+        newlyMissed.push({ seriesId: it.seriesId, date: it.date, amount: it.amount });
     }
   }
   return newlyMissed;
