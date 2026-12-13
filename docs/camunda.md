@@ -91,9 +91,11 @@ id and the amount, and asks one thing: tell the user it takes longer than usual,
   nudges (rule event `transfer_delayed`), once per transfer, however often the task comes back.
 - Either way the process goes back to waiting. Still no answer after the same time again? A new task.
 - **The bank answers while the task is open:** the task closes by itself. With every final status
-  (executed, refused, failed, expired) the app also sends `transfer.answered`, with a time to live of
-  0: it reaches only a task that is open *now*, so an old answer can never close a later task. The
-  process goes back to waiting and takes the bank's answer, which Camunda held for it in the meantime.
+  (executed, refused, failed, expired) the app also sends `transfer.answered`. That one is not
+  *published* but *correlated*: it reaches only a task that is open *now*, Camunda keeps nothing, and
+  an old answer can never close a later task. When no task is open Camunda answers 404, which the
+  relay takes as done. The process goes back to waiting and takes the bank's answer, which Camunda
+  held for it in the meantime.
 - A bank that *accepted* but has not *executed* yet still counts as no answer: the timer starts again
   after *Bank accepted*, so a transfer that sits there accepted gets a task too.
 
@@ -149,7 +151,7 @@ the transfer instance *and* moves the bill cover on (see the picture above). In 
 | `transfer.requested` | every transfer request (existing) | `transfer.requested`; for a date of a scheduled payment also `scheduled_payment.date_requested` | `requestId`; `scheduledId` |
 | `transfer.status_changed` | `moveTo` in `transfers.ts`, at every change of status | `transfer.accepted`, `.executed`, `.rejected`, `.failed`, `.expired` | `requestId` |
 | `bill_cover.checked` | `checkBillCover` in `cover.ts` | `bill_cover.checked` | `coverId` |
-| `transfer.status_changed` to a final status | the same | also `transfer.answered`, time to live 0: closes an open Tasklist task | `requestId` |
+| `transfer.status_changed` to a final status | the same | also `transfer.answered`, correlated instead of published: closes an open Tasklist task, if there is one | `requestId` |
 | `scheduled_payment.created`, `.ended` | a database trigger on `payment_commitment` (origin `app`) | the same names | `scheduledId` |
 | `account.consent_period` | a database trigger on `account`: a PSD2 account gets a (new) end date | `account.consent_period`; with a new date also `account.consent_renewed` for the old period | `accountId/expiresAt` |
 | `account.consent_stopped` | the same trigger: the account is no longer active | `account.consent_stopped` | `accountId/expiresAt` |
@@ -176,14 +178,22 @@ not yet marked, oldest first, and publishes each message. It starts only after t
 succeeded: a message that should start a process starts nothing when it arrives before that process
 exists.
 
+**Publish or correlate.** Camunda takes a message in two ways. *Publish* delivers it to the process
+that waits for it, now or later: Camunda keeps it until the process gets there. *Correlate* delivers
+it only to a process that waits right now, says which instance it reached, and answers 404 when none
+does. The status messages are published: the bank's answer often arrives while the process is not
+waiting for it yet (a second after the request, or while a Tasklist task is open), and must not be
+lost. Only `transfer.answered` is correlated, because it is meant for a task that is open now and for
+nothing later.
+
 - **Marked per row, not by a cursor.** A row gets `camunda_at` when its messages are sent. A cursor on
   the id would skip rows: a long transaction (the daily run) can commit a lower id after a higher one
   was read.
 - **Repeats are harmless.** Every message has `messageId = outbox-<id>-<n>`. A crash between sending
   and marking sends a row again; Camunda refuses the repeat with 409 while it still holds the first
-  (`timeToLive` 7 days), and the relay takes that as done. (`transfer.answered` has a time to live of
-  0 and is not held; sent twice, it can at most close the task that is open now, which the bank's
-  answer closes anyway.)
+  (`timeToLive` 7 days), and the relay takes that as done. (`transfer.answered` is correlated and has
+  no messageId; sent twice, it can at most close the task that is open now, which the bank's answer
+  closes anyway.)
 - **A message before its process waits for it** is held by Camunda and matched as soon as the process
   gets there. That covers "accepted" a second after "requested", and an order that is cancelled while
   a date is still under way.
