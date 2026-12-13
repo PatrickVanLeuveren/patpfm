@@ -1176,6 +1176,17 @@ of every fund (and lowers what was put in by that share). `funds` is null on a p
 value), largest first, with past four parts the rest as `other`. `costsYear` is the ongoing charges
 on today's value. `yours` is the user's own last value of the plan.
 
+`history` is the worth and what was put in, every week back from today to the first deposit (the plans
+with a split, with the split as it is now for every deposit). `returns.moneyWeightedPct` is the
+money-weighted return a year (the rate at which every deposit, grown to today, adds up to the worth
+now: XIRR), only after a year of deposits; `returns.year` is the last 12 months: worth now minus worth
+then minus what was put in since.
+
+```json
+"history": [{ "date": "2025-02-02", "value": 25000, "putIn": 25000 }, { "date": "2026-12-13", "value": 659805, "putIn": 675000 }],
+"returns": { "since": "2025-02-02", "moneyWeightedPct": -2.4, "year": { "from": "2025-12-14", "valueThen": 276063, "putIn": 400000, "gain": -16258 } }
+```
+
 ```json
 { "today": "2026-12-13", "pricesOn": "2026-12-13", "emulated": true,
   "plans": [{ "id": "…", "name": "Indexfonds Direct", "example": true, "monthly": 25000, "putIn": 675000, "firstOn": "2025-02-02",

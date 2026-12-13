@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 13 December 2026
 
+### How your investments developed
+- The Investments page now shows a chart of what your investments were worth each week against
+  what you put in, for the last year or since you started.
+- With the change over the last 12 months, apart from what you put in, and your return a year,
+  which counts when each deposit went in.
+
 ### Your investments on one page
 - **Investments** in the menu shows the index funds behind your investment plan: what it is worth
   now, what you put in, the result and what the funds cost a year.
