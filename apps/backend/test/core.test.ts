@@ -127,6 +127,59 @@ test('two varying yearly payments stay a candidate', () => {
   assert.equal(s.status, 'candidate');
 });
 
+test('two monthly payments of a fixed cost are a pattern, seen twice', () => {
+  const two = [
+    { id: 'a', date: '2026-10-01', amount: -95000 },
+    { id: 'b', date: '2026-11-01', amount: -95000 },
+  ];
+  // Not a fixed cost: two payments are not enough.
+  assert.equal(detectSeries(two, '2026-11-20'), null);
+  const s = detectSeries(two, '2026-11-20', { fixedCost: true })!;
+  assert.equal(s.cadence, 'monthly');
+  assert.equal(s.status, 'active');
+  assert.equal(s.seenTwice, true);
+  assert.equal(s.nextExpected, '2026-12-01');
+  // Amounts more than a tenth apart, or income: no pattern.
+  assert.equal(detectSeries([two[0], { ...two[1], amount: -110000 }], '2026-11-20', { fixedCost: true }), null);
+  assert.equal(
+    detectSeries(
+      two.map((o) => ({ ...o, amount: 95000 })),
+      '2026-11-20',
+      { fixedCost: true },
+    ),
+    null,
+  );
+  // Three payments: an ordinary pattern.
+  assert.equal(
+    detectSeries([...two, { id: 'c', date: '2026-12-01', amount: -95000 }], '2026-12-10', { fixedCost: true })!
+      .seenTwice,
+    false,
+  );
+});
+
+test('two payments a February apart are monthly, not four-weekly', () => {
+  const s = detectSeries(
+    [
+      { id: 'a', date: '2027-02-01', amount: -4500 },
+      { id: 'b', date: '2027-03-01', amount: -4500 },
+    ],
+    '2027-03-10',
+    { fixedCost: true },
+  )!;
+  assert.equal(s.cadence, 'monthly');
+  assert.equal(s.nextExpected, '2027-04-01');
+});
+
+test('seen twice: it stops as soon as the third is more than five days late, unless confirmed', () => {
+  const two = [
+    { id: 'a', date: '2026-10-01', amount: -95000 },
+    { id: 'b', date: '2026-11-01', amount: -95000 },
+  ];
+  assert.equal(detectSeries(two, '2026-12-06', { fixedCost: true })!.status, 'active');
+  assert.equal(detectSeries(two, '2026-12-07', { fixedCost: true })!.status, 'ended');
+  assert.equal(detectSeries(two, '2026-12-07', { fixedCost: true, confirmed: true })!.status, 'active');
+});
+
 test('an overdue payment is expected during the grace period and missed after it', () => {
   const s = {
     id: 's',

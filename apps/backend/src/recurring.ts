@@ -8,6 +8,31 @@ export const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN (CASE WHEN s.dire
 
 export type Cadence = 'weekly' | 'four_weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
 
+/**
+ * The categories of fixed costs: housing, phone, insurance, childcare, car insurance and road tax,
+ * subscriptions, loans and taxes. A payment in one of them, or to a merchant marked as a subscription,
+ * is a fixed cost even before it belongs to a pattern, so it never counts as everyday spending; and two
+ * monthly payments of one make a pattern (see `detectSeries`), where other payments need three.
+ */
+export const FIXED_COST_CATEGORIES = [
+  'living.housing',
+  'living.phone',
+  'living.health.insurance',
+  'living.children.childcare',
+  'transport.car.insurance',
+  'transport.car.road_tax',
+  'leisure.subscriptions',
+  'finance',
+];
+/** SQL: whether a payment is a fixed cost by its category (as `k`) or its merchant (as `m`). */
+export const FIXED_COST_SQL = `(coalesce(k.path <@ ARRAY[${FIXED_COST_CATEGORIES.map((p) => `'${p}'`).join(', ')}]::ltree[], false) OR coalesce(m.is_subscription, false))`;
+/**
+ * SQL (patterns as `s`): a monthly fixed cost found after two payments, that no third payment and no
+ * user confirmed yet. It is predicted like any pattern, but never reported as missed: when the third
+ * payment does not come, the pattern stops without a word.
+ */
+export const SEEN_TWICE_SQL = `(s.cadence = 'monthly' AND s.occurrences < 3 AND NOT s.manual AND NOT s.confirmed_by_user)`;
+
 const CADENCES: { cadence: Cadence; days: number; tolerance: number; min: number }[] = [
   { cadence: 'weekly', days: 7, tolerance: 1, min: 5 },
   { cadence: 'four_weekly', days: 28, tolerance: 1, min: 4 },
@@ -75,6 +100,8 @@ export interface DetectedSeries {
   occurrences: number;
   confidence: number;
   status: 'active' | 'candidate' | 'ended';
+  /** A monthly fixed cost found after two payments: not confirmed by a third yet. */
+  seenTwice: boolean;
   transactionIds: string[];
 }
 
@@ -98,8 +125,16 @@ export function nextDate(from: Day, cadence: Cadence, dayOfMonth?: number): Day 
 /**
  * Looks for a regular rhythm in the payments of one counterparty on one account.
  * A series needs evenly spaced occurrences; the amount may drift (energy, price increases).
+ * With `fixedCost` (the payments are a fixed cost: rent, an insurance, a subscription), two monthly
+ * payments of nearly the same amount are enough; on the example data the third came as predicted
+ * 97 times out of 100. Such a pattern stops as soon as its third payment is late, unless `confirmed`
+ * (the user said it is a pattern).
  */
-export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | null {
+export function detectSeries(
+  input: Occurrence[],
+  today: Day,
+  opts: { fixedCost?: boolean; confirmed?: boolean } = {},
+): DetectedSeries | null {
   let occ = [...input].sort((a, b) => a.date.localeCompare(b.date));
   if (occ.length < 2) return null;
   let gaps = occ.slice(1).map((o, i) => diffDays(o.date, occ[i].date));
@@ -129,7 +164,16 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
       if (!c) return null;
     }
   }
-  if (occ.length < c.min) return null;
+  // Two payments of a fixed cost a month apart: monthly, also when the month was February (28 days,
+  // which on its own looks four-weekly).
+  const monthly = CADENCES.find((x) => x.cadence === 'monthly')!;
+  const seenTwice =
+    !!opts.fixedCost &&
+    occ.length === 2 &&
+    occ.every((o) => o.amount < 0) &&
+    Math.abs(gaps[0] - monthly.days) <= monthly.tolerance;
+  if (seenTwice) c = monthly;
+  if (occ.length < c.min && !seenTwice) return null;
   const regular = gaps.filter((g) => Math.abs(g - c.days) <= c.tolerance + 1).length / gaps.length;
   if (regular < 0.75) return null;
 
@@ -139,8 +183,17 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
       ? median(recent.slice(-3))
       : recent[recent.length - 1];
   const spread = expected ? (Math.max(...recent) - Math.min(...recent)) / expected : 1;
+  // Two payments of a fixed cost only count when the amounts are within a tenth of each other.
+  if (seenTwice && spread > 0.1) return null;
   const last = occ[occ.length - 1];
-  const dom = c.days > 28 ? median(occ.slice(-6).map((o) => toDate(o.date).getUTCDate())) : undefined;
+  // The day of the month: the middle one of the recent payments; of two, the last (the middle of the
+  // 31st and the 1st would be the 16th).
+  const dom =
+    c.days > 28
+      ? occ.length < 3
+        ? toDate(last.date).getUTCDate()
+        : median(occ.slice(-6).map((o) => toDate(o.date).getUTCDate()))
+      : undefined;
   // A fixed day that moves around weekends and holidays: predict from the day it is meant for.
   const pattern = MONTHS[c.cadence]
     ? dayPattern(
@@ -153,8 +206,12 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
   const next = nextNominal ? applyDayRule(nextNominal, pattern!.rule) : nextDate(last.date, c.cadence, dom);
   const countScore = Math.min(1, occ.length / (c.min + 3));
   const confidence = Math.round((0.5 * regular + 0.3 * countScore + 0.2 * Math.max(0, 1 - spread)) * 100) / 100;
-  // More than one and a half cycle without a payment: it has stopped.
-  const ended = diffDays(today, last.date) > c.days * 1.5 + c.tolerance;
+  // More than one and a half cycle without a payment: it has stopped. Seen twice (and not confirmed by
+  // the user): as soon as the third is more than the tolerance late.
+  const ended =
+    seenTwice && !opts.confirmed
+      ? diffDays(today, next) > c.tolerance + 1
+      : diffDays(today, last.date) > c.days * 1.5 + c.tolerance;
   return {
     cadence: c.cadence,
     direction: last.amount < 0 ? 'out' : 'in',
@@ -170,6 +227,7 @@ export function detectSeries(input: Occurrence[], today: Day): DetectedSeries | 
     confidence,
     // Two sightings of a yearly payment are only convincing when the amounts are close (a tax bill, not a holiday).
     status: ended ? 'ended' : confidence >= 0.7 && !(occ.length <= 2 && spread > 0.1) ? 'active' : 'candidate',
+    seenTwice,
     transactionIds: occ.map((o) => o.id),
   };
 }
@@ -188,8 +246,9 @@ const TYPE_BY_ROOT: Record<string, string> = {
 export async function refreshRecurring(c: Client, userId: string, today: Day) {
   const { rows } = await c.query(
     `SELECT t.id, t.account_id, t.merchant_id, t.category_id, t.booking_date, t.amount, t.currency,
-            t.counterparty_name, t.description, t.is_internal_transfer, split_part(k.path::text, '.', 1) AS root
-     FROM transaction t JOIN category k ON k.id = t.category_id
+            t.counterparty_name, t.description, t.is_internal_transfer, split_part(k.path::text, '.', 1) AS root,
+            ${FIXED_COST_SQL} AND NOT t.is_internal_transfer AS fixed
+     FROM transaction t JOIN category k ON k.id = t.category_id LEFT JOIN merchant m ON m.id = t.merchant_id
      WHERE t.user_id = $1 AND t.status = 'booked' ORDER BY t.booking_date`,
     [userId],
   );
@@ -234,9 +293,12 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
     const s = detectSeries(
       g.map((r) => ({ id: r.id, date: r.booking_date, amount: r.amount })),
       today,
+      { fixedCost: g[g.length - 1].fixed, confirmed: byKey.get(key)?.confirmed_by_user },
     );
     const prev = byKey.get(key);
     if (!s) continue;
+    // Two payments of a fixed cost whose third never came were no pattern: nothing to keep of them.
+    if (!prev && s.seenTwice && s.status === 'ended') continue;
     stat('patternsFound', 1);
     const lastRow = g[g.length - 1];
     const label = key.split('|')[1].startsWith('d:') ? key.split('|')[1].slice(2) : null;

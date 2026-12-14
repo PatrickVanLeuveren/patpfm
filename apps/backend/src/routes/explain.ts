@@ -3,6 +3,7 @@ import { loadFinancialMonths, periodEnd } from '../finmonth.js';
 import { today as todayIs, addDays } from '../dates.js';
 import { txAnswer } from '../db.js';
 import { SERIES } from '../explain.js';
+import { SEEN_TWICE_SQL } from '../recurring.js';
 import { dayToDayMonths } from '../forecast.js';
 import { categoryIcon } from '../reference.js';
 import { latestPayday, loadBills } from '../setaside.js';
@@ -39,7 +40,7 @@ export async function explainRoutes(api: FastifyInstance) {
       // The same selection as the blocks "Expected income" and "Expected payments" until the next income.
       const items = (
         await c.query(
-          `SELECT f.expected_date AS date, f.amount_expected::float8 AS amount, f.source, f.nominal_date AS nominal, f.category_id AS "categoryId", s.id AS "seriesId",
+          `SELECT f.expected_date AS date, f.amount_expected::float8 AS amount, f.source, f.nominal_date AS nominal, f.category_id AS "categoryId", s.id AS "seriesId", coalesce(${SEEN_TWICE_SQL}, false) AS "seenTwice",
                 CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES} END AS name
          FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
          LEFT JOIN recurring_series s ON s.id = f.recurring_series_id LEFT JOIN merchant m ON m.id = s.merchant_id

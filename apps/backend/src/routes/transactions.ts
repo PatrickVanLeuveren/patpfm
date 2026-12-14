@@ -11,7 +11,7 @@ import { loanChanges, loansOf, looksLikeLoan } from '../loans.js';
 import { DetailsError, readDetails, saveDetails, warnEndingPatterns, type PatternDetails } from '../patterns.js';
 import { insuranceChanges, looksLikeMortgage, mortgageChangesFor, productFor } from '../products.js';
 import { recompute } from '../recompute.js';
-import { SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
+import { SEEN_TWICE_SQL, SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
 import { categoryById, categoryIcon, categoryLabel } from '../reference.js';
 import { isUuid, isDay } from '../values.js';
 
@@ -88,7 +88,7 @@ export async function transactionRoutes(api: FastifyInstance) {
       await pool.query(
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
               s.next_expected AS "nextExpected", s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status,
-              s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
+              ${SEEN_TWICE_SQL} AS "seenTwice", s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
               (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name,
                 'fromAccount', (SELECT coalesce(nullif(fa.brand_name, ''), fa.name) FROM account fa WHERE fa.id = k.account_id),
                 'toAccount', (SELECT coalesce(nullif(ta.brand_name, ''), ta.name) FROM account ta WHERE ta.id = k.to_account_id)) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder",
@@ -155,7 +155,7 @@ export async function transactionRoutes(api: FastifyInstance) {
       await pool.query(
         `SELECT s.id, ${SERIES_NAME} AS name, s.type, s.direction, s.cadence, s.amount_expected AS amount, s.amount_min AS min, s.amount_max AS max,
               s.next_expected AS "nextExpected", s.next_nominal AS "nextNominal", s.day_of_month AS "dayOfMonth", s.day_rule AS "dayRule",
-              s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status, s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
+              s.last_seen AS "lastSeen", s.occurrences, s.confidence, s.status, ${SEEN_TWICE_SQL} AS "seenTwice", s.confirmed_by_user AS confirmed, s.manual, s.category_id AS "categoryId", a.name AS account, s.purpose, s.end_date AS "endDate", s.end_source AS "endSource",
               (SELECT json_build_object('kind', k.kind, 'origin', k.origin, 'status', CASE WHEN k.paused_at IS NOT NULL AND k.status = 'open' THEN 'paused' ELSE k.status END, 'amount', abs(k.amount), 'nextDate', k.due_date, 'endDate', k.end_date, 'cadence', k.cadence, 'counterparty', k.counterparty_name,
                 'fromAccount', (SELECT coalesce(nullif(fa.brand_name, ''), fa.name) FROM account fa WHERE fa.id = k.account_id),
                 'toAccount', (SELECT coalesce(nullif(ta.brand_name, ''), ta.name) FROM account ta WHERE ta.id = k.to_account_id)) FROM payment_commitment k WHERE k.id = s.commitment_id) AS "bankOrder"

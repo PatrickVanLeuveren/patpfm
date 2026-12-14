@@ -46,7 +46,9 @@ export function FreeToSpendExplain() {
                   {dayLong(i.date)}
                   {i.nominal ? ` · moved from ${day(i.nominal)}` : ''}
                   {i.seriesId
-                    ? ' · predicted from its pattern'
+                    ? i.seenTwice
+                      ? ' · predicted from two payments so far'
+                      : ' · predicted from its pattern'
                     : i.source === 'one_off'
                       ? ' · planned by you'
                       : ' · announced by the bank'}
