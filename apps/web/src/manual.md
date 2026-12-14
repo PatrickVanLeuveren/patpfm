@@ -327,7 +327,10 @@ Nudges are short messages from the app. The number on the bell shows how many ar
   fit, **Pay it** for a request someone sent you, **Check or pause it** for a payment that did not
   arrive, **Renew permission** for an account at another bank. When money has to move, Pay opens
   filled in with the nudge's own amount, accounts and description: check it and confirm, nothing to
-  type. Nudges that only tell you something, such as a bill that was covered, have no button.
+  type. A nudge about one thing opens at that thing: **Adjust your goal** scrolls Goals to that
+  goal, **See your mortgage** to the loan part whose fixed rate ends, **Answer under Goals** to the
+  question about your home, and it is marked for a moment so you see it at once. Nudges that only
+  tell you something, such as a bill that was covered, have no button.
 - **Choosing the button** (administrators, under *Rules*). Step 5 of a rule, *Then offer*, says
   what its nudges offer: **What this event offers** (the button described above, with a text of your
   own if you like), **Open a screen** of your choice, at a part of it such as *Pay › Scheduled

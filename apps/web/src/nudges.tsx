@@ -60,11 +60,19 @@ const BLANK: Draft = {
   offer: { offer: 'event' },
 };
 
-/** Where a button goes, in words: "Goals › Payday". */
+/** What a button opens at, on a screen where it opens at what the nudge is about. */
+const ABOUT: Record<string, string> = {
+  recurring: 'the payment it is about',
+  goals: 'the goal or life event it is about',
+  mortgage: 'the loan part it is about',
+};
+
+/** Where a button goes, in words: "Goals › Payday", "Mortgage, at the loan part it is about". */
 function whereTo(a: { screen?: string; item?: string }, screens: RuleOptions['screens']) {
   const s = screens.find((x) => x.screen === a.screen);
   const part = s?.parts.find((p) => p.item === a.item)?.name;
-  return `${s?.name ?? a.screen ?? ''}${part ? ` › ${part}` : a.screen === 'recurring' && a.item ? ', at the payment it is about' : ''}`;
+  const about = a.item && !part ? ABOUT[a.screen ?? ''] : undefined;
+  return `${s?.name ?? a.screen ?? ''}${part ? ` › ${part}` : about ? `, at ${about}` : ''}`;
 }
 
 /** The buttons of a nudge as they look, without doing anything: for the preview. */

@@ -360,10 +360,18 @@ const go = (label: string, screen: NudgeScreen, item?: string): NudgeAction =>
 /** These events have a recurring payment as their subject: the nudge opens it. */
 const series = (label: string) => (subjectId: string | null) => (subjectId ? [go(label, 'recurring', subjectId)] : []);
 const open = (label: string, screen: NudgeScreen, item?: string) => () => [go(label, screen, item)];
+/**
+ * These events have a goal, a life event or a loan part of the mortgage as their subject: the nudge
+ * opens its screen at it (`#goals/<id>`, `#mortgage/<id>`), or at the top without one.
+ */
+const at = (label: string, screen: NudgeScreen) => (subjectId: string | null) => [
+  go(label, screen, subjectId ?? undefined),
+];
 
 /**
  * What a nudge offers to do, per event, from the id of what it is about. The screen it opens shows
- * the numbers of the nudge (the payday plan, the scheduled payment), so nothing has to be typed.
+ * the numbers of the nudge (the payday plan, the scheduled payment), so nothing has to be typed, and
+ * opens at what the nudge is about: the payment, the goal, the loan part.
  * Events without an entry (a bill that was covered, a transfer that is only late) need nothing done.
  */
 export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null) => NudgeAction[]>> = {
@@ -378,10 +386,10 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   consent_expiring: open('Renew permission', 'preferences', 'accounts'),
   price_increased: series('Review it'),
   windfall_received: open('Move it to savings', 'home'),
-  goal_checked: open('Adjust your goal', 'goals'),
-  mortgage_rate_ending: open('See your mortgage', 'mortgage'),
-  mortgage_savings_target: open('See your mortgage', 'mortgage'),
-  mortgage_end_date: open('See your mortgage', 'mortgage'),
+  goal_checked: at('Adjust your goal', 'goals'),
+  mortgage_rate_ending: at('See your mortgage', 'mortgage'),
+  mortgage_savings_target: at('See your mortgage', 'mortgage'),
+  mortgage_end_date: at('See your mortgage', 'mortgage'),
   investment_value_old: series('Update the value'),
   investment_new_year: series('Add the value'),
   insurance_health_switch: series('See the policy'),
@@ -390,7 +398,7 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   pattern_ending: series('See it'),
   payment_request_due: open('Send a reminder', 'pay', 'owed'),
   payment_request_asked: open('Pay it', 'pay', 'asked'),
-  home_bought_seen: open('Answer under Goals', 'goals'),
+  home_bought_seen: at('Answer under Goals', 'goals'),
   ready_to_invest: open('See what it takes', 'investments'),
 };
 

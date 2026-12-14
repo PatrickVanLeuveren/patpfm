@@ -38,7 +38,7 @@ export const NudgeAction = Answer(
     item: Type.Optional(
       Type.String({
         description:
-          'What to open on that screen: the id of a recurring payment, or a part of the screen (Pay: scheduled, asked, owed; Goals: payday; Preferences: accounts, cover, your-financial-month)',
+          'What to open on that screen: what the nudge is about (Recurring: the id of the recurring payment; Goals: of the goal or life event; Mortgage: of the loan part), or a part of the screen (Pay: scheduled, asked, owed; Goals: payday; Preferences: accounts, cover, your-financial-month). The app shows the screen at the element with the id `<screen>-<item>`, or opens the payment on Recurring',
       }),
     ),
     payment: Type.Optional(NudgePayment),

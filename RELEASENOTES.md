@@ -11,6 +11,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   it gives and how it is worked out. It stays away while you drag blocks around, and it also works
   in the built-in calculations.
 
+### A nudge opens at what it is about
+- **Adjust your goal** on a nudge about a goal that falls behind now takes you to that goal on
+  Goals, not to the top of the page. **See your mortgage** takes you to the loan part whose fixed
+  rate or term ends, and **Answer under Goals** to the question whether you bought a home.
+- Where a button lands is marked for a moment, so you see at once what the nudge meant. This also
+  goes for buttons that open a part of a screen, such as *Pay › Scheduled payments*.
+
 ### Calculations say when there is too little data
 - A calculation that looks back further than your bank data goes no longer guesses: an average of
   the last six months after two months of data, or your usual spending before a full month, now
