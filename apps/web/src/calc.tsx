@@ -48,6 +48,9 @@ const Ctx = createContext<{
   setParam: (id: string, name: string, value: unknown) => void;
   setOutput: (id: string) => void;
   remove: (id: string) => void;
+  /** Shows the explanation of a block on the canvas after a moment, beside its title; `tipOff` takes it away. */
+  tipOn: (block: PaletteBlock, at: HTMLElement) => void;
+  tipOff: () => void;
 }>(null as any);
 
 /** Several choices in one parameter: a summary that opens a list to tick. Nothing ticked means all. */
@@ -200,12 +203,26 @@ function Block({ id, data }: { id: string; data: BlockData }) {
     if (p.kind === 'goal') return (x.catalog.goals ?? []).map((g: any) => [g.id, `🎯 ${g.name}`]);
     return x.catalog.calculations.filter((c: any) => c.id !== x.selfId).map((c: any) => [c.id, c.name]);
   };
+  // The explanation the palette shows, for the block as it is on the canvas.
+  const tip: PaletteBlock = calc
+    ? { type: def.type, label: calc.name, hint: `Uses the result of "${calc.name}" (${KIND[calc.type]}).`, params: [] }
+    : def;
   return (
     <div
       className={`block g-${def.group.replace(/\W+/g, '-').toLowerCase()} ${x.output === id ? 'is-output' : ''} ${r?.error ? 'has-error' : ''}`}
     >
       <div className="block-head">
-        <span>{calc ? calc.name : def.label}</span>
+        <span
+          data-block-title
+          onPointerEnter={(e) =>
+            // Beside the whole block, so its own settings stay in view.
+            e.pointerType === 'mouse' && x.tipOn(tip, e.currentTarget.closest<HTMLElement>('.block') ?? e.currentTarget)
+          }
+          onPointerLeave={x.tipOff}
+          onPointerDown={x.tipOff}
+        >
+          {calc ? calc.name : def.label}
+        </span>
         {!x.readOnly && (
           <button className="nodrag block-x" title="Remove" onClick={() => x.remove(id)}>
             ×
@@ -350,19 +367,39 @@ interface BlockTip {
 }
 const TIP_WIDTH = 320;
 
-function tipFor(block: PaletteBlock, button: HTMLElement): BlockTip {
-  const r = button.getBoundingClientRect();
-  if (r.right + 12 + TIP_WIDTH > innerWidth)
+/**
+ * Beside what it explains: on the right, else on the left (a block on the right of the canvas), else
+ * below it where neither side has room (a phone).
+ */
+function tipFor(block: PaletteBlock, at: HTMLElement): BlockTip {
+  const r = at.getBoundingClientRect();
+  const left =
+    r.right + 12 + TIP_WIDTH <= innerWidth
+      ? r.right + 12
+      : r.left - 12 - TIP_WIDTH >= 0
+        ? r.left - 12 - TIP_WIDTH
+        : null;
+  if (left === null)
     return { block, left: Math.max(8, Math.min(r.left, innerWidth - TIP_WIDTH - 8)), top: r.bottom + 6 };
-  // Low in the palette it grows upwards, so it stays on screen.
-  return r.top > innerHeight * 0.6
-    ? { block, left: r.right + 12, bottom: innerHeight - r.bottom }
-    : { block, left: r.right + 12, top: r.top };
+  // Low on the screen it grows upwards, so it stays on screen.
+  return r.top > innerHeight * 0.6 ? { block, left, bottom: innerHeight - r.bottom } : { block, left, top: r.top };
 }
+/** On the canvas the explanation waits a moment, so it does not pop up while you work on the blocks. */
+const CANVAS_TIP_DELAY = 700;
 
 function Editor({ id, dark }: { id: string; dark: boolean }) {
   const isNew = id === 'new';
   const [tip, setTip] = useState<BlockTip | null>(null);
+  const tipTimer = useRef(0);
+  const tipOff = useCallback(() => {
+    clearTimeout(tipTimer.current);
+    setTip(null);
+  }, []);
+  const tipOn = useCallback((block: PaletteBlock, at: HTMLElement) => {
+    clearTimeout(tipTimer.current);
+    tipTimer.current = window.setTimeout(() => at.isConnected && setTip(tipFor(block, at)), CANVAS_TIP_DELAY);
+  }, []);
+  useEffect(() => () => clearTimeout(tipTimer.current), []);
   const catalog = useData<any>('/calculations/catalog');
   const categories = useData<any[]>('/categories');
   const [meta, setMeta] = useState<{ name: string; description: string; system: boolean; usedBy: any[] }>({
@@ -496,7 +533,10 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
       setOutput(nid);
       touch();
     },
+    tipOn,
+    tipOff,
     remove: (nid: string) => {
+      tipOff();
       setNodes((n) => n.filter((x) => x.id !== nid));
       setEdges((e) => e.filter((x) => x.source !== nid && x.target !== nid));
       if (output === nid) setOutput(null);
@@ -638,32 +678,32 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
               ))}
               {!others.length && <p className="muted small">Saved calculations show up here, ready to reuse.</p>}
             </div>
-            {tip &&
-              createPortal(
-                <div
-                  id="block-tip"
-                  role="tooltip"
-                  className="block-tip"
-                  style={{ left: tip.left, top: tip.top, bottom: tip.bottom, width: TIP_WIDTH }}
-                >
-                  <b>{tip.block.label}</b>
-                  <p>{tip.block.hint}</p>
-                  {tip.block.how && (
-                    <>
-                      <small>How it is worked out</small>
-                      <p>{tip.block.how}</p>
-                    </>
-                  )}
-                  {tip.block.params.some((p) => p.kind === 'period') && (
-                    <p className="muted">
-                      No value, with the reason, when your bank data covers less than nine tenths of the period.
-                    </p>
-                  )}
-                </div>,
-                document.body,
-              )}
           </aside>
         )}
+        {tip &&
+          createPortal(
+            <div
+              id="block-tip"
+              role="tooltip"
+              className="block-tip"
+              style={{ left: tip.left, top: tip.top, bottom: tip.bottom, width: TIP_WIDTH }}
+            >
+              <b>{tip.block.label}</b>
+              <p>{tip.block.hint}</p>
+              {tip.block.how && (
+                <>
+                  <small>How it is worked out</small>
+                  <p>{tip.block.how}</p>
+                </>
+              )}
+              {tip.block.params.some((p) => p.kind === 'period') && (
+                <p className="muted">
+                  No value, with the reason, when your bank data covers less than nine tenths of the period.
+                </p>
+              )}
+            </div>,
+            document.body,
+          )}
         <div className="canvas">
           <ReactFlow
             nodes={nodes}
@@ -672,6 +712,8 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onNodeDragStart={tipOff}
+            onMoveStart={tipOff}
             nodesDraggable
             nodesConnectable={!readOnly}
             elementsSelectable
