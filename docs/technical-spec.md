@@ -348,7 +348,8 @@ flowchart LR
 - **Time roll-over.** Time-dependent results are invalidated at the period boundary in the user's
   time zone.
 - **Live preview.** `POST /calculations/preview` evaluates an unsaved graph, returning the value
-  of every node; the editor debounces calls.
+  of every node; the editor debounces calls. With `example` it evaluates the graph for an example
+  person who exists only inside a rolled-back transaction, with the amount of bank data chosen.
 
 ### 5.4 History
 

@@ -181,7 +181,7 @@ The run log (`recompute_run`) records the value before and after each recompute.
 |---|---|
 | `GET /api/calculations` | All calculations with their current result and named outputs |
 | `GET /api/calculations/:id` | One calculation: graph, result, value per block, and which calculations use it |
-| `POST /api/calculations/preview` | The same for a graph that is not saved |
+| `POST /api/calculations/preview` | The same for a graph that is not saved; with `example`, for an example person made up for that request and rolled back afterwards ([details](api.md#trying-a-calculation-on-an-example-person)) |
 | `GET /api/placements?slot=` | The tiles of a screen slot with their values |
 | `GET /api/custom-widgets`, `GET /api/widgets?screen=` | Widgets and suggestions with the values they draw |
 | `GET /api/home`, `GET /api/free-to-spend/explain` | Free to spend, from the stored result |

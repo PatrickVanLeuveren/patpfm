@@ -11,6 +11,12 @@ Calculations are your own numbers, built from blocks. No formulas needed.
 - **The palette** is grouped: *Your money* (spending, income, balance, average balance, balance trend, savings rate, bills that did not fit, usual spending per day), *Your goals*, *Your habits*, *What is coming* (projected and lowest balance, expected payments), *Numbers*, *Math* and *Logic*. Point at a block in the palette (or move to it with the keyboard) to see what it gives and how it is worked out: which payments count, over which days, and what is left out. Plain arithmetic and logic only say what they do. On the canvas, rest the pointer on a block's title for a moment to see the same explanation beside the block; it stays away while you drag.
 - **Average balance** and **Balance trend per month** work on the accounts in free to spend, or on all your accounts (savings too); the trend looks back 3, 6 or 12 months. **Fixed costs per month**, **Regular income per month**, **Expected payments** and **Expected income** can be limited to categories, for example only housing or only insurance.
 - **Usual spending per day** has three settings: over how many full months (3, 6 or 12), as a typical month (one expensive month does not count heavily) or the average over all the days, and which spending: day-to-day without fixed costs, fixed costs only, all spending, essentials or everything but essentials. Left as they are, it is the number free to spend uses: day-to-day spending in a typical month of the last six.
+- **Try it on someone else**: a calculation has to work for everyone, also for someone who just
+  started. Above the result, choose an **example person** instead of *your own data*, and how much
+  bank data they have: two years, six months, two months, three weeks or none yet. Every block and
+  the result then show what they would be for that person, and the part *What it needs* says whether
+  they have it. The person is made up for each try (it takes a second or two) and gone right after:
+  your own data is not used or changed, and they never get a nudge. Saving works the same as always.
 - **Named outputs**: a calculation can give several values a name, to show together.
 - **Versions**: saving makes a new version; the earlier ones are kept.
 - **Widgets**: show the result of a calculation as a tile on Home, Insights or Outlook. Choose the calculation, the place and how it is shown, optionally with a colour that depends on a check (for example red below zero).

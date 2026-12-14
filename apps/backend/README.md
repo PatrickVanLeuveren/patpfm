@@ -31,6 +31,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `care.ts` | The questions users have, how they are answered, and the score per user and group |
 | `trend.ts` | The balance without its payday spike: the average over a month and its change |
 | `prototypes.ts`, `seed.ts` | Example households and demo data |
+| `examples.ts` | An example person made up inside a transaction to try a calculation on, and rolled back |
 
 ## Where code goes
 

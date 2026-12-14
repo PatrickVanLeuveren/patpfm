@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ExamplePerson } from '@patpfm/api-contract';
 import { api, day, money } from './api';
 import { useAction, useData } from './usedata';
 import { AdminNote } from './adminmark';
@@ -6,7 +7,7 @@ import { Feeds } from './merchant';
 
 function Users() {
   const { data, error, reload } = useData<any[]>('/admin/users');
-  const protos = useData<any[]>('/prototypes').data ?? [];
+  const protos = useData<ExamplePerson[]>('/prototypes').data ?? [];
   const act = useAction(reload);
   const [form, setForm] = useState<any>(null);
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;

@@ -83,7 +83,6 @@ GET /api/picture
 GET /api/placements
 GET /api/preferences
 PATCH /api/preferences
-GET /api/prototypes
 GET /api/recurring
 POST /api/recurring
 DELETE /api/recurring/:id

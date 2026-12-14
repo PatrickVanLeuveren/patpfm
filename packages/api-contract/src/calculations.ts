@@ -161,6 +161,31 @@ export const CalcView = Answer({
 });
 export type CalcView = Static<typeof CalcView>;
 
+/** How much bank data an example person has when a calculation is tried on them. */
+export const EXAMPLE_DATA = ['two_years', 'six_months', 'two_months', 'three_weeks', 'none'] as const;
+export type ExampleData = (typeof EXAMPLE_DATA)[number];
+
+/** Someone made up to try a calculation on, instead of your own data. */
+export const CalcExample = Type.Object(
+  {
+    person: Type.String({
+      description: 'The key of an example person, from `GET /api/prototypes`',
+      errorMessage: 'Choose an example person',
+    }),
+    data: Type.Enum(EXAMPLE_DATA, {
+      description:
+        'Their bank data: the last two years (all of it), six months, two months or three weeks of it, or none yet (no accounts; only their buffer and goals)',
+      errorMessage: 'Choose how much bank data the example person has',
+    }),
+  },
+  {
+    description:
+      'Try it on an example person instead of your own data. They are made up for this request only and are gone again afterwards.',
+    errorMessage: 'Not an example person',
+  },
+);
+export type CalcExample = Static<typeof CalcExample>;
+
 /** A graph worked out without saving it. */
 export const CalcPreview = Answer({
   result: NodeResult,
@@ -196,7 +221,8 @@ export const Calculations = {
           errorMessage: 'Not an id',
         }),
       ),
+      example: Type.Optional(CalcExample),
     }),
-    response: { 200: CalcPreview, 400: Problem },
+    response: { 200: CalcPreview, 400: Problem, 429: Problem },
   }),
 };
