@@ -14,6 +14,7 @@ import {
   type OnNodesChange,
 } from '@xyflow/react';
 import '@xyflow/react/style.css';
+import { createPortal } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, money } from './api';
 import { AdminNote } from './adminmark';
@@ -328,8 +329,35 @@ const toGraph = (
   output,
 });
 
+/** A block in the palette, as the catalog describes it. */
+interface PaletteBlock {
+  type: string;
+  label: string;
+  hint: string;
+  how?: string;
+}
+/** Where the explanation of a palette block shows: beside the palette, or below the button where there is no room. */
+interface BlockTip {
+  block: PaletteBlock;
+  left: number;
+  top?: number;
+  bottom?: number;
+}
+const TIP_WIDTH = 320;
+
+function tipFor(block: PaletteBlock, button: HTMLElement): BlockTip {
+  const r = button.getBoundingClientRect();
+  if (r.right + 12 + TIP_WIDTH > innerWidth)
+    return { block, left: Math.max(8, Math.min(r.left, innerWidth - TIP_WIDTH - 8)), top: r.bottom + 6 };
+  // Low in the palette it grows upwards, so it stays on screen.
+  return r.top > innerHeight * 0.6
+    ? { block, left: r.right + 12, bottom: innerHeight - r.bottom }
+    : { block, left: r.right + 12, top: r.top };
+}
+
 function Editor({ id, dark }: { id: string; dark: boolean }) {
   const isNew = id === 'new';
+  const [tip, setTip] = useState<BlockTip | null>(null);
   const catalog = useData<any>('/calculations/catalog');
   const categories = useData<any[]>('/categories');
   const [meta, setMeta] = useState<{ name: string; description: string; system: boolean; usedBy: any[] }>({
@@ -562,7 +590,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
       </div>
       <div className="editor">
         {!readOnly && (
-          <aside className="palette">
+          <aside className="palette" onScroll={() => setTip(null)}>
             {groups.map((g) => (
               <div key={g}>
                 <h4>{g}</h4>
@@ -572,8 +600,15 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
                     <button
                       key={b.type}
                       className={`pal g-${g.replace(/\W+/g, '-').toLowerCase()}`}
-                      title={b.hint}
-                      onClick={() => add(b.type)}
+                      aria-describedby={tip?.block.type === b.type ? 'block-tip' : undefined}
+                      onMouseEnter={(e) => setTip(tipFor(b, e.currentTarget))}
+                      onFocus={(e) => setTip(tipFor(b, e.currentTarget))}
+                      onMouseLeave={() => setTip(null)}
+                      onBlur={() => setTip(null)}
+                      onClick={() => {
+                        setTip(null);
+                        add(b.type);
+                      }}
                     >
                       {b.label}
                     </button>
@@ -595,6 +630,25 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
               ))}
               {!others.length && <p className="muted small">Saved calculations show up here, ready to reuse.</p>}
             </div>
+            {tip &&
+              createPortal(
+                <div
+                  id="block-tip"
+                  role="tooltip"
+                  className="block-tip"
+                  style={{ left: tip.left, top: tip.top, bottom: tip.bottom, width: TIP_WIDTH }}
+                >
+                  <b>{tip.block.label}</b>
+                  <p>{tip.block.hint}</p>
+                  {tip.block.how && (
+                    <>
+                      <small>How it is worked out</small>
+                      <p>{tip.block.how}</p>
+                    </>
+                  )}
+                </div>,
+                document.body,
+              )}
           </aside>
         )}
         <div className="canvas">

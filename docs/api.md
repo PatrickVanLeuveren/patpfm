@@ -44,7 +44,7 @@ target surface (calculations, nudges, screen placements) is in
 | `POST /api/transactions/batch` | Upload transactions |
 | `GET /api/calculations` | All calculations (built in and your own) with their current value |
 | `GET /api/calculations/{id}` | One calculation: its graph, result, the value of every block, and who uses it |
-| `GET /api/calculations/catalog` | What the editor's palette offers: block types, option lists, existing calculations |
+| `GET /api/calculations/catalog` | What the editor's palette offers: block types (each with `hint`, and `how` it is worked out where that is not plain arithmetic or logic), option lists, existing calculations |
 | `POST /api/calculations/preview` | Evaluates an unsaved graph |
 | `POST /api/calculations`, `PUT /api/calculations/{id}` | Create; save a new version |
 | `DELETE /api/calculations/{id}` | Archive (refused with 409 while another calculation uses it) |

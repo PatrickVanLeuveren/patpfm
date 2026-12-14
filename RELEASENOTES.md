@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Calculations explain themselves
+- Point at a block in the calculation palette to see how its value is worked out: which payments
+  count, over which days, and what is left out. Simple sums such as A + B just say what they do.
+
 ### Usual spending per day, your way
 - In a calculation, the block **Usual spending per day** now has settings: over the last 3, 6 or 12
   months, as a typical month or as the average, and which spending: day-to-day without fixed costs,

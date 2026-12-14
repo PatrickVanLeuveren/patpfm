@@ -853,6 +853,15 @@ test('category parameters take one id or a list; the palette offers income patte
   assert.ok(CATALOG.some((b) => b.type === 'income_pattern'));
 });
 
+test('every block that is not plain arithmetic or logic explains how it is worked out', () => {
+  const plain = new Set(['constant', 'preference', 'goal_target', 'calculation']);
+  const missing = CATALOG.filter((b) => !['Math', 'Logic'].includes(b.group) && !plain.has(b.type) && !b.how?.trim());
+  assert.deepEqual(
+    missing.map((b) => b.type),
+    [],
+  );
+});
+
 test('named outputs: validated, evaluated next to the result, and usable in a widget', async () => {
   const c = (id: string, value: number, unit = 'money') => ({ id, type: 'constant', params: { value, unit } });
   const graph = {
