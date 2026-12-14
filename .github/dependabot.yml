@@ -1,0 +1,12 @@
+# Keeps the actions in .github/workflows/ on their newest release, so none runs on an old
+# Node.js runtime. Dependabot opens a pull request; CI checks it like any other.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
