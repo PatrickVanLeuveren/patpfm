@@ -76,6 +76,10 @@ say so, and that the value of an investment can go down.
 
 ## As built
 
+The example household *Single, renting, saving well* (`single_saver`) has room to invest and gets the
+nudge when it is loaded.
+
+
 | There is room | Not yet: expensive debt | Not yet (phone) |
 |---|---|---|
 | ![Ready](ready-to-invest/ready-desktop.png) | ![Debt](ready-to-invest/debt-desktop.png) | ![Not yet](ready-to-invest/not-yet-mobile.png) |
