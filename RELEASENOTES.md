@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Bought a home? Start your mortgage from there
+- **Life events** on Picture: when your bank data shows signs that you bought a home, such as a
+  payment to a notary or a new monthly payment to a lender, the app asks **Did you buy a home?**
+  once, with a nudge that takes you there.
+- **Yes, add my mortgage** takes you straight to adding it. The payments that started since you
+  bought the home are listed first, so the one to your lender is easy to find. **No** stops the
+  question.
+- You can also say it yourself: **We bought a home**, with the day.
+
 ### Behind the scenes
 - The guidance the app's developers follow for its Camunda processes is now checked for a newer
   version every week. Nothing changes in the app.
@@ -14,8 +23,6 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 ### Clearer process diagrams in Operate (administrators)
 - In the process diagrams in Camunda Operate, every point where a process chooses one path, or
   brings paths together, now shows the X that marks it. How the processes run does not change.
-
-## 14 December 2026
 
 ### Mortgage and Investments in the menu only when you have them
 - **Mortgage** and **Investments** now appear in the menu once you have added a mortgage or an

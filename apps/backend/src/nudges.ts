@@ -45,6 +45,8 @@ export const EVENTS: Record<string, string> = {
   payment_request_paid: 'Someone paid back their share of a split payment',
   payment_request_asked:
     'A request someone sent you as a link, and you added to your app, is due (on the day and a week later)',
+  home_bought_seen:
+    'The bank data shows signs of a bought home (a payment to a notary, or a new mortgage payment) and there is no mortgage yet (once)',
 };
 /** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
 const SUBJECT_EVENTS = new Set([
@@ -76,6 +78,7 @@ const SUBJECT_EVENTS = new Set([
   'payment_request_due',
   'payment_request_paid',
   'payment_request_asked',
+  'home_bought_seen',
 ]);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
@@ -101,6 +104,7 @@ export type NudgeEvent =
   | 'mortgage_rate_ending'
   | 'mortgage_savings_target'
   | 'mortgage_end_date'
+  | 'home_bought_seen'
   | 'pattern_ending'
   | 'investment_value_old'
   | 'investment_new_year'

@@ -934,6 +934,9 @@ like it, `others` the rest, largest first:
   "others": [ … ] }
 ```
 
+For a mortgage the answer also has `homeBought`: the day of a confirmed [life event](#life-events)
+*bought a home*, or `null`. Monthly payments that started from a month before it count as likely.
+
 `GET /api/recurring/{id}/prediction?as=mortgage` (or `as=investment`) then asks for that product
 (`suggest`) on the chosen payment, whatever it looks like and also after an earlier *it is not*;
 `PUT /api/recurring/{id}/product` saves it as before.
@@ -1148,6 +1151,28 @@ out), with certainty 0.5 and a `note`; Outlook, Coming up and `/api/outlook` →
 and `/api/recurring` rows carry `product` (`mortgage` or `null`). The nudge rule
 `mortgage_rate_ending` is added the first time it applies and fires six, three and one month before
 the fixed rate ends, once each (the pattern is the subject).
+
+### Life events
+
+What changed in someone's life and changes their money with it; for now a bought home
+(`home_bought`), which leads into adding the mortgage. The design and why it was chosen are in
+[designs/life-events.md](designs/life-events.md).
+
+| Call | What it does |
+|---|---|
+| `GET /api/life-events` | `{ events: [{ id, kind, label, on, source, state, evidence }] }`: the questions (`state` `asked`) first, then what happened (`confirmed`), newest first |
+| `POST /api/life-events` | Body `{ "kind": "home_bought", "on": "2026-11-20" }`: the user says it happened (at most five years ago, not in the future). The same day again confirms it. 201 with `id` |
+| `PATCH /api/life-events/{id}` | Body `{ "state": "confirmed" }` or `"dismissed"`: answers the app's question |
+
+**Signs of a bought home**, looked for in every recalculation that is not a historical load, only
+while there is no mortgage, over the last 120 days:
+- a payment of at least €500 whose counterparty, merchant or description names a notary;
+- a monthly payment going out that looks like a mortgage and started in that window.
+
+On the earliest sign the app keeps a `life_event` (`detected`, `asked`, with the sign as `evidence`)
+and sends the nudge *Did you buy a home?* once (event `home_bought_seen`). It asks nothing new while
+there is a bought home, told or asked, from 120 days before that sign. In the inbox, that nudge links
+to Picture, where the question is answered.
 
 ### Investment plans
 

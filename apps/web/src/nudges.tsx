@@ -431,6 +431,11 @@ function Rules() {
   );
 }
 
+/** Where a nudge leads, for the ones that ask something the app answers on a page. */
+const NUDGE_LINK: Record<string, [string, string]> = {
+  home_bought_seen: ['#picture', 'Answer under Picture ›'],
+};
+
 export function NudgeList({ items, onDismiss }: { items: any[]; onDismiss?: (id: string) => void }) {
   return (
     <div className="nudges">
@@ -440,6 +445,13 @@ export function NudgeList({ items, onDismiss }: { items: any[]; onDismiss?: (id:
           <div>
             <b>{n.title}</b>
             {n.body && <p>{n.body}</p>}
+            {NUDGE_LINK[n.reason?.event] && (
+              <p>
+                <a className="small" href={NUDGE_LINK[n.reason.event][0]} data-nudge-link>
+                  {NUDGE_LINK[n.reason.event][1]}
+                </a>
+              </p>
+            )}
             <span className="muted small">
               {ago(n.createdAt)} ·{' '}
               {n.channel === 'push' && (

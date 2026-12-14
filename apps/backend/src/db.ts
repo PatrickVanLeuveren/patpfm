@@ -348,6 +348,18 @@ const UPGRADES = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS financial_product_series ON financial_product (user_id, series_id);
   ALTER TABLE financial_product ADD COLUMN IF NOT EXISTS simulate jsonb NOT NULL DEFAULT '{"on": false, "mode": "payment"}';
+  CREATE TABLE IF NOT EXISTS life_event (
+      id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id      uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      kind         text NOT NULL CHECK (kind IN ('home_bought')),
+      happened_on  date NOT NULL,
+      source       text NOT NULL CHECK (source IN ('told','detected')),
+      state        text NOT NULL CHECK (state IN ('asked','confirmed','dismissed')),
+      evidence     text,
+      created_at   timestamptz NOT NULL DEFAULT now(),
+      updated_at   timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, kind, happened_on)
+  );
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS purpose text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS end_date date;

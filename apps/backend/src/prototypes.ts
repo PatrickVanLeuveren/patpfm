@@ -799,6 +799,7 @@ export async function clearData(c: Client, userId: string, everything: boolean) 
     'payday',
     'nudge',
     'nudge_rule_user_state',
+    'life_event',
     'forecast_item',
     'payment_commitment',
     'recurring_series',

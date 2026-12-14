@@ -1,7 +1,7 @@
 import { Products, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
-import { today } from '../dates.js';
+import { addDays, today, type Day } from '../dates.js';
 import { pool, tx } from '../db.js';
 import { type InsuranceFacts, readInsuranceFacts, InsuranceError, warnInsurance } from '../insurance.js';
 import { type InvestmentFacts, readInvestmentFacts, InvestmentError, warnInvestments } from '../investments.js';
@@ -26,7 +26,8 @@ export function productRoutes(app: FastifyInstance) {
     const rows = (
       await pool.query(
         `SELECT s.id, ${SERIES_NAME} AS name, s.direction, s.cadence, s.category_id AS "categoryId", s.purpose,
-                abs(s.amount_expected)::float8 AS amount, s.last_seen AS "lastSeen"
+                abs(s.amount_expected)::float8 AS amount, s.last_seen AS "lastSeen",
+                (SELECT min(t.booking_date)::text FROM transaction t WHERE t.user_id = s.user_id AND t.recurring_series_id = s.id) AS "firstSeen"
          FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id
          WHERE s.user_id = $1 AND s.direction = 'out' AND s.type <> 'transfer' AND s.status IN ('active', 'candidate')
            AND s.next_expected IS NOT NULL AND ($2::text IS NULL OR s.cadence = $2)
@@ -35,13 +36,29 @@ export function productRoutes(app: FastifyInstance) {
         [req.userId, kind === 'mortgage' ? 'monthly' : null],
       )
     ).rows;
-    const looks = kind === 'mortgage' ? looksLikeMortgage : looksLikeInvestment;
-    const item = ({ direction: _d, categoryId, ...r }: (typeof rows)[number]) => ({
+    // A home bought: the payment to the lender starts around then, so a monthly payment that started
+    // from a month before it looks like one too.
+    const home =
+      kind === 'mortgage'
+        ? ((
+            await pool.query(
+              `SELECT max(happened_on)::text AS on FROM life_event WHERE user_id = $1 AND kind = 'home_bought' AND state = 'confirmed'`,
+              [req.userId],
+            )
+          ).rows[0]?.on as string | null)
+        : null;
+    const since = home ? addDays(home as Day, -31) : null;
+    const looks = (r: (typeof rows)[number]) =>
+      kind === 'mortgage'
+        ? looksLikeMortgage(r) || (!!since && !!r.firstSeen && r.firstSeen >= since)
+        : looksLikeInvestment(r);
+    const item = ({ direction: _d, categoryId, firstSeen: _f, ...r }: (typeof rows)[number]) => ({
       ...r,
       category: categoryId ? categoryLabel(categoryId) : null,
     });
     return {
       kind,
+      homeBought: home,
       likely: rows.filter((r) => looks(r)).map(item),
       others: rows.filter((r) => !looks(r)).map(item),
     };

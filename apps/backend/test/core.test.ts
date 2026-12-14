@@ -2861,3 +2861,21 @@ test('The example prices give the example plan a positive return, whatever day i
     assert.ok(moneyWeighted(deps, value, t)! > 0, `a positive return on ${t}`);
   }
 });
+
+test('life events: a payment to a notary is named after the notary, wherever the bank put the name', async () => {
+  const { notaryName } = await import('../src/lifeevents.js');
+  assert.equal(
+    notaryName({ counterparty: 'Notariskantoor De Wit', merchant: 'Bouwmarkt Hamer', description: 'x' }),
+    'Notariskantoor De Wit',
+  );
+  assert.equal(notaryName({ counterparty: null, merchant: 'Notariaat Oost', description: '' }), 'Notariaat Oost');
+  assert.equal(
+    notaryName({ counterparty: 'J. de Wit', merchant: null, description: 'Notariële akte levering' }),
+    'J. de Wit',
+  );
+  assert.equal(notaryName({ counterparty: '', merchant: null, description: 'akte notaris' }), 'a notary');
+  assert.equal(
+    notaryName({ counterparty: 'Bouwmarkt Hamer', merchant: 'Bouwmarkt Hamer', description: 'Tegels' }),
+    null,
+  );
+});

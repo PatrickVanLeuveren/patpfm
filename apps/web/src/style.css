@@ -6826,3 +6826,21 @@ input.invalid {
   cursor: pointer;
   font-weight: 600;
 }
+
+/* Life events on Picture: the app's question, saying it yourself, and what happened. */
+.life-ask {
+  border-left: 3px solid var(--accent, var(--s1));
+  padding: 4px 0 4px 14px;
+  margin: 8px 0 16px;
+}
+.life-ask h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.life-tell label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}

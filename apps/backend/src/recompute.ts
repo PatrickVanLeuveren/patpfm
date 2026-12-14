@@ -34,6 +34,7 @@ import { askBank, runScheduled, warnScheduled } from './scheduled.js';
 import { ensureSetAsideExample, trackPayday } from './setaside.js';
 import { refreshShares, remindShares } from './shares.js';
 import { trackPrices, trackWindfall } from './subscriptions.js';
+import { detectLifeEvents } from './lifeevents.js';
 import { expireTransfers } from './transfers.js';
 
 // ---- Refreshing all users ----
@@ -150,6 +151,7 @@ export const STEPS: Step[] = [
   { name: 'Income pattern', report: RULES, when: live, run: (r) => trackIncomePattern(r.c, r.userId, r.today) },
   { name: 'Price changes', report: RULES, when: live, run: (r) => trackPrices(r.c, r.userId, r.today) },
   { name: 'Windfalls', report: RULES, when: live, run: (r) => trackWindfall(r.c, r.userId, r.today) },
+  { name: 'Life events', report: RULES, when: live, run: (r) => detectLifeEvents(r.c, r.userId, r.today) },
   { name: "Bills that don't fit", report: RULES, when: live, run: (r) => checkBillCover(r.c, r.userId, r.today) },
   { name: 'Measures', report: RULES, when: (r) => r.daily, run: (r) => ensureMeasures(r.c, r.userId) },
   {

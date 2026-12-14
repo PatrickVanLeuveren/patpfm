@@ -381,6 +381,21 @@ CREATE TABLE financial_product (
 );
 CREATE UNIQUE INDEX financial_product_series ON financial_product (user_id, series_id);
 
+-- What changes in someone's life and changes their money with it (buying a home, for now). Told by the
+-- user, or seen in the bank data and asked about; a bought home leads into adding the mortgage.
+CREATE TABLE life_event (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id      uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    kind         text NOT NULL CHECK (kind IN ('home_bought')),
+    happened_on  date NOT NULL,
+    source       text NOT NULL CHECK (source IN ('told','detected')),
+    state        text NOT NULL CHECK (state IN ('asked','confirmed','dismissed')),  -- asked: seen in the bank data, not answered yet
+    evidence     text,                             -- what the app saw, as a sentence
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, kind, happened_on)
+);
+
 -- A payment split over people: each share is money someone is expected to pay back.
 CREATE TABLE payment_share (
     id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
