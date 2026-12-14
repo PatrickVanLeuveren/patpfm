@@ -935,8 +935,14 @@ select.quiet:hover {
 .calc-guard label.check {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
+}
+.calc-guard label.check input[type='checkbox'],
+.calc-guard label.check input[type='radio'] {
+  flex: none;
+}
+.calc-guard input.months {
+  flex: none;
 }
 .calc-guard input.months {
   width: 64px;
@@ -7136,4 +7142,7 @@ input.invalid {
 }
 .year-tip {
   white-space: normal;
+}
+.calc-guard [data-guard-state] {
+  margin: 12px 0 0;
 }

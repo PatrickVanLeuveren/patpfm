@@ -281,8 +281,10 @@ read-only.
 ```
 
 A value is `{"type": "money" | "number" | "percentage" | "boolean", "value": …}`; money is in
-cents, and `value: null` means "no value" (for example after dividing by zero). Preview and
-detail return the value or the problem of every block, which the editor shows on the block:
+cents, and `value: null` means "no value", with `why`: the reason in a sentence (too little bank
+data, a division by zero, nothing to read; see *Too little bank data* below). A block that gets no
+value from an input passes its reason on. Preview and detail return the value or the problem of
+every block, which the editor shows on the block:
 
 ```json
 {
@@ -304,7 +306,7 @@ Block types (`GET /api/calculations/catalog` is the authoritative list):
 |---|---|
 | Your money | `spending`, `income`, `transaction_count` (params `period`, optional `category`), `net_cashflow`, `savings_rate` (`period`), `necessity_spending` (`period`, `necessity`: `essential` or `non_essential`), `merchant_spending` (`period`, `merchant`), `tag_spending` (`period`, `tag`), `balance` (`scope`), `account_balance` (`account`), `day_to_day` (*Usual spending per day*: `months` `3`, `6` or `12` full months back, default `6`; `measure` `median`, a typical month, or `average` over all the days, default `median`; `spending` `day_to_day` (without recurring payments), `fixed` (recurring payments only), `all`, `essential` or `non_essential`, default `day_to_day`; without settings it is the number free to spend uses) |
 | Your habits | `average_per_day`, `average_payment`, `largest_payment`, `no_spend_days` (`period`, optional `category`), `latest_payment`, `days_since_payment` (optional `category`), `fixed_costs`, `regular_income` (optional `category`: only the patterns in those categories), `irregular_bills_monthly` |
-| Your money (added) | `average_balance` (the balance averaged over the last 30 days; `scope` `free_to_spend`, the default, or `all`), `balance_trend` (change of that average per month; `scope` as before, `months` `3` (default), `6` or `12`; with a shorter history as far back as there is one, in whole months; negative when it goes down). Both give no value with less than a month of history |
+| Your money (added) | `average_balance` (the balance averaged over the last 30 days; `scope` `free_to_spend`, the default, or `all`), `balance_trend` (change of that average per month; `scope` as before, `months` `3` (default), `6` or `12`; with a shorter history as far back as there is one, in whole months; negative when it goes down). No value with less than 30, or 60, days of bank data |
 | What is coming | `bill_reserve`, `projected_spending`, `seasonal_expected`, `seasonal_high`, `seasonal_low` (optional `category`), `projected_balance`, `lowest_balance`, `expected_payments`, `expected_income` (`window`, optional `category`), `days_left`, `safety_buffer`, `goal_reservations` |
 | Your goals | `goal_balance`, `goal_target`, `goal_remaining`, `goal_progress`, `goal_pace`, `goal_expected`, `goal_needed_per_month`, `goal_days_left`, `payday_set_aside` (optional `goal`, not for the last one: without it all goals together, or in a goal nudge the goal it is about) |
 | Numbers | `constant` (`value`, `unit`), `calendar` (`what`: `day_of_month`, `days_in_month`, `days_left_in_month`, `weekday`, `month`, `day_of_year`, `days_left_in_year`) |
@@ -350,6 +352,45 @@ the same graph that are offered under a name. They are stored in the graph:
 - The **Calculation** block takes an optional `field`, so another calculation can use one named
   output instead of the result. The catalog lists each calculation's `fields` with their kind.
 - In the editor: *+ Name this output* under a block.
+
+#### Too little bank data, and a guard
+
+Blocks never guess when the bank data is too short; they give no value with the reason:
+
+| Block | No value when |
+|---|---|
+| Every block with a `period` (spending, income, number of payments, left over, savings rate, essentials, merchant, tag, spending per day, average payment, round-ups, largest payment, days without spending) | The bank data (from the first transaction) covers less than nine tenths of the period: *Only 1 of 3 months of bank data*, or *Your bank data starts on 15 Oct 2026, after this period starts (1 Jan 2025)* |
+| `day_to_day` | No full month with spending of the chosen kind: *Needs a full month of bank data; it starts on …*, or *There is no bank data yet*. With fewer months than asked, it uses the ones there are |
+| `average_balance`, `balance_trend` | Less than 30 days, or 60 days, of bank data |
+| `projected_spending` | The bank data starts after this month did |
+| `seasonal_expected`, `seasonal_high`, `seasonal_low` | No full month of bank data |
+| `income_pattern` (`main_income`, `main_income_day`, `second_income_share`, `days_since_income`) | No regular income found (`main_income` was €0 before) |
+| `savings_rate`, `average_payment`, `latest_payment`, `days_since_payment`, goal percentages and `goal_days_left` | No income, no payment, or no (open) goal |
+
+Free to spend counts *usual spending per day* as €0 until there is a full month of bank data, as
+before; its graph now does that with a `fallback` block, so the reason shows when it is opened.
+
+A **guard** is what a calculation needs as a whole before its outcome counts, stored in its graph:
+
+```json
+{ "nodes": [...], "edges": [...], "output": "month",
+  "guard": { "months": 3, "income": true, "otherwise": "sentence", "sentence": "Back once there are three months of bank data" } }
+```
+
+- `months`: at least this many full calendar months of bank data (1 to 24); `income`: a regular
+  income found. At least one of them.
+- `otherwise`, when it is not met: `nothing` (the result and the named outputs have no value, with the
+  reason as `why`; widgets stay away and rule conditions are not true), `sentence` (the same, with
+  `sentence` as `why`, which widgets show instead of their picture; without one, the reason), or
+  `calculation` (the result and the named outputs of `calculation`, which must give the same kinds;
+  saving is refused otherwise, and it counts as a calculation this one uses).
+- The blocks keep their values, so the editor still shows them. Preview and detail answer `guard`:
+  `{ "met": false, "why": "Only 1 of 3 full months of bank data so far", "otherwise": "sentence" }`.
+- `GET /api/widgets` gives a widget on such a calculation `notice` (the sentence) and no `data`.
+
+These calculation routes are in the API contract (`packages/api-contract/src/calculations.ts`):
+`GET /api/calculations`, `GET /api/calculations/{id}`, `POST /api/calculations`,
+`PUT /api/calculations/{id}` and `POST /api/calculations/preview`.
 
 #### Widgets from your own calculations
 

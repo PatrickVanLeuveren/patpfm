@@ -5,6 +5,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Calculations say when there is too little data
+- A calculation that looks back further than your bank data goes no longer guesses: an average of
+  the last six months after two months of data, or your usual spending before a full month, now
+  shows **No value** with the reason, such as *Only 2 of 6 months of bank data*.
+- Whoever builds a calculation can say **what it needs**: at least a number of months of bank data,
+  or a regular income. Until then its widgets stay away, show a sentence such as *Back once there
+  are three months of bank data*, or use another calculation.
+- Free to spend works as before; when you open how it is calculated, it says why your usual
+  spending counts as €0 in your first weeks.
+
 ### After buying a home: your mortgage and life insurance filled in
 - Bought the home you worked out? The plan under Goals now has **Now that you bought it**: add your
   mortgage with the figures you worked out already filled in, the loan as it is after the payments

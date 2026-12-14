@@ -142,8 +142,9 @@ misleading result, and the editor should make the fair comparison the easy one.
 | Division by zero | *no value* |
 | Any math with *no value* | *no value*, unless an *Otherwise* block supplies a fallback |
 | Compare with *no value* | *no* |
-| History shorter than the window (e.g. 12-month average after 3 months) | Computed on what is available; the result carries a "limited history" mark, shown on the tile and available as a condition |
-| Tile showing *no value* | Shows "–" with the reason |
+| History shorter than the period (e.g. 12-month average after 3 months) | *no value*, with the reason (*Only 3 of 12 months of bank data*), when the bank data covers less than nine tenths of the period; *Usual spending per day* needs one full month and uses the months there are |
+| A calculation's guard is not met (*What it needs*: at least N full months of bank data, a regular income) | Its result and named outputs have *no value* with the reason, or its widgets show a sentence, or another calculation's outcome is used: the designer chooses |
+| Tile showing *no value* | Shows "No value" with the reason |
 
 ## Part 2 – Reusing saved calculations in the palette
 
