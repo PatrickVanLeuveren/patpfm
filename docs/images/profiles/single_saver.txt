@@ -1,0 +1,4 @@
+Single, renting, saving well · single_saver
+Gebruik op Preferences → Start again. Plaats de foto boven de profielnaam en leeftijd. Het fictieve portret toont een ontspannen projectmanager van 34 in zijn huurappartement. De landkaart en de bergen verwijzen naar de sabbatical. De keuze voor een man is illustratief.
+Advies voor integratie: gebruik apps/web/public/images/profiles/single_saver.webp (512 × 512), voeg single_saver toe aan HOUSEHOLD_PHOTO in apps/web/src/art.tsx en gebruik bij 4:3 object-fit: cover en object-position: center 12% om de kruin te behouden. Behoud de natuurlijke kleuren in beide modi en alle paletten. Gebruik alt="" naast de zichtbare profielnaam.
+Bron: https://github.com/PatrickVanLeuveren/patpfm/blob/bfefa4d/apps/backend/src/prototypes.ts#L654-L691
