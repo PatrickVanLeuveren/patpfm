@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### The explanation of a block, also on the canvas
+- In the calculation editor, rest the pointer on the title of a block that is already on the
+  canvas: after a moment the same explanation as in the palette shows beside the block, with what
+  it gives and how it is worked out. It stays away while you drag blocks around, and it also works
+  in the built-in calculations.
+
 ### Calculations say when there is too little data
 - A calculation that looks back further than your bank data goes no longer guesses: an average of
   the last six months after two months of data, or your usual spending before a full month, now
