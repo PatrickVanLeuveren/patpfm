@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### The user guide reads better
+- The headings inside a chapter, such as *Your loans* and *Owed to you*, show as headings. They
+  used to show as `###` followed by the text.
+- Text that runs over several lines in the guide's source shows as one paragraph or one list item
+  again, instead of being cut into pieces under *Your loans*, *Nudges* and the admin chapter on
+  calculations.
+- The guide explains *seen twice so far* (a payment expected after two times) under Home,
+  Recurring and Preferences.
+
 ### Rent, insurance and your salary are expected after two payments
 - The app used to wait for a third payment before it expected a regular one. Now two monthly
   payments of nearly the same amount are enough for rent, a mortgage, insurance, a loan, your

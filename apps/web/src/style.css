@@ -4621,6 +4621,10 @@ header a.icon.help.on {
   align-items: center;
   gap: 10px;
 }
+.manual-text h3 {
+  font-size: 16px;
+  margin: 26px 0 6px;
+}
 .manual-text p,
 .manual-text li {
   line-height: 1.6;

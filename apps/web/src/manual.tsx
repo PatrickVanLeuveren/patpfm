@@ -45,7 +45,20 @@ function inline(text: string): ReactNode[] {
   });
 }
 
-/** The small part of Markdown the manual uses: paragraphs, lists (one level of nesting), numbered steps and tips. */
+/** A line that starts something new: a subheading, a list item, a step, a tip or a sub-item. */
+const STARTS = /^(### |- |\d+\. |> | {2,}- )/;
+/**
+ * The lines from `i` on that carry on the text before them, as in Markdown: a sentence may be
+ * wrapped over several lines, and only a blank line or a new block ends it.
+ */
+function wrapped(lines: string[], i: number): string[] {
+  const more: string[] = [];
+  while (i + more.length < lines.length && lines[i + more.length].trim() && !STARTS.test(lines[i + more.length]))
+    more.push(lines[i + more.length].trim());
+  return more;
+}
+
+/** The small part of Markdown the manual uses: paragraphs, subheadings, lists (one level of nesting), numbered steps and tips. */
 function Body({ text }: { text: string }) {
   const out: ReactNode[] = [];
   const lines = text.split('\n');
@@ -55,25 +68,31 @@ function Body({ text }: { text: string }) {
       i++;
       continue;
     }
-    const kind = /^- /.test(l) ? 'ul' : /^\d+\. /.test(l) ? 'ol' : l.startsWith('> ') ? 'tip' : 'p';
-    if (kind === 'p') {
-      out.push(<p key={i}>{inline(l)}</p>);
+    if (l.startsWith('### ')) {
+      out.push(<h3 key={i}>{inline(l.slice(4).trim())}</h3>);
       i++;
       continue;
     }
-    if (kind === 'tip') {
+    const kind = /^- /.test(l) ? 'ul' : /^\d+\. /.test(l) ? 'ol' : l.startsWith('> ') ? 'tip' : 'p';
+    if (kind === 'p' || kind === 'tip') {
+      const more = wrapped(lines, i + 1);
+      const all = [kind === 'tip' ? l.slice(2) : l, ...more].join(' ');
       out.push(
-        <p key={i} className="manual-tip">
-          {inline(l.slice(2))}
+        <p key={i} className={kind === 'tip' ? 'manual-tip' : undefined}>
+          {inline(all)}
         </p>,
       );
-      i++;
+      i += 1 + more.length;
       continue;
     }
     const items: { text: string; sub: string[] }[] = [];
-    for (; i < lines.length && (/^(- |\d+\. )/.test(lines[i]) || /^ {2,}- /.test(lines[i])); i++) {
-      if (/^ /.test(lines[i])) items[items.length - 1]?.sub.push(lines[i].trim().slice(2));
-      else items.push({ text: lines[i].replace(/^(- |\d+\. )/, ''), sub: [] });
+    while (i < lines.length && STARTS.test(lines[i]) && !/^(### |> )/.test(lines[i])) {
+      const sub = /^ /.test(lines[i]);
+      const more = wrapped(lines, i + 1);
+      const line = [lines[i].trim().replace(/^(- |\d+\. )/, ''), ...more].join(' ');
+      if (sub) items[items.length - 1]?.sub.push(line);
+      else items.push({ text: line, sub: [] });
+      i += 1 + more.length;
     }
     const lis = items.map((it, k) => (
       <li key={k}>

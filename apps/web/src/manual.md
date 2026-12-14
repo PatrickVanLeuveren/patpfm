@@ -18,7 +18,7 @@ Home is the page to open when you want to know where you stand today.
 - **Suggestions** (cards with a title such as "This month is running expensive") appear when the app sees something you can act on. Each one says what it saw and offers one or two things to do. You can dismiss a suggestion.
 - **Bills that will not fit** appears when a payment ahead is larger than what will be in the account it is taken from. See [Bills that don't fit](#help/bills-that-dont-fit).
 - **Free to spend** is the large number. See the next chapter.
-- **Coming up** lists the payments and incomes expected in the next 30 days. Payments you scheduled yourself are marked *scheduled by you*; click one to manage it under Pay.
+- **Coming up** lists the payments and incomes expected in the next 30 days. Payments you scheduled yourself are marked *scheduled by you*; click one to manage it under Pay. *Seen twice so far* means the app expects it after only two payments (see [Recurring](#help/recurring)).
 - **Your spending** compares this month so far with the same day last month, and shows the last months as bars.
 - **Accounts** lists your accounts with their balance. The switch under each account decides whether its balance counts in free to spend. **Transfer** opens Pay with that account as the one to pay from. Below it, *Why your free-to-spend moved* shows what changed the number lately.
 
@@ -163,7 +163,7 @@ Recurring shows the patterns the app found in your transactions: rent, salary, s
 
 Open a payment for your bike, such as a bike plan, and it shows what it costs in a year. It already counts in your outlook and free to spend, so there is nothing to put aside for it yourself.
 
-When an expected payment does not arrive within a few days (you choose how many under Preferences), you get a heads-up.
+When an expected payment does not arrive within a few days (you choose how many under Preferences), you get a heads-up. Not for a pattern seen only twice: when its third payment does not come, the app stops expecting it without a heads-up.
 
 ### What a payment is for, and when it stops
 
@@ -350,7 +350,7 @@ Preferences tell the app how to look at your money. Open them with 👤.
 
 - **Safety buffer**: an amount you always want to keep. It is taken off your free to spend, and you are warned when the balance is heading below it. You can also change it on Home, on its line under *How we got there*.
 - **When your month starts**: from income to income, on a fixed day, or the calendar month. With *Follow banking days* a start in a weekend or on a bank holiday moves to the banking day before. When your income pattern changes, the app tells you and suggests what fits.
-- **Days to wait for an expected payment** before it counts as missed.
+- **Days to wait for an expected payment** before it counts as missed. A pattern seen only twice never counts as missed: see [Recurring](#help/recurring).
 - **Savings rate you aim for**, in percent of your income.
 - **Share of extra money to set aside** when more comes in than usual.
 - **Smooth yearly bills**: see [Goals](#help/goals).
