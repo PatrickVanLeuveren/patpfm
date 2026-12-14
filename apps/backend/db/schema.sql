@@ -392,6 +392,7 @@ CREATE TABLE life_event (
     state        text NOT NULL CHECK (state IN ('asked','confirmed','dismissed')),  -- asked: seen in the bank data, not answered yet
     evidence     text,                             -- what the app saw, as a sentence
     done         text[] NOT NULL DEFAULT '{}',     -- the points of its plan the user ticked off
+    changes      jsonb NOT NULL DEFAULT '{}',      -- the user's own amounts for the monthly changes of its plan: key → cents
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_at   timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, kind, happened_on)

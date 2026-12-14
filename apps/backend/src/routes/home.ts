@@ -1,3 +1,4 @@
+import { Outlook, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance } from 'fastify';
 import { CONNECTION_COLUMNS, withConnection } from '../connections.js';
 import { addDays, addMonths, diffDays, monthStart, today, whyNoBanking, type Day } from '../dates.js';
@@ -13,6 +14,7 @@ import { allCategories, categoryById, categoryIcon, categoryLabel } from '../ref
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from '../seasonal.js';
 import { TREND_WINDOW, balanceHistory, buildTrend } from '../trend.js';
 import { isUuid, isDay } from '../values.js';
+import { yearAhead } from '../yearahead.js';
 
 /** The home page, insights and the outlook: what the numbers say now and what is coming. */
 export async function homeRoutes(api: FastifyInstance) {
@@ -298,6 +300,10 @@ export async function homeRoutes(api: FastifyInstance) {
       },
     };
   });
+
+  /** The year ahead per month, with the monthly changes of the user's life events from their day on. */
+  const web = api.withTypeProvider<ContractTypes>();
+  web.get('/api/outlook/year', { schema: Outlook.year.schema }, async (req) => yearAhead(pool, req.userId, today()));
 
   /** Seasonal forecast per month with a band; the band is as wide as your history is irregular. */
   api.get('/api/seasonal', async (req, reply) => {

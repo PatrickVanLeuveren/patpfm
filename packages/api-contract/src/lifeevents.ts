@@ -40,6 +40,25 @@ export const PlanCheckView = Answer({
 });
 export type PlanCheckView = Static<typeof PlanCheckView>;
 
+export const PlanChangeView = Answer({
+  key: Type.String(),
+  name: Type.String(),
+  amount: Cents({
+    description: 'Per time it comes (every month or every quarter): negative is more going out, positive is more left',
+  }),
+  from: Day({ description: 'The first day it counts: the day of the event plus the months it waits' }),
+  every: Type.Union([Type.Literal(1), Type.Literal(3)], { description: 'Every month (1) or every quarter (3)' }),
+  way: Type.Enum(['out', 'in'], {
+    description: 'out: it costs money (the amount is 0 or less); in: it leaves more (0 or more)',
+  }),
+  why: Type.String(),
+  own: Type.Boolean({ description: 'The user set the amount; otherwise an example or worked out from their payments' }),
+  ahead: Type.Boolean({
+    description: 'Its first day is still to come, so it counts in the year ahead (GET /api/outlook/year)',
+  }),
+});
+export type PlanChangeView = Static<typeof PlanChangeView>;
+
 export const LifeEventView = Answer({
   id: Id(),
   kind: Type.Enum(LIFE_EVENT_KINDS),
@@ -54,6 +73,7 @@ export const LifeEventView = Answer({
   evidence: OrNull(Type.String({ description: 'What the app saw, as a sentence' })),
   goals: Type.Array(PlanGoalView, { description: 'What to save for; empty while asked' }),
   checks: Type.Array(PlanCheckView, { description: 'What to arrange; empty while asked' }),
+  changes: Type.Array(PlanChangeView, { description: 'What changes every month from the event on; empty while asked' }),
 });
 export type LifeEventView = Static<typeof LifeEventView>;
 
@@ -83,6 +103,22 @@ export const LifeEventChange = Body({
       description: 'The keys of the points of the plan that are done',
     }),
   ),
+  changes: Type.Optional(
+    Type.Record(
+      Type.String({ maxLength: 40 }),
+      Cents({
+        minimum: -2_000_000,
+        maximum: 2_000_000,
+        errorMessage: 'Fill in an amount per month of at most €20,000',
+      }),
+      {
+        maxProperties: 10,
+        errorMessage: 'Fill in an amount per month of at most €20,000',
+        description:
+          'Your own amounts for monthly changes of the plan, by key, in cents. The sign follows the change (`way`): a cost is always more going out. 0 switches a change off; keys left out keep what they had.',
+      },
+    ),
+  ),
 });
 export type LifeEventChange = Static<typeof LifeEventChange>;
 
@@ -94,7 +130,7 @@ export const LifeEvents = {
     body: NewLifeEvent,
     response: { 201: Answer({ id: Id() }), 400: Problem },
   }),
-  /** Answers the app's question, moves the day, or ticks off points of the plan. */
+  /** Answers the app's question, moves the day, ticks off points of the plan, or sets amounts of its monthly changes. */
   change: route('PATCH', '/api/life-events/:id', {
     params: IdParams,
     body: LifeEventChange,

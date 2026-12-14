@@ -22,6 +22,23 @@ export interface PlanCheck {
   /** Where in the app this is done, as a screen hash, when it is. */
   href?: string;
 }
+/**
+ * What changes every month from an event on: an example amount per month (negative: more goes out,
+ * positive: more is left), or one worked out from the user's own housing payments.
+ */
+export interface PlanChange {
+  key: string;
+  name: string;
+  /** Cents per time it comes; used when there is no `from`, and when the user's own payments give nothing. */
+  amount: number;
+  /** Worked out from the user's housing payments: all of them, or the rent only, times `share`. */
+  from?: { housing: 'all' | 'rent'; share: number };
+  /** Months after the day of the event it starts. */
+  after: number;
+  /** Every month, or every quarter. */
+  every: 1 | 3;
+  why: string;
+}
 export interface LifePlan {
   icon: string;
   /** Said of a planned event, and of one that happened. */
@@ -29,6 +46,7 @@ export interface LifePlan {
   happened: string;
   goals: PlanGoal[];
   checks: PlanCheck[];
+  changes: PlanChange[];
 }
 
 export const LIFE_PLANS: Record<LifeEventKind, LifePlan> = {
@@ -61,6 +79,25 @@ export const LIFE_PLANS: Record<LifeEventKind, LifePlan> = {
       { key: 'insurance', text: 'Combine your insurance: one liability and one contents policy for the household.' },
       { key: 'allowances', text: "Check your allowances: they count your partner's income too." },
       { key: 'notice', text: 'Give notice on the old home in time, so you do not pay two rents for long.' },
+    ],
+    changes: [
+      {
+        key: 'shared_housing',
+        name: 'Sharing the costs of the home',
+        amount: 0,
+        from: { housing: 'all', share: 0.5 },
+        after: 0,
+        every: 1,
+        why: 'Together you pay for one home instead of two, so your share of the rent, energy, water and internet is about half of what you pay now. Worked out from your own housing payments.',
+      },
+      {
+        key: 'shared_bills',
+        name: 'Combined insurance and subscriptions',
+        amount: 3_000,
+        after: 1,
+        every: 1,
+        why: 'One liability and one contents policy for the household, and subscriptions you no longer both pay. An example: set your own amount.',
+      },
     ],
   },
   home_bought: {
@@ -96,6 +133,33 @@ export const LIFE_PLANS: Record<LifeEventKind, LifePlan> = {
       { key: 'home_insurance', text: 'Insure the building from the day you get the keys.' },
       { key: 'mortgage', text: 'Once you have the keys, add your mortgage in the app.', href: '#mortgage' },
     ],
+    changes: [
+      {
+        key: 'mortgage',
+        name: 'Mortgage',
+        amount: -130_000,
+        after: 0,
+        every: 1,
+        why: 'An example for a mortgage of about €300,000 at 4% over 30 years, with part of the interest back from the tax office. Set the amount from your mortgage offer.',
+      },
+      {
+        key: 'rent',
+        name: 'No more rent',
+        amount: 0,
+        from: { housing: 'rent', share: 1 },
+        after: 1,
+        every: 1,
+        why: 'The rent you pay now stops, often a month after you get the keys. Worked out from your own rent payments.',
+      },
+      {
+        key: 'owner_costs',
+        name: 'Building insurance, property tax and upkeep',
+        amount: -25_000,
+        after: 0,
+        every: 1,
+        why: 'As an owner you insure the building, pay property tax and the water board, and put money aside for upkeep. An example: set your own amount.',
+      },
+    ],
   },
   wedding: {
     icon: '💍',
@@ -119,6 +183,7 @@ export const LIFE_PLANS: Record<LifeEventKind, LifePlan> = {
       { key: 'pension', text: 'Check the partner pension and who benefits from your insurance policies.' },
       { key: 'allowances', text: 'Check your allowances: as partners you count as one household.' },
     ],
+    changes: [],
   },
   baby: {
     icon: '👶',
@@ -147,10 +212,81 @@ export const LIFE_PLANS: Record<LifeEventKind, LifePlan> = {
       { key: 'leave_plan', text: 'Plan your parental leave together, and what it means for your income.' },
       { key: 'life_insurance', text: 'Think about a term life insurance and a will that names a guardian.' },
     ],
+    changes: [
+      {
+        key: 'baby_costs',
+        name: 'Nappies, food and clothes',
+        amount: -25_000,
+        after: 0,
+        every: 1,
+        why: 'A young child costs about €200 to €300 a month in nappies, food, clothes and care products.',
+      },
+      {
+        key: 'child_benefit',
+        name: 'Child benefit',
+        amount: 28_000,
+        after: 3,
+        every: 3,
+        why: 'The SVB pays it every quarter, from the quarter after the birth: about €280 a quarter for a child under six.',
+      },
+      {
+        key: 'childcare',
+        name: 'Childcare, after the allowance',
+        amount: -60_000,
+        after: 4,
+        every: 1,
+        why: 'If you both work: daycare a few days a week, from when the leave ends. The childcare allowance pays back most of it, depending on your income. An example: set your own amount.',
+      },
+    ],
   },
 };
 
 /** When to have saved for an event: the day itself when it is at least a month away, otherwise a year from today. */
 export function goalDate(on: Day, today: Day): Day {
   return on >= addMonths(today, 1) ? on : addMonths(today, 12);
+}
+
+/** A monthly change of a life event's plan, worked out for one user. */
+export interface ResolvedChange {
+  key: string;
+  name: string;
+  /** Cents per time it comes: negative is more going out, positive is more left. */
+  amount: number;
+  /** The first day it counts. */
+  from: Day;
+  every: 1 | 3;
+  /** It costs money, or leaves more. */
+  way: 'out' | 'in';
+  why: string;
+  /** The user set the amount. */
+  own: boolean;
+}
+
+/**
+ * The monthly changes of a plan for one event: from the day of the event plus the months the change
+ * waits, with the user's own amount when they set one, otherwise the example or what their own housing
+ * payments (per month) give.
+ */
+export function resolveChanges(
+  kind: LifeEventKind,
+  on: Day,
+  own: Record<string, number>,
+  housing: { all: number; rent: number },
+): ResolvedChange[] {
+  return LIFE_PLANS[kind].changes.map((c) => {
+    const way = c.from || c.amount > 0 ? 'in' : 'out';
+    const worked = c.from ? Math.round(housing[c.from.housing] * c.from.share) : c.amount;
+    // An own amount is taken by its size: the change decides whether it costs or leaves more.
+    const mine = typeof own[c.key] === 'number' ? Math.abs(own[c.key]) * (way === 'out' ? -1 : 1) || 0 : null;
+    return {
+      key: c.key,
+      name: c.name,
+      amount: mine ?? worked,
+      from: addMonths(on, c.after),
+      every: c.every,
+      way,
+      why: c.why,
+      own: mine !== null,
+    };
+  });
 }

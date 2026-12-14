@@ -1079,6 +1079,141 @@ paths:
                         type: integer
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/outlook/year:
+    get:
+      tags:
+      - Screens
+      summary: The year ahead per month, with the monthly changes of your life events
+      description: Twelve months, this one first. A usual month is the regular income minus the recurring payments (each as an amount per month; transfers to your own accounts left out) and the usual day-to-day spending for the days of that month. The monthly changes of the plans of your confirmed life events (`GET /api/life-events`, `changes`) count from their first day, every month or every quarter; a change whose first day has passed is no longer counted, as your own payments show it by then. The daily outlook and free to spend do not count these plans.
+      operationId: get_outlook_year
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - months
+                - changes
+                properties:
+                  months:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - month
+                      - income
+                      - fixedCosts
+                      - dayToDay
+                      - plans
+                      - usual
+                      - leftOver
+                      properties:
+                        month:
+                          type: string
+                          format: date
+                          description: The first day of the month
+                        income:
+                          type: integer
+                          description: Regular income per month
+                        fixedCosts:
+                          type: integer
+                          description: Recurring payments per month, transfers to your own accounts left out
+                        dayToDay:
+                          type: integer
+                          description: The usual day-to-day spending for the days of this month
+                        plans:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - eventId
+                            - icon
+                            - key
+                            - name
+                            - amount
+                            properties:
+                              eventId:
+                                type: string
+                                format: uuid
+                              icon:
+                                type: string
+                              key:
+                                type: string
+                              name:
+                                type: string
+                              amount:
+                                type: integer
+                                description: Negative is more going out, positive is more left
+                            additionalProperties: false
+                          description: The changes of your life events counted in this month
+                        usual:
+                          type: integer
+                          description: 'Left over in a usual month: income minus fixed costs and day-to-day spending'
+                        leftOver:
+                          type: integer
+                          description: Left over with the plans
+                      additionalProperties: false
+                    description: Twelve months, this one first
+                  changes:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - eventId
+                      - icon
+                      - event
+                      - key
+                      - name
+                      - amount
+                      - from
+                      - every
+                      - way
+                      - why
+                      - own
+                      properties:
+                        eventId:
+                          type: string
+                          format: uuid
+                        icon:
+                          type: string
+                        event:
+                          type: string
+                          description: The life event, e.g. A baby on the way
+                        key:
+                          type: string
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                          description: 'Per time it comes: negative is more going out, positive is more left'
+                        from:
+                          type: string
+                          format: date
+                          description: The first day it counts
+                        every:
+                          anyOf:
+                          - type: number
+                            const: 1
+                          - type: number
+                            const: 3
+                          description: Every month (1) or every quarter (3)
+                        way:
+                          enum:
+                          - out
+                          - in
+                          description: 'out: it costs money; in: it leaves more'
+                        why:
+                          type: string
+                        own:
+                          type: boolean
+                          description: The user set the amount
+                      additionalProperties: false
+                    description: The monthly changes of your confirmed life events whose first day is still to come
+                additionalProperties: false
+        '401':
+          description: Not signed in
   /api/picture:
     get:
       tags:
@@ -3470,6 +3605,7 @@ paths:
                       - evidence
                       - goals
                       - checks
+                      - changes
                       properties:
                         id:
                           type: string
@@ -3584,6 +3720,54 @@ paths:
                                 type: boolean
                             additionalProperties: false
                           description: What to arrange; empty while asked
+                        changes:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - key
+                            - name
+                            - amount
+                            - from
+                            - every
+                            - way
+                            - why
+                            - own
+                            - ahead
+                            properties:
+                              key:
+                                type: string
+                              name:
+                                type: string
+                              amount:
+                                type: integer
+                                description: 'Per time it comes (every month or every quarter): negative is more going out, positive is more left'
+                              from:
+                                type: string
+                                format: date
+                                description: 'The first day it counts: the day of the event plus the months it waits'
+                              every:
+                                anyOf:
+                                - type: number
+                                  const: 1
+                                - type: number
+                                  const: 3
+                                description: Every month (1) or every quarter (3)
+                              way:
+                                enum:
+                                - out
+                                - in
+                                description: 'out: it costs money (the amount is 0 or less); in: it leaves more (0 or more)'
+                              why:
+                                type: string
+                              own:
+                                type: boolean
+                                description: The user set the amount; otherwise an example or worked out from their payments
+                              ahead:
+                                type: boolean
+                                description: Its first day is still to come, so it counts in the year ahead (GET /api/outlook/year)
+                            additionalProperties: false
+                          description: What changes every month from the event on; empty while asked
                       additionalProperties: false
                     description: The questions first, then the planned ones (soonest first), then what happened (newest first)
                   kinds:
@@ -3708,6 +3892,15 @@ paths:
                     maxLength: 40
                   maxItems: 20
                   description: The keys of the points of the plan that are done
+                changes:
+                  type: object
+                  patternProperties:
+                    ^.*$:
+                      type: integer
+                      minimum: -2000000
+                      maximum: 2000000
+                  maxProperties: 10
+                  description: 'Your own amounts for monthly changes of the plan, by key, in cents. The sign follows the change (`way`): a cost is always more going out. 0 switches a change off; keys left out keep what they had.'
     delete:
       tags:
       - Goals and saving
