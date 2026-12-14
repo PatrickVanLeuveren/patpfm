@@ -24,7 +24,7 @@ import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { dayToDayPerDay, type SpendingWindow } from './forecast.js';
-import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
+import { balanceHistory, movingAverage, TREND_WINDOW } from './trend.js';
 import { categoryById } from './reference.js';
 import { goalStatus, loadGoals } from './goals.js';
 import { billReserve, latestPayday, loadBills, paydayPlan } from './setaside.js';
@@ -218,10 +218,14 @@ export function dataResolver(
   const expected = async (n: GraphNode, sign: 1 | -1) => {
     const w = String(n.params?.window ?? '');
     const before = await windowEnd(w);
+    const args: unknown[] = [userId, before, sign];
+    // Matched through the category tree (k), like transactions.
+    const scope = categoryScope(n, args, 't');
     const r = await c.query(
       `SELECT coalesce(sum(abs(f.amount_expected)), 0)::bigint AS v FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend
-       WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date < $2 AND sign(f.amount_expected) = $3 AND f.source <> 'payment_request'`,
-      [userId, before, sign],
+       LEFT JOIN category k ON k.id = f.category_id
+       WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date < $2 AND sign(f.amount_expected) = $3 AND f.source <> 'payment_request' ${scope}`,
+      args,
     );
     return money(r.rows[0].v);
   };
@@ -448,11 +452,14 @@ export function dataResolver(
       }
       case 'fixed_costs':
       case 'regular_income': {
+        const args: unknown[] = [userId, n.type === 'fixed_costs' ? 'out' : 'in'];
+        const scope = categoryScope(n, args, 't');
         const rows = (
           await c.query(
             `SELECT s.amount_expected::bigint AS a, s.cadence FROM recurring_series s JOIN account ac ON ac.id = s.account_id AND ac.in_free_to_spend
-          WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = $2`,
-            [userId, n.type === 'fixed_costs' ? 'out' : 'in'],
+          LEFT JOIN category k ON k.id = s.category_id
+          WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = $2 ${scope}`,
+            args,
           )
         ).rows;
         const perMonth: Record<string, number> = {
@@ -522,9 +529,20 @@ export function dataResolver(
       }
       case 'average_balance':
       case 'balance_trend': {
-        const tr = buildTrend(await balanceHistory(c, userId, today, 4 * TREND_WINDOW), []);
-        const v = n.type === 'average_balance' ? tr.averageNow : tr.perMonth;
-        return { type: 'money', value: v };
+        const scope = String(n.params?.scope ?? 'free_to_spend');
+        if (scope !== 'free_to_spend' && scope !== 'all') throw new CalcError('Choose which accounts');
+        const months = n.type === 'balance_trend' ? String(n.params?.months ?? '3') : '0';
+        if (n.type === 'balance_trend' && !(months in MONTHS_BACK)) throw new CalcError('Choose how many months back');
+        const history = await balanceHistory(c, userId, today, (Number(months) + 1) * TREND_WINDOW, scope === 'all');
+        const avg = movingAverage(history.map((d) => d.balance));
+        const now = avg[avg.length - 1] ?? null;
+        if (n.type === 'average_balance') return { type: 'money', value: now };
+        // As far back as there is a 30-day average, up to the months chosen, in whole months.
+        for (let m = Number(months); m >= 1; m--) {
+          const before = avg[avg.length - 1 - m * TREND_WINDOW];
+          if (now != null && before != null) return { type: 'money', value: Math.round((now - before) / m) };
+        }
+        return { type: 'money', value: null };
       }
       case 'projected_balance': {
         const p = await projection(n);

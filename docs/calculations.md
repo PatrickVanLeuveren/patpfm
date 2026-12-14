@@ -67,6 +67,12 @@ everything that is not plain arithmetic or logic, how it is worked out (`how`, i
 `apps/backend/src/calc.ts`). A test in `test/core.test.ts` makes sure a new block comes with its
 explanation.
 
+*Average balance* and *Balance trend per month* take the accounts (those in free to spend, the
+default, or all of them, so savings count too); the trend also takes how far back it looks: 3 (the
+default), 6 or 12 months. *Fixed costs per month*, *Regular income per month*, *Expected payments*
+and *Expected income* take categories, matched with everything below them. Unset, every block gives
+what it gave before, so free to spend does not change.
+
 *Usual spending per day* (`day_to_day`) takes three settings: over how many full months (3, 6 or
 12), worked out as a typical month (the median of the months' daily averages, so one expensive month
 does not count heavily) or as the average over all the days, and which spending: day-to-day
