@@ -35,6 +35,7 @@ import { ensureSetAsideExample, trackPayday } from './setaside.js';
 import { refreshShares, remindShares } from './shares.js';
 import { trackPrices, trackWindfall } from './subscriptions.js';
 import { detectLifeEvents } from './lifeevents.js';
+import { nudgeRoomToInvest } from './investroom.js';
 import { expireTransfers } from './transfers.js';
 
 // ---- Refreshing all users ----
@@ -168,6 +169,7 @@ export const STEPS: Step[] = [
     run: (r) => trackConsents(r.c, r.userId, r.today),
   },
   { name: 'Mortgages', report: RULES, when: dailyLive, run: (r) => warnMortgages(r.c, r.userId, r.today) },
+  { name: 'Room to invest', report: RULES, when: dailyLive, run: (r) => nudgeRoomToInvest(r.c, r.userId, r.today) },
   { name: 'Shares not paid back', report: RULES, when: dailyLive, run: (r) => remindShares(r.c, r.userId, r.today) },
   {
     name: 'Patterns that end',

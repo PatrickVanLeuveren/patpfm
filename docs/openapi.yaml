@@ -3985,6 +3985,81 @@ paths:
                           type: number
         '401':
           description: Not signed in
+  /api/investments/room:
+    get:
+      tags:
+      - Recurring and expected
+      summary: Whether there is room in savings to start investing
+      description: Savings (the savings accounts) minus what is put aside for active goals minus a buffer of three months of spending (the average of the last six full months) is the room. `ready` when that is at least €1,000, there are three months of data, more comes in than goes out, no expensive loan (personal, revolving credit, other) is running and there is no investment plan yet. Then the nudge `ready_to_invest` can come, at most once every half year. The app does the sums only; it does not advise.
+      operationId: get_investments_room
+      responses:
+        '200':
+          description: Room to invest
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - savings
+                - goals
+                - monthlySpending
+                - keptPerMonth
+                - months
+                - debts
+                - investing
+                - bufferMonths
+                - buffer
+                - room
+                - reasons
+                - ready
+                properties:
+                  savings:
+                    type: integer
+                    description: What is on the savings accounts, in cents
+                  goals:
+                    type: integer
+                    description: What is put aside for active goals, in cents
+                  monthlySpending:
+                    type: integer
+                    description: Average spending a month over the last six full months, in cents
+                  keptPerMonth:
+                    type: integer
+                    description: Average income minus spending a month, in cents
+                  months:
+                    type: integer
+                    description: How many of the last six full months have bank data
+                  debts:
+                    type: array
+                    items:
+                      type: string
+                    description: Expensive loans (personal, revolving credit, other) still running
+                  investing:
+                    type: boolean
+                    description: There is an investment plan already
+                  bufferMonths:
+                    type: integer
+                    description: Months of spending kept as a buffer
+                  buffer:
+                    type: integer
+                    description: The buffer, in cents
+                  room:
+                    type: integer
+                    description: Savings minus goals minus the buffer, in cents; can be below zero
+                  reasons:
+                    type: array
+                    items:
+                      enum:
+                      - history
+                      - debt
+                      - room
+                      - kept
+                    description: 'Why it is not time yet: history (under three months of data), debt (expensive loans), room (under €1,000 left), kept (spending more than comes in)'
+                  ready:
+                    type: boolean
+                    description: 'No reasons and no investment plan yet: the nudge can come'
+                additionalProperties: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/investments/{id}/funds:
     put:
       tags:
@@ -6538,6 +6613,7 @@ paths:
                                 - mortgage
                                 - free-to-spend
                                 - picture
+                                - investments
                               item:
                                 type: string
                                 description: 'What to open on that screen: the id of a recurring payment, or a part of the screen (Pay: scheduled, asked, owed; Goals: payday; Preferences: accounts, cover, your-financial-month)'

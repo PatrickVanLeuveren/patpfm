@@ -1292,6 +1292,32 @@ Two nudge rules are added the first time they apply, checked once a day:
 - `investment_new_year`: between 1 and 14 January, once a year, when there is no value for 1 January
   (the tax return asks for it).
 
+**Room to invest**, before there is a plan ([design and choice](designs/ready-to-invest.md)):
+
+| Call | What it does |
+|---|---|
+| `GET /api/investments/room` | Whether there is money in savings to start investing with, and the sums behind it (below) |
+
+```json
+{ "savings": 2500000, "goals": 300000, "monthlySpending": 200000, "keptPerMonth": 100000, "months": 6,
+  "debts": [], "investing": false, "bufferMonths": 3, "buffer": 600000, "room": 1600000, "reasons": [], "ready": true }
+```
+
+- `savings` is the balance of the savings accounts, `goals` what is put aside for active goals.
+- `monthlySpending` and `keptPerMonth` are averages over the last six full months with data
+  (`months`), transfers between own accounts not counted.
+- `buffer` is three months of spending; `room` = savings − goals − buffer, and can be below zero.
+- `reasons` says why it is not time yet:
+  - `history`: fewer than three months of data;
+  - `debt`: a running loan of kind `personal`, `revolving` or `other`, named in `debts`;
+  - `room`: less than €1,000 left;
+  - `kept`: more went out than came in.
+- `ready` is true with no reasons and no investment plan (`investing`).
+
+When `ready`, the daily refresh (step *Room to invest*) adds the rule `ready_to_invest` and sends
+*You could start investing 📈*, with the action *See what it takes* to Investments. At most once
+every half year: the subject is the half year (`2026-07-01` for July to December).
+
 `/api/recurring` rows carry `product: "investment"`. `/api/picture` → `worth.invested` is what was
 put into `investing` minus what came back, up to each month end, and is counted in `worth.total`;
 `investments` lists the plans with a value (`name`, `value`, `valueOn`), and a fact sentence names them.
