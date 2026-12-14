@@ -1,8 +1,8 @@
 /**
- * Two payments of a fixed cost make a pattern, through the API. Rent, an insurance or a loan paid twice a
- * month apart, of nearly the same amount, is predicted for the next month and marked "seen twice". Other
- * payments still need three. A third payment that does not come is never reported as missed: the pattern
- * stops quietly once it is more than five days late.
+ * Two payments of a fixed cost or a steady income make a pattern, through the API. Rent, an insurance, a
+ * loan or a salary paid twice a month apart, of nearly the same amount, is predicted for the next month
+ * and marked "seen twice". Other payments still need three. A third payment that does not come is never
+ * reported as missed: the pattern stops quietly once it is more than five days late.
  */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -11,6 +11,7 @@ import { addUser, type Client, signIn, skip, startApp, type TestApp } from './ha
 interface Pattern {
   id: string;
   name: string;
+  direction: string;
   cadence: string;
   status: string;
   occurrences: number;
@@ -28,8 +29,9 @@ interface Item {
 const RENT = 'VESTA WONEN HUUR';
 const INSURANCE = 'VERZEKERAAR UNIE WOONPAKKET';
 const LOAN = 'FLEXKREDIET NOORD AFLOSSING';
+const SALARY = 'EMPLOYER BV SALARIS';
 
-describe('two payments of a fixed cost', { skip }, () => {
+describe('two payments of a fixed cost or a salary', { skip }, () => {
   let t: TestApp;
   let owner: Client;
   let late: Client;
@@ -57,8 +59,9 @@ describe('two payments of a fixed cost', { skip }, () => {
       description,
     });
 
-    // The owner: the rent paid twice, the next one still to come; a hairdresser twice (no fixed cost);
-    // an insurance twice, at amounts more than a tenth apart.
+    // The owner: the rent and the salary paid twice, the next ones still to come; a hairdresser twice (no
+    // fixed cost); an insurance twice, at amounts more than a tenth apart; and twice a bike sold (income,
+    // but no salary).
     await owner.ok(
       'POST',
       '/api/accounts',
@@ -75,6 +78,10 @@ describe('two payments of a fixed cost', { skip }, () => {
         pay('NL91TEST0000000201', 'hair-2', last, -3500, 'KAPSALON STUDIO KNIP'),
         pay('NL91TEST0000000201', 'ins-1', first, -4500, INSURANCE),
         pay('NL91TEST0000000201', 'ins-2', last, -5500, INSURANCE),
+        pay('NL91TEST0000000201', 'salary-1', d.addDays(first, 2), 280000, SALARY),
+        pay('NL91TEST0000000201', 'salary-2', d.addDays(last, 2), 280000, SALARY),
+        pay('NL91TEST0000000201', 'sold-1', first, 15000, 'VERKOOP TWEEDEHANDS FIETS'),
+        pay('NL91TEST0000000201', 'sold-2', last, 15000, 'VERKOOP TWEEDEHANDS FIETS'),
       ],
     });
 
@@ -107,8 +114,15 @@ describe('two payments of a fixed cost', { skip }, () => {
 
   test('the rent is a monthly pattern after two payments, marked seen twice', async () => {
     const patterns = (await owner.get('/api/recurring')) as Pattern[];
-    assert.equal(patterns.length, 1, `only the rent: ${JSON.stringify(patterns.map((p) => p.name))}`);
-    const [rent] = patterns;
+    assert.deepEqual(
+      patterns.map((p) => [p.direction, p.amount]).sort(),
+      [
+        ['in', 280000],
+        ['out', 95000],
+      ],
+      `only the rent and the salary: ${JSON.stringify(patterns.map((p) => p.name))}`,
+    );
+    const rent = patterns.find((p) => p.direction === 'out')!;
     assert.equal(rent.cadence, 'monthly');
     assert.equal(rent.status, 'active');
     assert.equal(rent.occurrences, 2);
@@ -119,13 +133,46 @@ describe('two payments of a fixed cost', { skip }, () => {
     assert.equal(prediction.seenTwice, true);
   });
 
+  test('the salary is a monthly pattern after two payments, and free to spend runs until it', async () => {
+    const salary = ((await owner.get('/api/recurring')) as Pattern[]).find((p) => p.direction === 'in')!;
+    assert.equal(salary.cadence, 'monthly');
+    assert.equal(salary.status, 'active');
+    assert.equal(salary.seenTwice, true);
+    assert.equal(salary.nextExpected, d.addMonths(d.addDays(d.addDays(d.today(), -25), 2), 1));
+    const home = await owner.get('/api/home');
+    assert.equal(home.freeToSpend.periodEnd, salary.nextExpected);
+  });
+
   test('the next rent is under the bills on the way, marked seen twice', async () => {
-    const [rent] = (await owner.get('/api/recurring')) as Pattern[];
+    const rent = ((await owner.get('/api/recurring')) as Pattern[]).find((p) => p.direction === 'out')!;
     const home = await owner.get('/api/home');
     const item = (home.upcoming as Item[]).find((i) => i.seriesId === rent.id);
     assert.ok(item, 'the next rent is on the way');
     assert.equal(item.date, rent.nextExpected);
     assert.equal(item.seenTwice, true);
+  });
+
+  test('a third payment that breaks the rhythm ends the pattern', async () => {
+    const rent = ((await owner.get('/api/recurring')) as Pattern[]).find((p) => p.direction === 'out')!;
+    // Twelve days after the second: no monthly rhythm any more.
+    await owner.ok('POST', '/api/transactions/batch', {
+      transactions: [
+        {
+          externalId: 'rent-3',
+          accountRef: 'NL91TEST0000000201',
+          bookingDate: d.addDays(d.today(), -13),
+          amount: -95000,
+          description: RENT,
+        },
+      ],
+    });
+    const after = ((await owner.get('/api/recurring')) as Pattern[]).find((p) => p.id === rent.id)!;
+    assert.equal(after.status, 'ended');
+    const home = await owner.get('/api/home');
+    assert.equal(
+      (home.upcoming as Item[]).some((i) => i.seriesId === rent.id),
+      false,
+    );
   });
 
   test('a third payment that is late is never reported as missed', async () => {

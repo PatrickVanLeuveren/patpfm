@@ -276,7 +276,8 @@ It has its own topic, consumer group and worker queue, so it cannot delay live t
 ### 4.9 Recurring detection, forecast and free to spend
 
 - **Recurring detection** groups transactions by merchant and amount, fits a cadence (weekly to
-  yearly), scores confidence and predicts the next occurrence. Price changes, missed, new and ended
+  yearly), scores confidence and predicts the next occurrence. Fixed costs, salary and benefits
+  make a monthly pattern after two payments, other payments after three or more. Price changes, missed, new and ended
   series are events that rules can react to.
 - **Forecast** combines recurring series, known one-off items and an estimate of variable spending
   into dated expected cash flows and a day-by-day balance projection.

@@ -79,8 +79,9 @@ does not count heavily) or as the average over all the days, and which spending:
 spending without fixed costs, fixed costs only, all spending, essentials or everything but
 essentials. Fixed costs are the payments that belong to a recurring pattern, and the payments in the
 categories of fixed costs (housing, phone, health insurance, childcare, car insurance and road tax, subscriptions, loans and taxes) or to a merchant marked as a subscription,
-also before they are a pattern: a monthly pattern needs three payments, so without this the rent of
-someone with two months of bank data would count as everyday spending. Transfers between own accounts never count, and
+also before they are a pattern: a fixed cost is a pattern after two monthly payments (other payments
+after three), so without this the rent of someone with one month of bank data, or a rent paid on a
+different day each month, would count as everyday spending. Transfers between own accounts never count, and
 only the accounts in free to spend. Without settings (as in older calculations) it is six months,
 the median and day-to-day spending: the number free to spend uses.
 

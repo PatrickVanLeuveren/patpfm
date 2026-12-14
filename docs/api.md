@@ -78,7 +78,7 @@ target surface (calculations, nudges, screen placements) is in
   },
   "accounts": [{ "id": "…", "name": "Current account", "type": "current", "balance": 184250, "inFreeToSpend": true }],
   "upcoming": [{ "id": "…", "date": "2026-12-12", "amount": -1399, "min": 1199, "max": 1399, "certainty": 0.97,
-                 "status": "expected", "name": "StreamMax", "cadence": "monthly", "seriesId": "…",
+                 "status": "expected", "name": "StreamMax", "cadence": "monthly", "seriesId": "…", "seenTwice": false,
                  "categoryId": "…", "category": "Leisure › Subscriptions" }],
   "missed": [{ "date": "2026-12-05", "amount": -2995, "status": "missed", "name": "FitPoint", "…": "…" }],
   "billDays": [{ "date": "2026-12-15", "total": 2140, "items": [{ "name": "WaterNet Regio", "amount": 2140 }] }],
@@ -108,7 +108,7 @@ it adds up to those totals:
 | Field | Behind which line |
 |---|---|
 | `accounts` | *In your account*: every active account with `counted` (in free to spend or not) and its balance |
-| `income`, `payments` | *Still coming in* and *Bills on the way*: the expected items before `period.end`, with `seriesId` (opens the prediction), `nominal` when moved to a banking day, and `source` |
+| `income`, `payments` | *Still coming in* and *Bills on the way*: the expected items before `period.end`, with `seriesId` (opens the prediction), `seenTwice` (its pattern was found after two payments), `nominal` when moved to a banking day, and `source` |
 | `dayToDay` | *Everyday spending*: `perDay`, `days`, and the last six months with `total`, `perDay`, `used` and `partial`; the amount per day is the median of the used months. Everyday spending is everything but transfers between own accounts and fixed costs (what `fixed` of the `day_to_day` block counts). A month counts when the bank data covers at least nine tenths of it (`days` is then the days it covers); the month the bank data starts in is `partial` and left out when it starts later than that |
 | `goals` | *Set aside for goals*: the goals with a monthly amount, and the latest payday with its status |
 | `bills` | *Set aside for yearly bills*: per bill the `reserve` and `dueThisPeriod`; empty while bill smoothing is off |
@@ -214,12 +214,27 @@ are while the categories, merchants and tags are those of the chosen month.
 ```json
 [{ "id": "…", "name": "NoordEnergie", "type": "fixed cost", "direction": "out", "cadence": "monthly",
    "amount": 12600, "min": 9700, "max": 20200, "nextExpected": "2026-12-27", "lastSeen": "2026-11-27",
-   "occurrences": 24, "confidence": 0.83, "status": "active", "confirmed": false,
+   "occurrences": 24, "confidence": 0.83, "status": "active", "seenTwice": false, "confirmed": false,
    "category": "Living › Housing › Energy", "account": "Current account" }]
 ```
 
 `status` is `candidate` (found, not certain enough: ask the user), `active` (used in predictions),
-`paused`, `rejected` or `ended` (no payment for more than one and a half cycle).
+`paused`, `rejected` or `ended` (no payment for more than one and a half cycle; for a pattern seen
+twice, see below).
+
+Most patterns need three payments (a weekly one five, a yearly one two). A fixed cost going out
+(the categories of fixed costs, or a merchant marked as a subscription) and a salary or benefit
+coming in make a monthly pattern after two payments, when they are 26 to 34 days apart (also
+across February) and their amounts are within a tenth of each other. Such a pattern has
+`seenTwice: true` until the third payment, or until the user confirms it. On the example data the
+third payment came as predicted 97 times out of 100 for fixed costs, 100 for benefits and 80 for
+salaries (most others came on the day at another amount: holiday pay, a job with changing hours);
+other payments only half of the time, so they still need three
+([design](designs/two-payment-patterns.md)). A pattern seen twice is never reported as missed: no
+`missed` item and no `recurring.series_missed` event. It ends without a word once its third payment
+is more than five days late, or when its payments no longer make a monthly rhythm. `seenTwice` is
+also on the items of `GET /api/home` and `GET /api/free-to-spend/explain`, and on
+`GET /api/recurring/:id/prediction`.
 
 A pattern is the regular payments to one counterparty on one account. An extra bill from the same
 counterparty in between (a health insurer's deductible bill, a yearly settlement) is left out: of two
