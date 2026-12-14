@@ -2,6 +2,7 @@ import { LifeEvents, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance } from 'fastify';
 import { addDays, today, type Day } from '../dates.js';
 import { pool } from '../db.js';
+import { workOutPurchase } from '../homebuy.js';
 import { lifeEvents, lifeKinds } from '../lifeevents.js';
 import { LIFE_PLANS, type LifeEventKind } from '../lifeplans.js';
 import { isUuid } from '../values.js';
@@ -67,6 +68,43 @@ export function lifeEventRoutes(base: FastifyInstance) {
       throw e;
     }
     return { ok: true as const };
+  });
+
+  api.put('/api/life-events/:id/purchase', { schema: LifeEvents.purchase.schema }, async (req, reply) => {
+    const { id } = req.params;
+    if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
+    const b = req.body;
+    const input = {
+      price: b.price,
+      income: b.income,
+      partnerIncome: b.partnerIncome || null,
+      ratePct: b.ratePct,
+      fixedYears: b.fixedYears,
+      label: b.label,
+      starter: b.starter,
+      premium: b.premium,
+    };
+    // What is worked out takes the place of own amounts set before for the mortgage and the insurance.
+    const saved = await pool.query(
+      `UPDATE life_event SET purchase = $3::jsonb, changes = changes - 'mortgage' - 'life_insurance', updated_at = now()
+       WHERE user_id = $1 AND id = $2 AND kind = 'home_bought' RETURNING id`,
+      [req.userId, id, JSON.stringify(input)],
+    );
+    if (saved.rowCount) return { ...input, result: workOutPurchase(input) };
+    const found = await pool.query(`SELECT 1 FROM life_event WHERE user_id = $1 AND id = $2`, [req.userId, id]);
+    return found.rowCount
+      ? reply.code(400).send({ error: 'What you can borrow is worked out for buying a home only' })
+      : reply.code(404).send({ error: 'Not found' });
+  });
+
+  api.delete('/api/life-events/:id/purchase', { schema: LifeEvents.clearPurchase.schema }, async (req, reply) => {
+    const { id } = req.params;
+    if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
+    const cleared = await pool.query(
+      `UPDATE life_event SET purchase = NULL, updated_at = now() WHERE user_id = $1 AND id = $2`,
+      [req.userId, id],
+    );
+    return cleared.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
 
   api.delete('/api/life-events/:id', { schema: LifeEvents.remove.schema }, async (req, reply) => {

@@ -59,6 +59,114 @@ export const PlanChangeView = Answer({
 });
 export type PlanChangeView = Static<typeof PlanChangeView>;
 
+export const ENERGY_LABELS = ['unknown', 'e_g', 'c_d', 'a_b', 'a1_a2', 'a3', 'a4'] as const;
+export type EnergyLabel = (typeof ENERGY_LABELS)[number];
+export const FIXED_YEARS = [1, 5, 10, 15, 20, 30] as const;
+
+const labelText =
+  'The energy label of the home: unknown, e_g (E, F or G), c_d (C or D), a_b (A or B), a1_a2 (A+ or A++), a3 (A+++) or a4 (A++++)';
+
+/** What the user fills in to work out buying a home. */
+export const PurchaseInput = Body({
+  price: Cents({
+    minimum: 1_000_000,
+    maximum: 500_000_000,
+    errorMessage: 'Fill in the price of the home, from €10,000 to €5,000,000',
+  }),
+  income: Cents({
+    minimum: 0,
+    maximum: 100_000_000,
+    errorMessage: 'Fill in your gross income a year, up to €1,000,000',
+    description: 'Gross income a year, in cents',
+  }),
+  partnerIncome: OrNull(
+    Cents({ minimum: 0, maximum: 100_000_000, errorMessage: 'Fill in the gross income a year of your partner' }),
+    { errorMessage: 'Fill in the gross income a year of your partner, or leave it empty' },
+  ),
+  ratePct: Type.Number({
+    minimum: 0,
+    maximum: 15,
+    errorMessage: 'Fill in an interest rate from 0 to 15%',
+    description: 'The interest rate, in percent a year',
+  }),
+  fixedYears: Type.Enum(FIXED_YEARS, {
+    errorMessage: 'Choose how long the rate is fixed',
+    description: 'Years the rate is fixed: 1, 5, 10, 15, 20 or 30',
+  }),
+  label: Type.Enum(ENERGY_LABELS, { errorMessage: 'Choose the energy label', description: labelText }),
+  starter: Type.Boolean({
+    errorMessage: 'Say whether you are all from 18 to 35 and buy a first home',
+    description: 'Every buyer is from 18 to 35 and buys a first home to live in: no transfer tax up to the limit',
+  }),
+  premium: OrNull(
+    Cents({ minimum: 0, maximum: 100_000, errorMessage: 'Fill in a premium of at most €1,000 a month' }),
+    {
+      errorMessage: 'Fill in a premium of at most €1,000 a month, or leave it empty',
+      description: 'The premium a month of a term life insurance from a quote; null for the example',
+    },
+  ),
+});
+export type PurchaseInput = Static<typeof PurchaseInput>;
+
+export const PurchaseResult = Answer(
+  {
+    testRatePct: Type.Number({
+      description: 'The rate the lender tests with: the rate, and at least 5% when fixed for less than ten years',
+    }),
+    housingSharePct: Type.Number({ description: 'The share of the income that may go to the mortgage, in percent' }),
+    testIncome: Cents({ description: 'Both incomes together' }),
+    byIncome: Cents({ description: 'What the income allows, with the extra for the energy label' }),
+    labelExtra: Cents({ description: 'The extra for an energy-efficient home' }),
+    byValue: Cents({ description: 'What the value of the home allows: 100% of it' }),
+    loan: Cents({ description: 'The mortgage: the lower of the two' }),
+    limitedBy: Type.Enum(['income', 'value']),
+    nhg: Type.Boolean({ description: 'The loan fits the National Mortgage Guarantee' }),
+    costs: Answer({
+      transferTax: Cents({ description: '2% of the price, none for starters up to the limit' }),
+      nhgFee: Cents({ description: 'The fee for the National Mortgage Guarantee' }),
+      notary: Cents({ description: 'An example' }),
+      valuation: Cents({ description: 'An example' }),
+      advice: Cents({ description: 'An example' }),
+      total: Cents(),
+    }),
+    priceAboveLoan: Cents({ description: 'The part of the price above the mortgage' }),
+    ownMoney: Cents({ description: 'The price above the mortgage plus the costs' }),
+    monthly: Answer({
+      gross: Cents({ description: 'The payment a month (annuity over 30 years)' }),
+      interest: Cents({ description: 'The interest in the first payment' }),
+      deduction: Cents({
+        description: 'The interest back from the tax office a month, after the notional rental value',
+      }),
+      net: Cents({ description: 'The payment minus the interest back' }),
+    }),
+    lifeInsurance: Answer({
+      insured: Cents({ description: 'The amount insured: the mortgage, falling with it' }),
+      years: Type.Integer(),
+      premium: Cents({ description: 'A month' }),
+      example: Type.Boolean({ description: 'The premium is an example, not from a quote' }),
+    }),
+    monthlyTotal: Cents({ description: 'The net payment plus the premium' }),
+  },
+  'Buying a home worked out: an indication by the lending norms of 2026, simplified',
+);
+export type PurchaseResult = Static<typeof PurchaseResult>;
+
+export const PurchaseView = Answer(
+  {
+    price: Cents(),
+    income: Cents(),
+    partnerIncome: OrNull(Cents()),
+    ratePct: Type.Number(),
+    fixedYears: Type.Enum(FIXED_YEARS),
+    label: Type.Enum(ENERGY_LABELS),
+    starter: Type.Boolean(),
+    premium: OrNull(Cents()),
+    result: PurchaseResult,
+  },
+  'What the user filled in under What you can borrow, and what it comes to',
+);
+export type PurchaseView = Static<typeof PurchaseView>;
+
 export const LifeEventView = Answer({
   id: Id(),
   kind: Type.Enum(LIFE_EVENT_KINDS),
@@ -74,6 +182,10 @@ export const LifeEventView = Answer({
   goals: Type.Array(PlanGoalView, { description: 'What to save for; empty while asked' }),
   checks: Type.Array(PlanCheckView, { description: 'What to arrange; empty while asked' }),
   changes: Type.Array(PlanChangeView, { description: 'What changes every month from the event on; empty while asked' }),
+  purchase: OrNull(PurchaseView, {
+    description:
+      'Buying a home: what you can borrow, worked out from what the user filled in; null until then and for other events',
+  }),
 });
 export type LifeEventView = Static<typeof LifeEventView>;
 
@@ -135,6 +247,21 @@ export const LifeEvents = {
     params: IdParams,
     body: LifeEventChange,
     response: { 200: Ok, 400: Problem, 404: Problem },
+  }),
+  /**
+   * Buying a home: works out what you can borrow, the costs, the own money and the monthly costs, and
+   * keeps what was filled in. The goal for the costs of buying and the mortgage and term life insurance
+   * every month follow it.
+   */
+  purchase: route('PUT', '/api/life-events/:id/purchase', {
+    params: IdParams,
+    body: PurchaseInput,
+    response: { 200: PurchaseView, 400: Problem, 404: Problem },
+  }),
+  /** Clears what was filled in under What you can borrow; the plan goes back to its examples. */
+  clearPurchase: route('DELETE', '/api/life-events/:id/purchase', {
+    params: IdParams,
+    response: { 200: Ok, 404: Problem },
   }),
   /** Removes a life event; goals saved for it stay. */
   remove: route('DELETE', '/api/life-events/:id', { params: IdParams, response: { 200: Ok, 404: Problem } }),

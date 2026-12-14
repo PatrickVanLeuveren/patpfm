@@ -364,6 +364,7 @@ const UPGRADES = `
   ALTER TABLE life_event ADD CONSTRAINT life_event_kind_check CHECK (kind IN ('living_together','home_bought','wedding','baby'));
   ALTER TABLE life_event ADD COLUMN IF NOT EXISTS done text[] NOT NULL DEFAULT '{}';
   ALTER TABLE life_event ADD COLUMN IF NOT EXISTS changes jsonb NOT NULL DEFAULT '{}';
+  ALTER TABLE life_event ADD COLUMN IF NOT EXISTS purchase jsonb;
   ALTER TABLE goal ADD COLUMN IF NOT EXISTS life_event_id uuid REFERENCES life_event ON DELETE SET NULL;
   ALTER TABLE goal ADD COLUMN IF NOT EXISTS plan_key text;
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;

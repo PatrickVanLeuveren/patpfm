@@ -1222,6 +1222,8 @@ Outlook, [designs/life-events-year-ahead.md](designs/life-events-year-ahead.md))
 | `POST /api/life-events` | Body `{ "kind": "home_bought", "on": "2027-06-14" }`: planned or past, at most five years ago and up to ten years ahead. The same kind on the same day again confirms it. 201 with `id` |
 | `PATCH /api/life-events/{id}` | Any of `{ "state": "confirmed" \| "dismissed", "on": "2027-07-01", "done": ["advice"], "changes": { "childcare": 45000 } }`: answers the app's question, moves the day (400 when the same event is already on that day), sets which points of the plan are done (the full list), or sets your own amounts for monthly changes of the plan (by key, in cents, at most €20,000; the sign follows the change, 0 switches it off, keys left out keep what they had; 400 for a key the plan does not have) |
 | `GET /api/outlook/year` | The year ahead: `months` (twelve, this one first: `month`, `income` and `fixedCosts` per month from the recurring patterns on the accounts in free to spend without transfers to your own accounts, `dayToDay` for the days of the month, `plans` counted in it, `usual` and `leftOver`) and `changes` (the monthly changes of confirmed life events whose first day is still to come, with `eventId`, `icon`, `event`, `key`, `name`, `amount`, `from`, `every` 1 or 3, `way`, `why`, `own`). A change counts in the month of its first day and every month or quarter after; once its day has passed it is no longer counted, as the user's own payments show it. Not in the projected balance or free to spend |
+| `PUT /api/life-events/{id}/purchase` | Buying a home worked out. Body `{ "price": 37500000, "income": 5200000, "partnerIncome": 4100000, "ratePct": 3.8, "fixedYears": 10, "label": "a_b", "starter": true, "premium": null }` (cents; `partnerIncome` and `premium` may be null; `fixedYears` 1, 5, 10, 15, 20 or 30; `label` `unknown`, `e_g`, `c_d`, `a_b`, `a1_a2`, `a3` or `a4`). Answers what was filled in with `result`: `loan` (the lower of `byIncome`, energy label included, and `byValue`, 100% of the price; `limitedBy`), `testRatePct` (at least 5% when fixed for less than ten years), `housingSharePct`, `testIncome`, `labelExtra`, `nhg`, `costs` (`transferTax`, `nhgFee`, `notary`, `valuation`, `advice`, `total`), `priceAboveLoan`, `ownMoney`, `monthly` (`gross`, `interest`, `deduction`, `net`), `lifeInsurance` (`insured`, `years`, `premium`, `example`) and `monthlyTotal`. Kept on the event: the goal for the costs of buying takes `ownMoney`, and the monthly changes `mortgage` and `life_insurance` take the net payment and the premium (own amounts set before for those two are cleared). 400 for another kind of event or a field that is wrong. An indication by the lending norms of 2026, simplified; not advice |
+| `DELETE /api/life-events/{id}/purchase` | Clears it: the plan goes back to its examples |
 | `DELETE /api/life-events/{id}` | Removes a life event the user added; goals saved for it stay, without the link. A question the app asked is answered with no instead |
 
 An event:
@@ -1241,9 +1243,14 @@ An event:
   there: `POST /api/goals` with `lifeEventId` and `planKey` makes one (400 for a life event of
   someone else). `GET /api/goals` gives each goal its `lifeEventId`.
 - `checks` are what to arrange; `href` is where in the app it is done.
-- While the app asks (`asked`), `goals` and `checks` are empty.
+- `changes` are what changes every month from the event on (counted in the year ahead).
+- `purchase` is buying a home worked out (`PUT /api/life-events/{id}/purchase`): what was filled in and
+  its `result`; null until then and for other events.
+- While the app asks (`asked`), `goals`, `checks` and `changes` are empty and `purchase` is null.
 
 The plans are in `apps/backend/src/lifeplans.ts`: general points for the Netherlands, not advice.
+Buying a home is worked out in `apps/backend/src/homebuy.ts` (the figures of the lending norms are in
+`NORMS` there; the design and its choice in [designs/home-purchase.md](designs/home-purchase.md)).
 
 **Signs of a bought home**, looked for in every recalculation that is not a historical load, only
 while there is no mortgage, over the last 120 days:

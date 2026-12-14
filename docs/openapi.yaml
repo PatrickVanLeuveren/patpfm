@@ -3606,6 +3606,7 @@ paths:
                       - goals
                       - checks
                       - changes
+                      - purchase
                       properties:
                         id:
                           type: string
@@ -3768,6 +3769,184 @@ paths:
                                 description: Its first day is still to come, so it counts in the year ahead (GET /api/outlook/year)
                             additionalProperties: false
                           description: What changes every month from the event on; empty while asked
+                        purchase:
+                          anyOf:
+                          - type: object
+                            required:
+                            - price
+                            - income
+                            - partnerIncome
+                            - ratePct
+                            - fixedYears
+                            - label
+                            - starter
+                            - premium
+                            - result
+                            properties:
+                              price:
+                                type: integer
+                              income:
+                                type: integer
+                              partnerIncome:
+                                anyOf:
+                                - type: integer
+                                - type: 'null'
+                              ratePct:
+                                type: number
+                              fixedYears:
+                                enum:
+                                - 1
+                                - 5
+                                - 10
+                                - 15
+                                - 20
+                                - 30
+                              label:
+                                enum:
+                                - unknown
+                                - e_g
+                                - c_d
+                                - a_b
+                                - a1_a2
+                                - a3
+                                - a4
+                              starter:
+                                type: boolean
+                              premium:
+                                anyOf:
+                                - type: integer
+                                - type: 'null'
+                              result:
+                                type: object
+                                required:
+                                - testRatePct
+                                - housingSharePct
+                                - testIncome
+                                - byIncome
+                                - labelExtra
+                                - byValue
+                                - loan
+                                - limitedBy
+                                - nhg
+                                - costs
+                                - priceAboveLoan
+                                - ownMoney
+                                - monthly
+                                - lifeInsurance
+                                - monthlyTotal
+                                properties:
+                                  testRatePct:
+                                    type: number
+                                    description: 'The rate the lender tests with: the rate, and at least 5% when fixed for less than ten years'
+                                  housingSharePct:
+                                    type: number
+                                    description: The share of the income that may go to the mortgage, in percent
+                                  testIncome:
+                                    type: integer
+                                    description: Both incomes together
+                                  byIncome:
+                                    type: integer
+                                    description: What the income allows, with the extra for the energy label
+                                  labelExtra:
+                                    type: integer
+                                    description: The extra for an energy-efficient home
+                                  byValue:
+                                    type: integer
+                                    description: 'What the value of the home allows: 100% of it'
+                                  loan:
+                                    type: integer
+                                    description: 'The mortgage: the lower of the two'
+                                  limitedBy:
+                                    enum:
+                                    - income
+                                    - value
+                                  nhg:
+                                    type: boolean
+                                    description: The loan fits the National Mortgage Guarantee
+                                  costs:
+                                    type: object
+                                    required:
+                                    - transferTax
+                                    - nhgFee
+                                    - notary
+                                    - valuation
+                                    - advice
+                                    - total
+                                    properties:
+                                      transferTax:
+                                        type: integer
+                                        description: 2% of the price, none for starters up to the limit
+                                      nhgFee:
+                                        type: integer
+                                        description: The fee for the National Mortgage Guarantee
+                                      notary:
+                                        type: integer
+                                        description: An example
+                                      valuation:
+                                        type: integer
+                                        description: An example
+                                      advice:
+                                        type: integer
+                                        description: An example
+                                      total:
+                                        type: integer
+                                    additionalProperties: false
+                                  priceAboveLoan:
+                                    type: integer
+                                    description: The part of the price above the mortgage
+                                  ownMoney:
+                                    type: integer
+                                    description: The price above the mortgage plus the costs
+                                  monthly:
+                                    type: object
+                                    required:
+                                    - gross
+                                    - interest
+                                    - deduction
+                                    - net
+                                    properties:
+                                      gross:
+                                        type: integer
+                                        description: The payment a month (annuity over 30 years)
+                                      interest:
+                                        type: integer
+                                        description: The interest in the first payment
+                                      deduction:
+                                        type: integer
+                                        description: The interest back from the tax office a month, after the notional rental value
+                                      net:
+                                        type: integer
+                                        description: The payment minus the interest back
+                                    additionalProperties: false
+                                  lifeInsurance:
+                                    type: object
+                                    required:
+                                    - insured
+                                    - years
+                                    - premium
+                                    - example
+                                    properties:
+                                      insured:
+                                        type: integer
+                                        description: 'The amount insured: the mortgage, falling with it'
+                                      years:
+                                        type: integer
+                                      premium:
+                                        type: integer
+                                        description: A month
+                                      example:
+                                        type: boolean
+                                        description: The premium is an example, not from a quote
+                                    additionalProperties: false
+                                  monthlyTotal:
+                                    type: integer
+                                    description: The net payment plus the premium
+                                additionalProperties: false
+                                description: 'Buying a home worked out: an indication by the lending norms of 2026, simplified'
+                            additionalProperties: false
+                            description: What the user filled in under What you can borrow, and what it comes to
+                          - type: 'null'
+                          description: 'Buying a home: what you can borrow, worked out from what the user filled in; null until then and for other events'
                       additionalProperties: false
                     description: The questions first, then the planned ones (soonest first), then what happened (newest first)
                   kinds:
@@ -3929,6 +4108,295 @@ paths:
                 additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/life-events/{id}/purchase:
+    put:
+      tags:
+      - Goals and saving
+      summary: Work out buying a home
+      description: 'For a life event of buying a home: what you can borrow (by income, by the value of the home, with the energy label), the costs of buying, the own money needed, the monthly payment before and after the interest back from the tax office, and a term life insurance for the mortgage. An indication by the lending norms of 2026, simplified; not advice. What was filled in is kept on the event; the goal for the costs of buying, and the mortgage and term life insurance every month, follow it (own amounts set before for those two are cleared). 400 for another kind of event.'
+      operationId: put_life_events_id_purchase
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - price
+              - income
+              - partnerIncome
+              - ratePct
+              - fixedYears
+              - label
+              - starter
+              - premium
+              properties:
+                price:
+                  type: integer
+                  minimum: 1000000
+                  maximum: 500000000
+                income:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                  description: Gross income a year, in cents
+                partnerIncome:
+                  anyOf:
+                  - type: integer
+                    minimum: 0
+                    maximum: 100000000
+                  - type: 'null'
+                ratePct:
+                  type: number
+                  minimum: 0
+                  maximum: 15
+                  description: The interest rate, in percent a year
+                fixedYears:
+                  enum:
+                  - 1
+                  - 5
+                  - 10
+                  - 15
+                  - 20
+                  - 30
+                  description: 'Years the rate is fixed: 1, 5, 10, 15, 20 or 30'
+                label:
+                  enum:
+                  - unknown
+                  - e_g
+                  - c_d
+                  - a_b
+                  - a1_a2
+                  - a3
+                  - a4
+                  description: 'The energy label of the home: unknown, e_g (E, F or G), c_d (C or D), a_b (A or B), a1_a2 (A+ or A++), a3 (A+++) or a4 (A++++)'
+                starter:
+                  type: boolean
+                  description: 'Every buyer is from 18 to 35 and buys a first home to live in: no transfer tax up to the limit'
+                premium:
+                  anyOf:
+                  - type: integer
+                    minimum: 0
+                    maximum: 100000
+                  - type: 'null'
+                  description: The premium a month of a term life insurance from a quote; null for the example
+      responses:
+        '200':
+          description: What the user filled in under What you can borrow, and what it comes to
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - price
+                - income
+                - partnerIncome
+                - ratePct
+                - fixedYears
+                - label
+                - starter
+                - premium
+                - result
+                properties:
+                  price:
+                    type: integer
+                  income:
+                    type: integer
+                  partnerIncome:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                  ratePct:
+                    type: number
+                  fixedYears:
+                    enum:
+                    - 1
+                    - 5
+                    - 10
+                    - 15
+                    - 20
+                    - 30
+                  label:
+                    enum:
+                    - unknown
+                    - e_g
+                    - c_d
+                    - a_b
+                    - a1_a2
+                    - a3
+                    - a4
+                  starter:
+                    type: boolean
+                  premium:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                  result:
+                    type: object
+                    required:
+                    - testRatePct
+                    - housingSharePct
+                    - testIncome
+                    - byIncome
+                    - labelExtra
+                    - byValue
+                    - loan
+                    - limitedBy
+                    - nhg
+                    - costs
+                    - priceAboveLoan
+                    - ownMoney
+                    - monthly
+                    - lifeInsurance
+                    - monthlyTotal
+                    properties:
+                      testRatePct:
+                        type: number
+                        description: 'The rate the lender tests with: the rate, and at least 5% when fixed for less than ten years'
+                      housingSharePct:
+                        type: number
+                        description: The share of the income that may go to the mortgage, in percent
+                      testIncome:
+                        type: integer
+                        description: Both incomes together
+                      byIncome:
+                        type: integer
+                        description: What the income allows, with the extra for the energy label
+                      labelExtra:
+                        type: integer
+                        description: The extra for an energy-efficient home
+                      byValue:
+                        type: integer
+                        description: 'What the value of the home allows: 100% of it'
+                      loan:
+                        type: integer
+                        description: 'The mortgage: the lower of the two'
+                      limitedBy:
+                        enum:
+                        - income
+                        - value
+                      nhg:
+                        type: boolean
+                        description: The loan fits the National Mortgage Guarantee
+                      costs:
+                        type: object
+                        required:
+                        - transferTax
+                        - nhgFee
+                        - notary
+                        - valuation
+                        - advice
+                        - total
+                        properties:
+                          transferTax:
+                            type: integer
+                            description: 2% of the price, none for starters up to the limit
+                          nhgFee:
+                            type: integer
+                            description: The fee for the National Mortgage Guarantee
+                          notary:
+                            type: integer
+                            description: An example
+                          valuation:
+                            type: integer
+                            description: An example
+                          advice:
+                            type: integer
+                            description: An example
+                          total:
+                            type: integer
+                        additionalProperties: false
+                      priceAboveLoan:
+                        type: integer
+                        description: The part of the price above the mortgage
+                      ownMoney:
+                        type: integer
+                        description: The price above the mortgage plus the costs
+                      monthly:
+                        type: object
+                        required:
+                        - gross
+                        - interest
+                        - deduction
+                        - net
+                        properties:
+                          gross:
+                            type: integer
+                            description: The payment a month (annuity over 30 years)
+                          interest:
+                            type: integer
+                            description: The interest in the first payment
+                          deduction:
+                            type: integer
+                            description: The interest back from the tax office a month, after the notional rental value
+                          net:
+                            type: integer
+                            description: The payment minus the interest back
+                        additionalProperties: false
+                      lifeInsurance:
+                        type: object
+                        required:
+                        - insured
+                        - years
+                        - premium
+                        - example
+                        properties:
+                          insured:
+                            type: integer
+                            description: 'The amount insured: the mortgage, falling with it'
+                          years:
+                            type: integer
+                          premium:
+                            type: integer
+                            description: A month
+                          example:
+                            type: boolean
+                            description: The premium is an example, not from a quote
+                        additionalProperties: false
+                      monthlyTotal:
+                        type: integer
+                        description: The net payment plus the premium
+                    additionalProperties: false
+                    description: 'Buying a home worked out: an indication by the lending norms of 2026, simplified'
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Goals and saving
+      summary: Clear what was filled in to work out buying a home
+      description: The plan goes back to its example amounts.
+      operationId: delete_life_events_id_purchase
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '404':
           $ref: '#/components/responses/NotFound'
   /api/products/start:

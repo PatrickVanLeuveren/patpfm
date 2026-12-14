@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { LifeEventKind, LifeEventList, LifeEventView, PlanChangeView, PlanGoalView } from '@patpfm/api-contract';
 import { addMonthsTo, api, money0, todayIs } from './api';
+import { HomePurchase } from './homebuy';
 import { useData } from './usedata';
 
 const dateYear = (s: string) =>
@@ -11,6 +12,8 @@ const dateYear = (s: string) =>
     timeZone: 'UTC',
   });
 const euros = (v: string) => Math.round(Number(String(v).replace(',', '.')) * 100);
+/** Cents as euros to type in: whole euros without decimals, otherwise with two. */
+const typed = (cents: number) => (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100));
 
 /** How far away a planned day is, in words. */
 function until(on: string) {
@@ -25,7 +28,8 @@ function until(on: string) {
 
 /** A point of the plan to save for: the goal made for it, or the example amount to start one with. */
 function SaveFor({ e, g, onChange }: { e: LifeEventView; g: PlanGoalView; onChange: () => void }) {
-  const [amount, setAmount] = useState(String(g.amount / 100));
+  const [amount, setAmount] = useState(typed(g.amount));
+  useEffect(() => setAmount(typed(g.amount)), [g.amount]);
   const [error, setError] = useState('');
   const start = () =>
     api('/goals', {
@@ -86,8 +90,8 @@ function SaveFor({ e, g, onChange }: { e: LifeEventView; g: PlanGoalView; onChan
  * the user sets to their own. Counted in the year ahead on Outlook while its first day is still to come.
  */
 function MonthlyChange({ c, onSave }: { c: PlanChangeView; onSave: (key: string, cents: number) => Promise<unknown> }) {
-  const [amount, setAmount] = useState(String(Math.abs(c.amount) / 100));
-  useEffect(() => setAmount(String(Math.abs(c.amount) / 100)), [c.amount]);
+  const [amount, setAmount] = useState(typed(Math.abs(c.amount)));
+  useEffect(() => setAmount(typed(Math.abs(c.amount))), [c.amount]);
   const changed = euros(amount || '0') !== Math.abs(c.amount);
   const per = c.every === 3 ? 'a quarter' : 'a month';
   return (
@@ -178,6 +182,7 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
             · {saved} of {e.goals.length} saved for, {arranged} of {e.checks.length} arranged
           </span>
         </summary>
+        {e.kind === 'home_bought' && e.state === 'confirmed' && <HomePurchase e={e} onChange={onChange} />}
         <h4>Save for</h4>
         <ul className="plain-list plan-goals">
           {e.goals.map((g) => (
