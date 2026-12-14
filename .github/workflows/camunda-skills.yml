@@ -1,0 +1,72 @@
+# Keeps the copies of Camunda's skills in .claude/skills up to date (see .claude/skills/README.md).
+# Every Monday, and when started by hand: copy the five skills from the newest camunda/skills. When
+# anything changed, open a pull request and start CI on it. Nothing is merged here.
+name: camunda-skills
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: camunda-skills
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy the newest skills
+        id: copy
+        run: |
+          src="$RUNNER_TEMP/camunda-skills"
+          git clone --quiet --depth 1 https://github.com/camunda/skills "$src"
+          commit=$(git -C "$src" log -1 --format=%H)
+          version=$(tr -d '[:space:]' < "$src/version.txt")
+          for s in camunda-bpmn camunda-forms camunda-feel camunda-job-workers camunda-development; do
+            rm -rf ".claude/skills/$s"
+            cp -r "$src/skills/$s" .claude/skills/
+          done
+          cp "$src/LICENSE" .claude/skills/LICENSE-camunda-skills
+          sed -i -E "s|^- Source: <https://github.com/camunda/skills>, version [^,]*, commit \`[0-9a-f]+\`\.$|- Source: <https://github.com/camunda/skills>, version $version, commit \`$commit\`.|" .claude/skills/README.md
+          grep -q "commit \`$commit\`" .claude/skills/README.md || { echo "::error::Could not update the source line in .claude/skills/README.md"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request when they changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.copy.outputs.commit }}
+          VERSION: ${{ steps.copy.outputs.version }}
+        run: |
+          if [ -z "$(git status --porcelain -- .claude/skills)" ]; then
+            echo "The skills are up to date (camunda/skills $VERSION, ${COMMIT:0:7})."
+            exit 0
+          fi
+          branch="camunda-skills/${COMMIT:0:7}"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "A pull request for camunda/skills ${COMMIT:0:7} was opened before ($branch)."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add .claude/skills
+          git commit --quiet -m "Update the Camunda skills to camunda/skills $VERSION (${COMMIT:0:7})"
+          git push --quiet origin "$branch"
+          body="The five Camunda skills in \`.claude/skills/\`, copied unchanged from [camunda/skills](https://github.com/camunda/skills/commit/$COMMIT), version $VERSION.
+
+          Look at what changed in the skills before merging: they steer how Claude Code models processes, forms, FEEL and workers in this repository. Opened by the *camunda-skills* workflow; CI was started on it."
+          if ! gh pr create --base main --head "$branch" --title "Update the Camunda skills to $VERSION (${COMMIT:0:7})" --body "$body"; then
+            echo "::error::The branch $branch is pushed, but no pull request could be opened. Turn on 'Allow GitHub Actions to create and approve pull requests' under Settings → Actions → General, or open it by hand."
+            exit 1
+          fi
+          # A pull request opened with this token starts no workflows; a workflow_dispatch does.
+          gh workflow run ci.yml --ref "$branch"
