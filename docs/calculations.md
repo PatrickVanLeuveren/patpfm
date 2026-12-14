@@ -155,6 +155,12 @@ and for what a user builds.
    designer's sentence), or are taken from another calculation through the resolver's
    `calculation` block. The outcome then also holds `guard`: met or not, and why.
 
+To work something out another way inside one graph while the history is short, the block
+*Months of bank data* (`bank_data_months`) gives the same count as the guard, as a number: wired
+through *Compare* into the *If* of *If … then … else*, it picks one of two ways. The engine has no
+blocks with two outgoing branches: every block is a value, and a choice is a value picked, like
+FEEL's `if … then … else`.
+
 The outcome holds the result, the value or error of every block, the named outputs and, when there
 is one, the guard. Why blocks give no value rather than a guess, and the options weighed, is in
 [designs/calculation-guard.md](designs/calculation-guard.md).
