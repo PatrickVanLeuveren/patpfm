@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Usual spending no longer guesses from a few days
+- When your bank data starts partway through a month, that month no longer counts as a whole
+  month in your usual everyday spending. A few days of spending made a typical day look much
+  cheaper, and free to spend too high.
+- Until there is a full month, usual spending has no value and says why, as it already said it
+  would. On *How free to spend is calculated* such a month is marked *only part of this month is
+  in your bank data*.
+
 ### Try a calculation on someone else
 - A calculation has to work for everyone, also for someone who just started. In the calculation
   editor you can now choose, above the result, an **example person** instead of your own data, and

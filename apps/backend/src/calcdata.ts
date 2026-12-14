@@ -423,16 +423,16 @@ export function dataResolver(
         if (!(months in MONTHS_BACK)) throw new CalcError('Choose how many months back');
         if (!(measure in MEASURES)) throw new CalcError('Choose a typical month or the average');
         if (!(spending in SPENDING_KINDS)) throw new CalcError('Choose which spending');
-        const used = (
-          await dayToDayMonths(c, userId, today, {
-            months: Number(months),
-            spending: spending as SpendingWindow['spending'],
-          })
-        ).filter((m) => m.used);
+        const all = await dayToDayMonths(c, userId, today, {
+          months: Number(months),
+          spending: spending as SpendingWindow['spending'],
+        });
+        const used = all.filter((m) => m.used);
+        // Only part of a month of bank data so far is no full month yet, whatever the other accounts hold.
         if (!used.length)
           return none(
             'money',
-            fullMonths(await dataStart(), today)
+            fullMonths(await dataStart(), today) && !all.some((m) => m.partial)
               ? `No spending of this kind in the last ${months} months`
               : await noFullMonth(),
           );

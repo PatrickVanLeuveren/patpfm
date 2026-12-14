@@ -131,7 +131,11 @@ export function FreeToSpendExplain() {
                   {middle.includes(m) && (
                     <span className="tag">{middle.length > 1 ? 'one of the two in the middle' : 'the middle one'}</span>
                   )}
-                  {!m.used && <span className="muted small"> · no data</span>}
+                  {!m.used && (
+                    <span className="muted small">
+                      {m.partial ? ' · only part of this month is in your bank data' : ' · no data'}
+                    </span>
+                  )}
                 </td>
                 <td className="right num">{money0(m.total)}</td>
                 <td className="right num">{m.used ? money(m.perDay) : '—'}</td>
