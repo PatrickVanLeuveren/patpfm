@@ -53,7 +53,8 @@ either: it is not in *Bills on the way* until the third payment. Before, it was 
 days as everyday spending, which made free to spend far too low inside the period, but by chance
 roughly right over a longer horizon such as the projected balance. A next step could be option B
 only for the categories of fixed costs: two monthly payments of about the same amount in such a
-category make a pattern, so they are predicted as well.
+category make a pattern, so they are predicted as well. Built since, together with salary and
+benefits: [two-payment-patterns.md](two-payment-patterns.md).
 
 ## Where
 

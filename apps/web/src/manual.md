@@ -156,6 +156,7 @@ Recurring shows the patterns the app found in your transactions: rent, salary, s
 
 - **Each pattern** shows who, how much, how often and when it is next expected. Open it to see the prediction and the transactions behind it.
 - **Not right?** Pause a pattern or remove it. A pattern marked *Not sure* was seen too few times to rely on. Paused and stopped patterns are listed under *Not used* and do not count in predictions.
+- **Seen twice.** Rent, a mortgage, insurance, a loan, your phone, subscriptions, your salary and benefits are expected after two monthly payments of nearly the same amount; other payments after three. Such a pattern says *seen twice, waiting for the third*, and Coming up says *seen twice so far*. If the third payment is more than 5 days late, the app stops expecting it, without a warning. Once the third comes, it is a pattern like any other.
 - **Subscriptions** lists what you pay for regularly, with the cost per month and per year, and marks **price rises**.
 - **Announced and scheduled** holds payments you know are coming, such as an invoice with a due date.
 - **Planned one-offs** are single payments or incomes you add yourself, such as a holiday booking or a tax refund. They count in the outlook and in free to spend.

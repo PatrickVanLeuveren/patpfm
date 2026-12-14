@@ -9,7 +9,7 @@ import { inbox } from '../nudges.js';
 import { outlookEvents } from '../products.js';
 import { moneyDays, projectBalance } from '../projection.js';
 import { storedFreeToSpend } from '../recompute.js';
-import { SERIES_NAME } from '../recurring.js';
+import { SEEN_TWICE_SQL, SERIES_NAME } from '../recurring.js';
 import { allCategories, categoryById, categoryIcon, categoryLabel } from '../reference.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from '../seasonal.js';
 import { TREND_WINDOW, balanceHistory, buildTrend } from '../trend.js';
@@ -31,6 +31,7 @@ export async function homeRoutes(api: FastifyInstance) {
                    AND upper(replace(o.external_ref, ' ', '')) = upper(replace(t.counterparty_account, ' ', ''))
                  WHERE t.user_id = f.user_id AND t.recurring_series_id = s.id ORDER BY t.booking_date DESC LIMIT 1) END AS other,
               CASE WHEN s.id IS NULL OR f.commitment_id IS NOT NULL THEN coalesce(f.label, 'Planned') ELSE ${SERIES_NAME} END AS name, s.purpose, s.cadence, s.id AS "seriesId", f.category_id AS "categoryId", f.source, f.nominal_date AS nominal, f.note,
+              coalesce(${SEEN_TWICE_SQL}, false) AS "seenTwice",
               (SELECT k.origin FROM payment_commitment k WHERE k.id = f.commitment_id) AS origin
        FROM forecast_item f LEFT JOIN recurring_series s ON s.id = f.recurring_series_id
        JOIN account a ON a.id = f.account_id AND a.status = 'active' AND (a.in_free_to_spend OR $3)

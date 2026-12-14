@@ -1,8 +1,9 @@
 /**
  * Fixed costs before they are a pattern, for *Usual spending per day* and free to spend, through the
- * API. A monthly pattern is only found after three payments, so with two months of bank data the rent,
- * a loan, an insurance and a subscription are no pattern yet: their categories (and a merchant marked
- * as a subscription) still make them fixed costs, so they never count as everyday spending.
+ * API. An ordinary monthly pattern is only found after three payments, and one of a fixed cost after two
+ * only until its third payment is late, so with two months of bank data the rent, a loan, an insurance
+ * and a subscription are often no pattern yet: their categories (and a merchant marked as a
+ * subscription) still make them fixed costs, so they never count as everyday spending.
  */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -64,8 +65,12 @@ describe('fixed costs that are no pattern yet', { skip }, () => {
   });
   after(() => t?.close());
 
-  test('no patterns yet: two payments are not enough', async () => {
-    assert.deepEqual(await owner.ok('GET', '/api/recurring'), []);
+  test('no ordinary patterns yet: two payments are only a pattern for a fixed cost whose third can still come', async () => {
+    const patterns = (await owner.ok('GET', '/api/recurring')) as { seenTwice: boolean; status: string }[];
+    assert.ok(
+      patterns.every((p) => p.seenTwice && p.status === 'active'),
+      JSON.stringify(patterns),
+    );
   });
 
   test('usual spending per day: only the groceries', async () => {

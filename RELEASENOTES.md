@@ -5,6 +5,18 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Rent, insurance and your salary are expected after two payments
+- The app used to wait for a third payment before it expected a regular one. Now two monthly
+  payments of nearly the same amount are enough for rent, a mortgage, insurance, a loan, your
+  phone or a subscription, and for your salary and benefits. With two months of bank data they
+  show under *Coming up* and count in free to spend, which then runs until your payday.
+- They are marked *seen twice so far*. If the third payment is more than 5 days late, the app
+  stops expecting it, without a warning about a missed payment. After the third payment it is a
+  pattern like any other.
+- Other payments, such as the same shop twice, still need three.
+- For a family with two months of bank data, free to spend goes from −€873 (until the 1st, without
+  the salary) to €94 until payday.
+
 ### A block for how much bank data there is
 - In the calculation editor, **Months of bank data** under *Numbers* gives how many full months of
   bank data someone has. Connect it to *Compare* and *If … then … else* to work something out

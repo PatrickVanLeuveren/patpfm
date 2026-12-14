@@ -267,7 +267,9 @@ export function Prediction({ id }: { id: string }) {
                 <dd>
                   {s.confirmed
                     ? 'Confirmed by you.'
-                    : `${Math.round(s.confidence * 100)}%, from how regular the dates are, how often it was seen and how steady the amount is.`}
+                    : s.seenTwice
+                      ? 'Seen twice so far. A salary, a benefit, rent, an insurance or a subscription seldom stops, so two payments a month apart of nearly the same amount are enough to expect a third. If the third is more than 5 days late, the pattern stops without a warning about a missed payment.'
+                      : `${Math.round(s.confidence * 100)}%, from how regular the dates are, how often it was seen and how steady the amount is.`}
                 </dd>
               </div>
             </dl>

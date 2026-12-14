@@ -1,6 +1,6 @@
 import type { Client } from './db.js';
 import { addDays, addMonths, diffDays, median, monthStart, type Day } from './dates.js';
-import { applyDayRule, nextDate, type Cadence, type DayRule } from './recurring.js';
+import { FIXED_COST_SQL, SEEN_TWICE_SQL, applyDayRule, nextDate, type Cadence, type DayRule } from './recurring.js';
 import { stat } from './runlog.js';
 import { amountChanges, type AmountChange } from './products.js';
 
@@ -124,32 +124,13 @@ export function dayToDayFromMonths(
 }
 
 /**
- * The categories of fixed costs: housing, phone, insurance, childcare, car insurance and road tax,
- * subscriptions, loans and taxes. A payment in one of them, or to a merchant marked as a subscription,
- * is a fixed cost even before it belongs to a pattern: patterns are only found after a few payments
- * (three for a monthly one), so without this the rent, mortgage or loan of someone with a month or two
- * of bank data would count as everyday spending.
- */
-export const FIXED_COST_CATEGORIES = [
-  'living.housing',
-  'living.phone',
-  'living.health.insurance',
-  'living.children.childcare',
-  'transport.car.insurance',
-  'transport.car.road_tax',
-  'leisure.subscriptions',
-  'finance',
-];
-const FIXED_COST = `(coalesce(k.path <@ ARRAY[${FIXED_COST_CATEGORIES.map((p) => `'${p}'`).join(', ')}]::ltree[], false) OR coalesce(m.is_subscription, false))`;
-
-/**
  * The condition on a payment for each kind of spending: whether it is a fixed cost (it belongs to a
  * pattern, its category is one of the fixed costs or its merchant a subscription), or its category is
  * essential.
  */
 const SPENDING_WHERE: Record<SpendingWindow['spending'], string> = {
-  day_to_day: `s.id IS NULL AND NOT ${FIXED_COST}`,
-  fixed: `(s.id IS NOT NULL OR ${FIXED_COST})`,
+  day_to_day: `s.id IS NULL AND NOT ${FIXED_COST_SQL}`,
+  fixed: `(s.id IS NOT NULL OR ${FIXED_COST_SQL})`,
   all: 'true',
   essential: 'k.is_essential',
   non_essential: 'NOT coalesce(k.is_essential, false)',
@@ -224,8 +205,9 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
     [userId, today, graceDays],
   );
   const { rows } = await c.query(
-    `SELECT id, account_id, cadence, direction, amount_expected, amount_min, amount_max, next_expected, confidence, category_id, currency, day_rule, next_nominal, end_date
-     FROM recurring_series WHERE user_id = $1 AND status = 'active' AND next_expected IS NOT NULL`,
+    `SELECT id, account_id, cadence, direction, amount_expected, amount_min, amount_max, next_expected, confidence, category_id, currency, day_rule, next_nominal, end_date,
+            ${SEEN_TWICE_SQL} AS seen_twice
+     FROM recurring_series s WHERE user_id = $1 AND status = 'active' AND next_expected IS NOT NULL`,
     [userId],
   );
   stat('activePatterns', rows.length);
@@ -257,6 +239,8 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
     );
     stat('predictionsWritten', items.length);
     for (const it of items) {
+      // Seen twice: a third payment that does not come is no missed payment; the pattern just stops.
+      if (r.seen_twice && it.status === 'missed') continue;
       await c.query(
         `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source,
                                     recurring_series_id, category_id, certainty, status, nominal_date, note)

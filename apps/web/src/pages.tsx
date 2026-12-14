@@ -121,6 +121,7 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
               <div className="muted small">
                 {i.category}
                 {i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}
+                {i.source === 'recurring' && i.seenTwice ? ' · seen twice so far' : ''}
                 {i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}
                 {i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}
                 {i.note ? ` · ${i.note}` : ''}
@@ -1244,7 +1245,9 @@ export function Recurring() {
                       ? 'your own'
                       : s.confirmed
                         ? 'confirmed by you'
-                        : `${Math.round(s.confidence * 100)}% sure`}
+                        : s.seenTwice && s.status === 'active'
+                          ? 'seen twice, waiting for the third'
+                          : `${Math.round(s.confidence * 100)}% sure`}
                   </div>
                 </td>
                 <td>{CADENCE[s.cadence]}</td>
