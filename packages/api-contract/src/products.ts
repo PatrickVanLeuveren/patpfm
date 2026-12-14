@@ -20,6 +20,12 @@ export type StartPayment = Static<typeof StartPayment>;
 
 export const StartChoice = Answer({
   kind: Type.Enum(START_KINDS),
+  homeBought: OrNull(
+    Day({
+      description:
+        'For a mortgage: the day you said you bought a home. A monthly payment that started from a month before it counts as likely',
+    }),
+  ),
   likely: Type.Array(StartPayment, { description: 'The ones that look like it: a lender or an investment provider' }),
   others: Type.Array(StartPayment, { description: 'Every other payment going out, largest first' }),
 });

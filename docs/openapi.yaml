@@ -3436,6 +3436,150 @@ paths:
                           type: integer
         '401':
           description: Not signed in
+  /api/life-events:
+    get:
+      tags:
+      - Goals and saving
+      summary: What changed in your life
+      description: Life events, for now a bought home. The ones the app saw in the bank data and asks about (`state` asked) come first, then what happened, newest first. Answered with no (dismissed) is left out. A bought home leads into adding the mortgage (`GET /api/products/start?kind=mortgage`).
+      operationId: get_life_events
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - events
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - kind
+                      - label
+                      - on
+                      - source
+                      - state
+                      - evidence
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        kind:
+                          enum:
+                          - home_bought
+                        label:
+                          type: string
+                          description: What happened, e.g. Bought a home
+                        on:
+                          type: string
+                          format: date
+                          description: When it happened, or when the app first saw a sign of it
+                        source:
+                          enum:
+                          - told
+                          - detected
+                          description: Told by the user, or seen in the bank data
+                        state:
+                          enum:
+                          - asked
+                          - confirmed
+                          description: 'asked: seen in the bank data and not answered yet; confirmed: it happened'
+                        evidence:
+                          anyOf:
+                          - type: string
+                            description: What the app saw, as a sentence
+                          - type: 'null'
+                      additionalProperties: false
+                additionalProperties: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Goals and saving
+      summary: Say that something happened, such as buying a home
+      description: The day it happened, at most five years ago and not in the future. Telling it again for the same day confirms it (also a question the app asked about that day).
+      operationId: post_life_events
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - kind
+              - on
+              properties:
+                kind:
+                  enum:
+                  - home_bought
+                on:
+                  type: string
+                  format: date
+  /api/life-events/{id}:
+    patch:
+      tags:
+      - Goals and saving
+      summary: Answer the app's question about a life event
+      description: '`confirmed`: it happened. `dismissed`: it did not, and the app stops asking about it.'
+      operationId: patch_life_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - state
+              properties:
+                state:
+                  enum:
+                  - confirmed
+                  - dismissed
   /api/products/start:
     get:
       tags:
@@ -3459,6 +3603,7 @@ paths:
                 type: object
                 required:
                 - kind
+                - homeBought
                 - likely
                 - others
                 properties:
@@ -3466,6 +3611,12 @@ paths:
                     enum:
                     - mortgage
                     - investment
+                  homeBought:
+                    anyOf:
+                    - type: string
+                      format: date
+                      description: 'For a mortgage: the day you said you bought a home. A monthly payment that started from a month before it counts as likely'
+                    - type: 'null'
                   likely:
                     type: array
                     items:
@@ -6386,6 +6537,7 @@ paths:
                                 - outlook
                                 - mortgage
                                 - free-to-spend
+                                - picture
                               item:
                                 type: string
                                 description: 'What to open on that screen: the id of a recurring payment, or a part of the screen (Pay: scheduled, asked, owed; Goals: payday; Preferences: accounts, cover, your-financial-month)'
@@ -6464,6 +6616,12 @@ paths:
       summary: The user followed one of the nudge's actions
       operationId: post_nudges_id_acted
       description: Marks the nudge as acted on; it stays in the inbox. Answers 404 for a nudge of someone else or one that was dismissed.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
         '200':
           description: OK

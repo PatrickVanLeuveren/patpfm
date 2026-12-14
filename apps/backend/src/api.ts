@@ -15,6 +15,7 @@ import { requestPageRoutes } from './routes/requestlinks.js';
 import { mortgageBookRoutes } from './routes/mortgagebook.js';
 import { rateBreakRoutes } from './routes/ratebreak.js';
 import { portfolioRoutes } from './routes/portfolio.js';
+import { lifeEventRoutes } from './routes/lifeevents.js';
 import { measureRoutes } from './routes/measures.js';
 import { customWidgetRoutes } from './routes/customwidgets.js';
 import { adminAccess, isAdminPath } from './reporting.js';
@@ -134,6 +135,7 @@ export async function routes(app: FastifyInstance) {
     mortgageBookRoutes(api);
     rateBreakRoutes(api);
     portfolioRoutes(api);
+    lifeEventRoutes(api);
     await measureRoutes(api);
     await customWidgetRoutes(api);
     await explainRoutes(api);

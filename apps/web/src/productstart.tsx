@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { StartChoice, StartPayment } from '@patpfm/api-contract';
-import { day, money } from './api';
+import { day, dayLong, money } from './api';
 import { CADENCE } from './pages';
 import { useData } from './usedata';
 
@@ -32,10 +32,16 @@ export function StartProduct({ kind }: { kind: Kind }) {
   const [all, setAll] = useState(false);
   const t = TEXT[kind];
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-  const { likely, others } = data;
+  const { likely, others, homeBought } = data;
   return (
     <div className="start-product" data-start={kind}>
       <h3>{t.pick}</h3>
+      {homeBought && (
+        <p className="small" data-home-bought>
+          🏡 You bought a home on {dayLong(homeBought)}. The payment to your lender usually starts within a month or
+          two: payments that started since then are listed first. Not here yet? Come back once your bank shows it.
+        </p>
+      )}
       {likely.length > 0 && (
         <>
           <p>{t.likely}</p>

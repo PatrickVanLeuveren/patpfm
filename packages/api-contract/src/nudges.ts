@@ -14,6 +14,7 @@ export const NUDGE_SCREENS = [
   'outlook',
   'mortgage',
   'free-to-spend',
+  'picture',
 ] as const;
 export type NudgeScreen = (typeof NUDGE_SCREENS)[number];
 

@@ -124,6 +124,7 @@ Dates follow banking days: a payment that would fall in a weekend or on a bank h
 Your financial picture is the long view: what you have, what comes in and what goes out, month by month.
 
 - **What you have**: the total of your accounts over time.
+- **Life events**: what changed in your life. When your bank data shows signs that you bought a home (a payment to a notary, or a new monthly payment to a lender) and there is no mortgage yet, the app asks **Did you buy a home?** here, once, with a nudge that leads here. **Yes, add my mortgage** takes you to adding it; **No** stops the question. You can also say it yourself: **We bought a home**, with the day. The day helps find the payment to your lender: payments that started since then are listed first.
 - **Your mortgage and investments**: **Add your mortgage** and **Add your investments**, for what the app does not know about yet. Once you have added one, it gets its own page in the menu and its button here goes away.
 - **In and out**: income and spending per month, and **the difference** per month. Below it: the share of your income you kept over these months, next to the savings rate you aim for. Change the aim with the pencil.
 - **Where it goes**: spending per group of categories.
