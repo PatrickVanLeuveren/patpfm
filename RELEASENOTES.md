@@ -8,6 +8,8 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 ### Behind the scenes
 - The guidance the app's developers follow for its Camunda processes is now checked for a newer
   version every week. Nothing changes in the app.
+- The automated checks and deployment now keep their building blocks on the newest version,
+  so none of them runs on an outdated version of Node.js. Nothing changes in the app.
 
 ### Clearer process diagrams in Operate (administrators)
 - In the process diagrams in Camunda Operate, every point where a process chooses one path, or
