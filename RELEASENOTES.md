@@ -3,6 +3,12 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
+## 14 December 2026
+
+### Clearer process diagrams in Operate (administrators)
+- In the process diagrams in Camunda Operate, every point where a process chooses one path, or
+  brings paths together, now shows the X that marks it. How the processes run does not change.
+
 ## 13 December 2026
 
 ### The app opens faster
