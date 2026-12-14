@@ -22,6 +22,9 @@ import {
   type Graph,
 } from '../calc.js';
 import { dataResolver, wouldCycle } from '../calcdata.js';
+import { ExampleBusy, onExample } from '../examples.js';
+import { prototype } from '../prototypes.js';
+import { recompute } from '../recompute.js';
 import { today } from '../dates.js';
 import { pool, tx, txAnswer, type Client } from '../db.js';
 import { loadGoals } from '../goals.js';
@@ -146,16 +149,30 @@ export async function calculationRoutes(api: FastifyInstance) {
     });
   });
 
-  /** Evaluates a graph without saving it. Returns the value of every block, so the editor can show them live. */
+  /**
+   * Evaluates a graph without saving it. Returns the value of every block, so the editor can show them
+   * live: on your own data, or on an example person who is made up for this request only.
+   */
   web.post('/api/calculations/preview', { schema: Calculations.preview.schema }, async (req, reply) => {
     const b = req.body;
     if (JSON.stringify(b.graph).length > 200_000)
       return reply.code(400).send({ error: 'graph is missing or too large' });
-    return tx(async (c) => {
-      const graph = b.graph as unknown as Graph;
-      const run = await evaluateGraph(graph, dataResolver(c, req.userId, today(), isUuid(b.id) ? [b.id] : []));
+    const graph = b.graph as unknown as Graph;
+    const stack = isUuid(b.id) ? [b.id] : [];
+    const day = today();
+    const work = async (c: Client, userId: string) => {
+      const run = await evaluateGraph(graph, dataResolver(c, userId, day, stack, { calculationsOf: req.userId }));
       return { result: run.result, nodes: run.nodes, fields: run.fields, guard: run.guard };
-    });
+    };
+    const example = b.example;
+    if (example && !prototype(example.person))
+      return reply.code(400).send({ error: 'Choose an example person', field: 'example.person' });
+    try {
+      return await (example ? onExample(req.userId, example, day, recompute, work) : tx((c) => work(c, req.userId)));
+    } catch (e) {
+      if (e instanceof ExampleBusy) return reply.code(429).send({ error: e.message });
+      throw e;
+    }
   });
 
   const KIND: Record<string, string> = {

@@ -16,7 +16,16 @@ import {
 import '@xyflow/react/style.css';
 import { createPortal } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { CalcPreview, CalcValue, GraphGuard, GuardResult, NodeResult } from '@patpfm/api-contract';
+import type {
+  CalcExample,
+  CalcPreview,
+  CalcValue,
+  ExampleData,
+  ExamplePerson,
+  GraphGuard,
+  GuardResult,
+  NodeResult,
+} from '@patpfm/api-contract';
 import { api, money } from './api';
 import { AdminNote } from './adminmark';
 import { useData } from './usedata';
@@ -35,6 +44,14 @@ export function show(v?: Val): string {
   return v.type === 'percentage' ? `${n > 0 ? '+' : ''}${n}%` : String(n);
 }
 const KIND: Record<string, string> = { money: 'amount', number: 'number', percentage: 'percent', boolean: 'yes / no' };
+/** How much bank data an example person has, in the order the editor offers it. */
+const EXAMPLE_DATA: Record<ExampleData, string> = {
+  two_years: 'two years of bank data',
+  six_months: 'six months of bank data',
+  two_months: 'two months of bank data',
+  three_weeks: 'three weeks of bank data',
+  none: 'no bank data yet',
+};
 
 const Ctx = createContext<{
   catalog: any;
@@ -423,6 +440,12 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
   const flow = useReactFlow();
   const seq = useRef(0);
   const [savedAt, setSavedAt] = useState(0);
+  // Whom the editor works it out for: your own data, or an example person made up for each try.
+  const persons = useData<ExamplePerson[]>('/prototypes').data ?? [];
+  const [example, setExample] = useState<CalcExample | null>(null);
+  const [trying, setTrying] = useState(false);
+  const asked = useRef(0);
+  const inFlight = useRef<Promise<unknown> | null>(null);
 
   useEffect(() => {
     if (isNew) return;
@@ -446,20 +469,33 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
     () => JSON.stringify(toGraph(nodes, edges, output, false, outputs, guard)),
     [nodes, edges, output, outputs, guard],
   );
+  const exampleKey = example ? `${example.person}:${example.data}` : '';
   useEffect(() => {
     if (!loaded) return;
-    const t = setTimeout(
-      () =>
-        api('/calculations/preview', {
-          method: 'POST',
-          body: { graph: JSON.parse(logical), id: isNew ? undefined : id },
-        })
-          .then(setPreview)
-          .catch(() => {}),
-      200,
-    );
+    const mine = ++asked.current;
+    const t = setTimeout(async () => {
+      // One at a time: an example person is made up again for every try, which takes a moment.
+      while (inFlight.current) await inFlight.current.catch(() => {});
+      if (mine !== asked.current) return;
+      setTrying(!!example);
+      const p = api<CalcPreview>('/calculations/preview', {
+        method: 'POST',
+        body: { graph: JSON.parse(logical), id: isNew ? undefined : id, example: example ?? undefined },
+      });
+      inFlight.current = p;
+      try {
+        const r = await p;
+        if (mine === asked.current) setPreview(r);
+      } catch {
+        // The next change tries again.
+      } finally {
+        inFlight.current = null;
+        if (mine === asked.current) setTrying(false);
+      }
+    }, 200);
     return () => clearTimeout(t);
-  }, [logical, loaded]);
+  }, [logical, loaded, exampleKey]);
+  const person = persons.find((p) => p.key === example?.person);
 
   const readOnly = meta.system;
   const touch = () => {
@@ -704,7 +740,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
             </div>,
             document.body,
           )}
-        <div className="canvas">
+        <div className={`canvas ${example ? 'on-example' : ''}`}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -737,8 +773,43 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
               </span>
             </div>
           )}
-          <div className={`result-bar ${preview.result.error ? 'bad' : ''}`}>
-            <span>{readOnly ? 'Built-in calculation · result' : 'Result'}</span>
+          <div
+            className={`result-bar ${preview.result.error ? 'bad' : ''} ${example ? 'on-example' : ''}`}
+            aria-busy={trying}
+          >
+            <label className="try-on">
+              <span>{readOnly ? 'Built-in calculation · result for' : 'Result for'}</span>
+              <select
+                aria-label="Try it on"
+                title={person?.summary ?? 'Your own bank data'}
+                value={example?.person ?? ''}
+                onChange={(e) =>
+                  setExample(e.target.value ? { person: e.target.value, data: example?.data ?? 'two_years' } : null)
+                }
+              >
+                <option value="">your own data</option>
+                <optgroup label="An example person">
+                  {persons.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </label>
+            {example && (
+              <select
+                aria-label="How much bank data the example person has"
+                value={example.data}
+                onChange={(e) => setExample({ ...example, data: e.target.value as ExampleData })}
+              >
+                {(Object.keys(EXAMPLE_DATA) as ExampleData[]).map((d) => (
+                  <option key={d} value={d}>
+                    with {EXAMPLE_DATA[d]}
+                  </option>
+                ))}
+              </select>
+            )}
             {preview.result.error ? <b>{preview.result.error}</b> : <b>{show(preview.result.value)}</b>}
             {preview.result.value && <i>{KIND[preview.result.value.type]}</i>}
             {preview.result.value?.why && (
@@ -751,6 +822,11 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
                 ⇢ {o.name} <b>{preview.fields?.[o.name]?.error ? '⚠' : show(preview.fields?.[o.name]?.value)}</b>
               </span>
             ))}
+            {example && (
+              <small className="example-note" role="status">
+                {trying ? 'Making up the example person…' : 'Made up for this try: your own data is not used'}
+              </small>
+            )}
           </div>
         </div>
       </div>
@@ -758,6 +834,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
         <GuardPanel
           guard={guard}
           state={preview.guard}
+          forExample={!!example}
           readOnly={readOnly}
           others={others}
           onChange={(g) => {
@@ -790,12 +867,15 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
 function GuardPanel({
   guard,
   state,
+  forExample,
   readOnly,
   others,
   onChange,
 }: {
   guard: GraphGuard | null;
   state?: GuardResult;
+  /** The state is that of an example person, not of your own data. */
+  forExample: boolean;
   readOnly: boolean;
   others: { id: string; name: string; type: string }[];
   onChange: (g: GraphGuard | null) => void;
@@ -905,8 +985,10 @@ function GuardPanel({
       {guard && state && (
         <p className={`small ${state.met ? 'pos' : ''}`} data-guard-state role="status">
           {state.met
-            ? '✓ It has what it needs today.'
-            : `Not today: ${state.why}. ${
+            ? forExample
+              ? '✓ The example person has what it needs.'
+              : '✓ It has what it needs today.'
+            : `${forExample ? 'Not for the example person' : 'Not today'}: ${state.why}. ${
                 state.otherwise === 'nothing'
                   ? 'Its widgets and rules wait.'
                   : state.otherwise === 'sentence'

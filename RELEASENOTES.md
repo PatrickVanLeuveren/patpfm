@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Try a calculation on someone else
+- A calculation has to work for everyone, also for someone who just started. In the calculation
+  editor you can now choose, above the result, an **example person** instead of your own data, and
+  how much bank data they have: two years, six months, two months, three weeks or none yet.
+- Every block and the result then show what they would be for that person, with the reason when
+  there is no value yet, and you see whether they have what the calculation needs.
+- The example person is made up for each try and gone right after: your own data is not used or
+  changed.
+
 ### The explanation of a block, also on the canvas
 - In the calculation editor, rest the pointer on the title of a block that is already on the
   canvas: after a moment the same explanation as in the palette shows beside the block, with what

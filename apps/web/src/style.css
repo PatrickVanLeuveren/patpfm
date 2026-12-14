@@ -7214,3 +7214,50 @@ tr.arrived > td {
     background-color: transparent;
   }
 }
+
+/* Trying a calculation on an example person instead of your own data. */
+.result-bar .try-on {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.result-bar select {
+  margin: 2px 0;
+  max-width: 230px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.result-bar select option,
+.result-bar select optgroup {
+  background: var(--card);
+  color: var(--text);
+}
+.result-bar.bad select {
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.result-bar.on-example {
+  outline: 2px dashed rgba(255, 255, 255, 0.75);
+  outline-offset: -6px;
+}
+.result-bar.bad.on-example {
+  outline-color: var(--line);
+}
+.result-bar[aria-busy='true'] > b {
+  opacity: 0.45;
+}
+.result-bar .example-note {
+  max-width: 230px;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.canvas.on-example {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}

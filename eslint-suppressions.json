@@ -36,7 +36,7 @@
   },
   "apps/web/src/admin.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 15
+      "count": 14
     }
   },
   "apps/web/src/api.ts": {
@@ -154,7 +154,7 @@
   },
   "apps/web/src/preferences.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/web/src/reporting.tsx": {

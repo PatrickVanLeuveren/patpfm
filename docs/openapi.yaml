@@ -7309,17 +7309,26 @@ paths:
                 type: array
                 items:
                   type: object
+                  required:
+                  - key
+                  - name
+                  - age
+                  - home
+                  - summary
                   properties:
                     key:
                       type: string
                     name:
                       type: string
+                      description: Who they are, e.g. Studying, living with parents
                     age:
                       type: integer
                     home:
                       type: string
                     summary:
                       type: string
+                      description: Their income and spending in a few sentences
+                  additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/data/reset:
@@ -9933,6 +9942,24 @@ paths:
                 id:
                   type: string
                   description: The calculation being edited, so it cannot use itself
+                example:
+                  type: object
+                  required:
+                  - person
+                  - data
+                  properties:
+                    person:
+                      type: string
+                      description: The key of an example person, from `GET /api/prototypes`
+                    data:
+                      enum:
+                      - two_years
+                      - six_months
+                      - two_months
+                      - three_weeks
+                      - none
+                      description: 'Their bank data: the last two years (all of it), six months, two months or three weeks of it, or none yet (no accounts; only their buffer and goals)'
+                  description: Try it on an example person instead of your own data. They are made up for this request only and are gone again afterwards.
       responses:
         '200':
           description: OK
@@ -10074,6 +10101,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/calculations/{id}/placements:
     put:
       tags:

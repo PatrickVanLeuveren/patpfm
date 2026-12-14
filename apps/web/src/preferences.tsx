@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ExamplePerson } from '@patpfm/api-contract';
 import { api } from './api';
 import { useData } from './usedata';
 import { householdPhoto } from './art';
@@ -141,7 +142,7 @@ function LookCard() {
 
 /** Start again with the made-up data of an example household, or with nothing. */
 function StartAgain() {
-  const protos = useData<any[]>('/prototypes').data ?? [];
+  const protos = useData<ExamplePerson[]>('/prototypes').data ?? [];
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -196,6 +197,7 @@ function StartAgain() {
           className="primary"
           disabled={!chosen || busy}
           onClick={() =>
+            chosen &&
             run(
               key,
               `Replace your accounts, transactions, goals and budgets by the example "${chosen.name}"? This cannot be undone.`,

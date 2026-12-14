@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
+import { Reference, type ContractTypes } from '@patpfm/api-contract';
 import { recompute } from '../recompute.js';
 import { today } from '../dates.js';
 import { tx } from '../db.js';
 import { prototypeList, prototype, PROTOTYPES, clearData, finishPrototype, loadPrototype } from '../prototypes.js';
 
 export async function prototypeRoutes(api: FastifyInstance) {
-  api.get('/api/prototypes', async () => prototypeList());
+  const web = api.withTypeProvider<ContractTypes>();
+  web.get('/api/prototypes', { schema: Reference.prototypes.schema }, async () => prototypeList());
 
   /** Starts the signed-in user again: with the example data of a prototype, or empty. */
   api.post('/api/data/reset', async (req, reply) => {

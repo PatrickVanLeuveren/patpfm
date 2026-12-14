@@ -172,6 +172,8 @@ export function financialRange(
 /** What a calculation is evaluated for: in a goal nudge, goal blocks without a chosen goal mean that goal. */
 export interface CalcContext {
   goalId?: string;
+  /** Whose calculations a calculation block may use, when that is not the user whose data is read (an example person). */
+  calculationsOf?: string;
 }
 
 export function dataResolver(
@@ -747,7 +749,7 @@ export function dataResolver(
         if (!isUuid(id)) throw new CalcError('Choose a calculation');
         if (stack.includes(id)) throw new CalcError('This calculation would use itself');
         if (stack.length > 8) throw new CalcError('Calculations are nested too deep');
-        const g = await loadGraph(c, userId, id);
+        const g = await loadGraph(c, ctx.calculationsOf ?? userId, id);
         if (!g) throw new CalcError('That calculation no longer exists');
         const r = await evaluateGraph(g, dataResolver(c, userId, today, [...stack, id], ctx));
         // Without a field the calculation's result; with one, that named output.

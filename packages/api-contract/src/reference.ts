@@ -13,7 +13,19 @@ export const CategoryView = Answer({
 });
 export type CategoryView = Static<typeof CategoryView>;
 
+/** A made-up person whose data can be loaded, or a calculation tried on. */
+export const ExamplePerson = Answer({
+  key: Type.String(),
+  name: Type.String({ description: 'Who they are, e.g. Studying, living with parents' }),
+  age: Type.Integer(),
+  home: Type.String(),
+  summary: Type.String({ description: 'Their income and spending in a few sentences' }),
+});
+export type ExamplePerson = Static<typeof ExamplePerson>;
+
 export const Reference = {
   /** Every category, parents before their children. */
   categories: route('GET', '/api/categories', { response: { 200: Type.Array(CategoryView) } }),
+  /** The example persons. */
+  prototypes: route('GET', '/api/prototypes', { response: { 200: Type.Array(ExamplePerson) } }),
 };

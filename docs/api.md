@@ -45,7 +45,7 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/calculations` | All calculations (built in and your own) with their current value |
 | `GET /api/calculations/{id}` | One calculation: its graph, result, the value of every block, and who uses it |
 | `GET /api/calculations/catalog` | What the editor's palette offers: block types (each with `hint`, and `how` it is worked out where that is not plain arithmetic or logic), option lists, existing calculations |
-| `POST /api/calculations/preview` | Evaluates an unsaved graph |
+| `POST /api/calculations/preview` | Evaluates an unsaved graph: on your own data, or with `example` on an [example person](#trying-a-calculation-on-an-example-person) |
 | `POST /api/calculations`, `PUT /api/calculations/{id}` | Create; save a new version |
 | `DELETE /api/calculations/{id}` | Archive (refused with 409 while another calculation uses it) |
 | `GET /api/nudges`, `POST /api/nudges/seen`, `DELETE /api/nudges/{id}` | The inbox with the unread count, each nudge with its [actions](#nudge-actions); mark all as seen; dismiss one |
@@ -391,6 +391,30 @@ A **guard** is what a calculation needs as a whole before its outcome counts, st
 These calculation routes are in the API contract (`packages/api-contract/src/calculations.ts`):
 `GET /api/calculations`, `GET /api/calculations/{id}`, `POST /api/calculations`,
 `PUT /api/calculations/{id}` and `POST /api/calculations/preview`.
+
+#### Trying a calculation on an example person
+
+A calculation has to work for every user, also one with little bank data or no regular income.
+`POST /api/calculations/preview` takes an `example` to work the graph out for an example person
+instead of your own data:
+
+```json
+{ "graph": { ... }, "example": { "person": "working_home", "data": "two_months" } }
+```
+
+- `person`: a key from `GET /api/prototypes`. `data`: how much bank data they have, counted back
+  from today: `two_years` (all of the example data), `six_months`, `two_months`, `three_weeks`, or
+  `none` (no accounts and no bank data yet; only their buffer and goals).
+- The person is made up for the request in a transaction of its own (`onExample` in
+  `src/examples.ts`): the prototype's data cut to that start, loaded as history and worked out like
+  a real user (patterns, outlook, free to spend), so every block and the guard read them as they
+  would read someone in that situation. The once-a-day work (scheduled rules, measures, payments
+  due) is left out. Then everything is rolled back: nothing of them is committed, no one else sees
+  them, they get no nudge or push.
+- Calculation blocks use your own calculations and the built-in ones.
+- It takes about 0.7 to 2 seconds. One try at a time per user: another while one is running is
+  answered `429 { "error": "Still trying the previous change" }`. The editor sends one at a time.
+- A person that does not exist: `400 { "error": "Choose an example person", "field": "example.person" }`.
 
 #### Widgets from your own calculations
 
@@ -747,7 +771,7 @@ loans) and their home.
 
 | Call | What it does |
 |---|---|
-| `GET /api/prototypes` | The list: `key`, `name`, `age`, `home`, `summary` |
+| `GET /api/prototypes` | The list: `key`, `name`, `age`, `home`, `summary` (in the API contract, `Reference.prototypes`). The calculation editor also [tries a calculation](#trying-a-calculation-on-an-example-person) on them |
 | `POST /api/admin/users` with `"prototype": key` | Adds the user with that example data (administrators), the same as *Start again* with that example: products and home included. Without it the user starts empty |
 | `POST /api/data/reset` with `{ "prototype": key }` | Replaces your accounts, transactions, goals and budgets by the example |
 | `POST /api/data/reset` with `{}` | Removes your transactions and everything worked out from them (patterns, predictions, nudges, results); accounts, goals and budgets stay |

@@ -889,24 +889,32 @@ async function freeRef(c: Client) {
   }
 }
 
-/** Gives a user without accounts the accounts, transactions, buffer and goals of a prototype. */
-export async function loadPrototype(c: Client, userId: string, p: Prototype, day: Day) {
-  const current = await freeRef(c),
-    savings = await freeRef(c);
-  const items = generate(p, day, current, savings, `syn-${userId}`);
+/**
+ * Gives a user without accounts the accounts, transactions, buffer and goals of a prototype. With
+ * `since` only the bank data from that day on, as for someone who connected their bank later; with
+ * `'none'` no accounts and no bank data yet, only the buffer and the goals.
+ */
+export async function loadPrototype(c: Client, userId: string, p: Prototype, day: Day, since?: Day | 'none') {
+  const bank = since !== 'none';
+  const current = bank ? await freeRef(c) : '',
+    savings = bank ? await freeRef(c) : '';
+  const items = bank
+    ? generate(p, day, current, savings, `syn-${userId}`).filter((i) => !since || i.bookingDate >= since)
+    : [];
   const flow = (ref: string) => items.filter((i) => i.accountRef === ref).reduce((s, i) => s + i.amount, 0);
   const opening = openingBalance(p, items, current);
-  await c.query(
-    `INSERT INTO account (user_id, external_ref, type, currency, name, is_main_income, in_free_to_spend, balance, balance_at, source, logo_url, created_at) VALUES
+  if (bank)
+    await c.query(
+      `INSERT INTO account (user_id, external_ref, type, currency, name, is_main_income, in_free_to_spend, balance, balance_at, source, logo_url, created_at) VALUES
        ($1, $2, 'current', 'EUR', 'Current account', true, true, $4, now(), 'internal', '/logos/bank-home.svg', now()),
        ($1, $3, 'savings', 'EUR', 'Savings account', false, false, $5, now(), 'internal', '/logos/bank-home.svg', now() + interval '1 second')`,
-    [userId, current, savings, opening, p.savings - flow(savings)],
-  );
+      [userId, current, savings, opening, p.savings - flow(savings)],
+    );
   await c.query(
     `INSERT INTO budget_settings (user_id, safety_buffer) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET safety_buffer = EXCLUDED.safety_buffer`,
     [userId, p.buffer],
   );
-  const res = await ingest(c, userId, items, { source: 'synthetic', historical: true });
+  const res = bank ? await ingest(c, userId, items, { source: 'synthetic', historical: true }) : { inserted: 0 };
   const cat = async (path: string | null) =>
     path
       ? ((await c.query(`SELECT id FROM category WHERE owner_user_id IS NULL AND path = $1::ltree`, [path])).rows[0]
@@ -930,6 +938,7 @@ export async function loadPrototype(c: Client, userId: string, p: Prototype, day
     );
   }
   await ensureGoalExamples(c, userId);
+  if (!bank) return { accounts: 0, transactions: 0, goals: p.goals.length };
   for (const s of p.splits ?? []) {
     const id = (
       await c.query(
