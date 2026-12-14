@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Steadier when the database is restarted
+- The app no longer stops when the database closes a connection the app was not using at that
+  moment, for example during maintenance. It opens a new one when it needs it, so you do not notice.
+
 ### A nudge opens at what it is about
 - **Adjust your goal** on a nudge about a goal that falls behind now takes you to that goal on
   Goals, not to the top of the page. **See your mortgage** takes you to the loan part whose fixed

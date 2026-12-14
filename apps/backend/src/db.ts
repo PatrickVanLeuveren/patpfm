@@ -12,6 +12,10 @@ export const pool = new pg.Pool({
   max: 10,
   options: `-c TimeZone=${config.timeZone}`,
 });
+// The database can close a connection the pool is not using (a restart, an administrator ending
+// it, a test database that is dropped). The pool has taken it out already and opens a new one when
+// needed; without a listener its 'error' event would end the whole process, so it is only reported.
+pool.on('error', (e) => console.error(`A database connection the app was not using was closed: ${e.message}`));
 export type Client = pg.PoolClient;
 
 export async function tx<T>(fn: (c: Client) => Promise<T>): Promise<T> {
