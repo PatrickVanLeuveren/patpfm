@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Choose the button of a nudge (administrators)
+- A nudge rule has a fifth step, **Then offer**: keep the button the event offers (with a text of
+  your own if you like), let it **open a screen** of your choice, such as *Pay › Scheduled
+  payments* or *Goals › Payday*, or give it **no button**.
+- **Try it on today's numbers** shows the buttons and where they go. Amounts and accounts are never
+  typed into a rule: when money has to move, the nudge fills them in itself.
+- Each rule card shows how often its nudges were **followed**, so you can see whether a button
+  helps.
+
 ### Behind the scenes: nudge rules
 - The rules screen and the app now share one description of what a nudge rule holds, and every
   rule is checked against it when you try or save it. When something is missing, you still see

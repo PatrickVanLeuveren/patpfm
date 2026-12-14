@@ -67,9 +67,11 @@ describe('nudge rules', { skip }, () => {
     assert.deepEqual(await owner.get(`/api/nudge-rules/${made.id}`), {
       id: made.id,
       ...rule(),
+      offer: { offer: 'event' },
       enabled: true,
       version: 1,
       fired: 0,
+      acted: 0,
       lastFiredAt: null,
     });
     assert.ok((await owner.get('/api/nudge-rules')).some((r: { id: string }) => r.id === made.id));
@@ -87,7 +89,16 @@ describe('nudge rules', { skip }, () => {
     const changed = await owner.get(`/api/nudge-rules/${made.id}`);
     assert.deepEqual(
       { ...changed, fired: 0 },
-      { id: made.id, ...change, enabled: true, version: 2, fired: 0, lastFiredAt: null },
+      {
+        id: made.id,
+        ...change,
+        offer: { offer: 'event' },
+        enabled: true,
+        version: 2,
+        fired: 0,
+        acted: 0,
+        lastFiredAt: null,
+      },
     );
 
     assert.deepEqual(await owner.ok('PATCH', `/api/nudge-rules/${made.id}`, { enabled: false }), { ok: true });
@@ -140,6 +151,19 @@ describe('nudge rules', { skip }, () => {
       [{ firingMode: 'often' }, 'Choose when the rule may repeat', 'firingMode'],
       [{ cooldownDays: 400 }, 'Quiet period must be 0 to 365 days', 'cooldownDays'],
       [{ cooldownDays: 1.5 }, 'Quiet period must be 0 to 365 days', 'cooldownDays'],
+      [{ offer: { offer: 'later' } }, 'Choose what the nudge offers', 'offer'],
+      [{ offer: 'screen' }, 'Choose what the nudge offers', 'offer'],
+      [
+        { offer: { offer: 'event', label: 'x'.repeat(41) } },
+        'Write the text of the button (40 characters at most)',
+        'offer',
+      ],
+      [{ offer: { offer: 'screen', label: 'Go', screen: 'admin' } }, 'Choose the screen the button opens', 'offer'],
+      [
+        { offer: { offer: 'screen', label: 'Go', screen: 'pay', item: '../x' } },
+        'Choose a part of that screen',
+        'offer',
+      ],
     ];
     for (const [patch, error, field] of cases)
       assert.deepEqual(await refused(patch), { error, field }, JSON.stringify(patch));
@@ -147,6 +171,9 @@ describe('nudge rules', { skip }, () => {
     for (const [patch, error] of [
       [{ trigger: { type: 'event', event: 'rain' } }, 'Choose what the rule reacts to'],
       [{ trigger: { type: 'schedule', every: 'week' } }, 'Choose a day of the week'],
+      [{ offer: { offer: 'screen', screen: 'goals' } }, 'Write the text of the button (40 characters at most)'],
+      [{ offer: { offer: 'screen', label: 'Go' } }, 'Choose the screen the button opens'],
+      [{ offer: { offer: 'screen', label: 'Go', screen: 'goals', item: 'owed' } }, 'Choose a part of that screen'],
       [
         { condition: { match: 'all', checks: [{ calculation: money, op: 'lt', value: 1, compareTo: other }] } },
         'Complete every condition: a comparison with a value or with another calculation',
@@ -162,6 +189,72 @@ describe('nudge rules', { skip }, () => {
       ),
       { error: 'That calculation no longer exists' },
     );
+  });
+
+  test("a rule's own button reaches its nudges, and following one is counted", async () => {
+    // Daily rules without a condition: the day's first run sends each once.
+    const daily = (name: string, offer: Record<string, unknown>, condition: unknown = null) =>
+      owner.ok('POST', '/api/nudge-rules', rule({ name, condition, message: { title: name, body: '' }, offer }), 201);
+    const plan = await daily('Plan your payday', {
+      offer: 'screen',
+      label: 'Plan {{free_to_spend}}',
+      screen: 'goals',
+      item: 'payday',
+    });
+    await daily('Only telling', { offer: 'none' });
+    // On free to spend, the event's own button opens its explanation; the rule gives it another text.
+    await daily('Low today', { offer: 'event', label: 'How come?' }, rule().condition);
+    await daily('Low as usual', { offer: 'event' }, rule().condition);
+
+    assert.deepEqual((await owner.get(`/api/nudge-rules/${plan.id}`)).offer, {
+      offer: 'screen',
+      label: 'Plan {{free_to_spend}}',
+      screen: 'goals',
+      item: 'payday',
+    });
+    const tried = await owner.ok(
+      'POST',
+      '/api/nudge-rules/test',
+      rule({ offer: { offer: 'event', label: 'How come?' } }),
+    );
+    assert.deepEqual(tried.actions, [{ label: 'How come?', screen: 'free-to-spend' }]);
+    assert.equal(tried.filled, false);
+    const failed = await owner.ok(
+      'POST',
+      '/api/nudge-rules/test',
+      rule({ trigger: { type: 'event', event: 'transfer_failed' }, condition: null }),
+    );
+    assert.deepEqual(failed.actions, [{ label: 'Try again', screen: 'pay' }]);
+    assert.equal(failed.filled, true, 'a failed transfer brings its own payment');
+    const options = await owner.get('/api/nudge-rules/options');
+    assert.deepEqual(
+      options.screens.find((s: { screen: string }) => s.screen === 'goals'),
+      { screen: 'goals', name: 'Goals', parts: [{ item: 'payday', name: 'Payday' }] },
+    );
+
+    const { refreshAll } = await import('../../src/recompute.js');
+    await refreshAll('day_passed', (e) => {
+      throw e;
+    });
+    const items = (await owner.get('/api/nudges')).items as { id: string; title: string; actions: unknown[] }[];
+    const sent = (title: string) => {
+      const n = items.find((x) => x.title === title);
+      assert.ok(n, `${title}: ${items.map((x) => x.title).join(' | ')}`);
+      return n;
+    };
+    assert.deepEqual(sent('Plan your payday').actions, [
+      { label: (sent('Plan your payday').actions[0] as { label: string }).label, screen: 'goals', item: 'payday' },
+    ]);
+    assert.match((sent('Plan your payday').actions[0] as { label: string }).label, /^Plan -?€/);
+    assert.deepEqual(sent('Only telling').actions, []);
+    assert.deepEqual(sent('Low today').actions, [{ label: 'How come?', screen: 'free-to-spend' }]);
+    assert.deepEqual(sent('Low as usual').actions, [{ label: 'See how it adds up', screen: 'free-to-spend' }]);
+
+    await owner.ok('POST', `/api/nudges/${sent('Plan your payday').id}/acted`);
+    const counted = await owner.get(`/api/nudge-rules/${plan.id}`);
+    assert.equal(counted.fired, 1);
+    assert.equal(counted.acted, 1);
+    assert.equal(typeof counted.lastFiredAt, 'string');
   });
 
   test("someone else's rule is not found", async () => {

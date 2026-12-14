@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { NudgeInbox, NudgeView, RuleCheck, RuleOptions, RuleTry, RuleView } from '@patpfm/api-contract';
+import type {
+  NudgeAction,
+  NudgeInbox,
+  NudgeView,
+  RuleCheck,
+  RuleOffer,
+  RuleOptions,
+  RuleTry,
+  RuleView,
+} from '@patpfm/api-contract';
 import { api } from './api';
 import { noteActed, nudgeHref } from './paylink';
 import { useData } from './usedata';
@@ -33,6 +42,7 @@ interface Draft {
   message: { title: string; body: string };
   firingMode: 'edge' | 'level';
   cooldownDays: number | string;
+  offer: RuleOffer;
 }
 /** The calculations a condition can use. */
 interface Catalog {
@@ -47,7 +57,28 @@ const BLANK: Draft = {
   message: { title: '', body: '' },
   firingMode: 'edge',
   cooldownDays: 1,
+  offer: { offer: 'event' },
 };
+
+/** Where a button goes, in words: "Goals › Payday". */
+function whereTo(a: { screen?: string; item?: string }, screens: RuleOptions['screens']) {
+  const s = screens.find((x) => x.screen === a.screen);
+  const part = s?.parts.find((p) => p.item === a.item)?.name;
+  return `${s?.name ?? a.screen ?? ''}${part ? ` › ${part}` : a.screen === 'recurring' && a.item ? ', at the payment it is about' : ''}`;
+}
+
+/** The buttons of a nudge as they look, without doing anything: for the preview. */
+function Buttons({ actions }: { actions: NudgeAction[] }) {
+  return (
+    <div className="row nudge-actions">
+      {actions.map((a, i) => (
+        <span key={i} className={`button small ${i === 0 ? 'primary' : ''}`}>
+          {a.label}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function when(t: Trigger, events: Record<string, string>) {
   if (t.type === 'event') return events[t.event ?? ''] ?? t.event;
@@ -79,6 +110,7 @@ function RuleForm({ id }: { id: string }) {
     message: rule.message,
     firingMode: rule.firingMode,
     cooldownDays: Number(rule.cooldownDays),
+    offer: rule.offer,
   };
   const key = JSON.stringify(body);
   // Live check against today's numbers: would it fire now, and what would it say?
@@ -143,6 +175,9 @@ function RuleForm({ id }: { id: string }) {
     confirm(`Delete "${rule.name}"?`) &&
     api(`/nudge-rules/${id}`, { method: 'DELETE' }).then(() => (location.hash = 'nudges/rules'));
   const insert = (p: string) => set({ message: { ...rule.message, body: `${rule.message.body}{{${p}}}` } });
+  const offer = rule.offer;
+  const setOffer = (o: RuleOffer) => set({ offer: o });
+  const parts = offer.offer === 'screen' ? (opts.screens.find((s) => s.screen === offer.screen)?.parts ?? []) : [];
 
   return (
     <>
@@ -371,6 +406,94 @@ function RuleForm({ id }: { id: string }) {
             </label>
           </div>
 
+          <h3>
+            <span className="step">5</span> Then offer
+          </h3>
+          <div className="row">
+            <div className="seg">
+              <button className={offer.offer === 'event' ? 'on' : ''} onClick={() => setOffer({ offer: 'event' })}>
+                What this event offers
+              </button>
+              <button
+                className={offer.offer === 'screen' ? 'on' : ''}
+                onClick={() =>
+                  offer.offer !== 'screen' &&
+                  setOffer({ offer: 'screen', screen: 'home', label: `Open ${opts.screens[0]?.name ?? 'Home'}` })
+                }
+              >
+                Open a screen
+              </button>
+              <button className={offer.offer === 'none' ? 'on' : ''} onClick={() => setOffer({ offer: 'none' })}>
+                No button
+              </button>
+            </div>
+          </div>
+          {offer.offer === 'event' && (
+            <>
+              <label>
+                Text of the main button
+                <input
+                  value={offer.label ?? ''}
+                  placeholder="Keep the event's own text"
+                  maxLength={40}
+                  onChange={(e) =>
+                    setOffer(e.target.value ? { offer: 'event', label: e.target.value } : { offer: 'event' })
+                  }
+                />
+              </label>
+              <p className="muted small">
+                {test && 'outcome' in test && !test.actions?.length
+                  ? 'This event has no button of its own. Choose a screen to give its nudges one.'
+                  : "The button goes where the user can do something about it; when money has to move, it opens Pay filled in with the nudge's own numbers."}
+              </p>
+            </>
+          )}
+          {offer.offer === 'screen' && (
+            <>
+              <div className="row">
+                <select
+                  value={offer.screen}
+                  onChange={(e) => {
+                    const s = opts.screens.find((x) => x.screen === e.target.value)!;
+                    const named = opts.screens.some((x) => offer.label === `Open ${x.name}`);
+                    setOffer({ offer: 'screen', screen: s.screen, label: named ? `Open ${s.name}` : offer.label });
+                  }}
+                >
+                  {opts.screens.map((s) => (
+                    <option key={s.screen} value={s.screen}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                {parts.length > 0 && (
+                  <select
+                    value={offer.item ?? ''}
+                    onChange={(e) => {
+                      const { item: _, ...rest } = offer;
+                      setOffer(e.target.value ? { ...rest, item: e.target.value } : rest);
+                    }}
+                  >
+                    <option value="">at the top</option>
+                    {parts.map((p) => (
+                      <option key={p.item} value={p.item}>
+                        at {p.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <label>
+                Text of the button
+                <input
+                  value={offer.label ?? ''}
+                  maxLength={40}
+                  onChange={(e) => setOffer({ ...offer, label: e.target.value })}
+                />
+              </label>
+            </>
+          )}
+          {offer.offer === 'none' && <p className="muted small">The nudge only tells: it gets no button.</p>}
+
           <div className="row end">
             {message && <span className="error">{message}</span>}
             {!isNew && <button onClick={del}>Delete</button>}
@@ -406,8 +529,19 @@ function RuleForm({ id }: { id: string }) {
                 <div>
                   <b>{test.title || 'Your title'}</b>
                   <p>{test.body}</p>
+                  {!!test.actions?.length && <Buttons actions={test.actions} />}
                 </div>
               </div>
+              {test.actions?.map((a, i) => (
+                <p className="muted small" key={i}>
+                  <b>{a.label}</b> opens {whereTo(a, opts.screens)}
+                  {test.filled &&
+                    a.screen === 'pay' &&
+                    ", filled in with the nudge's own payment: amount, accounts and description"}
+                  .
+                </p>
+              ))}
+              {test.actions && !test.actions.length && <p className="muted small">No button: the nudge only tells.</p>}
               <p className="muted small">Missed-payment placeholders are filled with an example here.</p>
             </>
           )}
@@ -459,8 +593,19 @@ function Rules() {
               : 'Always'}{' '}
             → “{r.message.title}”
           </p>
+          {r.offer.offer !== 'event' || r.offer.label ? (
+            <p className="muted small">
+              {r.offer.offer === 'none'
+                ? 'No button'
+                : r.offer.offer === 'screen'
+                  ? `Button “${r.offer.label}” opens ${whereTo(r.offer, opts.screens)}`
+                  : `Button “${r.offer.label}”`}
+            </p>
+          ) : null}
           <p className="muted small">
-            {r.fired && r.lastFiredAt ? `Sent ${r.fired}× · last ${ago(r.lastFiredAt)}` : 'Not sent yet'}
+            {r.fired && r.lastFiredAt
+              ? `Sent ${r.fired}× · followed ${r.acted}× · last ${ago(r.lastFiredAt)}`
+              : 'Not sent yet'}
           </p>
         </div>
       ))}

@@ -318,6 +318,13 @@ Nudges are short messages from the app. The number on the bell shows how many ar
   arrive, **Renew permission** for an account at another bank. When money has to move, Pay opens
   filled in with the nudge's own amount, accounts and description: check it and confirm, nothing to
   type. Nudges that only tell you something, such as a bill that was covered, have no button.
+- **Choosing the button** (administrators, under *Rules*). Step 5 of a rule, *Then offer*, says
+  what its nudges offer: **What this event offers** (the button described above, with a text of your
+  own if you like), **Open a screen** of your choice, at a part of it such as *Pay › Scheduled
+  payments*, with your own text (it can hold placeholders like `{{name}}`), or **No button**.
+  *Try it on today's numbers* shows the buttons and where they go. Amounts and accounts are never
+  typed into a rule: they come from the nudge itself. Each rule card shows how often its nudges were
+  followed.
 - **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox. Tapping one takes you straight to its action.
 
 Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, your fixed mortgage rate ends or your mortgage savings reach their target date, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, a transfer takes longer than usual at the bank, someone paid back their share of a split payment or has not yet, your savings leave room to start investing.
