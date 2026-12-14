@@ -8127,6 +8127,9 @@ paths:
                           type: string
                         hint:
                           type: string
+                        how:
+                          type: string
+                          description: How the value is worked out, shown when you point at the block in the palette. Left out for plain arithmetic and logic.
                         inputs:
                           type: array
                         params:

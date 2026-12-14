@@ -62,6 +62,11 @@ Two kinds of block exist:
   percentage change, percentage of, minimum, maximum, absolute value, fallback for "no value",
   round. Logic: compare, between, has a value, and, or, not, if-then-else.
 
+Every block in the palette explains itself when you point at it: what it gives (`hint`) and, for
+everything that is not plain arithmetic or logic, how it is worked out (`how`, in `CATALOG` in
+`apps/backend/src/calc.ts`). A test in `test/core.test.ts` makes sure a new block comes with its
+explanation.
+
 *Usual spending per day* (`day_to_day`) takes three settings: over how many full months (3, 6 or
 12), worked out as a typical month (the median of the months' daily averages, so one expensive month
 does not count heavily) or as the average over all the days, and which spending: day-to-day
