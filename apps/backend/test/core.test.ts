@@ -275,6 +275,16 @@ test('day-to-day level is the median month, so one expensive month does not move
   );
 });
 
+test('usual spending per day can also be the average over all the days', () => {
+  const months = [
+    { total: 150000, days: 30 },
+    { total: 155000, days: 31 },
+    { total: 400000, days: 31 },
+  ];
+  assert.equal(dayToDayFromMonths(months, 'average'), Math.round(705000 / 92));
+  assert.equal(dayToDayFromMonths([], 'average'), 0);
+});
+
 test('balance projection applies items on their day', () => {
   const p = projectBalance('2026-12-09', 1000, [{ date: '2026-12-10', amount: -300, status: 'expected' }], 100, 2);
   assert.deepEqual(

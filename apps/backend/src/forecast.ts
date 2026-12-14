@@ -99,24 +99,57 @@ export function applyChange(items: ForecastItem[], changes: AmountChange[] | und
 export const untilEnd = <T extends { date: Day }>(items: T[], endDate: Day | null | undefined): T[] =>
   endDate ? items.filter((i) => i.date <= endDate) : items;
 
-/** Typical day-to-day spending: the median of the daily average of the last six full months. */
-export function dayToDayFromMonths(months: { total: number; days: number }[]): number {
+/** Which spending, how many full months back, and worked out how: the settings of *Usual spending per day*. */
+export interface SpendingWindow {
+  months: number;
+  measure: 'median' | 'average';
+  spending: 'day_to_day' | 'fixed' | 'all' | 'essential' | 'non_essential';
+}
+/** Free to spend: day-to-day spending without fixed costs, in a typical month of the last six. */
+export const DAY_TO_DAY: SpendingWindow = { months: 6, measure: 'median', spending: 'day_to_day' };
+
+/**
+ * Spending per day from months: the median of the daily averages (a typical month, so one expensive
+ * month does not count heavily), or the average over all their days.
+ */
+export function dayToDayFromMonths(
+  months: { total: number; days: number }[],
+  measure: SpendingWindow['measure'] = 'median',
+): number {
+  if (measure === 'average') {
+    const days = months.reduce((s, m) => s + m.days, 0);
+    return days ? Math.round(months.reduce((s, m) => s + m.total, 0) / days) : 0;
+  }
   return Math.round(median(months.map((m) => m.total / m.days)));
 }
 
-/** Day-to-day spending per month for the last six full months: everything that is not a recurring payment or a transfer. */
+/** The condition on a payment for each kind of spending: whether it belongs to a pattern, or its category is essential. */
+const SPENDING_WHERE: Record<SpendingWindow['spending'], string> = {
+  day_to_day: 's.id IS NULL',
+  fixed: 's.id IS NOT NULL',
+  all: 'true',
+  essential: 'k.is_essential',
+  non_essential: 'NOT coalesce(k.is_essential, false)',
+};
+
+/**
+ * Spending per month for the last full months: by default day-to-day spending, everything that is not
+ * a recurring payment or a transfer between own accounts, on the accounts in free to spend.
+ */
 export async function dayToDayMonths(
   c: Pick<Client, 'query'>,
   userId: string,
   today: Day,
+  w: Pick<SpendingWindow, 'months' | 'spending'> = DAY_TO_DAY,
 ): Promise<{ month: Day; days: number; total: number; perDay: number; used: boolean }[]> {
-  const from = addMonths(monthStart(today), -6);
+  const from = addMonths(monthStart(today), -w.months);
   const { rows } = await c.query(
     `SELECT m::date AS month, extract(day FROM m + interval '1 month' - interval '1 day')::int AS days,
             coalesce((SELECT sum(-t.amount - t.shared_out) FROM transaction t
                       JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
                       LEFT JOIN recurring_series s ON s.id = t.recurring_series_id AND s.status IN ('active','ended','paused')
-                      WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND s.id IS NULL
+                      LEFT JOIN category k ON k.id = t.category_id
+                      WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND ${SPENDING_WHERE[w.spending]}
                         AND t.booking_date >= m AND t.booking_date < m + interval '1 month'), 0)::float8 AS total
      FROM generate_series($2::date, $3::date - interval '1 month', interval '1 month') m`,
     [userId, from, monthStart(today)],
@@ -131,8 +164,16 @@ export async function dayToDayMonths(
   }));
 }
 
-export async function dayToDayPerDay(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<number> {
-  return dayToDayFromMonths((await dayToDayMonths(c, userId, today)).filter((m) => m.used));
+export async function dayToDayPerDay(
+  c: Pick<Client, 'query'>,
+  userId: string,
+  today: Day,
+  w: SpendingWindow = DAY_TO_DAY,
+): Promise<number> {
+  return dayToDayFromMonths(
+    (await dayToDayMonths(c, userId, today, w)).filter((m) => m.used),
+    w.measure,
+  );
 }
 
 /** Rebuilds the open forecast items from the active recurring series. Returns newly missed items. */

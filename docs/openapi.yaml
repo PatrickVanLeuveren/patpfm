@@ -8307,6 +8307,38 @@ paths:
                         type: string
                       '500':
                         type: string
+                  monthsBack:
+                    type: object
+                    description: The settings of *Usual spending per day*, over how many full months
+                    properties:
+                      '3':
+                        type: string
+                      '6':
+                        type: string
+                      '12':
+                        type: string
+                  measures:
+                    type: object
+                    description: A typical month (median) or the average
+                    properties:
+                      median:
+                        type: string
+                      average:
+                        type: string
+                  spendingKinds:
+                    type: object
+                    description: Which spending
+                    properties:
+                      day_to_day:
+                        type: string
+                      fixed:
+                        type: string
+                      all:
+                        type: string
+                      essential:
+                        type: string
+                      non_essential:
+                        type: string
                   calendar:
                     type: object
                     properties:

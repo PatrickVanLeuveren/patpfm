@@ -8,7 +8,8 @@ Calculations are your own numbers, built from blocks. No formulas needed.
 
 - **The list** shows the calculations that come with the app and the ones you made. Open one to see or change it.
 - **The canvas**: drag blocks from the palette, connect an output to an input, and fill in the settings of each block (a period, a category, an account). The result is shown live at the bottom of each block and for the whole calculation.
-- **The palette** is grouped: *Your money* (spending, income, balance, average balance, balance trend, savings rate, bills that did not fit), *Your goals*, *Your habits*, *What is coming* (projected and lowest balance, expected payments), *Numbers*, *Math* and *Logic*.
+- **The palette** is grouped: *Your money* (spending, income, balance, average balance, balance trend, savings rate, bills that did not fit, usual spending per day), *Your goals*, *Your habits*, *What is coming* (projected and lowest balance, expected payments), *Numbers*, *Math* and *Logic*.
+- **Usual spending per day** has three settings: over how many full months (3, 6 or 12), as a typical month (one expensive month does not count heavily) or the average over all the days, and which spending: day-to-day without fixed costs, fixed costs only, all spending, essentials or everything but essentials. Left as they are, it is the number free to spend uses: day-to-day spending in a typical month of the last six.
 - **Named outputs**: a calculation can give several values a name, to show together.
 - **Versions**: saving makes a new version; the earlier ones are kept.
 - **Widgets**: show the result of a calculation as a tile on Home, Insights or Outlook. Choose the calculation, the place and how it is shown, optionally with a colour that depends on a check (for example red below zero).
