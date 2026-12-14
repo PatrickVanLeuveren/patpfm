@@ -517,15 +517,23 @@ has to be typed. The user still checks and confirms the payment.
 { "label": "Try again", "screen": "pay",
   "payment": { "from": "<account id>", "iban": "NL91ABNA0417164300", "name": "Landlord", "amount": 2000, "description": "Rent" } }
 { "label": "Check or pause it", "screen": "recurring", "item": "<recurring payment id>" }
+{ "label": "Adjust your goal", "screen": "goals", "item": "<goal id>" }
 { "label": "Pause or move it", "screen": "pay", "item": "scheduled" }
 ```
 
 - `screen`: `home`, `pay`, `recurring`, `goals`, `preferences`, `insights`, `outlook`,
-  `mortgage`, `free-to-spend`, `picture` or `investments`. `item` is the id of a recurring payment,
-  or a part of the screen: on Pay `scheduled`, `asked`, `owed`; on Goals `payday`; on Preferences
-  `accounts`, `cover`, and a group (`free-to-spend`, `saving`, `your-financial-month`,
-  `predictions`). The web app opens `#<screen>/<item>`, and Pay with a payment as
-  `#pay?from=…&iban=…&name=…&amount=…&desc=…`.
+  `mortgage`, `free-to-spend`, `picture` or `investments`. `item` is what the nudge is about, or a
+  part of the screen:
+  - what it is about: on Recurring the id of the recurring payment (a loan, an insurance, an
+    investment plan too); on Goals the id of the goal (`goal_checked`) or of the life event
+    (`home_bought_seen`); on Mortgage the id of the loan part (`mortgage_rate_ending`,
+    `mortgage_savings_target`, `mortgage_end_date`: the id of its recurring payment);
+  - a part: on Pay `scheduled`, `asked`, `owed`; on Goals `payday`; on Preferences `accounts`,
+    `cover`, and a group (`free-to-spend`, `saving`, `your-financial-month`, `predictions`).
+
+  The web app opens `#<screen>/<item>`. Recurring opens that payment; any other screen scrolls to
+  the element with the id `<screen>-<item>` (the goal's card, the loan part's row, the part) and
+  marks it for a moment. Pay with a payment opens as `#pay?from=…&iban=…&name=…&amount=…&desc=…`.
 - `payment`: any of `from` (your account), `iban` (your own account or someone else's), `name`,
   `amount` (cents) and `description`.
 - Where they come from: the part of the app that raises the event, when it knows the numbers (a

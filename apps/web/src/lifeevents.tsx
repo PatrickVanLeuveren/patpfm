@@ -145,7 +145,7 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
   const saved = e.goals.filter((g) => g.goal).length;
   const arranged = e.checks.filter((k) => k.done).length;
   return (
-    <article className={`life-event ${e.planned ? 'planned' : ''}`} data-life-event={e.kind}>
+    <article className={`life-event ${e.planned ? 'planned' : ''}`} id={`goals-${e.id}`} data-life-event={e.kind}>
       <div className="row between life-event-head">
         <h3>
           <span aria-hidden>{e.icon}</span> {e.label}{' '}
@@ -289,7 +289,7 @@ export function LifeEvents({ tick, onGoalsChanged }: { tick: number; onGoalsChan
         are examples to change.
       </p>
       {asked.map((e) => (
-        <div key={e.id} className="life-ask" data-life-ask={e.kind}>
+        <div key={e.id} className="life-ask" id={`goals-${e.id}`} data-life-ask={e.kind}>
           <h3>🏡 Did you buy a home?</h3>
           <p>
             {e.evidence} If you did, add your mortgage: the app then shows what is left to repay and warns you before

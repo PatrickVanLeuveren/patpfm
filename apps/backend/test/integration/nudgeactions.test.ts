@@ -1,7 +1,8 @@
 /**
  * What a nudge offers to do, through the API. A nudge that asks for money to move carries the
  * payment with its own numbers (who, from and to which account, how much), so the app opens Pay
- * filled in and the user only checks and confirms. The data is made through the API; the day starts
+ * filled in and the user only checks and confirms. A nudge about a goal or a loan part opens its
+ * screen at it. The data is made through the API; the day starts
  * the way the scheduler starts it, with `refreshAll('day_passed')`.
  */
 import assert from 'node:assert/strict';
@@ -31,6 +32,10 @@ describe('nudge actions', { skip }, () => {
   let t: TestApp;
   let owner: Client;
   let sam: Client;
+  /** Kim has a goal that falls behind and a mortgage whose fixed rate ends in two months. */
+  let kim: Client;
+  let bike: string;
+  let lender: string;
 
   before(async () => {
     t = await startApp();
@@ -83,12 +88,57 @@ describe('nudge actions', { skip }, () => {
     const added = await sam.call('POST', `${new URL(link.url).pathname}/add`, {});
     assert.equal(added.statusCode, 303, added.body);
 
+    kim = (await addUser(t, owner, 'kim')).client;
+    const KIM = 'NL91TEST0000000023';
+    await kim.ok('POST', '/api/accounts', { name: 'Current', ref: KIM, type: 'current', balance: 400000 }, 201);
+    // Saving for a bike since half a year, nothing put aside yet: it falls behind.
+    bike = (
+      await kim.ok(
+        'POST',
+        '/api/goals',
+        { name: 'Bike', targetAmount: 120000, startDate: d.addMonths(today, -6), targetDate: d.addMonths(today, 6) },
+        201,
+      )
+    ).id;
+    const thisMonth = d.monthStart(today);
+    await kim.ok('POST', '/api/transactions/batch', {
+      transactions: [1, 2, 3, 4].map((k) => ({
+        externalId: `lender-${k}`,
+        accountRef: KIM,
+        bookingDate: d.addDays(d.addMonths(thisMonth, -k), 1),
+        amount: -98000,
+        description: 'HYPOTHEEK TERMIJN',
+        counterpartyName: 'Hypotheekbank Noord',
+      })),
+    });
+    lender = ((await kim.get('/api/recurring')) as { id: string; name: string }[]).find((x) =>
+      /Hypotheekbank/.test(x.name),
+    )!.id;
+    await kim.ok('PUT', `/api/recurring/${lender}/product`, {
+      kind: 'mortgage',
+      facts: { type: 'annuity', balance: 20_000_000, ratePct: 2, fixedUntil: d.addMonths(today, 2) },
+      example: false,
+    });
+
     const { refreshAll } = await import('../../src/recompute.js');
     await refreshAll('day_passed', (e) => {
       throw e;
     });
   });
   after(() => t?.close());
+
+  test('a nudge about a goal opens Goals at that goal', async () => {
+    const n = await nudge(kim, /^Bike is falling behind/);
+    assert.deepEqual(n.actions, [{ label: 'Adjust your goal', screen: 'goals', item: bike }]);
+  });
+
+  test('a nudge about a loan part opens Mortgage at that part', async () => {
+    const n = await nudge(kim, /^Your fixed rate ends on/);
+    assert.deepEqual(n.actions, [{ label: 'See your mortgage', screen: 'mortgage', item: lender }]);
+    // The loan part on the Mortgage page has the same id, so the app finds its row.
+    const parts = (await kim.get('/api/mortgage')).parts as { id: string }[];
+    assert.ok(parts.some((p) => p.id === lender));
+  });
 
   test('a scheduled payment that will not fit offers to add exactly what is short', async () => {
     const n = await nudge(owner, /^Tomorrow €150\.00 to Savings does not fit/);

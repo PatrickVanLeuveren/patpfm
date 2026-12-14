@@ -3118,6 +3118,31 @@ test('every nudge event either offers an action or needs nothing done', () => {
   assert.deepEqual(actionsFor({ event: 'bill_covered', subjectId: 'a1b2' }), []);
 });
 
+test('a nudge about a goal, a life event or a loan part opens its screen at it', () => {
+  const id = '0198c3a0-0000-7000-8000-00000000000a';
+  assert.deepEqual(actionsFor({ event: 'goal_checked', subjectId: id }), [
+    { label: 'Adjust your goal', screen: 'goals', item: id },
+  ]);
+  assert.deepEqual(actionsFor({ event: 'home_bought_seen', subjectId: id }), [
+    { label: 'Answer under Goals', screen: 'goals', item: id },
+  ]);
+  for (const e of ['mortgage_rate_ending', 'mortgage_savings_target', 'mortgage_end_date'])
+    assert.deepEqual(actionsFor({ event: e, subjectId: id }), [
+      { label: 'See your mortgage', screen: 'mortgage', item: id },
+    ]);
+  // Without a subject the screen opens at its top.
+  assert.deepEqual(actionsFor({ event: 'goal_checked', subjectId: null }), [
+    { label: 'Adjust your goal', screen: 'goals' },
+  ]);
+  // A rule with its own text keeps where the event's button goes.
+  assert.deepEqual(
+    offered({ offer: 'event', label: 'Look at {{goal}}' }, actionsFor({ event: 'goal_checked', subjectId: id }), {
+      goal: 'Bike',
+    }),
+    [{ label: 'Look at Bike', screen: 'goals', item: id }],
+  );
+});
+
 test('a measure opens a screen its widget is on; a rule on free to spend explains it', () => {
   for (const m of MEASURES) {
     const [a] = WIDGET_ACTIONS[m.key] ?? [];
