@@ -4,15 +4,16 @@ import { day, dayLong, money } from './api';
 import { CADENCE } from './pages';
 import { useData } from './usedata';
 
-type Kind = 'mortgage' | 'investment';
+type Kind = 'mortgage' | 'investment' | 'insurance';
 
-const TEXT: Record<Kind, { pick: string; likely: string; none: string; nothing: string }> = {
+const TEXT: Record<Kind, { pick: string; likely: string; none: string; nothing: string; home?: string }> = {
   mortgage: {
     pick: 'Which payment goes to your lender?',
     likely: 'These look like a mortgage payment:',
     none: 'No payment looks like a mortgage yet. Pick the one that goes to your lender:',
     nothing:
       'There is no monthly payment going out to pick yet. Once your bank shows the monthly payment to your lender a few times, it appears here.',
+    home: 'The payment to your lender usually starts within a month or two',
   },
   investment: {
     pick: 'Which payment goes to your investment account?',
@@ -21,11 +22,19 @@ const TEXT: Record<Kind, { pick: string; likely: string; none: string; nothing: 
     nothing:
       'There is no regular payment going out to pick yet. Once your bank shows a few deposits to your investment account, it appears here.',
   },
+  insurance: {
+    pick: 'Which payment goes to your insurer?',
+    likely: 'These look like an insurance premium:',
+    none: 'No payment looks like an insurance yet. Pick the one that goes to your insurer:',
+    nothing:
+      'There is no regular payment going out to pick yet. Once your bank shows the premium a few times, it appears here.',
+    home: 'The premium of the term life insurance usually starts around the day you get the keys',
+  },
 };
 
 /**
- * Starts adding a mortgage or an investment plan. Bank data shows the payment, not the product: the
- * user picks the payment it is behind, and answers the question about it on that payment's page.
+ * Starts adding a mortgage, an investment plan or an insurance. Bank data shows the payment, not the
+ * product: the user picks the payment it is behind, and answers the question about it on that payment's page.
  */
 export function StartProduct({ kind }: { kind: Kind }) {
   const { data, error } = useData<StartChoice>(`/products/start?kind=${kind}`);
@@ -36,10 +45,10 @@ export function StartProduct({ kind }: { kind: Kind }) {
   return (
     <div className="start-product" data-start={kind}>
       <h3>{t.pick}</h3>
-      {homeBought && (
+      {homeBought && t.home && (
         <p className="small" data-home-bought>
-          🏡 You bought a home on {dayLong(homeBought)}. The payment to your lender usually starts within a month or
-          two: payments that started since then are listed first. Not here yet? Come back once your bank shows it.
+          🏡 You bought a home on {dayLong(homeBought)}. {t.home}: payments that started since then are listed first.
+          Not here yet? Come back once your bank shows it.
         </p>
       )}
       {likely.length > 0 && (

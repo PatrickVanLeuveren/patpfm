@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { LifeEventKind, LifeEventList, LifeEventView, PlanChangeView, PlanGoalView } from '@patpfm/api-contract';
 import { addMonthsTo, api, money0, todayIs } from './api';
-import { HomePurchase } from './homebuy';
+import { AfterBuying, HomePurchase } from './homebuy';
 import { useData } from './usedata';
 
 const dateYear = (s: string) =>
@@ -175,6 +175,7 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
           <button className="primary">Save</button>
         </form>
       )}
+      {e.kind === 'home_bought' && e.state === 'confirmed' && <AfterBuying e={e} />}
       <details open={e.planned}>
         <summary>
           The plan{' '}

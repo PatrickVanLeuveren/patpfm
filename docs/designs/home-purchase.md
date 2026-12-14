@@ -5,8 +5,8 @@ to know three things before they start looking: how much they can borrow, how mu
 they need, and what the home will cost every month. A mortgage also comes with a term life insurance,
 so the mortgage can still be paid if one of the buyers dies.
 
-This step works those out. After buying, the next step fills in the mortgage and the insurance in the
-app from the same figures.
+This step works those out. After buying, the mortgage and the insurance are filled in in the app from
+the same figures (see *After buying* below).
 
 ## The three options
 
@@ -97,3 +97,37 @@ and about €197,000. Replacing `NORMS.housingShare` with the official table is 
 | The plan follows it | On a phone |
 |---|---|
 | ![Plan](home-purchase/plan-desktop.png) | ![Phone](home-purchase/plan-mobile.png) |
+
+## After buying
+
+Once the day of buying has come, the mortgage and the term life insurance belong in the app. Bank data
+shows the payment to the lender and the premium to the insurer, not the contracts, and a product in the
+app hangs on the pattern of its payment. Three ways were considered:
+
+- **A. Fill in the usual ways to add them (chosen).** *Now that you bought it* in the plan leads to
+  adding the mortgage and the term life insurance as before: pick the payment, check the facts, save.
+  The facts come from *What you can borrow*: the loan after the payments made since the day of buying
+  (an annuity), the rate, fixed until the day of buying plus the fixed years, and the price as the value
+  of the home. The insurance question names the insurance of the calculation, and one button ticks
+  *life*. Payments that started since buying are listed first.
+- **B. Make them by themselves on the day of buying.** Fewer clicks, but the app would invent a contract:
+  the real loan, rate and premium are often different from the indication, and until the first payment
+  there is no pattern to hang it on. Facts the user never saw would feed the outlook.
+- **C. Only a reminder under Arrange.** Simple, but the user types everything again that the app
+  already worked out.
+
+A keeps the user in charge of the facts (they check them against the lender's statement) and saves the
+typing. The two points under *Arrange* are ticked off by themselves once the app has a mortgage and an
+insurance that covers life.
+
+| Now that you bought it | On a phone |
+|---|---|
+| ![After buying](home-purchase/after-desktop.png) | ![Phone](home-purchase/after-mobile.png) |
+
+| The mortgage filled in | On a phone |
+|---|---|
+| ![Mortgage](home-purchase/mortgage-form-desktop.png) | ![Phone](home-purchase/mortgage-form-mobile.png) |
+
+| The insurance question | On a phone |
+|---|---|
+| ![Insurance](home-purchase/insurance-ask-desktop.png) | ![Phone](home-purchase/insurance-ask-mobile.png) |

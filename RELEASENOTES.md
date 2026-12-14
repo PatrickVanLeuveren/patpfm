@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### After buying a home: your mortgage and life insurance filled in
+- Bought the home you worked out? The plan under Goals now has **Now that you bought it**: add your
+  mortgage with the figures you worked out already filled in, the loan as it is after the payments
+  you made since. Check them against your lender's statement and save.
+- **Add your term life insurance** lists your premiums, the ones that started since you bought
+  first, and **Yes, the term life insurance** fills in what it covers.
+- Once both are in the app, they are ticked off under **Arrange** by themselves.
+
 ### Work out buying a home
 - Planning to buy a home? The plan under Goals now works out **what you can borrow**: fill in the
   price, your income (and your partner's), the interest rate and the energy label.

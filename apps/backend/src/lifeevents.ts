@@ -254,6 +254,18 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
       [userId],
     )
   ).rows;
+  // A mortgage and a term life insurance in the app: the points of buying a home that are done by that.
+  const inApp = new Set<string>(
+    rows.some((r) => r.kind === 'home_bought')
+      ? (
+          await c.query(
+            `SELECT CASE WHEN kind = 'mortgage' THEN 'mortgage' ELSE 'life_insurance' END AS key FROM financial_product
+             WHERE user_id = $1 AND status = 'active' AND (kind = 'mortgage' OR (kind = 'insurance' AND facts->'covers' ? 'life'))`,
+            [userId],
+          )
+        ).rows.map((x) => x.key as string)
+      : [],
+  );
   const housing = rows.some((r) => LIFE_PLANS[r.kind as LifeEventKind].changes.some((ch) => ch.from))
     ? await housingPerMonth(c, userId)
     : { all: 0, rent: 0 };
@@ -297,7 +309,12 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
           }),
       checks: asked
         ? []
-        : plan.checks.map((k) => ({ key: k.key, text: k.text, href: k.href ?? null, done: done.has(k.key) })),
+        : plan.checks.map((k) => ({
+            key: k.key,
+            text: k.text,
+            href: k.href ?? null,
+            done: done.has(k.key) || (r.kind === 'home_bought' && !planned && inApp.has(k.key)),
+          })),
       changes: asked
         ? []
         : resolveChanges(r.kind as LifeEventKind, r.on as Day, r.changes ?? {}, housing, bought?.changes).map((ch) => ({

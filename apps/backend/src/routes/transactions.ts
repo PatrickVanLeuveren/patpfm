@@ -186,7 +186,13 @@ export async function transactionRoutes(api: FastifyInstance) {
       };
     });
     const as = (req.query as { as?: string }).as;
-    const product = await productFor(pool, req.userId, s, t, as === 'mortgage' || as === 'investment' ? as : null);
+    const product = await productFor(
+      pool,
+      req.userId,
+      s,
+      t,
+      as === 'mortgage' || as === 'investment' || as === 'insurance' ? as : null,
+    );
     const change =
       product.product?.kind === 'mortgage' && s.nextExpected
         ? await mortgageChangesFor(
