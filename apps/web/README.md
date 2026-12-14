@@ -22,6 +22,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `goals.tsx`, `budgets.tsx`, `nudges.tsx` | Goals, budgets per category, nudges and nudge rules |
 | `art.tsx` | Pictures: illustrations for nudges and empty screens (`public/images/illustrations`), the photos of *Your month in moments* in Insights (`public/images/moments`), the example households in Preferences (`public/images/profiles`), and the bike on a recurring payment for a bike (`public/images/products`) |
 | `preferences.tsx`, `accounts.tsx` | Preferences, accounts and their bank connections, starting again with example data |
+| `manual.tsx`, `guide.ts`, `manual.md`, `manual-admin.md` | The user guide behind **?**: the page with its contents and search; how the text is read (chapters, blocks, bold, italic, code and links), without React so a test can load it; the text itself. The guide may use only the Markdown `guide.ts` reads: `apps/backend/test/guide.test.ts` checks that, and that its links go to a chapter |
 | `calc.tsx`, `reporting.tsx`, `care.tsx`, `admin.tsx`, `adminmark.tsx` | The admin side: the visual calculation editor (React Flow), Reporting, Care, users, accounts and data feeds |
 
 The admin side is loaded when it is opened (`lazy` in `main.tsx`), so a customer's first load does

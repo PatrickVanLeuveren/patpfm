@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### For developers: a check on the user guide
+- A test now checks the user guide behind **?** on every change: it uses only the formatting its
+  page can show, so a heading or a bold word never shows as loose `#` or `*` signs again, and each
+  link goes to a chapter that exists and that the reader of that chapter can see.
+- Nothing changes in the app itself.
+
 ### The user guide reads better
 - The headings inside a chapter, such as *Your loans* and *Owed to you*, show as headings. They
   used to show as `###` followed by the text.

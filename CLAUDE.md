@@ -37,6 +37,8 @@ Without "ship it", stop after step 3 and ask whether to merge.
   people using the app (not technical).
 - Update the docs that describe what you changed: `docs/api.md` and `docs/openapi.yaml` for the
   API, `apps/web/src/manual.md` for what users see, `apps/web/README.md` for new web files.
+  The guide shows only the Markdown that `apps/web/src/guide.ts` reads;
+  `apps/backend/test/guide.test.ts` checks it and its `#help/<chapter>` links.
 - The app's text is in English.
 - Everything a user has belongs to that user, also what comes from outside: a unique key or a
   lookup on an account number (`account.external_ref`) or a feed's transaction id
