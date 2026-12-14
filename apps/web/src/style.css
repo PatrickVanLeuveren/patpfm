@@ -6806,3 +6806,23 @@ input.invalid {
   border-radius: 0;
   border-top: 2px solid;
 }
+
+/* Adding a mortgage or investments: pick the payment it is behind. */
+.start-product h3 {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+}
+.start-list li {
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.start-list .tag {
+  margin-left: 6px;
+}
+.add-products .row {
+  flex-wrap: wrap;
+}
+.add-more summary {
+  cursor: pointer;
+  font-weight: 600;
+}

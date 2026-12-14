@@ -124,6 +124,7 @@ Dates follow banking days: a payment that would fall in a weekend or on a bank h
 Your financial picture is the long view: what you have, what comes in and what goes out, month by month.
 
 - **What you have**: the total of your accounts over time.
+- **Your mortgage and investments**: **Add your mortgage** and **Add your investments**, for what the app does not know about yet. Once you have added one, it gets its own page in the menu and its button here goes away.
 - **In and out**: income and spending per month, and **the difference** per month. Below it: the share of your income you kept over these months, next to the savings rate you aim for. Change the aim with the pencil.
 - **Where it goes**: spending per group of categories.
 - **Your goals in this picture**: how your savings goals are doing.
@@ -174,7 +175,9 @@ In the month before the last payment you get a nudge, such as *Your last payment
 
 ### Your mortgage
 
-**Mortgage** in the menu puts all your loan parts together: what is still to repay, what you pay each month (interest and repayment), when you are mortgage-free and the interest over the next twelve months. Below that each part with its rate and how long it is fixed, and **How it comes down**: a column per year with what is left of each part. Point at a year, or use the arrow keys, to read it; **Show as a table** lists every year with the interest and repayments in it. **Details ›** opens the part to change its figures. No mortgage filled in yet? The page says which payments look like one.
+**Mortgage** is in the menu once you have added a mortgage. It puts all your loan parts together: what is still to repay, what you pay each month (interest and repayment), when you are mortgage-free and the interest over the next twelve months. Below that each part with its rate and how long it is fixed, and **How it comes down**: a column per year with what is left of each part. Point at a year, or use the arrow keys, to read it; **Show as a table** lists every year with the interest and repayments in it. **Details ›** opens the part to change its figures. **Another loan part?** at the bottom adds one more.
+
+**Adding your mortgage.** Start from **Add your mortgage** under Picture. The app asks **Which payment goes to your lender?**: the payments that look like a mortgage come first, and **Another payment** lists every other monthly payment going out. Pick one and the app asks **Is this your mortgage?** on that payment, even when it did not recognise it, and also when you said *It is not* before. *Pick another payment* takes you back. Once the figures are in, **Mortgage** appears in the menu.
 
 **Your home** on the same page holds what the mortgage is secured on: the market value and how it was valued (an appraisal, the WOZ value or your own estimate), the WOZ value from the municipality's letter, whether you have NHG, the energy label and the year built. With it the page shows your **loan to value**: the whole loan as a share of the value, the risk class it is in (most lenders use steps up to 60, 70, 80, 90 and 100% for the surcharge on the rate) and from which month you drop into each lower class as you repay. Many lenders lower the rate on request when you do, also during the fixed period. With NHG the classes do not matter. The table under *How it comes down* also shows the loan to value per year. **Change** fills in a new valuation.
 
@@ -219,7 +222,7 @@ These are your own numbers, not advice: the app does not say what to invest in o
 
 ### Your investments
 
-**Investments** in the menu shows the index funds behind your investment plans.
+**Investments** is in the menu once you have an investment plan. It shows the index funds behind your investment plans. **Add your investments** under Picture starts one: pick the payment that goes to your investment account (the ones that look like it come first, **Another payment** shows the rest), answer **Is this an investment plan?** with yes, and **Investments** appears in the menu. **Another investment plan?** at the bottom of the page adds one more; **Funds and value ›** on the plan's card goes to the page.
 - **Set the split** once per plan: which funds it buys and what share of each deposit, as in your provider's app (up to six funds, together 100%). Each deposit the bank shows then buys those funds at that day's price; money that came back sells the same share of each.
 - At the top: what it is **worth now**, what you **put in**, the **result** in euros and as a percentage, and the **fund costs a year** (the ongoing charges, which the fund takes from its price).
 - **How it is spread**: a bar each for your funds, shares against bonds (and property), and the regions, with the share and the amount of each part.

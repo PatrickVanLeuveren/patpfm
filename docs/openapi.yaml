@@ -165,6 +165,7 @@ paths:
                 - adminParts
                 - adminAccess
                 - look
+                - products
                 properties:
                   name:
                     type: string
@@ -210,6 +211,19 @@ paths:
                         - system
                         - light
                         - dark
+                    additionalProperties: false
+                  products:
+                    type: object
+                    required:
+                    - mortgage
+                    - investment
+                    properties:
+                      mortgage:
+                        type: boolean
+                        description: 'A mortgage is filled in: the Mortgage page is in the menu'
+                      investment:
+                        type: boolean
+                        description: 'An investment plan is filled in: the Investments page is in the menu'
                     additionalProperties: false
                 additionalProperties: false
         '401':
@@ -2856,6 +2870,13 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: as
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [mortgage, investment]
+        description: The user picked this payment to add a mortgage or an investment plan. `product` then asks for that (`suggest`), whatever the payment looks like, and an earlier "it is not" gives way. A mortgage needs a monthly payment going out; an investment plan a payment going out.
       responses:
         '200':
           description: OK
@@ -3415,6 +3436,119 @@ paths:
                           type: integer
         '401':
           description: Not signed in
+  /api/products/start:
+    get:
+      tags:
+      - Recurring and expected
+      summary: The payments a mortgage or investment plan can be added to
+      description: To add a mortgage or an investment plan. Payments going out that are not already a product, not transfers between own accounts, and still expected; monthly only for a mortgage. `likely` are those that look like it (a lender or investment provider), `others` the rest, largest first. Open one with `GET /api/recurring/{id}/prediction?as=<kind>`.
+      operationId: get_products_start
+      parameters:
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [mortgage, investment]
+      responses:
+        '200':
+          description: The payments to choose from
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - kind
+                - likely
+                - others
+                properties:
+                  kind:
+                    enum:
+                    - mortgage
+                    - investment
+                  likely:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - cadence
+                      - purpose
+                      - amount
+                      - lastSeen
+                      - category
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          description: The recurring pattern
+                        name:
+                          type: string
+                        cadence:
+                          type: string
+                        purpose:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        amount:
+                          type: number
+                          description: The expected amount, positive
+                        lastSeen:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                        category:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                      description: A payment going out that a mortgage or investment plan can be added to
+                    description: 'The ones that look like it: a lender or an investment provider'
+                  others:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - cadence
+                      - purpose
+                      - amount
+                      - lastSeen
+                      - category
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          description: The recurring pattern
+                        name:
+                          type: string
+                        cadence:
+                          type: string
+                        purpose:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        amount:
+                          type: number
+                          description: The expected amount, positive
+                        lastSeen:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                        category:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                      description: A payment going out that a mortgage or investment plan can be added to
+                    description: Every other payment going out, largest first
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/mortgage/extra:
     get:
       tags:

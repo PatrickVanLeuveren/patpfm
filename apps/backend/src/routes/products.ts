@@ -1,3 +1,4 @@
+import { Products, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { today } from '../dates.js';
@@ -9,8 +10,43 @@ import { warnMortgages } from '../products.js';
 import { FactsError, readMortgageFacts, type MortgageFacts } from '../mortgage.js';
 import { SIM_MODES, type SimMode, readSimulate } from '../simulate.js';
 import { isUuid } from '../values.js';
+import { looksLikeInvestment } from '../investments.js';
+import { looksLikeMortgage } from '../products.js';
+import { SERIES_NAME } from '../recurring.js';
+import { categoryLabel } from '../reference.js';
 
 export function productRoutes(app: FastifyInstance) {
+  /**
+   * To add a mortgage or an investment plan: the payments it can be behind. The ones that look like
+   * it come first; the user can also pick any other payment going out (monthly for a mortgage).
+   */
+  const web = app.withTypeProvider<ContractTypes>();
+  web.get('/api/products/start', { schema: Products.start.schema }, async (req) => {
+    const { kind } = req.query;
+    const rows = (
+      await pool.query(
+        `SELECT s.id, ${SERIES_NAME} AS name, s.direction, s.cadence, s.category_id AS "categoryId", s.purpose,
+                abs(s.amount_expected)::float8 AS amount, s.last_seen AS "lastSeen"
+         FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id
+         WHERE s.user_id = $1 AND s.direction = 'out' AND s.type <> 'transfer' AND s.status IN ('active', 'candidate')
+           AND s.next_expected IS NOT NULL AND ($2::text IS NULL OR s.cadence = $2)
+           AND NOT EXISTS (SELECT 1 FROM financial_product p WHERE p.series_id = s.id AND p.status = 'active')
+         ORDER BY abs(s.amount_expected) DESC, s.id`,
+        [req.userId, kind === 'mortgage' ? 'monthly' : null],
+      )
+    ).rows;
+    const looks = kind === 'mortgage' ? looksLikeMortgage : looksLikeInvestment;
+    const item = ({ direction: _d, categoryId, ...r }: (typeof rows)[number]) => ({
+      ...r,
+      category: categoryId ? categoryLabel(categoryId) : null,
+    });
+    return {
+      kind,
+      likely: rows.filter((r) => looks(r)).map(item),
+      others: rows.filter((r) => !looks(r)).map(item),
+    };
+  });
+
   /** Says what product is behind a pattern, with its facts; or that it is not one, so the app stops asking. */
   app.put('/api/recurring/:id/product', async (req, reply) => {
     const { id } = req.params as { id: string };

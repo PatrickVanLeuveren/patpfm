@@ -185,7 +185,8 @@ export async function transactionRoutes(api: FastifyInstance) {
         usedForAmount: !s.manual && i < forAmount,
       };
     });
-    const product = await productFor(pool, req.userId, s, t);
+    const as = (req.query as { as?: string }).as;
+    const product = await productFor(pool, req.userId, s, t, as === 'mortgage' || as === 'investment' ? as : null);
     const change =
       product.product?.kind === 'mortgage' && s.nextExpected
         ? await mortgageChangesFor(

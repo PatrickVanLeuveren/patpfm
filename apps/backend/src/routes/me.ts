@@ -16,6 +16,15 @@ export async function meRoutes(base: FastifyInstance) {
         [req.userId],
       )
     ).rows[0];
+    // The Mortgage and Investments pages are in the menu once there is something to show on them.
+    const kinds = new Set(
+      (
+        await pool.query(
+          `SELECT DISTINCT kind FROM financial_product WHERE user_id = $1 AND status = 'active' AND kind IN ('mortgage', 'investment')`,
+          [req.userId],
+        )
+      ).rows.map((r) => r.kind as string),
+    );
     return {
       name: u.display_name,
       login: u.login,
@@ -26,6 +35,7 @@ export async function meRoutes(base: FastifyInstance) {
       adminParts: req.adminParts,
       adminAccess: await adminAccess(),
       look: { theme: u.color_theme, mode: u.color_mode },
+      products: { mortgage: kinds.has('mortgage'), investment: kinds.has('investment') },
     };
   });
   /** How the app looks for this user: a colour theme, and light, dark or as the device has it. */

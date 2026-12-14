@@ -15,6 +15,17 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - In the process diagrams in Camunda Operate, every point where a process chooses one path, or
   brings paths together, now shows the X that marks it. How the processes run does not change.
 
+## 14 December 2026
+
+### Mortgage and Investments in the menu only when you have them
+- **Mortgage** and **Investments** now appear in the menu once you have added a mortgage or an
+  investment plan, so the menu stays short when you have neither.
+- To add one, go to **Picture** and choose **Add your mortgage** or **Add your investments**. The app
+  shows the payments that look like it first, and you can pick any other payment going out too, also
+  one it did not recognise. Answer the question on that payment and the page appears in the menu.
+- **Another loan part?** and **Another investment plan?** at the bottom of those pages add one more.
+  The card of an investment plan now links to the Investments page.
+
 ## 13 December 2026
 
 ### The app opens faster

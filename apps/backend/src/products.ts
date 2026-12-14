@@ -358,16 +358,21 @@ export async function productFor(
     cadence: string;
   },
   t: Day,
+  /** The user chose this payment to add a mortgage or an investment plan: ask for that, whatever it looks like. */
+  as: 'mortgage' | 'investment' | null = null,
 ) {
-  const p = (
+  const found = (
     await c.query(
       `SELECT id, kind, status, facts, example, simulate, updated_at AS "updatedAt" FROM financial_product WHERE user_id = $1 AND series_id = $2`,
       [userId, s.id],
     )
   ).rows[0];
+  // An earlier "it is not" gives way when the user comes back to add it after all.
+  const p = as && found?.status === 'dismissed' ? undefined : found;
   const monthly = s.cadence === 'monthly' && !!s.nextExpected;
+  const chosen = !p && s.direction === 'out' ? as : null;
   // Investing: the deposits come from the bank, the value from the user.
-  if (p?.kind === 'investment' || (!p && looksLikeInvestment(s))) {
+  if (p?.kind === 'investment' || chosen === 'investment' || (!p && !chosen && looksLikeInvestment(s))) {
     const facts = p?.status === 'active' ? (p.facts as InvestmentFacts) : null;
     const view = await investmentView(c, userId, s.id, facts, t);
     const exampleInvest = await exampleInvestment(c, userId, s.id, t);
@@ -390,7 +395,7 @@ export async function productFor(
     };
   }
   // Insurance: the premium comes from the bank, what it covers from the user.
-  if (p?.kind === 'insurance' || (!p && looksLikeInsurance(s) && !looksLikeMortgage(s))) {
+  if (p?.kind === 'insurance' || (!p && !chosen && looksLikeInsurance(s) && !looksLikeMortgage(s))) {
     const exampleIns = exampleInsurance(s, t);
     if (!p)
       return {
@@ -411,7 +416,7 @@ export async function productFor(
     };
   }
   // A debt paid off from outside: the repayment comes from the bank, what is still to repay from the user's statement.
-  if (p?.kind === 'loan' || (!p && looksLikeLoan(s) && !looksLikeMortgage(s))) {
+  if (p?.kind === 'loan' || (!p && !chosen && looksLikeLoan(s) && !looksLikeMortgage(s))) {
     // Example figures for the kind it looks like, and for each kind to switch to.
     const exampleL = exampleLoan(s, t),
       exampleLoans = Object.fromEntries(LOAN_KINDS.map((k) => [k, exampleLoan(s, t, k)]));
@@ -435,7 +440,7 @@ export async function productFor(
       exampleLoans,
     };
   }
-  const suggest = !p && monthly && looksLikeMortgage(s) ? 'mortgage' : null;
+  const suggest = !p && monthly && (chosen === 'mortgage' || looksLikeMortgage(s)) ? 'mortgage' : null;
   const can = (suggest || p?.kind === 'mortgage') && monthly;
   const examples = can ? examplesFor(s.amount, t) : null;
   const ex = {
