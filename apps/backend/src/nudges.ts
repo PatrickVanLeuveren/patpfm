@@ -2,6 +2,7 @@
  * Nudge rules: when (an event or a schedule) + if (a condition on a calculation) + then (a message).
  * The condition is a calculation graph with a yes/no result, evaluated by the calculation engine.
  */
+import type { NudgeAction, NudgePayment, NudgeScreen, NudgeView } from '@patpfm/api-contract';
 import { CalcError, OPS, evaluateGraph, type Graph, type SourceResolver, type Value } from './calc.js';
 import { toDate, today, type Day } from './dates.js';
 import type { Client } from './db.js';
@@ -297,6 +298,127 @@ export interface Subject {
   vars?: Record<string, string>;
   /** 'push' reaches the user outside the app as well; the default is the inbox only. */
   channel?: 'inbox' | 'push';
+  /**
+   * What the user can do about it, with the nudge's own numbers filled in (a payment of the amount
+   * that is short, say). Without them the nudge offers what `EVENT_ACTIONS` gives for its event.
+   */
+  actions?: NudgeAction[];
+}
+
+// ---------------------------------------------------------------- what a nudge offers to do
+
+const go = (label: string, screen: NudgeScreen, item?: string): NudgeAction =>
+  item ? { label, screen, item } : { label, screen };
+/** These events have a recurring payment as their subject: the nudge opens it. */
+const series = (label: string) => (subjectId: string | null) => (subjectId ? [go(label, 'recurring', subjectId)] : []);
+const open = (label: string, screen: NudgeScreen, item?: string) => () => [go(label, screen, item)];
+
+/**
+ * What a nudge offers to do, per event, from the id of what it is about. The screen it opens shows
+ * the numbers of the nudge (the payday plan, the scheduled payment), so nothing has to be typed.
+ * Events without an entry (a bill that was covered, a transfer that is only late) need nothing done.
+ */
+export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null) => NudgeAction[]>> = {
+  transaction_received: open('See where it goes', 'insights'),
+  payment_missed: series('Check or pause it'),
+  income_received: open('Set it aside', 'goals', 'payday'),
+  transfer_failed: open('Try again', 'pay'),
+  scheduled_payment_soon: open('Pause or move it', 'pay', 'scheduled'),
+  scheduled_payment_failed: open('Pay it now', 'pay'),
+  bill_not_covered: open('Choose an account', 'preferences', 'cover'),
+  income_pattern_changed: open('See your financial month', 'preferences', 'your-financial-month'),
+  consent_expiring: open('Renew permission', 'preferences', 'accounts'),
+  price_increased: series('Review it'),
+  windfall_received: open('Move it to savings', 'home'),
+  goal_checked: open('Adjust your goal', 'goals'),
+  mortgage_rate_ending: open('See your mortgage', 'mortgage'),
+  mortgage_savings_target: open('See your mortgage', 'mortgage'),
+  mortgage_end_date: open('See your mortgage', 'mortgage'),
+  investment_value_old: series('Update the value'),
+  investment_new_year: series('Add the value'),
+  insurance_health_switch: series('See the policy'),
+  insurance_renewal: series('See the policy'),
+  loan_last_payment: series('See the loan'),
+  pattern_ending: series('See it'),
+  payment_request_due: open('Send a reminder', 'pay', 'owed'),
+  payment_request_asked: open('Pay it', 'pay', 'asked'),
+  home_bought_seen: open('Answer under Picture', 'picture'),
+};
+
+/**
+ * Rules of a measure (see measures.ts) open the screen where its widget shows what to do, with the
+ * amount already worked out: "move it to savings" takes the amount the widget shows.
+ */
+export const WIDGET_ACTIONS: Record<string, NudgeAction[]> = {
+  low_balance_ahead: [go('See how to prevent it', 'outlook')],
+  short_ahead: [go('See how to prevent it', 'outlook')],
+  spending_pace: [go('See where it goes', 'insights')],
+  budget_fast: [go('See your budgets', 'insights')],
+  savings_rate_low: [go('See your savings', 'insights')],
+  goals_underfunded: [go('Adjust your goals', 'goals')],
+  sweep_spare: [go('Move it to savings', 'home')],
+  round_ups: [go('Move them to savings', 'goals')],
+};
+
+/** A rule on one of the app's own numbers opens the screen that explains it. */
+export const CALCULATION_ACTIONS: Record<string, NudgeAction[]> = {
+  'sys.free_to_spend': [go('See how it adds up', 'free-to-spend')],
+};
+
+const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{8,30}$/;
+const ITEM = /^[A-Za-z0-9-]{1,64}$/;
+const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+
+/** Keeps what a screen can use: at most two actions, a payment only with values that can be filled in. */
+export function cleanActions(list: NudgeAction[]): NudgeAction[] {
+  return list.slice(0, 2).flatMap((a) => {
+    const label = text(a.label, 40);
+    if (!label) return [];
+    const p: Partial<NudgePayment> = a.payment ?? {};
+    const iban = typeof p.iban === 'string' ? p.iban.replace(/\s+/g, '').toUpperCase() : '';
+    const amount = typeof p.amount === 'number' && Number.isFinite(p.amount) ? Math.round(p.amount) : 0;
+    const payment = Object.fromEntries(
+      Object.entries({
+        from: isUuid(p.from) ? p.from : undefined,
+        iban: IBAN.test(iban) ? iban : undefined,
+        name: text(p.name, 70),
+        amount: amount > 0 ? amount : undefined,
+        description: text(p.description, 140),
+      }).filter(([, v]) => v !== undefined),
+    ) as NudgePayment;
+    return [
+      {
+        label,
+        screen: a.screen,
+        ...(a.item && ITEM.test(a.item) ? { item: a.item } : {}),
+        ...(a.payment && Object.keys(payment).length ? { payment } : {}),
+      },
+    ];
+  });
+}
+
+/**
+ * The actions of a nudge: the subject's own, else those of its event, its measure or the app's own
+ * number it looks at, in that order.
+ */
+export function actionsFor(o: {
+  event: string;
+  subjectId: string | null;
+  widget?: string | null;
+  calculationRef?: string | null;
+  own?: NudgeAction[];
+}): NudgeAction[] {
+  const byEvent = EVENT_ACTIONS[o.event as NudgeEvent];
+  const list = o.own?.length
+    ? o.own
+    : byEvent
+      ? byEvent(o.subjectId)
+      : o.widget && WIDGET_ACTIONS[o.widget]
+        ? WIDGET_ACTIONS[o.widget]
+        : o.calculationRef && CALCULATION_ACTIONS[o.calculationRef]
+          ? CALCULATION_ACTIONS[o.calculationRef]
+          : [];
+  return cleanActions(list);
 }
 
 /** Evaluates a condition now. Returns the outcome and the value of the calculation it looks at. */
@@ -333,6 +455,11 @@ export function evaluateRules(
   );
 }
 
+/** The app's own number a rule version looks at (`sys.…`), if any: the first by name when there are several. */
+const CALCULATION_REF = (rule: string, version: string) =>
+  `(SELECT k.ref FROM nudge_rule_calculation rc JOIN calculation k ON k.id = rc.calculation_id
+    WHERE rc.rule_id = ${rule} AND rc.version = ${version} AND k.ref IS NOT NULL ORDER BY k.ref LIMIT 1)`;
+
 async function evaluateRulesNow(
   c: Client,
   userId: string,
@@ -343,7 +470,7 @@ async function evaluateRulesNow(
   const rules = (
     await c.query(
       `SELECT r.id, r.name, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
-            coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days, v.priority
+            coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days, v.priority, r.widget, ${CALCULATION_REF('r.id', 'v.version')} AS calculation_ref
      FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
      WHERE r.owner_user_id = $1 AND r.status = 'active'`,
       [userId],
@@ -398,11 +525,18 @@ async function evaluateRulesNow(
           ...s?.vars,
         };
         const msg = r.message.en;
+        const actions = actionsFor({
+          event,
+          subjectId: s?.id ?? null,
+          widget: r.widget,
+          calculationRef: r.calculation_ref,
+          own: s?.actions,
+        });
         inserted =
           (
             await c.query(
-              `INSERT INTO nudge (user_id, rule_id, rule_version, dedupe_key, subject_ref, title, body, reason, priority, channel, state, delivered_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'delivered',now()) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+              `INSERT INTO nudge (user_id, rule_id, rule_version, dedupe_key, subject_ref, title, body, reason, priority, channel, action, state, delivered_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'delivered',now()) ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
               [
                 userId,
                 r.id,
@@ -414,6 +548,7 @@ async function evaluateRulesNow(
                 JSON.stringify({ rule: r.name, event, value: cond.value ?? null, condition: spec ?? null }),
                 r.priority,
                 s?.channel ?? 'inbox',
+                JSON.stringify(actions),
               ],
             )
           ).rowCount ?? 0;
@@ -427,6 +562,7 @@ async function evaluateRulesNow(
             title: render(msg.title, vars).trim(),
             body: render(msg.body, vars).trim(),
             channel: s?.channel ?? 'inbox',
+            actions,
           });
         // The push itself is sent by a notification service that reads this event; the app only asks for it.
         if (inserted && s?.channel === 'push')
@@ -436,6 +572,7 @@ async function evaluateRulesNow(
             rule: r.name,
             event,
             subject: s.name,
+            actions,
           });
       }
       noteRule({
@@ -609,12 +746,37 @@ export async function ensureDefaultRules(c: Client, userId: string) {
   for (const r of rules) await saveRule(c, userId, null, r);
 }
 
-/** The nudges in the user's inbox, newest first; dismissed ones are left out. */
-export const inbox = async (c: Pick<Client, 'query'>, userId: string, limit: number) =>
-  (
+/**
+ * The nudges in the user's inbox, newest first; dismissed ones are left out. A nudge from before
+ * nudges had actions gets those of its event or measure.
+ */
+export async function inbox(c: Pick<Client, 'query'>, userId: string, limit: number): Promise<NudgeView[]> {
+  const rows = (
     await c.query(
-      `SELECT n.id, n.title, n.body, n.state, n.created_at AS "createdAt", n.reason, n.rule_id AS "ruleId", n.channel
-     FROM nudge n WHERE n.user_id = $1 AND n.state <> 'dismissed' ORDER BY n.created_at DESC LIMIT $2`,
+      `SELECT n.id, n.title, n.body, n.state, n.created_at, n.rule_id, n.channel, n.action, n.subject_ref,
+            coalesce(n.reason->>'rule', '') AS rule, coalesce(n.reason->>'event', '') AS event,
+            r.widget, ${CALCULATION_REF('n.rule_id', 'n.rule_version')} AS calculation_ref
+     FROM nudge n JOIN nudge_rule r ON r.id = n.rule_id
+     WHERE n.user_id = $1 AND n.state <> 'dismissed' ORDER BY n.created_at DESC LIMIT $2`,
       [userId, limit],
     )
   ).rows;
+  return rows.map((n) => ({
+    id: n.id,
+    title: n.title,
+    body: n.body,
+    state: n.state,
+    createdAt: n.created_at,
+    reason: { rule: n.rule, event: n.event },
+    ruleId: n.rule_id,
+    channel: n.channel,
+    actions: Array.isArray(n.action)
+      ? cleanActions(n.action)
+      : actionsFor({
+          event: n.event,
+          subjectId: n.subject_ref,
+          widget: n.widget,
+          calculationRef: n.calculation_ref,
+        }),
+  }));
+}

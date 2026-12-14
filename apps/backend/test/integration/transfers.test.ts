@@ -68,6 +68,24 @@ describe('transfer outcomes', { skip }, () => {
   const results = (...records: Record<string, unknown>[]) =>
     owner.ok('POST', '/api/feeds/transfer-results', { records });
   const titles = async () => ((await owner.get('/api/nudges')).items as { title: string }[]).map((n) => n.title);
+  interface Action {
+    label: string;
+    screen: string;
+    item?: string;
+    payment?: { from?: string; iban?: string; name?: string; amount?: number; description?: string };
+  }
+  /** The nudge whose title matches, with what it offers to do. */
+  const nudge = async (title: RegExp) => {
+    const items = (await owner.get('/api/nudges')).items as {
+      id: string;
+      title: string;
+      state: string;
+      actions: Action[];
+    }[];
+    const n = items.find((x) => title.test(x.title));
+    assert.ok(n, `a nudge like ${title}: ${items.map((x) => x.title).join(' | ')}`);
+    return n;
+  };
   const transfers = async () =>
     (await owner.get('/api/transfers')).transfers as {
       id: string;
@@ -164,6 +182,14 @@ describe('transfer outcomes', { skip }, () => {
       !sent.some((x) => /^Your transfer of €50\.00 didn't go through/.test(x)),
       'not the general message as well',
     );
+    // Paying it by hand takes the same payment, filled in: nothing to type.
+    assert.deepEqual((await nudge(/^Scheduled €50\.00 to Savings/)).actions, [
+      {
+        label: 'Pay it now',
+        screen: 'pay',
+        payment: { from: current, iban: SAVINGS, amount: 5000, description: 'Monthly savings' },
+      },
+    ]);
   });
 
   test('a scheduled payment the bank carried out is reported as paid', async () => {
@@ -184,7 +210,11 @@ describe('transfer outcomes', { skip }, () => {
       (await results({ requestId: asked.id, eventId: 'scheduled-executed', status: 'EXECUTED' })).applied,
       1,
     );
-    assert.ok((await titles()).some((x) => /^€15\.00 to Savings paid as planned/.test(x)));
+    assert.deepEqual(
+      (await nudge(/^€15\.00 to Savings paid as planned/)).actions,
+      [],
+      'a payment that went through needs nothing done',
+    );
   });
 
   test('a cover for a bill that failed opens the bill again, with its own message', async () => {
@@ -227,6 +257,15 @@ describe('transfer outcomes', { skip }, () => {
       !sent.some((x) => /^Your transfer of €300\.00 didn't go through/.test(x)),
       'not the general message as well',
     );
+    // Moving it by hand: what is short, from the account that was to cover it, into the bill's account.
+    const [move, ...rest] = (await nudge(/does not fit your balance/)).actions;
+    assert.equal(rest.length, 0);
+    assert.equal(move.screen, 'pay');
+    assert.match(move.label, /^Move €/);
+    assert.equal(move.payment?.from, savings);
+    assert.equal(move.payment?.iban, CURRENT);
+    assert.ok((move.payment?.amount ?? 0) > 0, 'the amount that is short');
+    assert.match(move.payment?.description ?? '', /^Cover for /);
   });
 
   test('a transfer nobody follows gets the general message', async () => {
@@ -241,11 +280,28 @@ describe('transfer outcomes', { skip }, () => {
         .applied,
       1,
     );
-    assert.ok((await titles()).some((x) => /^Your transfer of €20\.00 didn't go through/.test(x)));
+    const failed = await nudge(/^Your transfer of €20\.00 didn't go through/);
+    assert.deepEqual(failed.actions, [
+      { label: 'Try again', screen: 'pay', payment: { from: current, iban: SAVINGS, amount: 2000 } },
+    ]);
     assert.equal(
       (await results({ requestId: id, eventId: 'own-failed', status: 'FAILED' })).duplicates,
       1,
       'the same answer twice changes nothing',
     );
+
+    // Following the action counts as acting on the nudge; it stays in the inbox.
+    assert.deepEqual(await owner.ok('POST', `/api/nudges/${failed.id}/acted`), { ok: true });
+    assert.equal((await nudge(/^Your transfer of €20\.00 didn't go through/)).state, 'acted');
+    await owner.ok('POST', `/api/nudges/${randomUUID()}/acted`, undefined, 404);
+    await owner.ok('POST', '/api/nudges/not-an-id/acted', undefined, 404);
+  });
+
+  test('a nudge from before nudges had actions gets those of its event', async () => {
+    const { id } = (await nudge(/^Your transfer of €20\.00 didn't go through/)) as { id: string };
+    await t.pool.query(`UPDATE nudge SET action = NULL WHERE id = $1`, [id]);
+    assert.deepEqual((await nudge(/^Your transfer of €20\.00 didn't go through/)).actions, [
+      { label: 'Try again', screen: 'pay' },
+    ]);
   });
 });

@@ -69,7 +69,7 @@
   },
   "apps/web/src/cover.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/web/src/details.tsx": {
@@ -112,11 +112,6 @@
       "count": 6
     }
   },
-  "apps/web/src/main.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "apps/web/src/merchant.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 24
@@ -139,7 +134,7 @@
   },
   "apps/web/src/nudges.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 24
+      "count": 22
     },
     "react-hooks/exhaustive-deps": {
       "count": 2

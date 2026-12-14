@@ -26,6 +26,7 @@ only gets shorter.
 | `src/session.ts` | Signing in and out, who is signed in, the look |
 | `src/reference.ts` | The categories |
 | `src/goals.ts` | Savings goals; setting aside: payday and bill smoothing |
+| `src/nudges.ts` | The nudge inbox, and what a nudge offers to do about it (its actions) |
 | `src/index.ts` | `CONTRACT`, `contractRoutes()`, the Fastify type provider `ContractTypes`, `AnswerOf` and `BodyOf` |
 | `src/openapi.ts`, `src/write-openapi.ts` | Writing the contract into `docs/openapi.yaml` |
 

@@ -12,7 +12,19 @@ import { dayToDayFromMonths, projectSeries, untilEnd } from '../src/forecast.js'
 import { readDetails } from '../src/patterns.js';
 import { periodRange } from '../src/calcdata.js';
 import { cleanTags } from '../src/plans.js';
-import { conditionGraph, normaliseCondition, render, scheduleDue, shouldFire, validateRule } from '../src/nudges.js';
+import {
+  EVENTS,
+  EVENT_ACTIONS,
+  WIDGET_ACTIONS,
+  actionsFor,
+  cleanActions,
+  conditionGraph,
+  normaliseCondition,
+  render,
+  scheduleDue,
+  shouldFire,
+  validateRule,
+} from '../src/nudges.js';
 import { dayPattern, detectSeries } from '../src/recurring.js';
 import { logged, noteRule, noteValue, stat, step } from '../src/runlog.js';
 import { isAdminPath } from '../src/reporting.js';
@@ -2877,5 +2889,78 @@ test('life events: a payment to a notary is named after the notary, wherever the
   assert.equal(
     notaryName({ counterparty: 'Bouwmarkt Hamer', merchant: 'Bouwmarkt Hamer', description: 'Tegels' }),
     null,
+  );
+});
+
+test('every nudge event either offers an action or needs nothing done', () => {
+  // These only tell: a bill that was covered, a late transfer the app follows, a payment that went through.
+  const onlyTell = [
+    'bill_covered',
+    'transfer_delayed',
+    'scheduled_payment_done',
+    'payment_request_paid',
+    'goal_milestone',
+    'preference_changed',
+  ];
+  for (const e of Object.keys(EVENTS))
+    assert.ok(e in EVENT_ACTIONS !== onlyTell.includes(e), `${e}: an action, or on the list of events that only tell`);
+  assert.deepEqual(actionsFor({ event: 'payment_missed', subjectId: 'a1b2' }), [
+    { label: 'Check or pause it', screen: 'recurring', item: 'a1b2' },
+  ]);
+  assert.deepEqual(actionsFor({ event: 'payment_missed', subjectId: null }), [], 'no series, nothing to open');
+  assert.deepEqual(actionsFor({ event: 'bill_covered', subjectId: 'a1b2' }), []);
+});
+
+test('a measure opens a screen its widget is on; a rule on free to spend explains it', () => {
+  for (const m of MEASURES) {
+    const [a] = WIDGET_ACTIONS[m.key] ?? [];
+    assert.ok(a && m.screens.includes(a.screen), `${m.key}: opens one of ${m.screens.join(', ')}`);
+    assert.deepEqual(actionsFor({ event: 'schedule', subjectId: null, widget: m.key }), [a]);
+  }
+  assert.deepEqual(actionsFor({ event: 'schedule', subjectId: null, calculationRef: 'sys.free_to_spend' }), [
+    { label: 'See how it adds up', screen: 'free-to-spend' },
+  ]);
+  assert.deepEqual(actionsFor({ event: 'schedule', subjectId: null, widget: '', calculationRef: null }), []);
+});
+
+test("a subject's own actions come first, and keep only what Pay can fill in", () => {
+  const own = actionsFor({
+    event: 'transfer_failed',
+    subjectId: 'x',
+    own: [
+      {
+        label: 'Try again',
+        screen: 'pay',
+        payment: {
+          from: '0198c3a0-0000-7000-8000-000000000001',
+          iban: 'nl91 abna 0417 1643 00',
+          name: '  Landlord ',
+          amount: 12345.4,
+          description: '',
+        },
+      },
+    ],
+  });
+  assert.deepEqual(own, [
+    {
+      label: 'Try again',
+      screen: 'pay',
+      payment: {
+        from: '0198c3a0-0000-7000-8000-000000000001',
+        iban: 'NL91ABNA0417164300',
+        name: 'Landlord',
+        amount: 12345,
+      },
+    },
+  ]);
+  assert.deepEqual(
+    cleanActions([
+      { label: 'A', screen: 'pay', item: '../admin', payment: { from: 'nope', iban: 'not an iban', amount: -5 } },
+      { label: ' ', screen: 'goals' },
+      { label: 'B', screen: 'goals', item: 'payday' },
+      { label: 'C', screen: 'home' },
+    ]),
+    [{ label: 'A', screen: 'pay' }],
+    'at most two; a bad item, a payment without usable values and an empty label are left out',
   );
 });

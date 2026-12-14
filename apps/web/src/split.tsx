@@ -348,7 +348,7 @@ export function OwedCard() {
     setCopied(id);
   };
   return (
-    <section className="card owed" data-owed>
+    <section className="card owed" id="pay-owed" data-owed>
       <h2>Owed to you</h2>
       {data.open.length > 0 && (
         <p className="muted small">
@@ -478,7 +478,7 @@ export function AskedCard() {
     api(`/incoming-requests/${r.id}/mute`, { method: 'POST' }).then(reload);
   const unmute = (id: string) => api(`/request-mutes/${id}`, { method: 'DELETE' }).then(reload);
   return (
-    <section className="card owed asked" data-asked>
+    <section className="card owed asked" id="pay-asked" data-asked>
       <h2>Asked of you</h2>
       {data.open.length > 0 && (
         <p className="muted small">

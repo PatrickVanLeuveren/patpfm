@@ -11,6 +11,7 @@
 import type { Static, TSchema } from 'typebox';
 import { Goals, SetAside } from './goals.js';
 import { LifeEvents } from './lifeevents.js';
+import { Nudges } from './nudges.js';
 import { Products } from './products.js';
 import { Reference } from './reference.js';
 import type { Route } from './route.js';
@@ -22,9 +23,10 @@ export * from './goals.js';
 export * from './reference.js';
 export * from './products.js';
 export * from './lifeevents.js';
+export * from './nudges.js';
 
 /** Every route in the contract, by area. */
-export const CONTRACT = { Session, Reference, Goals, SetAside, Products, LifeEvents } as const;
+export const CONTRACT = { Session, Reference, Goals, SetAside, Products, LifeEvents, Nudges } as const;
 
 /** The routes of the contract as a list. */
 export const contractRoutes = (): Route[] => Object.values(CONTRACT).flatMap((area) => Object.values(area) as Route[]);

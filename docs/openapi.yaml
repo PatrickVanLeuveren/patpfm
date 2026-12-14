@@ -6453,13 +6453,27 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - unread
+                - items
                 properties:
                   unread:
                     type: integer
+                    description: Nudges delivered and not seen yet
                   items:
                     type: array
                     items:
                       type: object
+                      required:
+                      - id
+                      - title
+                      - body
+                      - state
+                      - createdAt
+                      - reason
+                      - ruleId
+                      - channel
+                      - actions
                       properties:
                         id:
                           type: string
@@ -6469,40 +6483,91 @@ paths:
                         body:
                           type: string
                         state:
-                          type: string
+                          enum:
+                          - created
+                          - held
+                          - delivered
+                          - seen
+                          - acted
+                          - dismissed
+                          - expired
                         createdAt:
                           type: string
                           format: date-time
                         reason:
                           type: object
+                          required:
+                          - rule
+                          - event
                           properties:
                             rule:
                               type: string
+                              description: The name of the rule that sent it
                             event:
                               type: string
-                            value:
-                              type:
-                              - 'null'
-                              - object
-                              properties:
-                                type:
-                                  type: string
-                                value:
-                                  type: number
-                            condition:
-                              type:
-                              - 'null'
-                              - object
-                              properties:
-                                match:
-                                  type: string
-                                checks:
-                                  type: array
+                              description: What the rule reacts to, or 'schedule'
+                          additionalProperties: false
                         ruleId:
                           type: string
                           format: uuid
                         channel:
-                          type: string
+                          enum:
+                          - push
+                          - inbox
+                          - digest
+                        actions:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - label
+                            - screen
+                            properties:
+                              label:
+                                type: string
+                                description: The text of the button
+                              screen:
+                                enum:
+                                - home
+                                - pay
+                                - recurring
+                                - goals
+                                - preferences
+                                - insights
+                                - outlook
+                                - mortgage
+                                - free-to-spend
+                                - picture
+                              item:
+                                type: string
+                                description: 'What to open on that screen: the id of a recurring payment, or a part of the screen (Pay: scheduled, asked, owed; Goals: payday; Preferences: accounts, cover, your-financial-month)'
+                              payment:
+                                type: object
+                                properties:
+                                  from:
+                                    type: string
+                                    format: uuid
+                                    description: The account to pay from
+                                  iban:
+                                    type: string
+                                    description: 'The account number to pay to: one of your own, or someone else'
+                                  name:
+                                    type: string
+                                    description: Who is paid
+                                  amount:
+                                    type: integer
+                                    minimum: 1
+                                  description:
+                                    type: string
+                                additionalProperties: false
+                                description: A payment to fill in on Pay, taken from the nudge's own numbers; the user still checks and confirms it
+                            additionalProperties: false
+                            description: Something the user can do about a nudge
+                          maxItems: 2
+                          description: What the user can do about it, the main one first
+                      additionalProperties: false
+                    description: Newest first, at most 50; dismissed ones are left out
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/nudges/seen:
@@ -6540,6 +6605,37 @@ paths:
             application/json:
               schema:
                 type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/nudges/{id}/acted:
+    post:
+      tags:
+      - Nudges
+      summary: The user followed one of the nudge's actions
+      operationId: post_nudges_id_acted
+      description: Marks the nudge as acted on; it stays in the inbox. Answers 404 for a nudge of someone else or one that was dismissed.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':

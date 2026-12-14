@@ -8,7 +8,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | Files in `src/` | Screens |
 |---|---|
 | `main.tsx`, `api.ts`, `style.css` | Shell, navigation, sign-in, theme; the fetch helper, dates and amounts; all styling |
-| `usedata.ts`, `paylink.ts` | `useData` (load from the API, reload, sign out on a 401) and `useAction` (a button that calls the API); the link that opens Pay filled in |
+| `usedata.ts`, `paylink.ts` | `useData` (load from the API, reload, sign out on a 401) and `useAction` (a button that calls the API); the link that opens Pay filled in, and where a nudge's action goes |
 | `pages.tsx`, `widgets.tsx`, `charts.tsx`, `explain.tsx` | Home, Insights, Outlook, Transactions, Recurring; widgets and the tiles of pinned calculations; charts; free to spend explained |
 | `picture.tsx` | Picture: the financial situation over time |
 | `mortgagepage.tsx` | Mortgage: every loan part, the totals and how it comes down per year |

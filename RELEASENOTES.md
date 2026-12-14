@@ -14,6 +14,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   question.
 - You can also say it yourself: **We bought a home**, with the day.
 
+### Nudges you can act on
+- A nudge now has a button that takes you where you can do something about it: **Try again**
+  after a transfer that did not go through, **Move €…** when a bill does not fit your balance,
+  **Add €…** when tomorrow's scheduled payment does not fit, **Pay it** for a request someone sent
+  you, **Check or pause it** for a payment that did not arrive, **Renew permission** for an
+  account at another bank, and more.
+- When money has to move, Pay opens with the nudge's own amount, accounts and description
+  already filled in. You only check it and confirm.
+- Tapping a push message now takes you straight there, instead of to the list of nudges.
+
 ### Behind the scenes
 - The guidance the app's developers follow for its Camunda processes is now checked for a newer
   version every week. Nothing changes in the app.
