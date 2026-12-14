@@ -260,7 +260,7 @@ export function Preferences() {
       )}
       <Measures screen="preferences" onChange={reload} />
       {groups.map((g) => (
-        <section className="card" key={g}>
+        <section className="card" key={g} id={`preferences-${g.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
           <h2>{g}</h2>
           {visible
             .filter((f: any) => f.group === g)

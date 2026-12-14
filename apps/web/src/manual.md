@@ -309,7 +309,13 @@ Nudges are short messages from the app. The number on the bell shows how many ar
 
 - **The inbox** lists them, newest first. Opening the inbox marks them as seen. Dismiss one with ×.
 - Each nudge says which rule sent it.
-- **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox.
+- **Do something about it.** Most nudges have a button under their text that takes you where you
+  can act: **Try again** after a transfer that did not go through, **Move €…** when a bill does not
+  fit, **Pay it** for a request someone sent you, **Check or pause it** for a payment that did not
+  arrive, **Renew permission** for an account at another bank. When money has to move, Pay opens
+  filled in with the nudge's own amount, accounts and description: check it and confirm, nothing to
+  type. Nudges that only tell you something, such as a bill that was covered, have no button.
+- **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox. Tapping one takes you straight to its action.
 
 Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, your fixed mortgage rate ends or your mortgage savings reach their target date, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, a transfer takes longer than usual at the bank, someone paid back their share of a split payment or has not yet.
 

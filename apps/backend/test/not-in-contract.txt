@@ -77,7 +77,6 @@ PATCH /api/nudge-rules/:id
 PUT /api/nudge-rules/:id
 GET /api/nudge-rules/options
 POST /api/nudge-rules/test
-GET /api/nudges
 DELETE /api/nudges/:id
 POST /api/nudges/seen
 GET /api/outbox

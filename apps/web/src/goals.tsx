@@ -317,7 +317,7 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
     return () => clearInterval(h);
   }, [busy]);
   return (
-    <section className={`card setaside ${open ? 'due' : ''}`}>
+    <section className={`card setaside ${open ? 'due' : ''}`} id="goals-payday">
       <div className="row between">
         <h2>💸 Pay yourself first</h2>
         {open && <span className="status warn">To do</span>}
