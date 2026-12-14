@@ -1297,7 +1297,7 @@ a.plain:hover b {
 /* Preferences, start again: the example households as cards with a photo. Two columns on a phone, as many as fit wider */
 .households {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 12px;
   margin: 14px 0 12px;
 }
@@ -1334,6 +1334,10 @@ a.plain:hover b {
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.35;
+}
+/* The single saver's portrait is cut close at the top: keep the crown in the 4:3 crop */
+.household[data-household='single_saver'] img {
+  object-position: center 12%;
 }
 .household.on {
   border-color: var(--accent);

@@ -175,6 +175,7 @@ function StartAgain() {
               role="radio"
               aria-checked={p.key === key}
               className={`household ${p.key === key ? 'on' : ''}`}
+              data-household={p.key}
               disabled={busy}
               onClick={() => setKey(p.key === key ? '' : p.key)}
             >
