@@ -66,9 +66,16 @@ To change a model by hand or with an AI assistant:
 - Ids are PascalCase (`CatchExecuted`, `Flow_ToExecuted`), FEEL starts with `=` (the timer is `="P14D"`).
 - Before committing, run `c8ctl bpmn format -i <file>` and `c8ctl bpmn lint <file>` (install with
   `npm install -g @camunda8/cli`); both must leave nothing to fix.
-- Claude Code in this repository loads Camunda's official skills (`camunda/skills`, a technical preview)
-  through `.claude/settings.json`. `camunda-bpmn` covers modelling and linting, `camunda-job-workers`
-  the worker, `camunda-process-mgmt` deploying and inspecting instances with `c8ctl`.
+- Claude Code in this repository always has five of Camunda's official skills (`camunda/skills`):
+  copies in [`.claude/skills/`](../.claude/skills/README.md), loaded in every session without
+  installing anything. `camunda-bpmn` covers modelling and linting, `camunda-forms` the Tasklist form,
+  `camunda-feel` the expressions, `camunda-job-workers` the workers and `camunda-development` the
+  choice between a worker and a connector. `.claude/settings.json` also enables the whole plugin,
+  with the other skills (such as `camunda-process-mgmt` for `c8ctl`), where Claude Code installs it.
+  The README there says how to update the copies.
+- Every exclusive gateway shows its X (`isMarkerVisible="true"`), where it decides and where it only
+  merges paths. BPMN allows an empty diamond for the same gateway; with the X every exclusive gateway
+  looks the same, as Camunda Modeler draws it.
 
 ### Transfer request (`pfm-transfer-request`)
 

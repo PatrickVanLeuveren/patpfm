@@ -216,7 +216,7 @@
       <bpmndi:BPMNShape id="StartRequested_di" bpmnElement="StartRequested">
         <dc:Bounds x="152" y="182" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="MergeWaiting_di" bpmnElement="MergeWaiting" isMarkerVisible="false">
+      <bpmndi:BPMNShape id="MergeWaiting_di" bpmnElement="MergeWaiting" isMarkerVisible="true">
         <dc:Bounds x="232" y="175" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="WaitBank_di" bpmnElement="WaitBank">
@@ -246,7 +246,7 @@
       <bpmndi:BPMNShape id="EndExecuted_di" bpmnElement="EndExecuted">
         <dc:Bounds x="1092" y="182" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="JoinNotDone_di" bpmnElement="JoinNotDone" isMarkerVisible="false">
+      <bpmndi:BPMNShape id="JoinNotDone_di" bpmnElement="JoinNotDone" isMarkerVisible="true">
         <dc:Bounds x="525" y="395" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ReportNotDone_di" bpmnElement="ReportNotDone">
@@ -378,7 +378,7 @@
           <dc:Bounds x="580" y="682" width="72" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="TellUser_di" bpmnElement="TellUser">
+      <bpmndi:BPMNShape id="TellUser_di" bpmnElement="TellUser" isMarkerVisible="true">
         <dc:Bounds x="665" y="595" width="50" height="50" />
         <bpmndi:BPMNLabel>
           <dc:Bounds x="655" y="565" width="70" height="14" />
@@ -387,7 +387,7 @@
       <bpmndi:BPMNShape id="NudgeDelayed_di" bpmnElement="NudgeDelayed">
         <dc:Bounds x="760" y="580" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="JoinBack_di" bpmnElement="JoinBack">
+      <bpmndi:BPMNShape id="JoinBack_di" bpmnElement="JoinBack" isMarkerVisible="true">
         <dc:Bounds x="232" y="735" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_ToStuck_di" bpmnElement="Flow_ToStuck">

@@ -28,6 +28,11 @@ Without "ship it", stop after step 3 and ask whether to merge.
 
 ## Conventions
 
+- **Camunda models and forms** (`apps/backend/bpmn/`): follow the Camunda skills in `.claude/skills/`
+  (`camunda-bpmn`, `camunda-forms`, `camunda-feel`; workers: `camunda-job-workers`). After every change
+  to a `.bpmn` file run `c8ctl bpmn format -i <file>` and `c8ctl bpmn lint <file>` (install with
+  `npm install -g @camunda8/cli`): 0 errors and 0 warnings. Exclusive gateways show their X
+  (`isMarkerVisible="true"`). Render the changed diagrams in `docs/bpmn/` again.
 - Every release to `main` gets an entry in `RELEASENOTES.md`, newest first, written for the
   people using the app (not technical).
 - Update the docs that describe what you changed: `docs/api.md` and `docs/openapi.yaml` for the

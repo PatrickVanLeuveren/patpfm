@@ -157,7 +157,7 @@
       <bpmndi:BPMNShape id="EndCovered_di" bpmnElement="EndCovered">
         <dc:Bounds x="762" y="202" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="JoinFailed_di" bpmnElement="JoinFailed">
+      <bpmndi:BPMNShape id="JoinFailed_di" bpmnElement="JoinFailed" isMarkerVisible="true">
         <dc:Bounds x="545" y="385" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ReportFailed_di" bpmnElement="ReportFailed">

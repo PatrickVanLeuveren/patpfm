@@ -148,7 +148,7 @@
       <bpmndi:BPMNShape id="StartCreated_di" bpmnElement="StartCreated">
         <dc:Bounds x="152" y="202" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="MergeNext_di" bpmnElement="MergeNext">
+      <bpmndi:BPMNShape id="MergeNext_di" bpmnElement="MergeNext" isMarkerVisible="true">
         <dc:Bounds x="232" y="195" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="WaitDate_di" bpmnElement="WaitDate">
@@ -181,7 +181,7 @@
       <bpmndi:BPMNShape id="ReportPaid_di" bpmnElement="ReportPaid">
         <dc:Bounds x="710" y="100" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="JoinSkipped_di" bpmnElement="JoinSkipped">
+      <bpmndi:BPMNShape id="JoinSkipped_di" bpmnElement="JoinSkipped" isMarkerVisible="true">
         <dc:Bounds x="695" y="275" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ReportSkipped_di" bpmnElement="ReportSkipped">
