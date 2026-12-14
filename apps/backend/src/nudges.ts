@@ -51,6 +51,41 @@ export const EVENTS: Record<string, string> = {
   home_bought_seen:
     'The bank data shows signs of a bought home (a payment to a notary, or a new mortgage payment) and there is no mortgage yet (once)',
 };
+/** What a message can insert as {{name}}, and what it is: shown in the rule form. */
+export const PLACEHOLDERS: Record<string, string> = {
+  value: 'the value of the first condition',
+  value2: 'the value of the second condition',
+  free_to_spend: 'your free-to-spend amount',
+  per_day: 'free to spend per day',
+  name: 'who the payment is to (missed payments)',
+  amount: 'the expected amount (missed payments)',
+  date: 'the expected date (missed payments)',
+  income: 'the income that arrived (payday)',
+  set_aside: 'what to move to your goals (payday)',
+  goals: 'the goals it is for (payday)',
+  left_after: 'income minus what you set aside (payday)',
+  bills_per_month: 'your yearly bills per month (payday)',
+  reason: 'why it did not go through (failed transfer)',
+  short: 'what is missing for the payment (bill cover)',
+  account: 'the account the payment is taken from (bill cover)',
+  from_account: 'the account the cover comes from (bill cover)',
+  why: 'why it could not be covered (bill cover)',
+  setting: 'the preference that changed (preference change)',
+  from: 'its value before (preference change)',
+  to: 'its new value (preference change)',
+  what_changed: 'your income pattern before and now (income pattern)',
+  advice: 'what it means for your financial month (income pattern)',
+  goal: 'the name of the goal (goal events)',
+  milestone: 'the milestone that was reached (goal events)',
+  balance: 'what is saved (goal events)',
+  target: 'the target amount (goal events)',
+  remaining: 'what is still to save (goal events)',
+  progress: 'saved as % of the target (goal events)',
+  pace: 'saved as % of where you should be by now (goal events)',
+  needed_per_month: 'what to set aside each month to make it (goal events)',
+  target_date: 'the target date (goal events)',
+  days_left: 'days to the target date (goal events)',
+};
 /** Events about one thing at a time: the rule runs, and keeps its state, per payment or per goal. */
 const SUBJECT_EVENTS = new Set([
   'bill_covered',

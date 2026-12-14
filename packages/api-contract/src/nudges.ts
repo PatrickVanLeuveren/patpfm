@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { Answer, Cents, Id, IdParams, Moment, Ok, Problem, route } from './route.js';
+import { Answer, Body, Cents, Id, IdParams, Moment, Ok, OrNull, Problem, route } from './route.js';
 
 // ---- Nudges --------------------------------------------------------------------------------------
 
@@ -73,5 +73,167 @@ export type NudgeInbox = Static<typeof NudgeInbox>;
 
 export const Nudges = {
   inbox: route('GET', '/api/nudges', { response: { 200: NudgeInbox } }),
+  /** Everything delivered counts as seen: the badge clears. */
+  seen: route('POST', '/api/nudges/seen', { response: { 200: Ok } }),
   acted: route('POST', '/api/nudges/:id/acted', { params: IdParams, response: { 200: Ok, 404: Problem } }),
+  dismiss: route('DELETE', '/api/nudges/:id', { params: IdParams, response: { 200: Ok, 404: Problem } }),
+};
+
+// ---- Nudge rules ---------------------------------------------------------------------------------
+
+/** How a condition compares a calculation: the names are in `GET /api/nudge-rules/options`. */
+export const RULE_OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'neq'] as const;
+
+const COMPLETE = 'Complete every condition: a comparison with a value or with another calculation';
+const WHEN = 'Choose when the rule is checked';
+const TITLE = 'Write a title (120 characters at most)';
+
+/**
+ * The fields of a rule, once for what is sent and once for what is answered. Only the fields of a
+ * schedule carry their own sentence: in a choice between shapes the first sentence found is the one
+ * shown, and the event shape is tried first.
+ */
+const checkFields = {
+  calculation: Id({ errorMessage: 'Choose a calculation for every condition' }),
+  op: Type.Optional(
+    Type.Enum(RULE_OPERATORS, { errorMessage: COMPLETE, description: 'Left out for a yes/no calculation' }),
+  ),
+  value: Type.Optional(Type.Number({ errorMessage: COMPLETE, description: 'Euros, percent or a plain number' })),
+  compareTo: Type.Optional(Id({ errorMessage: COMPLETE, description: 'Another calculation, instead of a value' })),
+};
+const eventFields = {
+  type: Type.Literal('event'),
+  event: Type.String({ description: 'One of the events in `GET /api/nudge-rules/options`' }),
+};
+const scheduleFields = {
+  type: Type.Literal('schedule'),
+  every: Type.Enum(['day', 'week', 'month'], { errorMessage: WHEN }),
+  weekday: Type.Optional(
+    Type.Integer({ minimum: 1, maximum: 7, errorMessage: 'Choose a day of the week', description: '1 is Monday' }),
+  ),
+  dayOfMonth: Type.Optional(
+    Type.Integer({ minimum: 1, maximum: 28, errorMessage: 'Choose a day of the month (1 to 28)' }),
+  ),
+};
+const ruleFields = {
+  name: Type.String({
+    minLength: 1,
+    maxLength: 80,
+    pattern: '\\S',
+    errorMessage: 'Give the rule a name (80 characters at most)',
+  }),
+  title: Type.String({
+    minLength: 1,
+    maxLength: 120,
+    pattern: '\\S',
+    errorMessage: TITLE,
+    description: 'Can hold {{placeholders}}',
+  }),
+  body: Type.String({ maxLength: 500, errorMessage: 'The text is too long (500 characters at most)' }),
+  match: Type.Enum(['all', 'any'], { errorMessage: COMPLETE }),
+  firingMode: Type.Enum(['edge', 'level'], {
+    errorMessage: 'Choose when the rule may repeat',
+    description: 'edge: only when the condition becomes true; level: every time it is checked and true',
+  }),
+  cooldownDays: Type.Integer({
+    minimum: 0,
+    maximum: 365,
+    errorMessage: 'Quiet period must be 0 to 365 days',
+    description: 'Days the rule stays quiet after it sent a nudge',
+  }),
+};
+
+export const RuleCheck = Answer(checkFields, 'One condition: a calculation, compared with a value or another one');
+export type RuleCheck = Static<typeof RuleCheck>;
+export const RuleTrigger = Type.Union([Answer(eventFields), Answer(scheduleFields)], {
+  description: 'When the rule is checked: when an event happens, or on a schedule',
+});
+export type RuleTrigger = Static<typeof RuleTrigger>;
+export const RuleCondition = Answer({ match: ruleFields.match, checks: Type.Array(RuleCheck) });
+export type RuleCondition = Static<typeof RuleCondition>;
+
+/** A rule as it is sent to be tried or saved. */
+export const RuleInput = Body({
+  name: ruleFields.name,
+  trigger: Type.Union([Body(eventFields), Body(scheduleFields)], { errorMessage: WHEN }),
+  condition: Type.Optional(
+    OrNull(
+      Body({
+        match: ruleFields.match,
+        checks: Type.Array(Body(checkFields), {
+          minItems: 1,
+          maxItems: 5,
+          errorMessage: 'A rule has one to five conditions',
+        }),
+      }),
+      { errorMessage: COMPLETE, description: 'Left out or null: the rule fires every time it is checked' },
+    ),
+  ),
+  message: Type.Object({ title: ruleFields.title, body: ruleFields.body }, { errorMessage: TITLE }),
+  firingMode: ruleFields.firingMode,
+  cooldownDays: ruleFields.cooldownDays,
+});
+export type RuleInput = Static<typeof RuleInput>;
+
+export const RuleView = Answer({
+  id: Id(),
+  name: Type.String(),
+  enabled: Type.Boolean(),
+  version: Type.Integer({ description: 'Every save makes a new version' }),
+  trigger: RuleTrigger,
+  condition: OrNull(RuleCondition, { description: 'null: always' }),
+  message: Answer({ title: Type.String(), body: Type.String() }),
+  firingMode: ruleFields.firingMode,
+  cooldownDays: ruleFields.cooldownDays,
+  fired: Type.Integer({ description: 'How many nudges the rule sent' }),
+  lastFiredAt: OrNull(Moment()),
+});
+export type RuleView = Static<typeof RuleView>;
+
+/** A map of names to the text the form shows for them. */
+const Names = (description: string) =>
+  Type.Unsafe<Record<string, string>>({ type: 'object', additionalProperties: { type: 'string' }, description });
+
+export const RuleOptions = Answer({
+  events: Names('What a rule can react to, and how the form names it'),
+  operators: Names('The comparisons, and how the form names them'),
+  placeholders: Names('What a message can insert as {{name}}, and what it is'),
+  goalEvents: Type.Array(Type.String(), { description: 'The events a rule runs for per savings goal' }),
+});
+export type RuleOptions = Static<typeof RuleOptions>;
+
+export const RuleTry = Answer(
+  {
+    outcome: Type.Boolean({ description: 'Would the rule send a nudge right now' }),
+    error: OrNull(Type.String({ description: 'Why the condition could not be worked out' })),
+    values: Type.Array(Type.String(), { description: "Today's value of each condition, as the user reads it" }),
+    title: Type.String(),
+    body: Type.String(),
+  },
+  "The rule tried on today's numbers; placeholders without a value today are filled with an example",
+);
+export type RuleTry = Static<typeof RuleTry>;
+
+const Saved = Answer({ id: Id(), version: Type.Integer() });
+
+export const NudgeRules = {
+  list: route('GET', '/api/nudge-rules', { response: { 200: Type.Array(RuleView) } }),
+  options: route('GET', '/api/nudge-rules/options', { response: { 200: RuleOptions } }),
+  get: route('GET', '/api/nudge-rules/:id', { params: IdParams, response: { 200: RuleView, 404: Problem } }),
+  /** Nothing is stored. */
+  test: route('POST', '/api/nudge-rules/test', { body: RuleInput, response: { 200: RuleTry, 400: Problem } }),
+  create: route('POST', '/api/nudge-rules', { body: RuleInput, response: { 201: Saved, 400: Problem } }),
+  /** Saves a new version of the rule. */
+  change: route('PUT', '/api/nudge-rules/:id', {
+    params: IdParams,
+    body: RuleInput,
+    response: { 200: Saved, 400: Problem, 404: Problem },
+  }),
+  /** Switches a rule on or off without changing it. */
+  enable: route('PATCH', '/api/nudge-rules/:id', {
+    params: IdParams,
+    body: Body({ enabled: Type.Boolean({ errorMessage: 'enabled must be true or false' }) }),
+    response: { 200: Ok, 400: Problem, 404: Problem },
+  }),
+  remove: route('DELETE', '/api/nudge-rules/:id', { params: IdParams, response: { 200: Ok, 404: Problem } }),
 };

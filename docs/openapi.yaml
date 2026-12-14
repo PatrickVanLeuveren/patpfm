@@ -6659,6 +6659,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/nudges/{id}:
@@ -6681,6 +6688,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -6732,6 +6746,18 @@ paths:
                 type: array
                 items:
                   type: object
+                  required:
+                  - id
+                  - name
+                  - enabled
+                  - version
+                  - trigger
+                  - condition
+                  - message
+                  - firingMode
+                  - cooldownDays
+                  - fired
+                  - lastFiredAt
                   properties:
                     id:
                       type: string
@@ -6742,56 +6768,117 @@ paths:
                       type: boolean
                     version:
                       type: integer
+                      description: Every save makes a new version
                     trigger:
-                      type: object
-                      properties:
-                        type:
-                          type: string
-                        event:
-                          type: string
-                        every:
-                          type: string
-                        dayOfMonth:
-                          type: integer
-                        weekday:
-                          type: integer
+                      anyOf:
+                      - type: object
+                        required:
+                        - type
+                        - event
+                        properties:
+                          type:
+                            type: string
+                            const: event
+                          event:
+                            type: string
+                            description: One of the events in `GET /api/nudge-rules/options`
+                        additionalProperties: false
+                      - type: object
+                        required:
+                        - type
+                        - every
+                        properties:
+                          type:
+                            type: string
+                            const: schedule
+                          every:
+                            enum:
+                            - day
+                            - week
+                            - month
+                          weekday:
+                            type: integer
+                            minimum: 1
+                            maximum: 7
+                            description: 1 is Monday
+                          dayOfMonth:
+                            type: integer
+                            minimum: 1
+                            maximum: 28
+                        additionalProperties: false
+                      description: 'When the rule is checked: when an event happens, or on a schedule'
                     condition:
-                      type:
-                      - 'null'
-                      - object
-                      properties:
-                        match:
-                          type: string
-                        checks:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              op:
-                                type: string
-                              value:
-                                type: integer
-                              calculation:
-                                type: string
-                                format: uuid
+                      anyOf:
+                      - type: object
+                        required:
+                        - match
+                        - checks
+                        properties:
+                          match:
+                            enum:
+                            - all
+                            - any
+                          checks:
+                            type: array
+                            items:
+                              type: object
+                              required:
+                              - calculation
+                              properties:
+                                calculation:
+                                  type: string
+                                  format: uuid
+                                op:
+                                  enum:
+                                  - gt
+                                  - gte
+                                  - lt
+                                  - lte
+                                  - eq
+                                  - neq
+                                  description: Left out for a yes/no calculation
+                                value:
+                                  type: number
+                                  description: Euros, percent or a plain number
+                                compareTo:
+                                  type: string
+                                  format: uuid
+                                  description: Another calculation, instead of a value
+                              additionalProperties: false
+                              description: 'One condition: a calculation, compared with a value or another one'
+                        additionalProperties: false
+                      - type: 'null'
+                      description: 'null: always'
                     message:
                       type: object
+                      required:
+                      - title
+                      - body
                       properties:
-                        body:
-                          type: string
                         title:
                           type: string
+                        body:
+                          type: string
+                      additionalProperties: false
                     firingMode:
-                      type: string
+                      enum:
+                      - edge
+                      - level
+                      description: 'edge: only when the condition becomes true; level: every time it is checked and true'
                     cooldownDays:
                       type: integer
+                      minimum: 0
+                      maximum: 365
+                      description: Days the rule stays quiet after it sent a nudge
                     fired:
                       type: integer
+                      description: How many nudges the rule sent
                     lastFiredAt:
-                      type:
-                      - 'null'
-                      - string
-                      format: date-time
+                      anyOf:
+                      - type: string
+                        format: date-time
+                      - type: 'null'
+                  additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6807,7 +6894,120 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NudgeRule'
+              type: object
+              required:
+              - name
+              - trigger
+              - message
+              - firingMode
+              - cooldownDays
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                trigger:
+                  anyOf:
+                  - type: object
+                    required:
+                    - type
+                    - event
+                    properties:
+                      type:
+                        type: string
+                        const: event
+                      event:
+                        type: string
+                        description: One of the events in `GET /api/nudge-rules/options`
+                  - type: object
+                    required:
+                    - type
+                    - every
+                    properties:
+                      type:
+                        type: string
+                        const: schedule
+                      every:
+                        enum:
+                        - day
+                        - week
+                        - month
+                      weekday:
+                        type: integer
+                        minimum: 1
+                        maximum: 7
+                        description: 1 is Monday
+                      dayOfMonth:
+                        type: integer
+                        minimum: 1
+                        maximum: 28
+                condition:
+                  anyOf:
+                  - type: object
+                    required:
+                    - match
+                    - checks
+                    properties:
+                      match:
+                        enum:
+                        - all
+                        - any
+                      checks:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - calculation
+                          properties:
+                            calculation:
+                              type: string
+                              format: uuid
+                            op:
+                              enum:
+                              - gt
+                              - gte
+                              - lt
+                              - lte
+                              - eq
+                              - neq
+                              description: Left out for a yes/no calculation
+                            value:
+                              type: number
+                              description: Euros, percent or a plain number
+                            compareTo:
+                              type: string
+                              format: uuid
+                              description: Another calculation, instead of a value
+                        minItems: 1
+                        maxItems: 5
+                  - type: 'null'
+                  description: 'Left out or null: the rule fires every time it is checked'
+                message:
+                  type: object
+                  required:
+                  - title
+                  - body
+                  properties:
+                    title:
+                      type: string
+                      minLength: 1
+                      maxLength: 120
+                      pattern: \S
+                      description: Can hold {{placeholders}}
+                    body:
+                      type: string
+                      maxLength: 500
+                firingMode:
+                  enum:
+                  - edge
+                  - level
+                  description: 'edge: only when the condition becomes true; level: every time it is checked and true'
+                cooldownDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 365
+                  description: Days the rule stays quiet after it sent a nudge
       responses:
         '201':
           description: Created
@@ -6815,6 +7015,16 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                - version
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  version:
+                    type: integer
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -6825,7 +7035,7 @@ paths:
     get:
       tags:
       - 'Admin: nudge rules'
-      summary: 'Option lists for the rule form: events, calculations, operators, placeholders'
+      summary: 'Option lists for the rule form: events, operators, placeholders'
       operationId: get_nudge_rules_options
       description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
       responses:
@@ -6835,124 +7045,33 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - events
+                - operators
+                - placeholders
+                - goalEvents
                 properties:
                   events:
                     type: object
-                    properties:
-                      transaction_received:
-                        type: string
-                      payment_missed:
-                        type: string
-                      income_received:
-                        type: string
-                      transfer_failed:
-                        type: string
-                      transfer_delayed:
-                        type: string
-                      bill_covered:
-                        type: string
-                      bill_not_covered:
-                        type: string
-                      preference_changed:
-                        type: string
-                      income_pattern_changed:
-                        type: string
-                      consent_expiring:
-                        type: string
-                      price_increased:
-                        type: string
-                      windfall_received:
-                        type: string
-                      goal_milestone:
-                        type: string
-                      goal_checked:
-                        type: string
+                    additionalProperties:
+                      type: string
+                    description: What a rule can react to, and how the form names it
                   operators:
                     type: object
-                    properties:
-                      gt:
-                        type: string
-                      gte:
-                        type: string
-                      lt:
-                        type: string
-                      lte:
-                        type: string
-                      eq:
-                        type: string
-                      neq:
-                        type: string
+                    additionalProperties:
+                      type: string
+                    description: The comparisons, and how the form names them
                   placeholders:
                     type: object
-                    properties:
-                      value:
-                        type: string
-                      value2:
-                        type: string
-                      free_to_spend:
-                        type: string
-                      per_day:
-                        type: string
-                      name:
-                        type: string
-                      amount:
-                        type: string
-                      date:
-                        type: string
-                      income:
-                        type: string
-                      set_aside:
-                        type: string
-                      goals:
-                        type: string
-                      left_after:
-                        type: string
-                      bills_per_month:
-                        type: string
-                      reason:
-                        type: string
-                      short:
-                        type: string
-                      account:
-                        type: string
-                      from_account:
-                        type: string
-                      why:
-                        type: string
-                      setting:
-                        type: string
-                      from:
-                        type: string
-                      to:
-                        type: string
-                      what_changed:
-                        type: string
-                      advice:
-                        type: string
-                      goal:
-                        type: string
-                      milestone:
-                        type: string
-                      balance:
-                        type: string
-                      target:
-                        type: string
-                      remaining:
-                        type: string
-                      progress:
-                        type: string
-                      pace:
-                        type: string
-                      needed_per_month:
-                        type: string
-                      target_date:
-                        type: string
-                      days_left:
-                        type: string
+                    additionalProperties:
+                      type: string
+                    description: What a message can insert as {{name}}, and what it is
                   goalEvents:
                     type: array
                     items:
                       type: string
+                    description: The events a rule runs for per savings goal
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6978,6 +7097,18 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                - name
+                - enabled
+                - version
+                - trigger
+                - condition
+                - message
+                - firingMode
+                - cooldownDays
+                - fired
+                - lastFiredAt
                 properties:
                   id:
                     type: string
@@ -6988,30 +7119,117 @@ paths:
                     type: boolean
                   version:
                     type: integer
+                    description: Every save makes a new version
                   trigger:
-                    type: object
-                    properties:
-                      type:
-                        type: string
-                      event:
-                        type: string
+                    anyOf:
+                    - type: object
+                      required:
+                      - type
+                      - event
+                      properties:
+                        type:
+                          type: string
+                          const: event
+                        event:
+                          type: string
+                          description: One of the events in `GET /api/nudge-rules/options`
+                      additionalProperties: false
+                    - type: object
+                      required:
+                      - type
+                      - every
+                      properties:
+                        type:
+                          type: string
+                          const: schedule
+                        every:
+                          enum:
+                          - day
+                          - week
+                          - month
+                        weekday:
+                          type: integer
+                          minimum: 1
+                          maximum: 7
+                          description: 1 is Monday
+                        dayOfMonth:
+                          type: integer
+                          minimum: 1
+                          maximum: 28
+                      additionalProperties: false
+                    description: 'When the rule is checked: when an event happens, or on a schedule'
                   condition:
-                    type: 'null'
+                    anyOf:
+                    - type: object
+                      required:
+                      - match
+                      - checks
+                      properties:
+                        match:
+                          enum:
+                          - all
+                          - any
+                        checks:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - calculation
+                            properties:
+                              calculation:
+                                type: string
+                                format: uuid
+                              op:
+                                enum:
+                                - gt
+                                - gte
+                                - lt
+                                - lte
+                                - eq
+                                - neq
+                                description: Left out for a yes/no calculation
+                              value:
+                                type: number
+                                description: Euros, percent or a plain number
+                              compareTo:
+                                type: string
+                                format: uuid
+                                description: Another calculation, instead of a value
+                            additionalProperties: false
+                            description: 'One condition: a calculation, compared with a value or another one'
+                      additionalProperties: false
+                    - type: 'null'
+                    description: 'null: always'
                   message:
                     type: object
+                    required:
+                    - title
+                    - body
                     properties:
-                      body:
-                        type: string
                       title:
                         type: string
+                      body:
+                        type: string
+                    additionalProperties: false
                   firingMode:
-                    type: string
+                    enum:
+                    - edge
+                    - level
+                    description: 'edge: only when the condition becomes true; level: every time it is checked and true'
                   cooldownDays:
                     type: integer
+                    minimum: 0
+                    maximum: 365
+                    description: Days the rule stays quiet after it sent a nudge
                   fired:
                     type: integer
+                    description: How many nudges the rule sent
                   lastFiredAt:
-                    type: 'null'
+                    anyOf:
+                    - type: string
+                      format: date-time
+                    - type: 'null'
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -7036,7 +7254,120 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NudgeRule'
+              type: object
+              required:
+              - name
+              - trigger
+              - message
+              - firingMode
+              - cooldownDays
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                trigger:
+                  anyOf:
+                  - type: object
+                    required:
+                    - type
+                    - event
+                    properties:
+                      type:
+                        type: string
+                        const: event
+                      event:
+                        type: string
+                        description: One of the events in `GET /api/nudge-rules/options`
+                  - type: object
+                    required:
+                    - type
+                    - every
+                    properties:
+                      type:
+                        type: string
+                        const: schedule
+                      every:
+                        enum:
+                        - day
+                        - week
+                        - month
+                      weekday:
+                        type: integer
+                        minimum: 1
+                        maximum: 7
+                        description: 1 is Monday
+                      dayOfMonth:
+                        type: integer
+                        minimum: 1
+                        maximum: 28
+                condition:
+                  anyOf:
+                  - type: object
+                    required:
+                    - match
+                    - checks
+                    properties:
+                      match:
+                        enum:
+                        - all
+                        - any
+                      checks:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - calculation
+                          properties:
+                            calculation:
+                              type: string
+                              format: uuid
+                            op:
+                              enum:
+                              - gt
+                              - gte
+                              - lt
+                              - lte
+                              - eq
+                              - neq
+                              description: Left out for a yes/no calculation
+                            value:
+                              type: number
+                              description: Euros, percent or a plain number
+                            compareTo:
+                              type: string
+                              format: uuid
+                              description: Another calculation, instead of a value
+                        minItems: 1
+                        maxItems: 5
+                  - type: 'null'
+                  description: 'Left out or null: the rule fires every time it is checked'
+                message:
+                  type: object
+                  required:
+                  - title
+                  - body
+                  properties:
+                    title:
+                      type: string
+                      minLength: 1
+                      maxLength: 120
+                      pattern: \S
+                      description: Can hold {{placeholders}}
+                    body:
+                      type: string
+                      maxLength: 500
+                firingMode:
+                  enum:
+                  - edge
+                  - level
+                  description: 'edge: only when the condition becomes true; level: every time it is checked and true'
+                cooldownDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 365
+                  description: Days the rule stays quiet after it sent a nudge
       responses:
         '200':
           description: OK
@@ -7044,6 +7375,16 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                - version
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  version:
+                    type: integer
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7071,11 +7412,11 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - enabled
               properties:
                 enabled:
                   type: boolean
-              required:
-              - enabled
       responses:
         '200':
           description: OK
@@ -7083,6 +7424,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7111,6 +7459,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -7129,14 +7484,152 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NudgeRule'
+              type: object
+              required:
+              - name
+              - trigger
+              - message
+              - firingMode
+              - cooldownDays
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                trigger:
+                  anyOf:
+                  - type: object
+                    required:
+                    - type
+                    - event
+                    properties:
+                      type:
+                        type: string
+                        const: event
+                      event:
+                        type: string
+                        description: One of the events in `GET /api/nudge-rules/options`
+                  - type: object
+                    required:
+                    - type
+                    - every
+                    properties:
+                      type:
+                        type: string
+                        const: schedule
+                      every:
+                        enum:
+                        - day
+                        - week
+                        - month
+                      weekday:
+                        type: integer
+                        minimum: 1
+                        maximum: 7
+                        description: 1 is Monday
+                      dayOfMonth:
+                        type: integer
+                        minimum: 1
+                        maximum: 28
+                condition:
+                  anyOf:
+                  - type: object
+                    required:
+                    - match
+                    - checks
+                    properties:
+                      match:
+                        enum:
+                        - all
+                        - any
+                      checks:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - calculation
+                          properties:
+                            calculation:
+                              type: string
+                              format: uuid
+                            op:
+                              enum:
+                              - gt
+                              - gte
+                              - lt
+                              - lte
+                              - eq
+                              - neq
+                              description: Left out for a yes/no calculation
+                            value:
+                              type: number
+                              description: Euros, percent or a plain number
+                            compareTo:
+                              type: string
+                              format: uuid
+                              description: Another calculation, instead of a value
+                        minItems: 1
+                        maxItems: 5
+                  - type: 'null'
+                  description: 'Left out or null: the rule fires every time it is checked'
+                message:
+                  type: object
+                  required:
+                  - title
+                  - body
+                  properties:
+                    title:
+                      type: string
+                      minLength: 1
+                      maxLength: 120
+                      pattern: \S
+                      description: Can hold {{placeholders}}
+                    body:
+                      type: string
+                      maxLength: 500
+                firingMode:
+                  enum:
+                  - edge
+                  - level
+                  description: 'edge: only when the condition becomes true; level: every time it is checked and true'
+                cooldownDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 365
+                  description: Days the rule stays quiet after it sent a nudge
       responses:
         '200':
-          description: OK
+          description: The rule tried on today's numbers; placeholders without a value today are filled with an example
           content:
             application/json:
               schema:
                 type: object
+                required:
+                - outcome
+                - error
+                - values
+                - title
+                - body
+                properties:
+                  outcome:
+                    type: boolean
+                    description: Would the rule send a nudge right now
+                  error:
+                    anyOf:
+                    - type: string
+                      description: Why the condition could not be worked out
+                    - type: 'null'
+                  values:
+                    type: array
+                    items:
+                      type: string
+                    description: Today's value of each condition, as the user reads it
+                  title:
+                    type: string
+                  body:
+                    type: string
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

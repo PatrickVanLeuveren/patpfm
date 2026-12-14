@@ -410,14 +410,15 @@ A rule says when to look, what must be true, and what to tell you.
 {
   "name": "Running low before payday",
   "trigger": { "type": "schedule", "every": "day" },
-  "condition": { "calculation": "<calculation id>", "op": "lt", "value": 100 },
+  "condition": { "match": "all", "checks": [{ "calculation": "<calculation id>", "op": "lt", "value": 100 }] },
   "message": { "title": "Heads up: {{value}} left until payday", "body": "That's {{per_day}} a day." },
   "firingMode": "edge",
   "cooldownDays": 3
 }
 ```
 
-- `trigger`: `{"type":"event","event":"transaction_received" | "payment_missed" | "income_received" | "price_increased" | "windfall_received" | "consent_expiring" | "transfer_failed" | "transfer_delayed" | "goal_milestone" | "goal_checked" | "scheduled_payment_soon" | "scheduled_payment_done" | "scheduled_payment_failed"}` or
+- `trigger`: `{"type":"event","event":"transaction_received"}`, with one of the events that
+  `GET /api/nudge-rules/options` lists, or
   `{"type":"schedule","every":"day" | "week" | "month"}` with `weekday` (1 = Monday) or
   `dayOfMonth` (1–28). Scheduled rules are checked once per day, when the day changes.
 - `condition` (optional): any calculation, built in or your own, compared with a value. Money in
@@ -443,8 +444,14 @@ Conditions: a rule takes one to five checks, joined with `"match": "all"` or `"a
   { "calculation": "<id>", "op": "gt", "compareTo": "<other calculation id>" } ] }
 ```
 
-`{{value}}` is the first check's calculation, `{{value2}}` the second, and so on. The single-check
-shape shown above is still accepted.
+`{{value}}` is the first check's calculation, `{{value2}}` the second, and so on.
+
+The rule is described in the API contract (`NudgeRules` in `packages/api-contract/src/nudges.ts`).
+A rule that is not filled in well is answered `400 { error, field }`, `error` being the sentence the
+rule form shows ("Choose a day of the month (1 to 28)"). `POST /api/nudge-rules/test` takes the same
+rule and answers `outcome`, `error` (why the condition could not be worked out, or `null`),
+`values` (each condition's value today, as text), `title` and `body`. Changing, switching or
+deleting a rule that is not yours, or no longer there, answers 404.
 
 ### Nudge actions
 

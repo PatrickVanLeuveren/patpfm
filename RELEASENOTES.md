@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Behind the scenes: nudge rules
+- The rules screen and the app now share one description of what a nudge rule holds, and every
+  rule is checked against it when you try or save it. When something is missing, you still see
+  what to fix, such as "Choose a day of the month (1 to 28)". How rules work does not change; this
+  prepares choosing the button a rule's nudges get.
+
 ### Room to start investing?
 - When your savings are more than a buffer of three months of spending plus what you put aside for
   your goals, the app sends a nudge: **You could start investing**. It comes at most once every

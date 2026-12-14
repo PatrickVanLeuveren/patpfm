@@ -69,16 +69,6 @@ POST /api/mortgage/break
 GET /api/mortgage/extra
 DELETE /api/mortgage/home
 PUT /api/mortgage/home
-GET /api/nudge-rules
-POST /api/nudge-rules
-DELETE /api/nudge-rules/:id
-GET /api/nudge-rules/:id
-PATCH /api/nudge-rules/:id
-PUT /api/nudge-rules/:id
-GET /api/nudge-rules/options
-POST /api/nudge-rules/test
-DELETE /api/nudges/:id
-POST /api/nudges/seen
 GET /api/outbox
 POST /api/outbox/relay
 GET /api/outlook
