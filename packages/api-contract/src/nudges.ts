@@ -143,6 +143,34 @@ const ruleFields = {
   }),
 };
 
+const BUTTON = 'Write the text of the button (40 characters at most)';
+const label = (description: string) =>
+  Type.String({ minLength: 1, maxLength: 40, pattern: '\\S', errorMessage: BUTTON, description });
+/**
+ * What the nudges of a rule offer to do. One object for the three choices, so each field has its
+ * own sentence; that a screen needs a text and a screen is checked by the backend.
+ */
+const offerFields = {
+  offer: Type.Enum(['event', 'screen', 'none'], {
+    errorMessage: 'Choose what the nudge offers',
+    description:
+      'event: what the event offers (the default); screen: a button that opens a screen of your choice; none: no button',
+  }),
+  label: Type.Optional(
+    label('The text of the button; with `event`, another text for its main button. Can hold {{placeholders}}'),
+  ),
+  screen: Type.Optional(
+    Type.Enum(NUDGE_SCREENS, { errorMessage: 'Choose the screen the button opens', description: 'With `screen`' }),
+  ),
+  item: Type.Optional(
+    Type.String({
+      pattern: '^[A-Za-z0-9-]{1,64}$',
+      errorMessage: 'Choose a part of that screen',
+      description: 'With `screen`: a part of it, from `screens` in `GET /api/nudge-rules/options`',
+    }),
+  ),
+};
+
 export const RuleCheck = Answer(checkFields, 'One condition: a calculation, compared with a value or another one');
 export type RuleCheck = Static<typeof RuleCheck>;
 export const RuleTrigger = Type.Union([Answer(eventFields), Answer(scheduleFields)], {
@@ -151,6 +179,11 @@ export const RuleTrigger = Type.Union([Answer(eventFields), Answer(scheduleField
 export type RuleTrigger = Static<typeof RuleTrigger>;
 export const RuleCondition = Answer({ match: ruleFields.match, checks: Type.Array(RuleCheck) });
 export type RuleCondition = Static<typeof RuleCondition>;
+export const RuleOffer = Answer(
+  offerFields,
+  'The button the nudges of this rule get: what the event offers, a screen of your choice, or none',
+);
+export type RuleOffer = Static<typeof RuleOffer>;
 
 /** A rule as it is sent to be tried or saved. */
 export const RuleInput = Body({
@@ -172,6 +205,12 @@ export const RuleInput = Body({
   message: Type.Object({ title: ruleFields.title, body: ruleFields.body }, { errorMessage: TITLE }),
   firingMode: ruleFields.firingMode,
   cooldownDays: ruleFields.cooldownDays,
+  offer: Type.Optional(
+    Type.Object(offerFields, {
+      errorMessage: 'Choose what the nudge offers',
+      description: 'Left out: what the event offers',
+    }),
+  ),
 });
 export type RuleInput = Static<typeof RuleInput>;
 
@@ -185,7 +224,9 @@ export const RuleView = Answer({
   message: Answer({ title: Type.String(), body: Type.String() }),
   firingMode: ruleFields.firingMode,
   cooldownDays: ruleFields.cooldownDays,
+  offer: RuleOffer,
   fired: Type.Integer({ description: 'How many nudges the rule sent' }),
+  acted: Type.Integer({ description: 'How many of them were followed: one of their buttons was used' }),
   lastFiredAt: OrNull(Moment()),
 });
 export type RuleView = Static<typeof RuleView>;
@@ -199,6 +240,16 @@ export const RuleOptions = Answer({
   operators: Names('The comparisons, and how the form names them'),
   placeholders: Names('What a message can insert as {{name}}, and what it is'),
   goalEvents: Type.Array(Type.String(), { description: 'The events a rule runs for per savings goal' }),
+  screens: Type.Array(
+    Answer({
+      screen: Type.Enum(NUDGE_SCREENS),
+      name: Type.String(),
+      parts: Type.Array(Answer({ item: Type.String(), name: Type.String() }), {
+        description: 'The parts of the screen a button can open at',
+      }),
+    }),
+    { description: 'The screens a rule can choose for its button' },
+  ),
 });
 export type RuleOptions = Static<typeof RuleOptions>;
 
@@ -209,6 +260,10 @@ export const RuleTry = Answer(
     values: Type.Array(Type.String(), { description: "Today's value of each condition, as the user reads it" }),
     title: Type.String(),
     body: Type.String(),
+    actions: Type.Array(NudgeAction, { maxItems: 2, description: 'Its buttons, as the nudge would get them' }),
+    filled: Type.Boolean({
+      description: 'The event brings a payment of its own, which the button fills in on Pay when the nudge is sent',
+    }),
   },
   "The rule tried on today's numbers; placeholders without a value today are filled with an example",
 );

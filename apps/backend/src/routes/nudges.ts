@@ -18,8 +18,14 @@ import {
   conditionGraph,
   evaluateCondition,
   formatValue,
+  FILLED_EVENTS,
+  OFFER_SCREENS,
   PLACEHOLDERS,
+  actionsFor,
   inbox,
+  offered,
+  readOffer,
+  storeOffer,
   normaliseCondition,
   render,
   saveRule,
@@ -67,8 +73,10 @@ export async function nudgeRoutes(base: FastifyInstance) {
   });
 
   const ruleSql = `SELECT r.id, r.name, r.status, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
-                          coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days,
-                          (SELECT count(*)::int FROM nudge n WHERE n.rule_id = r.id) AS fired, (SELECT max(created_at) FROM nudge n WHERE n.rule_id = r.id) AS last_fired
+                          coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days, v.action AS offer,
+                          (SELECT count(*)::int FROM nudge n WHERE n.rule_id = r.id) AS fired,
+                          (SELECT count(*)::int FROM nudge n WHERE n.rule_id = r.id AND n.state = 'acted') AS acted,
+                          (SELECT max(created_at) FROM nudge n WHERE n.rule_id = r.id) AS last_fired
                    FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
                    WHERE r.owner_user_id = $1 AND r.status <> 'archived'`;
   const rules = async (userId: string, id?: string) =>
@@ -86,6 +94,7 @@ export async function nudgeRoutes(base: FastifyInstance) {
     operators: OPS,
     placeholders: PLACEHOLDERS,
     goalEvents: [...GOAL_EVENTS],
+    screens: OFFER_SCREENS,
   }));
   api.get('/api/nudge-rules/:id', { schema: NudgeRules.get.schema }, async (req, reply) => {
     const { id } = req.params;
@@ -119,6 +128,8 @@ export async function nudgeRoutes(base: FastifyInstance) {
             values: [],
             title: '',
             body: '',
+            actions: [],
+            filled: false,
           };
         let pick = goals[0];
         for (const g of goals) {
@@ -150,12 +161,32 @@ export async function nudgeRoutes(base: FastifyInstance) {
         bills_per_month: '€95.00',
         ...sample,
       };
+      // The buttons as the nudge would get them. A recurring payment stands in for the one a nudge is about.
+      const used = (rule.condition?.checks ?? []).flatMap((k) =>
+        k.compareTo ? [k.calculation, k.compareTo] : [k.calculation],
+      );
+      const ref = used.length
+        ? (
+            await c.query(
+              `SELECT ref FROM calculation WHERE id = ANY($1::uuid[]) AND ref IS NOT NULL ORDER BY ref LIMIT 1`,
+              [used],
+            )
+          ).rows[0]?.ref
+        : null;
+      const event = rule.trigger.type === 'event' ? rule.trigger.event : 'schedule';
+      const actions = offered(
+        storeOffer(rule.offer),
+        actionsFor({ event, subjectId: 'example', calculationRef: ref ?? null }),
+        vars,
+      );
       return {
         outcome: cond.outcome,
         error: cond.error ?? null,
         values: (cond.values ?? []).map((v) => formatValue(v)),
         title: render(rule.message.title, vars).trim(),
         body: render(rule.message.body, vars).trim(),
+        actions,
+        filled: FILLED_EVENTS.has(event) && (!rule.offer || rule.offer.offer === 'event'),
       };
     });
   });
@@ -228,7 +259,9 @@ interface RuleRow {
   message: { en: { title: string; body: string } };
   firing_mode: 'edge' | 'level';
   cooldown_days: number;
+  offer: unknown;
   fired: number;
+  acted: number;
   last_fired: Date | null;
 }
 
@@ -262,7 +295,9 @@ function ruleOut(r: RuleRow): RuleView {
     message: { title: r.message.en.title, body: r.message.en.body },
     firingMode: r.firing_mode,
     cooldownDays: r.cooldown_days,
+    offer: readOffer(r.offer),
     fired: r.fired,
+    acted: r.acted,
     lastFiredAt: r.last_fired ? r.last_fired.toISOString() : null,
   };
 }

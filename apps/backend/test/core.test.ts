@@ -15,11 +15,17 @@ import { cleanTags } from '../src/plans.js';
 import {
   EVENTS,
   EVENT_ACTIONS,
+  FILLED_EVENTS,
+  OFFER_SCREENS,
   WIDGET_ACTIONS,
   actionsFor,
   cleanActions,
   conditionGraph,
   normaliseCondition,
+  offerProblem,
+  offered,
+  readOffer,
+  storeOffer,
   render,
   scheduleDue,
   shouldFire,
@@ -2990,4 +2996,60 @@ test("a subject's own actions come first, and keep only what Pay can fill in", (
     [{ label: 'A', screen: 'pay' }],
     'at most two; a bad item, a payment without usable values and an empty label are left out',
   );
+});
+
+test("a rule's button: what the event offers, a screen of its choice, or none", () => {
+  const byEvent = [
+    { label: 'Add €50.00', screen: 'pay' as const, payment: { amount: 5000 } },
+    { label: 'Pause or move it', screen: 'pay' as const, item: 'scheduled' },
+  ];
+  const vars = { name: 'Rent', free_to_spend: '€80.00' };
+  assert.deepEqual(offered(null, byEvent, vars), byEvent, 'nothing chosen: what the event offers');
+  assert.deepEqual(offered({ offer: 'event' }, byEvent, vars), byEvent);
+  assert.deepEqual(
+    offered({ offer: 'event', label: 'Top up for {{name}}' }, byEvent, vars),
+    [{ ...byEvent[0], label: 'Top up for Rent' }, byEvent[1]],
+    'its own text on the main button; the payment stays',
+  );
+  assert.deepEqual(offered({ offer: 'event', label: 'Go' }, [], vars), [], 'an event without a button gets none');
+  assert.deepEqual(offered({ offer: 'none' }, byEvent, vars), []);
+  assert.deepEqual(
+    offered({ offer: 'screen', label: 'Plan {{free_to_spend}}', screen: 'goals', item: 'payday' }, byEvent, vars),
+    [{ label: 'Plan €80.00', screen: 'goals', item: 'payday' }],
+  );
+  assert.deepEqual(
+    offered({ offer: 'screen', label: 'x', screen: 'admin' }, byEvent, vars),
+    byEvent,
+    'a screen the app does not have',
+  );
+
+  assert.equal(storeOffer(undefined), null);
+  assert.equal(storeOffer({ offer: 'event' }), null, 'the default is not stored');
+  assert.deepEqual(storeOffer({ offer: 'event', label: ' Go ' }), { offer: 'event', label: 'Go' });
+  assert.deepEqual(storeOffer({ offer: 'screen', label: 'Go', screen: 'home', extra: 1 } as never), {
+    offer: 'screen',
+    label: 'Go',
+    screen: 'home',
+  });
+  assert.deepEqual(readOffer(null), { offer: 'event' });
+  assert.deepEqual(readOffer({ offer: 'none', label: 'x' }), { offer: 'none' });
+
+  assert.equal(offerProblem(undefined), null);
+  assert.equal(offerProblem({ offer: 'screen', label: 'Go', screen: 'pay', item: 'owed' }), null);
+  assert.equal(
+    offerProblem({ offer: 'screen', label: 'Go', screen: 'pay', item: 'payday' }),
+    'Choose a part of that screen',
+  );
+  assert.equal(
+    offerProblem({ offer: 'screen', label: ' ', screen: 'pay' }),
+    'Write the text of the button (40 characters at most)',
+  );
+  assert.equal(offerProblem({ offer: 'maybe' } as never), 'Choose what the nudge offers');
+});
+
+test('every screen a rule can choose is one a nudge can open, and the filled events are events', async () => {
+  const { NUDGE_SCREENS } = await import('@patpfm/api-contract');
+  for (const s of OFFER_SCREENS) assert.ok(NUDGE_SCREENS.includes(s.screen), s.screen);
+  assert.deepEqual(OFFER_SCREENS.map((s) => s.screen).sort(), [...NUDGE_SCREENS].sort(), 'every screen can be chosen');
+  for (const e of FILLED_EVENTS) assert.ok(e in EVENTS, e);
 });

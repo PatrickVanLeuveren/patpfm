@@ -413,7 +413,8 @@ A rule says when to look, what must be true, and what to tell you.
   "condition": { "match": "all", "checks": [{ "calculation": "<calculation id>", "op": "lt", "value": 100 }] },
   "message": { "title": "Heads up: {{value}} left until payday", "body": "That's {{per_day}} a day." },
   "firingMode": "edge",
-  "cooldownDays": 3
+  "cooldownDays": 3,
+  "offer": { "offer": "screen", "label": "Plan {{free_to_spend}}", "screen": "goals", "item": "payday" }
 }
 ```
 
@@ -430,6 +431,14 @@ A rule says when to look, what must be true, and what to tell you.
   `{{needed_per_month}}`, `{{target_date}}` and `{{days_left}}`.
 - `firingMode`: `edge` fires when the condition becomes true, `level` every time it is checked
   and true. After firing, the rule stays quiet for `cooldownDays`.
+- `offer` (optional): the button its nudges get ([nudge actions](#nudge-actions)).
+  `{"offer":"event"}`, the default, keeps what the event offers; with a `label` its main button
+  gets that text. `{"offer":"screen","label":…,"screen":…,"item":…}` gives one button that opens
+  a screen, optionally at one of its parts (`screens` in `GET /api/nudge-rules/options` lists both,
+  with the names the form shows). `{"offer":"none"}`: no button. A `label` (40 characters at most)
+  can hold the message's placeholders. Amounts and accounts are never part of a rule: a payment to
+  fill in comes from the nudge's own event. The choice is stored with the rule version
+  (`nudge_rule_version.action`); left out, a new version keeps what the event offers.
 
 Rules are evaluated in the same database transaction as the recalculation that triggered them.
 A backfill (`"historical": true`) does not fire `transaction_received` rules. A calculation that
@@ -450,7 +459,10 @@ The rule is described in the API contract (`NudgeRules` in `packages/api-contrac
 A rule that is not filled in well is answered `400 { error, field }`, `error` being the sentence the
 rule form shows ("Choose a day of the month (1 to 28)"). `POST /api/nudge-rules/test` takes the same
 rule and answers `outcome`, `error` (why the condition could not be worked out, or `null`),
-`values` (each condition's value today, as text), `title` and `body`. Changing, switching or
+`values` (each condition's value today, as text), `title`, `body`, `actions` (the buttons as the
+nudge would get them) and `filled` (the event brings a payment of its own, which the button fills
+in on Pay). A rule in `GET /api/nudge-rules` carries its `offer`, `fired` (nudges sent) and `acted`
+(how many of those were followed: one of their buttons was used). Changing, switching or
 deleting a rule that is not yours, or no longer there, answers 404.
 
 ### Nudge actions
@@ -468,9 +480,10 @@ has to be typed. The user still checks and confirms the payment.
 ```
 
 - `screen`: `home`, `pay`, `recurring`, `goals`, `preferences`, `insights`, `outlook`,
-  `mortgage` or `free-to-spend`. `item` is the id of a recurring payment, or a part of the screen:
-  on Pay `scheduled`, `asked`, `owed`; on Goals `payday`; on Preferences `accounts`, `cover`,
-  `your-financial-month`. The web app opens `#<screen>/<item>`, and Pay with a payment as
+  `mortgage`, `free-to-spend`, `picture` or `investments`. `item` is the id of a recurring payment,
+  or a part of the screen: on Pay `scheduled`, `asked`, `owed`; on Goals `payday`; on Preferences
+  `accounts`, `cover`, and a group (`free-to-spend`, `saving`, `your-financial-month`,
+  `predictions`). The web app opens `#<screen>/<item>`, and Pay with a payment as
   `#pay?from=…&iban=…&name=…&amount=…&desc=…`.
 - `payment`: any of `from` (your account), `iban` (your own account or someone else's), `name`,
   `amount` (cents) and `description`.
@@ -480,7 +493,8 @@ has to be typed. The user still checks and confirms the payment.
   Otherwise the event's own action (a missed payment opens that recurring payment). A rule on a
   schedule opens the screen of its measure's widget, or of the app's number it looks at (free to
   spend). Events that only tell (a bill was covered, a payment went through) have none. Rules you
-  make yourself get the action of their event the same way.
+  make yourself get the action of their event the same way, unless the rule chose otherwise
+  (`offer`: its own text, a screen of its own, or no button).
 - The actions are stored with the nudge when it is sent. A nudge from before actions existed gets
   those of its event or measure. They are also in the `nudge.created` and `push.requested` events.
 

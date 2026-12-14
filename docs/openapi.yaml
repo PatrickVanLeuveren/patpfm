@@ -6756,7 +6756,9 @@ paths:
                   - message
                   - firingMode
                   - cooldownDays
+                  - offer
                   - fired
+                  - acted
                   - lastFiredAt
                   properties:
                     id:
@@ -6870,9 +6872,49 @@ paths:
                       minimum: 0
                       maximum: 365
                       description: Days the rule stays quiet after it sent a nudge
+                    offer:
+                      type: object
+                      required:
+                      - offer
+                      properties:
+                        offer:
+                          enum:
+                          - event
+                          - screen
+                          - none
+                          description: 'event: what the event offers (the default); screen: a button that opens a screen of your choice; none: no button'
+                        label:
+                          type: string
+                          minLength: 1
+                          maxLength: 40
+                          pattern: \S
+                          description: The text of the button; with `event`, another text for its main button. Can hold {{placeholders}}
+                        screen:
+                          enum:
+                          - home
+                          - pay
+                          - recurring
+                          - goals
+                          - preferences
+                          - insights
+                          - outlook
+                          - mortgage
+                          - free-to-spend
+                          - picture
+                          - investments
+                          description: With `screen`
+                        item:
+                          type: string
+                          pattern: ^[A-Za-z0-9-]{1,64}$
+                          description: 'With `screen`: a part of it, from `screens` in `GET /api/nudge-rules/options`'
+                      additionalProperties: false
+                      description: 'The button the nudges of this rule get: what the event offers, a screen of your choice, or none'
                     fired:
                       type: integer
                       description: How many nudges the rule sent
+                    acted:
+                      type: integer
+                      description: 'How many of them were followed: one of their buttons was used'
                     lastFiredAt:
                       anyOf:
                       - type: string
@@ -7008,6 +7050,42 @@ paths:
                   minimum: 0
                   maximum: 365
                   description: Days the rule stays quiet after it sent a nudge
+                offer:
+                  type: object
+                  required:
+                  - offer
+                  properties:
+                    offer:
+                      enum:
+                      - event
+                      - screen
+                      - none
+                      description: 'event: what the event offers (the default); screen: a button that opens a screen of your choice; none: no button'
+                    label:
+                      type: string
+                      minLength: 1
+                      maxLength: 40
+                      pattern: \S
+                      description: The text of the button; with `event`, another text for its main button. Can hold {{placeholders}}
+                    screen:
+                      enum:
+                      - home
+                      - pay
+                      - recurring
+                      - goals
+                      - preferences
+                      - insights
+                      - outlook
+                      - mortgage
+                      - free-to-spend
+                      - picture
+                      - investments
+                      description: With `screen`
+                    item:
+                      type: string
+                      pattern: ^[A-Za-z0-9-]{1,64}$
+                      description: 'With `screen`: a part of it, from `screens` in `GET /api/nudge-rules/options`'
+                  description: 'Left out: what the event offers'
       responses:
         '201':
           description: Created
@@ -7050,6 +7128,7 @@ paths:
                 - operators
                 - placeholders
                 - goalEvents
+                - screens
                 properties:
                   events:
                     type: object
@@ -7071,6 +7150,46 @@ paths:
                     items:
                       type: string
                     description: The events a rule runs for per savings goal
+                  screens:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - screen
+                      - name
+                      - parts
+                      properties:
+                        screen:
+                          enum:
+                          - home
+                          - pay
+                          - recurring
+                          - goals
+                          - preferences
+                          - insights
+                          - outlook
+                          - mortgage
+                          - free-to-spend
+                          - picture
+                          - investments
+                        name:
+                          type: string
+                        parts:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - item
+                            - name
+                            properties:
+                              item:
+                                type: string
+                              name:
+                                type: string
+                            additionalProperties: false
+                          description: The parts of the screen a button can open at
+                      additionalProperties: false
+                    description: The screens a rule can choose for its button
                 additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -7107,7 +7226,9 @@ paths:
                 - message
                 - firingMode
                 - cooldownDays
+                - offer
                 - fired
+                - acted
                 - lastFiredAt
                 properties:
                   id:
@@ -7221,9 +7342,49 @@ paths:
                     minimum: 0
                     maximum: 365
                     description: Days the rule stays quiet after it sent a nudge
+                  offer:
+                    type: object
+                    required:
+                    - offer
+                    properties:
+                      offer:
+                        enum:
+                        - event
+                        - screen
+                        - none
+                        description: 'event: what the event offers (the default); screen: a button that opens a screen of your choice; none: no button'
+                      label:
+                        type: string
+                        minLength: 1
+                        maxLength: 40
+                        pattern: \S
+                        description: The text of the button; with `event`, another text for its main button. Can hold {{placeholders}}
+                      screen:
+                        enum:
+                        - home
+                        - pay
+                        - recurring
+                        - goals
+                        - preferences
+                        - insights
+                        - outlook
+                        - mortgage
+                        - free-to-spend
+                        - picture
+                        - investments
+                        description: With `screen`
+                      item:
+                        type: string
+                        pattern: ^[A-Za-z0-9-]{1,64}$
+                        description: 'With `screen`: a part of it, from `screens` in `GET /api/nudge-rules/options`'
+                    additionalProperties: false
+                    description: 'The button the nudges of this rule get: what the event offers, a screen of your choice, or none'
                   fired:
                     type: integer
                     description: How many nudges the rule sent
+                  acted:
+                    type: integer
+                    description: 'How many of them were followed: one of their buttons was used'
                   lastFiredAt:
                     anyOf:
                     - type: string
@@ -7368,6 +7529,42 @@ paths:
                   minimum: 0
                   maximum: 365
                   description: Days the rule stays quiet after it sent a nudge
+                offer:
+                  type: object
+                  required:
+                  - offer
+                  properties:
+                    offer:
+                      enum:
+                      - event
+                      - screen
+                      - none
+                      description: 'event: what the event offers (the default); screen: a button that opens a screen of your choice; none: no button'
+                    label:
+                      type: string
+                      minLength: 1
+                      maxLength: 40
+                      pattern: \S
+                      description: The text of the button; with `event`, another text for its main button. Can hold {{placeholders}}
+                    screen:
+                      enum:
+                      - home
+                      - pay
+                      - recurring
+                      - goals
+                      - preferences
+                      - insights
+                      - outlook
+                      - mortgage
+                      - free-to-spend
+                      - picture
+                      - investments
+                      description: With `screen`
+                    item:
+                      type: string
+                      pattern: ^[A-Za-z0-9-]{1,64}$
+                      description: 'With `screen`: a part of it, from `screens` in `GET /api/nudge-rules/options`'
+                  description: 'Left out: what the event offers'
       responses:
         '200':
           description: OK
@@ -7598,6 +7795,42 @@ paths:
                   minimum: 0
                   maximum: 365
                   description: Days the rule stays quiet after it sent a nudge
+                offer:
+                  type: object
+                  required:
+                  - offer
+                  properties:
+                    offer:
+                      enum:
+                      - event
+                      - screen
+                      - none
+                      description: 'event: what the event offers (the default); screen: a button that opens a screen of your choice; none: no button'
+                    label:
+                      type: string
+                      minLength: 1
+                      maxLength: 40
+                      pattern: \S
+                      description: The text of the button; with `event`, another text for its main button. Can hold {{placeholders}}
+                    screen:
+                      enum:
+                      - home
+                      - pay
+                      - recurring
+                      - goals
+                      - preferences
+                      - insights
+                      - outlook
+                      - mortgage
+                      - free-to-spend
+                      - picture
+                      - investments
+                      description: With `screen`
+                    item:
+                      type: string
+                      pattern: ^[A-Za-z0-9-]{1,64}$
+                      description: 'With `screen`: a part of it, from `screens` in `GET /api/nudge-rules/options`'
+                  description: 'Left out: what the event offers'
       responses:
         '200':
           description: The rule tried on today's numbers; placeholders without a value today are filled with an example
@@ -7611,6 +7844,8 @@ paths:
                 - values
                 - title
                 - body
+                - actions
+                - filled
                 properties:
                   outcome:
                     type: boolean
@@ -7629,6 +7864,60 @@ paths:
                     type: string
                   body:
                     type: string
+                  actions:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - label
+                      - screen
+                      properties:
+                        label:
+                          type: string
+                          description: The text of the button
+                        screen:
+                          enum:
+                          - home
+                          - pay
+                          - recurring
+                          - goals
+                          - preferences
+                          - insights
+                          - outlook
+                          - mortgage
+                          - free-to-spend
+                          - picture
+                          - investments
+                        item:
+                          type: string
+                          description: 'What to open on that screen: the id of a recurring payment, or a part of the screen (Pay: scheduled, asked, owed; Goals: payday; Preferences: accounts, cover, your-financial-month)'
+                        payment:
+                          type: object
+                          properties:
+                            from:
+                              type: string
+                              format: uuid
+                              description: The account to pay from
+                            iban:
+                              type: string
+                              description: 'The account number to pay to: one of your own, or someone else'
+                            name:
+                              type: string
+                              description: Who is paid
+                            amount:
+                              type: integer
+                              minimum: 1
+                            description:
+                              type: string
+                          additionalProperties: false
+                          description: A payment to fill in on Pay, taken from the nudge's own numbers; the user still checks and confirms it
+                      additionalProperties: false
+                      description: Something the user can do about a nudge
+                    maxItems: 2
+                    description: Its buttons, as the nudge would get them
+                  filled:
+                    type: boolean
+                    description: The event brings a payment of its own, which the button fills in on Pay when the nudge is sent
                 additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'

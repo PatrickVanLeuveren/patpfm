@@ -2,7 +2,14 @@
  * Nudge rules: when (an event or a schedule) + if (a condition on a calculation) + then (a message).
  * The condition is a calculation graph with a yes/no result, evaluated by the calculation engine.
  */
-import type { NudgeAction, NudgePayment, NudgeScreen, NudgeView } from '@patpfm/api-contract';
+import {
+  NUDGE_SCREENS,
+  type NudgeAction,
+  type NudgePayment,
+  type NudgeScreen,
+  type NudgeView,
+  type RuleOffer,
+} from '@patpfm/api-contract';
 import { CalcError, OPS, evaluateGraph, type Graph, type SourceResolver, type Value } from './calc.js';
 import { toDate, today, type Day } from './dates.js';
 import type { Client } from './db.js';
@@ -165,6 +172,8 @@ export interface RuleInput {
   message: { title: string; body: string };
   firingMode: 'edge' | 'level';
   cooldownDays: number;
+  /** The button its nudges get; left out, what the event offers. */
+  offer?: RuleOffer | null;
 }
 
 /**
@@ -224,7 +233,7 @@ export function validateRule(r: RuleInput): string | null {
   if (!['edge', 'level'].includes(r.firingMode)) return 'Choose when the rule may repeat';
   if (!Number.isInteger(r.cooldownDays) || r.cooldownDays < 0 || r.cooldownDays > 365)
     return 'Quiet period must be 0 to 365 days';
-  return null;
+  return offerProblem(r.offer);
 }
 
 /**
@@ -461,6 +470,104 @@ export function actionsFor(o: {
   return cleanActions(list);
 }
 
+// ---------------------------------------------------------------- the button a rule chooses
+
+/**
+ * The screens a rule can choose for its button, and the parts of them a button can open at: each
+ * part is a section of the screen with the id `<screen>-<item>`, which the app scrolls to.
+ */
+export const OFFER_SCREENS: { screen: NudgeScreen; name: string; parts: { item: string; name: string }[] }[] = [
+  { screen: 'home', name: 'Home', parts: [] },
+  {
+    screen: 'pay',
+    name: 'Pay',
+    parts: [
+      { item: 'scheduled', name: 'Scheduled payments' },
+      { item: 'owed', name: 'Money owed to you' },
+      { item: 'asked', name: 'Requests you got' },
+    ],
+  },
+  { screen: 'insights', name: 'Insights', parts: [] },
+  { screen: 'outlook', name: 'Outlook', parts: [] },
+  { screen: 'free-to-spend', name: 'How free to spend adds up', parts: [] },
+  { screen: 'picture', name: 'Picture', parts: [] },
+  { screen: 'recurring', name: 'Recurring', parts: [] },
+  { screen: 'goals', name: 'Goals', parts: [{ item: 'payday', name: 'Payday' }] },
+  { screen: 'mortgage', name: 'Mortgage', parts: [] },
+  { screen: 'investments', name: 'Investments', parts: [] },
+  {
+    screen: 'preferences',
+    name: 'Preferences',
+    parts: [
+      { item: 'free-to-spend', name: 'Free to spend' },
+      { item: 'saving', name: 'Saving' },
+      { item: 'your-financial-month', name: 'Your financial month' },
+      { item: 'predictions', name: 'Predictions' },
+      { item: 'cover', name: 'Bill cover' },
+      { item: 'accounts', name: 'Accounts' },
+    ],
+  },
+];
+
+/**
+ * Events whose nudge brings a payment of its own (a failed transfer, a bill that does not fit): its
+ * button opens Pay filled in with it, when the rule keeps what the event offers.
+ */
+export const FILLED_EVENTS = new Set<string>([
+  'transfer_failed',
+  'scheduled_payment_soon',
+  'scheduled_payment_failed',
+  'bill_not_covered',
+  'payment_request_asked',
+]);
+
+/** What is wrong with a rule's choice of button, or null. */
+export function offerProblem(o: RuleOffer | null | undefined): string | null {
+  if (!o) return null;
+  if (!['event', 'screen', 'none'].includes(o.offer)) return 'Choose what the nudge offers';
+  if (o.label !== undefined && (typeof o.label !== 'string' || !o.label.trim() || o.label.length > 40))
+    return 'Write the text of the button (40 characters at most)';
+  if (o.offer !== 'screen') return null;
+  if (o.label === undefined) return 'Write the text of the button (40 characters at most)';
+  const screen = OFFER_SCREENS.find((x) => x.screen === o.screen);
+  if (!screen) return 'Choose the screen the button opens';
+  if (o.item !== undefined && !screen.parts.some((p) => p.item === o.item)) return 'Choose a part of that screen';
+  return null;
+}
+
+/** The choice as it is stored with a rule version, with only the fields it uses: null for what the event offers, as it is. */
+export function storeOffer(o: RuleOffer | null | undefined): RuleOffer | null {
+  if (!o || (o.offer === 'event' && !o.label?.trim())) return null;
+  if (o.offer === 'none') return { offer: 'none' };
+  if (o.offer === 'event') return { offer: 'event', label: o.label!.trim() };
+  return { offer: 'screen', label: o.label!.trim(), screen: o.screen!, ...(o.item ? { item: o.item } : {}) };
+}
+
+/** A stored choice as the API shows it. One that is not whole (a screen the app no longer has) is the default. */
+export function readOffer(stored: unknown): RuleOffer {
+  const o = stored as Partial<RuleOffer> | null;
+  if (o?.offer === 'none') return { offer: 'none' };
+  if (o?.offer === 'screen' && typeof o.label === 'string' && o.screen && NUDGE_SCREENS.includes(o.screen))
+    return { offer: 'screen', label: o.label, screen: o.screen, ...(o.item ? { item: o.item } : {}) };
+  return o?.offer === 'event' && typeof o.label === 'string' && o.label
+    ? { offer: 'event', label: o.label }
+    : { offer: 'event' };
+}
+
+/**
+ * The buttons a rule's nudge gets: none, the screen the rule chose, or what the event offers
+ * (`byEvent`), its main button with the rule's own text when it has one. Placeholders in a text
+ * are filled in with the nudge's values.
+ */
+export function offered(stored: unknown, byEvent: NudgeAction[], vars: Record<string, string>): NudgeAction[] {
+  const o = readOffer(stored);
+  const text = (label: string) => render(label, vars).trim();
+  if (o.offer === 'none') return [];
+  if (o.offer === 'screen') return cleanActions([go(text(o.label!), o.screen!, o.item)]);
+  if (o.label && byEvent.length) return cleanActions([{ ...byEvent[0], label: text(o.label) }, ...byEvent.slice(1)]);
+  return byEvent;
+}
+
 /** Evaluates a condition now. Returns the outcome and the value of the calculation it looks at. */
 export async function evaluateCondition(
   c: Client,
@@ -510,7 +617,7 @@ async function evaluateRulesNow(
   const rules = (
     await c.query(
       `SELECT r.id, r.name, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
-            coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days, v.priority, r.widget, ${CALCULATION_REF('r.id', 'v.version')} AS calculation_ref
+            coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days, v.priority, v.action AS offer, r.widget, ${CALCULATION_REF('r.id', 'v.version')} AS calculation_ref
      FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
      WHERE r.owner_user_id = $1 AND r.status = 'active'`,
       [userId],
@@ -565,13 +672,17 @@ async function evaluateRulesNow(
           ...s?.vars,
         };
         const msg = r.message.en;
-        const actions = actionsFor({
-          event,
-          subjectId: s?.id ?? null,
-          widget: r.widget,
-          calculationRef: r.calculation_ref,
-          own: s?.actions,
-        });
+        const actions = offered(
+          r.offer,
+          actionsFor({
+            event,
+            subjectId: s?.id ?? null,
+            widget: r.widget,
+            calculationRef: r.calculation_ref,
+            own: s?.actions,
+          }),
+          vars,
+        );
         inserted =
           (
             await c.query(
@@ -692,8 +803,8 @@ export async function saveRule(
   }
   const t = r.trigger;
   await c.query(
-    `INSERT INTO nudge_rule_version (rule_id, version, trigger_type, trigger_event, trigger_schedule, condition_graph, condition_sql, message, channels, cooldown, firing_mode, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,'',$7,'{inbox}', make_interval(days => $8), $9, $10)`,
+    `INSERT INTO nudge_rule_version (rule_id, version, trigger_type, trigger_event, trigger_schedule, condition_graph, condition_sql, message, channels, cooldown, firing_mode, created_by, action)
+     VALUES ($1,$2,$3,$4,$5,$6,'',$7,'{inbox}', make_interval(days => $8), $9, $10, $11)`,
     [
       ruleId,
       version,
@@ -705,6 +816,7 @@ export async function saveRule(
       r.cooldownDays,
       r.firingMode,
       userId,
+      storeOffer(r.offer) && JSON.stringify(storeOffer(r.offer)),
     ],
   );
   const used = new Set(
