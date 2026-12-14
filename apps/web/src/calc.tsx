@@ -162,7 +162,7 @@ function OutputName({ id }: { id: string }) {
 }
 
 /** Settings a block works out with its default when they are not set, as *Usual spending per day* in older calculations. */
-const UNSET_IS_DEFAULT = new Set(['months_back', 'measure', 'spending_kind']);
+const UNSET_IS_DEFAULT = new Set(['months_back', 'measure', 'spending_kind', 'scope']);
 
 function Block({ id, data }: { id: string; data: BlockData }) {
   const x = useContext(Ctx);

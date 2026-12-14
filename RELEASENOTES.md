@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### More choices in calculation blocks
+- **Average balance** and **Balance trend per month** can include all your accounts, savings too,
+  and the trend can look back 3, 6 or 12 months.
+- **Fixed costs per month**, **Regular income per month**, **Expected payments** and **Expected
+  income** can be limited to categories, for example only what you pay for housing.
+- Left as they are, the blocks give the same numbers as before.
+
 ### Calculations explain themselves
 - Point at a block in the calculation palette to see how its value is worked out: which payments
   count, over which days, and what is left out. Simple sums such as A + B just say what they do.

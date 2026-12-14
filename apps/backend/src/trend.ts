@@ -43,28 +43,30 @@ export async function balanceHistory(
   userId: string,
   today: Day,
   days: number,
+  /** All active accounts instead of only the ones in free to spend. */
+  allAccounts = false,
 ): Promise<{ date: Day; balance: number }[]> {
   const now = Number(
     (
       await c.query(
-        `SELECT coalesce(sum(balance), 0)::bigint AS v FROM account WHERE user_id = $1 AND status = 'active' AND in_free_to_spend`,
-        [userId],
+        `SELECT coalesce(sum(balance), 0)::bigint AS v FROM account WHERE user_id = $1 AND status = 'active' AND (in_free_to_spend OR $2)`,
+        [userId, allAccounts],
       )
     ).rows[0].v,
   );
   const first = (
     await c.query(
-      `SELECT min(t.booking_date) AS d FROM transaction t JOIN account a ON a.id = t.account_id AND a.status = 'active' AND a.in_free_to_spend WHERE t.user_id = $1`,
-      [userId],
+      `SELECT min(t.booking_date) AS d FROM transaction t JOIN account a ON a.id = t.account_id AND a.status = 'active' AND (a.in_free_to_spend OR $2) WHERE t.user_id = $1`,
+      [userId, allAccounts],
     )
   ).rows[0].d as Day | null;
   const start = first && first > addDays(today, -days) ? first : addDays(today, -days);
   const flows = new Map<string, number>(
     (
       await c.query(
-        `SELECT t.booking_date AS d, sum(t.amount)::float8 AS flow FROM transaction t JOIN account a ON a.id = t.account_id AND a.status = 'active' AND a.in_free_to_spend
+        `SELECT t.booking_date AS d, sum(t.amount)::float8 AS flow FROM transaction t JOIN account a ON a.id = t.account_id AND a.status = 'active' AND (a.in_free_to_spend OR $4)
      WHERE t.user_id = $1 AND t.booking_date > $2 AND t.booking_date <= $3 GROUP BY 1`,
-        [userId, start, today],
+        [userId, start, today, allAccounts],
       )
     ).rows.map((r) => [r.d as string, Number(r.flow)]),
   );
