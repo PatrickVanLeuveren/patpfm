@@ -3,6 +3,7 @@ import { api, day, money, money0 } from './api';
 import { useData } from './usedata';
 import { ticks, Tip, useWidth, ValueAxis } from './charts';
 import { Loading } from './pages';
+import { StartProduct } from './productstart';
 
 /** Fixed colours per entity, never by rank: four hues, the rest folds into Other. */
 const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
@@ -99,6 +100,10 @@ export function InvestmentsPage() {
           <p className="muted small">
             These are your own numbers, not advice. Investing carries risk: the value can go down as well as up.
           </p>
+          <details className="card add-more" data-add-more="investment">
+            <summary>Another investment plan?</summary>
+            <StartProduct kind="investment" />
+          </details>
         </>
       )}
     </>
@@ -363,11 +368,15 @@ function SplitForm({
 function NoPlan() {
   return (
     <section className="card" data-no-plan>
-      <h2>No investment plan yet</h2>
+      <h2>Add your investments</h2>
       <p>
-        Do you put money into an investment account every month? Open that payment under{' '}
-        <a href="#recurring">Recurring</a> and answer <i>Is this an investment plan?</i> with yes. Then come back here
-        to set which funds it buys.
+        Do you put money into an investment account regularly? Pick that payment and answer{' '}
+        <i>Is this an investment plan?</i> with yes. Then come back here to set which funds it buys.
+      </p>
+      <StartProduct kind="investment" />
+      <p className="muted small">
+        Want to see how it works first? Under Preferences → Start again, the example couple{' '}
+        <i>Living together, renting</i> has an index fund plan.
       </p>
     </section>
   );

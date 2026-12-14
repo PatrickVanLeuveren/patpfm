@@ -30,7 +30,7 @@ target surface (calculations, nudges, screen placements) is in
 |---|---|
 | `POST /api/login` | Body `{"password": "…"}`. Sets the session cookie |
 | `POST /api/logout` | Clears it |
-| `GET /api/me` | Name, currency, today's date and the time zone it is counted in (`timeZone`, default `Europe/Amsterdam`) |
+| `GET /api/me` | Name, currency, today's date and the time zone it is counted in (`timeZone`, default `Europe/Amsterdam`); `products: { mortgage, investment }` says whether one is filled in, so the menu shows the Mortgage and Investments pages only then |
 | `GET /api/home` | Everything the Home screen shows, in one call |
 | `GET /api/insights` | Spending or income per category level and per merchant, with comparison and trend |
 | `GET /api/outlook` | Predicted payments and incomes and the projected balance |
@@ -920,6 +920,23 @@ a recurring pattern and holds the facts the user enters; the design and why it w
 [designs/mortgage.md](designs/mortgage.md). A mortgage was the first kind, an
 [investment plan](#investment-plans) the second, [insurance](#insurance) the third and [loans](#loans-debts-paid-off-from-outside) the fourth.
 When the user said it is not one, `dismissed` is `true` and `dismissedKind` says which question it answered.
+
+**Adding one.** The Mortgage and Investments pages are in the menu only when `GET /api/me` says
+`products.mortgage` or `products.investment`. To add one, `GET /api/products/start?kind=mortgage`
+(or `investment`) lists the payments it can be behind: payments going out, not between own accounts,
+still expected and not already a product; monthly only for a mortgage. `likely` are the ones that look
+like it, `others` the rest, largest first:
+
+```json
+{ "kind": "mortgage",
+  "likely": [{ "id": "…", "name": "Hypotheekbank Nederland", "cadence": "monthly", "purpose": null,
+               "amount": 84500, "lastSeen": "2026-12-01", "category": "Living › Housing › Mortgage" }],
+  "others": [ … ] }
+```
+
+`GET /api/recurring/{id}/prediction?as=mortgage` (or `as=investment`) then asks for that product
+(`suggest`) on the chosen payment, whatever it looks like and also after an earlier *it is not*;
+`PUT /api/recurring/{id}/product` saves it as before.
 
 `GET /api/recurring/{id}/prediction` adds:
 

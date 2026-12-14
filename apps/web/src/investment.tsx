@@ -88,12 +88,17 @@ function InvestmentCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; o
         <h2>
           Your investment plan <span className="muted small">· {s.name}</span>
         </h2>
-        <span className="tag">
-          {v.value == null
-            ? 'deposits from your bank'
-            : s.product.example
-              ? 'example figures'
-              : 'value from your own figure'}
+        <span>
+          <a className="small all-parts" href="#investments">
+            Funds and value ›
+          </a>
+          <span className="tag">
+            {v.value == null
+              ? 'deposits from your bank'
+              : s.product.example
+                ? 'example figures'
+                : 'value from your own figure'}
+          </span>
         </span>
       </div>
       <table className="facts-table">

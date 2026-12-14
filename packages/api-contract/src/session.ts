@@ -25,6 +25,10 @@ export const Me = Answer({
   adminParts: Type.Boolean(),
   adminAccess: Type.Enum(['everyone', 'administrators']),
   look: Look,
+  products: Answer({
+    mortgage: Type.Boolean({ description: 'A mortgage is filled in: the Mortgage page is in the menu' }),
+    investment: Type.Boolean({ description: 'An investment plan is filled in: the Investments page is in the menu' }),
+  }),
 });
 export type Me = Static<typeof Me>;
 

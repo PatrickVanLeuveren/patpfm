@@ -5,6 +5,7 @@ import { payLink } from './paylink';
 import { axisMoney, ticks, useWidth } from './charts';
 import { useData } from './usedata';
 import { Loading } from './pages';
+import { StartProduct } from './productstart';
 
 const TYPE: Record<string, string> = {
   annuity: 'annuity',
@@ -63,7 +64,7 @@ export function MortgagePage() {
         </div>
       </div>
       {!parts.length ? (
-        <NoMortgage candidates={data.candidates} />
+        <NoMortgage />
       ) : (
         <>
           <div className="stats" data-mortgage-totals>
@@ -162,31 +163,27 @@ export function MortgagePage() {
           </section>
         </>
       )}
+      {parts.length > 0 && (
+        <details className="card add-more" data-add-more="mortgage">
+          <summary>Another loan part?</summary>
+          <p className="muted small">Each part with its own monthly payment is added on that payment.</p>
+          <StartProduct kind="mortgage" />
+        </details>
+      )}
     </>
   );
 }
 
-function NoMortgage({ candidates }: { candidates: { id: string; name: string; amount: number }[] }) {
+function NoMortgage() {
   return (
     <section className="card" data-no-mortgage>
-      <h2>No mortgage filled in yet</h2>
+      <h2>Add your mortgage</h2>
       <p>
-        Your bank shows the monthly payment to your lender, not the mortgage itself. Open that payment under{' '}
-        <a href="#recurring">Recurring</a> and answer <b>Is this your mortgage?</b> with its figures. Each loan part
-        with its own payment is a part here.
+        Your bank shows the monthly payment to your lender, not the mortgage itself. Pick that payment, answer{' '}
+        <b>Is this your mortgage?</b> and fill in the figures from your mortgage papers. Each loan part with its own
+        payment is a part here, so add each one the same way.
       </p>
-      {candidates.length > 0 && (
-        <>
-          <p>These payments look like a mortgage:</p>
-          <ul className="plain-list">
-            {candidates.map((c) => (
-              <li key={c.id}>
-                <a href={`#recurring/${c.id}`}>{c.name}</a> <span className="muted">{money(c.amount)} a month</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <StartProduct kind="mortgage" />
       <p className="muted small">
         Want to see how it works first? Under Preferences → Start again, the example family{' '}
         <i>Married, a baby, own house</i> has three loan parts.

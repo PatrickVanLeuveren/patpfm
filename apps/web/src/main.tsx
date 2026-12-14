@@ -140,6 +140,17 @@ function App() {
     window.addEventListener('nudges-seen', load);
     return () => window.removeEventListener('nudges-seen', load);
   }, [signedIn, page]);
+  // Whether there is a mortgage or an investment plan, for the menu: again after each move and when one is added.
+  useEffect(() => {
+    if (!signedIn) return;
+    const load = () =>
+      api<Me>('/me')
+        .then(setMe)
+        .catch(() => {});
+    load();
+    window.addEventListener('products-changed', load);
+    return () => window.removeEventListener('products-changed', load);
+  }, [signedIn, page]);
   if (signedIn === null) return null;
   if (!signedIn)
     return (
@@ -178,7 +189,9 @@ function App() {
   );
   const links = (
     <>
-      {PAGES.map((p) => link(p))}
+      {PAGES.filter(([id]) =>
+        id === 'mortgage' ? !!me?.products.mortgage : id === 'investments' ? !!me?.products.investment : true,
+      ).map((p) => link(p))}
       {showAdmin && (
         <>
           <span className="nav-sep" aria-hidden="true" />
@@ -233,7 +246,7 @@ function App() {
           ) : page === 'outlook' ? (
             <Outlook />
           ) : page === 'picture' ? (
-            <Picture />
+            <Picture products={me?.products} />
           ) : page === 'mortgage' ? (
             <MortgagePage />
           ) : page === 'investments' ? (

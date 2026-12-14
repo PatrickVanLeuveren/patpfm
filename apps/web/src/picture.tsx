@@ -1,3 +1,4 @@
+import { AddProducts } from './productstart';
 import { useState } from 'react';
 import { axisMoney, ticks, useWidth } from './charts';
 import { day, money0, month, monthYear } from './api';
@@ -248,7 +249,7 @@ const RANGES: [number, string][] = [
   [24, '2 years'],
 ];
 
-export function Picture() {
+export function Picture({ products }: { products?: { mortgage: boolean; investment: boolean } }) {
   const { data, error } = useData<any>('/picture');
   const prefs = useData<any>('/preferences');
   const [range, setRange] = useState(12);
@@ -375,6 +376,8 @@ export function Picture() {
           ]}
         />
       </section>
+
+      <AddProducts products={products} />
 
       <div className="grid2">
         <section className="card">

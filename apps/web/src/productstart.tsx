@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import type { StartChoice, StartPayment } from '@patpfm/api-contract';
+import { day, money } from './api';
+import { CADENCE } from './pages';
+import { useData } from './usedata';
+
+type Kind = 'mortgage' | 'investment';
+
+const TEXT: Record<Kind, { pick: string; likely: string; none: string; nothing: string }> = {
+  mortgage: {
+    pick: 'Which payment goes to your lender?',
+    likely: 'These look like a mortgage payment:',
+    none: 'No payment looks like a mortgage yet. Pick the one that goes to your lender:',
+    nothing:
+      'There is no monthly payment going out to pick yet. Once your bank shows the monthly payment to your lender a few times, it appears here.',
+  },
+  investment: {
+    pick: 'Which payment goes to your investment account?',
+    likely: 'These look like money going to an investment provider:',
+    none: 'No payment looks like an investment plan yet. Pick the one that goes to your provider:',
+    nothing:
+      'There is no regular payment going out to pick yet. Once your bank shows a few deposits to your investment account, it appears here.',
+  },
+};
+
+/**
+ * Starts adding a mortgage or an investment plan. Bank data shows the payment, not the product: the
+ * user picks the payment it is behind, and answers the question about it on that payment's page.
+ */
+export function StartProduct({ kind }: { kind: Kind }) {
+  const { data, error } = useData<StartChoice>(`/products/start?kind=${kind}`);
+  const [all, setAll] = useState(false);
+  const t = TEXT[kind];
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  const { likely, others } = data;
+  return (
+    <div className="start-product" data-start={kind}>
+      <h3>{t.pick}</h3>
+      {likely.length > 0 && (
+        <>
+          <p>{t.likely}</p>
+          <Payments list={likely} kind={kind} />
+        </>
+      )}
+      {others.length > 0 &&
+        (likely.length && !all ? (
+          <button className="link" data-start-all onClick={() => setAll(true)}>
+            Another payment ({others.length})
+          </button>
+        ) : (
+          <>
+            <p>{likely.length ? 'Your other payments going out:' : t.none}</p>
+            <Payments list={others} kind={kind} />
+          </>
+        ))}
+      {!likely.length && !others.length && <p className="muted">{t.nothing}</p>}
+    </div>
+  );
+}
+
+function Payments({ list, kind }: { list: StartPayment[]; kind: Kind }) {
+  return (
+    <ul className="plain-list start-list">
+      {list.map((p) => (
+        <li key={p.id}>
+          <a href={`#recurring/${p.id}?as=${kind}`}>
+            {p.name}
+            {p.purpose && <span className="tag purpose">{p.purpose}</span>}
+          </a>{' '}
+          <span className="muted small">
+            {money(p.amount)} · {(CADENCE[p.cadence] ?? p.cadence).toLowerCase()}
+            {p.category ? ` · ${p.category}` : ''}
+            {p.lastSeen ? ` · last on ${day(p.lastSeen)}` : ''}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** On the financial picture: where to start a mortgage or investments that are not in the app yet. */
+export function AddProducts({ products }: { products?: { mortgage: boolean; investment: boolean } }) {
+  if (!products || (products.mortgage && products.investment)) return null;
+  return (
+    <section className="card add-products" data-add-products>
+      <h2>Your mortgage and investments</h2>
+      <p className="muted small">
+        Your bank shows the payments, not the mortgage or the investments behind them. Add them here and each gets its
+        own page in the menu.
+      </p>
+      <div className="row">
+        {!products.mortgage && (
+          <a className="button" href="#mortgage" data-add="mortgage">
+            🏡 Add your mortgage
+          </a>
+        )}
+        {!products.investment && (
+          <a className="button" href="#investments" data-add="investment">
+            📈 Add your investments
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
