@@ -9101,22 +9101,38 @@ paths:
                 type: array
                 items:
                   type: object
+                  required:
+                  - id
+                  - ref
+                  - name
+                  - description
+                  - system
+                  - version
+                  - updatedAt
+                  - blocks
+                  - result
+                  - fields
+                  - slots
                   properties:
                     id:
                       type: string
                       format: uuid
                     ref:
-                      type:
-                      - 'null'
-                      - string
+                      anyOf:
+                      - type: string
+                        description: Set for system calculations, such as `sys.free_to_spend`
+                      - type: 'null'
                     name:
                       type: string
                     description:
-                      type: string
+                      anyOf:
+                      - type: string
+                      - type: 'null'
                     system:
                       type: boolean
                     version:
                       type: integer
+                      description: The active version
                     updatedAt:
                       type: string
                       format: date-time
@@ -9127,18 +9143,73 @@ paths:
                       properties:
                         value:
                           type: object
+                          required:
+                          - type
+                          - value
                           properties:
                             type:
-                              type: string
-                            value:
-                              type:
-                              - integer
+                              enum:
+                              - money
                               - number
+                              - percentage
+                              - boolean
+                            value:
+                              anyOf:
+                              - type: number
+                              - type: boolean
+                              - type: 'null'
+                              description: 'Amounts in cents. null: no value'
+                            why:
+                              type: string
+                              description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                          additionalProperties: false
+                          description: A value worked out by a block or a calculation
+                        error:
+                          type: string
+                          description: What to fix
+                      additionalProperties: false
+                      description: A value, or what to fix
                     fields:
                       type: object
-                      properties: {}
+                      patternProperties:
+                        ^.*$:
+                          type: object
+                          properties:
+                            value:
+                              type: object
+                              required:
+                              - type
+                              - value
+                              properties:
+                                type:
+                                  enum:
+                                  - money
+                                  - number
+                                  - percentage
+                                  - boolean
+                                value:
+                                  anyOf:
+                                  - type: number
+                                  - type: boolean
+                                  - type: 'null'
+                                  description: 'Amounts in cents. null: no value'
+                                why:
+                                  type: string
+                                  description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                              additionalProperties: false
+                              description: A value worked out by a block or a calculation
+                            error:
+                              type: string
+                              description: What to fix
+                          additionalProperties: false
+                          description: A value, or what to fix
+                      description: The named outputs
                     slots:
                       type: array
+                      items:
+                        type: string
+                      description: Where it is pinned
+                  additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -9155,16 +9226,99 @@ paths:
           application/json:
             schema:
               type: object
-              properties:
-                name:
-                  type: string
-                description:
-                  type: string
-                graph:
-                  $ref: '#/components/schemas/Graph'
               required:
               - name
               - graph
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                description:
+                  anyOf:
+                  - type: string
+                    maxLength: 500
+                  - type: 'null'
+                graph:
+                  type: object
+                  required:
+                  - nodes
+                  - edges
+                  - output
+                  properties:
+                    nodes:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - id
+                        - type
+                        properties:
+                          id:
+                            type: string
+                          type:
+                            type: string
+                    edges:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - from
+                        - to
+                        - port
+                        properties:
+                          from:
+                            type: string
+                          to:
+                            type: string
+                          port:
+                            type: string
+                    output:
+                      anyOf:
+                      - type: string
+                      - type: 'null'
+                    outputs:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - name
+                        - node
+                        properties:
+                          name:
+                            type: string
+                          node:
+                            type: string
+                    guard:
+                      anyOf:
+                      - type: object
+                        required:
+                        - otherwise
+                        properties:
+                          months:
+                            type: integer
+                            minimum: 1
+                            maximum: 24
+                            description: At least this many full calendar months of bank data
+                          income:
+                            type: boolean
+                            description: A regular income found in the bank data
+                          otherwise:
+                            enum:
+                            - nothing
+                            - sentence
+                            - calculation
+                            description: '`nothing`: the result and the outputs have no value (widgets stay away, rules do not fire); `sentence`: the same, with `sentence` as the reason, which a widget shows; `calculation`: the result and the outputs of `calculation`'
+                          sentence:
+                            type: string
+                            maxLength: 160
+                          calculation:
+                            type: string
+                            format: uuid
+                        description: What the calculation needs before its outcome counts, and what it shows otherwise
+                      - type: 'null'
+                  description: As `GraphView`; the blocks are checked one by one
       responses:
         '201':
           description: Created
@@ -9172,8 +9326,32 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                additionalProperties: false
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: A sentence for the user; `problems` per block id
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
+                  field:
+                    type: string
+                  problems:
+                    type: object
+                    patternProperties:
+                      ^.*$:
+                        type: string
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -9184,7 +9362,7 @@ paths:
       - 'Admin: calculations'
       summary: One calculation with its graph
       operationId: get_calculations_id
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one. Every block''s value today, and the guard as worked out today (see `POST /api/calculations/preview`).'
       parameters:
       - name: id
         in: path
@@ -9199,227 +9377,274 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                - ref
+                - name
+                - description
+                - system
+                - version
+                - updatedAt
+                - graph
+                - result
+                - nodes
+                - fields
+                - usedBy
                 properties:
                   id:
                     type: string
                     format: uuid
                   ref:
-                    type: string
+                    anyOf:
+                    - type: string
+                      description: Set for system calculations, such as `sys.free_to_spend`
+                    - type: 'null'
                   name:
                     type: string
                   description:
-                    type: string
+                    anyOf:
+                    - type: string
+                    - type: 'null'
                   system:
                     type: boolean
                   version:
                     type: integer
+                    description: The active version
                   updatedAt:
                     type: string
                     format: date-time
                   graph:
                     type: object
+                    required:
+                    - nodes
+                    - edges
+                    - output
                     properties:
-                      edges:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            to:
-                              type: string
-                            from:
-                              type: string
-                            port:
-                              type: string
                       nodes:
                         type: array
                         items:
                           type: object
+                          required:
+                          - id
+                          - type
                           properties:
-                            x:
-                              type: integer
-                            y:
-                              type: integer
                             id:
                               type: string
                             type:
                               type: string
+                              description: A block type of the catalog
                             params:
                               type: object
-                              properties:
-                                scope:
-                                  type: string
-                                window:
-                                  type: string
+                              patternProperties:
+                                ^.*$: {}
+                            x:
+                              type: number
+                            y:
+                              type: number
+                          additionalProperties: false
+                      edges:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - from
+                          - to
+                          - port
+                          properties:
+                            from:
+                              type: string
+                            to:
+                              type: string
+                            port:
+                              type: string
+                          additionalProperties: false
                       output:
-                        type: string
+                        anyOf:
+                        - type: string
+                          description: The block that is the result
+                        - type: 'null'
+                      outputs:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - name
+                          - node
+                          properties:
+                            name:
+                              type: string
+                            node:
+                              type: string
+                          additionalProperties: false
+                      guard:
+                        anyOf:
+                        - type: object
+                          required:
+                          - otherwise
+                          properties:
+                            months:
+                              type: integer
+                              minimum: 1
+                              maximum: 24
+                              description: At least this many full calendar months of bank data
+                            income:
+                              type: boolean
+                              description: A regular income found in the bank data
+                            otherwise:
+                              enum:
+                              - nothing
+                              - sentence
+                              - calculation
+                              description: '`nothing`: the result and the outputs have no value (widgets stay away, rules do not fire); `sentence`: the same, with `sentence` as the reason, which a widget shows; `calculation`: the result and the outputs of `calculation`'
+                            sentence:
+                              type: string
+                              maxLength: 160
+                            calculation:
+                              type: string
+                              format: uuid
+                          additionalProperties: false
+                          description: What the calculation needs before its outcome counts, and what it shows otherwise
+                        - type: 'null'
+                    additionalProperties: false
+                    description: Blocks, the connections between them, the result and the named outputs
                   result:
                     type: object
                     properties:
                       value:
                         type: object
+                        required:
+                        - type
+                        - value
                         properties:
                           type:
-                            type: string
+                            enum:
+                            - money
+                            - number
+                            - percentage
+                            - boolean
                           value:
-                            type: integer
+                            anyOf:
+                            - type: number
+                            - type: boolean
+                            - type: 'null'
+                            description: 'Amounts in cents. null: no value'
+                          why:
+                            type: string
+                            description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                        additionalProperties: false
+                        description: A value worked out by a block or a calculation
+                      error:
+                        type: string
+                        description: What to fix
+                    additionalProperties: false
+                    description: A value, or what to fix
                   nodes:
                     type: object
-                    properties:
-                      balance:
+                    patternProperties:
+                      ^.*$:
                         type: object
                         properties:
                           value:
                             type: object
+                            required:
+                            - type
+                            - value
                             properties:
                               type:
-                                type: string
+                                enum:
+                                - money
+                                - number
+                                - percentage
+                                - boolean
                               value:
-                                type: integer
-                      expectedIncome:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
+                                anyOf:
+                                - type: number
+                                - type: boolean
+                                - type: 'null'
+                                description: 'Amounts in cents. null: no value'
+                              why:
                                 type: string
-                              value:
-                                type: integer
-                      available:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      expectedPayments:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      afterPayments:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      dayToDayPerDay:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      daysLeft:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      dayToDay:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      afterDayToDay:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      goals:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      buffer:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      reserved:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      bills:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      reservedAll:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
-                      result:
-                        type: object
-                        properties:
-                          value:
-                            type: object
-                            properties:
-                              type:
-                                type: string
-                              value:
-                                type: integer
+                                description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                            additionalProperties: false
+                            description: A value worked out by a block or a calculation
+                          error:
+                            type: string
+                            description: What to fix
+                        additionalProperties: false
+                        description: A value, or what to fix
+                    description: Per block id
                   fields:
                     type: object
-                    properties: {}
+                    patternProperties:
+                      ^.*$:
+                        type: object
+                        properties:
+                          value:
+                            type: object
+                            required:
+                            - type
+                            - value
+                            properties:
+                              type:
+                                enum:
+                                - money
+                                - number
+                                - percentage
+                                - boolean
+                              value:
+                                anyOf:
+                                - type: number
+                                - type: boolean
+                                - type: 'null'
+                                description: 'Amounts in cents. null: no value'
+                              why:
+                                type: string
+                                description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                            additionalProperties: false
+                            description: A value worked out by a block or a calculation
+                          error:
+                            type: string
+                            description: What to fix
+                        additionalProperties: false
+                        description: A value, or what to fix
+                    description: The named outputs
+                  guard:
+                    type: object
+                    required:
+                    - met
+                    - why
+                    - otherwise
+                    properties:
+                      met:
+                        type: boolean
+                      why:
+                        anyOf:
+                        - type: string
+                          description: Why it is not met
+                        - type: 'null'
+                      otherwise:
+                        enum:
+                        - nothing
+                        - sentence
+                        - calculation
+                    additionalProperties: false
+                    description: The guard as worked out today
                   usedBy:
                     type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                      additionalProperties: false
+                    description: Calculations that use it
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -9445,16 +9670,99 @@ paths:
           application/json:
             schema:
               type: object
-              properties:
-                name:
-                  type: string
-                description:
-                  type: string
-                graph:
-                  $ref: '#/components/schemas/Graph'
               required:
               - name
               - graph
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                description:
+                  anyOf:
+                  - type: string
+                    maxLength: 500
+                  - type: 'null'
+                graph:
+                  type: object
+                  required:
+                  - nodes
+                  - edges
+                  - output
+                  properties:
+                    nodes:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - id
+                        - type
+                        properties:
+                          id:
+                            type: string
+                          type:
+                            type: string
+                    edges:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - from
+                        - to
+                        - port
+                        properties:
+                          from:
+                            type: string
+                          to:
+                            type: string
+                          port:
+                            type: string
+                    output:
+                      anyOf:
+                      - type: string
+                      - type: 'null'
+                    outputs:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - name
+                        - node
+                        properties:
+                          name:
+                            type: string
+                          node:
+                            type: string
+                    guard:
+                      anyOf:
+                      - type: object
+                        required:
+                        - otherwise
+                        properties:
+                          months:
+                            type: integer
+                            minimum: 1
+                            maximum: 24
+                            description: At least this many full calendar months of bank data
+                          income:
+                            type: boolean
+                            description: A regular income found in the bank data
+                          otherwise:
+                            enum:
+                            - nothing
+                            - sentence
+                            - calculation
+                            description: '`nothing`: the result and the outputs have no value (widgets stay away, rules do not fire); `sentence`: the same, with `sentence` as the reason, which a widget shows; `calculation`: the result and the outputs of `calculation`'
+                          sentence:
+                            type: string
+                            maxLength: 160
+                          calculation:
+                            type: string
+                            format: uuid
+                        description: What the calculation needs before its outcome counts, and what it shows otherwise
+                      - type: 'null'
+                  description: As `GraphView`; the blocks are checked one by one
       responses:
         '200':
           description: OK
@@ -9462,8 +9770,35 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - id
+                - version
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  version:
+                    type: integer
+                additionalProperties: false
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: A sentence for the user; `problems` per block id
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error
+                properties:
+                  error:
+                    type: string
+                  field:
+                    type: string
+                  problems:
+                    type: object
+                    patternProperties:
+                      ^.*$:
+                        type: string
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -9506,22 +9841,98 @@ paths:
       - 'Admin: calculations'
       summary: Evaluate a graph without saving; returns the value of every block
       operationId: post_calculations_preview
-      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one.'
+      description: 'Part of the admin side: answers 403 when the installation shows the admin parts to administrators only and the user is not one. A value without a value (`null`) carries `why`: too little bank data, a division by zero, nothing to read. With a `guard` in the graph, `guard` says whether it is met today; when not, the result and the named outputs have no value (with the reason, or the sentence of the guard as `why`) or come from the other calculation.'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              properties:
-                graph:
-                  $ref: '#/components/schemas/Graph'
-                id:
-                  type: string
-                  description: The calculation being edited, to prevent it referring to itself
-                  format: uuid
               required:
               - graph
+              properties:
+                graph:
+                  type: object
+                  required:
+                  - nodes
+                  - edges
+                  - output
+                  properties:
+                    nodes:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - id
+                        - type
+                        properties:
+                          id:
+                            type: string
+                          type:
+                            type: string
+                    edges:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - from
+                        - to
+                        - port
+                        properties:
+                          from:
+                            type: string
+                          to:
+                            type: string
+                          port:
+                            type: string
+                    output:
+                      anyOf:
+                      - type: string
+                      - type: 'null'
+                    outputs:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - name
+                        - node
+                        properties:
+                          name:
+                            type: string
+                          node:
+                            type: string
+                    guard:
+                      anyOf:
+                      - type: object
+                        required:
+                        - otherwise
+                        properties:
+                          months:
+                            type: integer
+                            minimum: 1
+                            maximum: 24
+                            description: At least this many full calendar months of bank data
+                          income:
+                            type: boolean
+                            description: A regular income found in the bank data
+                          otherwise:
+                            enum:
+                            - nothing
+                            - sentence
+                            - calculation
+                            description: '`nothing`: the result and the outputs have no value (widgets stay away, rules do not fire); `sentence`: the same, with `sentence` as the reason, which a widget shows; `calculation`: the result and the outputs of `calculation`'
+                          sentence:
+                            type: string
+                            maxLength: 160
+                          calculation:
+                            type: string
+                            format: uuid
+                        description: What the calculation needs before its outcome counts, and what it shows otherwise
+                      - type: 'null'
+                  description: As `GraphView`; the blocks are checked one by one
+                id:
+                  type: string
+                  description: The calculation being edited, so it cannot use itself
       responses:
         '200':
           description: OK
@@ -9529,6 +9940,134 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - result
+                - nodes
+                - fields
+                properties:
+                  result:
+                    type: object
+                    properties:
+                      value:
+                        type: object
+                        required:
+                        - type
+                        - value
+                        properties:
+                          type:
+                            enum:
+                            - money
+                            - number
+                            - percentage
+                            - boolean
+                          value:
+                            anyOf:
+                            - type: number
+                            - type: boolean
+                            - type: 'null'
+                            description: 'Amounts in cents. null: no value'
+                          why:
+                            type: string
+                            description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                        additionalProperties: false
+                        description: A value worked out by a block or a calculation
+                      error:
+                        type: string
+                        description: What to fix
+                    additionalProperties: false
+                    description: A value, or what to fix
+                  nodes:
+                    type: object
+                    patternProperties:
+                      ^.*$:
+                        type: object
+                        properties:
+                          value:
+                            type: object
+                            required:
+                            - type
+                            - value
+                            properties:
+                              type:
+                                enum:
+                                - money
+                                - number
+                                - percentage
+                                - boolean
+                              value:
+                                anyOf:
+                                - type: number
+                                - type: boolean
+                                - type: 'null'
+                                description: 'Amounts in cents. null: no value'
+                              why:
+                                type: string
+                                description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                            additionalProperties: false
+                            description: A value worked out by a block or a calculation
+                          error:
+                            type: string
+                            description: What to fix
+                        additionalProperties: false
+                        description: A value, or what to fix
+                    description: Per block id
+                  fields:
+                    type: object
+                    patternProperties:
+                      ^.*$:
+                        type: object
+                        properties:
+                          value:
+                            type: object
+                            required:
+                            - type
+                            - value
+                            properties:
+                              type:
+                                enum:
+                                - money
+                                - number
+                                - percentage
+                                - boolean
+                              value:
+                                anyOf:
+                                - type: number
+                                - type: boolean
+                                - type: 'null'
+                                description: 'Amounts in cents. null: no value'
+                              why:
+                                type: string
+                                description: 'Why there is no value, for the user: too little bank data, a division by zero, nothing to read, or the sentence of a guard'
+                            additionalProperties: false
+                            description: A value worked out by a block or a calculation
+                          error:
+                            type: string
+                            description: What to fix
+                        additionalProperties: false
+                        description: A value, or what to fix
+                    description: The named outputs
+                  guard:
+                    type: object
+                    required:
+                    - met
+                    - why
+                    - otherwise
+                    properties:
+                      met:
+                        type: boolean
+                      why:
+                        anyOf:
+                        - type: string
+                          description: Why it is not met
+                        - type: 'null'
+                      otherwise:
+                        enum:
+                        - nothing
+                        - sentence
+                        - calculation
+                    additionalProperties: false
+                    description: The guard as worked out today
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -12284,55 +12823,6 @@ components:
           description: A sentence for the user
       required:
       - error
-    Graph:
-      type: object
-      properties:
-        nodes:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: string
-              type:
-                type: string
-                description: A block type from `GET /api/calculations/catalog`
-              params:
-                type: object
-                description: The settings of the block, by parameter name
-            required:
-            - id
-            - type
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              from:
-                type: string
-                description: Block id
-              to:
-                type: string
-                description: Block id
-              port:
-                type: string
-                description: Name of the input on the receiving block
-            required:
-            - from
-            - to
-        output:
-          type: string
-          description: The block whose value is the result
-        outputs:
-          type: array
-          description: Named outputs, when the calculation gives several values
-          items:
-            type: object
-      required:
-      - nodes
-      - edges
-      - output
-      description: A calculation as blocks and the connections between them
     NudgeRule:
       type: object
       properties:

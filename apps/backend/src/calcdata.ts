@@ -11,9 +11,11 @@ import {
   SPENDING_KINDS,
   WINDOWS,
   WINDOW_DAYS,
+  GUARD_SOURCE,
   evaluateGraph,
   referencedCalculations,
   type Graph,
+  type GraphGuard,
   type GraphNode,
   type SourceResolver,
   type Value,
@@ -21,9 +23,9 @@ import {
 import { preferenceValue } from './preferences.js';
 import { incomePattern, loadFinancialMonths, loadIncomeSeries, periodEnd, type FinancialMonths } from './finmonth.js';
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
-import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
+import { addDays, addMonths, diffDays, monthStart, toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
-import { dayToDayPerDay, type SpendingWindow } from './forecast.js';
+import { dayToDayFromMonths, dayToDayMonths, dayToDayPerDay, type SpendingWindow } from './forecast.js';
 import { balanceHistory, movingAverage, TREND_WINDOW } from './trend.js';
 import { categoryById } from './reference.js';
 import { goalStatus, loadGoals } from './goals.js';
@@ -42,6 +44,47 @@ export function chosenCategories(n: GraphNode) {
     return cat;
   });
 }
+
+const shortDay = (d: Day) =>
+  toDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** Full calendar months of bank data before this month, from the first day of bank data. */
+export function fullMonths(start: Day | null, today: Day): number {
+  if (!start) return 0;
+  const first = start.endsWith('-01') ? start : addMonths(monthStart(start), 1);
+  let n = 0;
+  while (addMonths(first, n + 1) <= monthStart(today)) n++;
+  return n;
+}
+
+/**
+ * Why a period has too little bank data to count, or null. A period counts when the bank data covers
+ * at least nine tenths of it: the first transaction can come a few days after the data starts.
+ * `months` names the months of an average over whole months.
+ */
+export function periodGap(from: Day, to: Day, start: Day | null, today: Day, months?: number): string | null {
+  if (!start) return 'There is no bank data yet';
+  if (start <= from || diffDays(start, from) * 10 <= diffDays(to, from) + 1) return null;
+  if (months) return `Only ${Math.min(fullMonths(start, today), months)} of ${months} months of bank data`;
+  return `Your bank data starts on ${shortDay(start)}, after this period starts (${shortDay(from)})`;
+}
+
+/** The blocks that read a period of bank data, with the kind of value they give. */
+const PERIOD_BLOCKS: Record<string, Value['type']> = {
+  spending: 'money',
+  income: 'money',
+  transaction_count: 'number',
+  net_cashflow: 'money',
+  savings_rate: 'percentage',
+  necessity_spending: 'money',
+  merchant_spending: 'money',
+  tag_spending: 'money',
+  average_per_day: 'money',
+  average_payment: 'money',
+  round_ups: 'money',
+  largest_payment: 'money',
+  no_spend_days: 'number',
+};
 
 /** 0 = Monday … 6 = Sunday. */
 const weekday = (d: Day) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7;
@@ -139,6 +182,19 @@ export function dataResolver(
   ctx: CalcContext = {},
 ): SourceResolver {
   const money = (v: unknown): Value => ({ type: 'money', value: Number(v) });
+  /** No value, and why. */
+  const none = (type: Value['type'], why: string): Value => ({ type, value: null, why });
+  let first: Promise<Day | null> | undefined;
+  /** The first day of bank data: the first booked transaction on any account. */
+  const dataStart = () =>
+    (first ??= c
+      .query(`SELECT min(booking_date)::text AS d FROM transaction WHERE user_id = $1`, [userId])
+      .then((r) => (r.rows[0].d as Day | null) ?? null));
+  /** Why there is no full month of bank data yet. */
+  const noFullMonth = async () => {
+    const start = await dataStart();
+    return start ? `Needs a full month of bank data; it starts on ${shortDay(start)}` : 'There is no bank data yet';
+  };
   let end: Promise<Day> | undefined;
   const untilIncome = () => (end ??= periodEnd(c, userId, today));
   let fin: Promise<FinancialMonths> | undefined;
@@ -230,7 +286,31 @@ export function dataResolver(
     return money(r.rows[0].v);
   };
   return async (n) => {
+    // A block over a period gives no value when the bank data does not cover the period.
+    if (n.type in PERIOD_BLOCKS) {
+      const p = String(n.params?.period ?? '');
+      if (!(p in PERIODS)) throw new CalcError('Choose a period');
+      const { from, to, divide } = await rangeOf(p);
+      const gap = periodGap(from, to, await dataStart(), today, p.startsWith('avg_') ? divide : undefined);
+      if (gap) return none(PERIOD_BLOCKS[n.type], gap);
+    }
     switch (n.type) {
+      case GUARD_SOURCE: {
+        // What a calculation's guard needs, read the same way as the blocks.
+        const guard = n.params as unknown as GraphGuard;
+        const reasons: string[] = [];
+        if (guard.months) {
+          const have = fullMonths(await dataStart(), today);
+          if (have < guard.months) reasons.push(`Only ${have} of ${guard.months} full months of bank data so far`);
+        }
+        if (guard.income) {
+          const regular = (await loadIncomeSeries(c, userId)).filter(
+            (x) => x.cadence !== 'yearly' && x.cadence !== 'half_yearly',
+          );
+          if (!regular.length) reasons.push('No regular income found yet');
+        }
+        return reasons.length ? none('boolean', reasons.join('; ')) : { type: 'boolean', value: true };
+      }
       case 'spending':
         return money(await rollup(n, 'out', 'amount_sum'));
       case 'income':
@@ -241,10 +321,8 @@ export function dataResolver(
         return money((await rollup(n, 'in', 'amount_sum')) - (await rollup(n, 'out', 'amount_sum')));
       case 'savings_rate': {
         const inc = await rollup(n, 'in', 'amount_sum');
-        return {
-          type: 'percentage',
-          value: inc > 0 ? ((inc - (await rollup(n, 'out', 'amount_sum'))) / inc) * 100 : null,
-        };
+        if (inc <= 0) return none('percentage', 'No income in this period');
+        return { type: 'percentage', value: ((inc - (await rollup(n, 'out', 'amount_sum'))) / inc) * 100 };
       }
       case 'necessity_spending':
       case 'merchant_spending': {
@@ -288,7 +366,8 @@ export function dataResolver(
       }
       case 'average_payment': {
         const count = await rollup(n, 'out', 'txn_count');
-        return { type: 'money', value: count > 0 ? Math.round((await rollup(n, 'out', 'amount_sum')) / count) : null };
+        if (!count) return none('money', 'No payments in this period');
+        return money(Math.round((await rollup(n, 'out', 'amount_sum')) / count));
       }
       case 'preference': {
         const v = await preferenceValue(c, userId, n.params?.preference);
@@ -342,13 +421,20 @@ export function dataResolver(
         if (!(months in MONTHS_BACK)) throw new CalcError('Choose how many months back');
         if (!(measure in MEASURES)) throw new CalcError('Choose a typical month or the average');
         if (!(spending in SPENDING_KINDS)) throw new CalcError('Choose which spending');
-        return money(
-          await dayToDayPerDay(c, userId, today, {
+        const used = (
+          await dayToDayMonths(c, userId, today, {
             months: Number(months),
-            measure: measure as SpendingWindow['measure'],
             spending: spending as SpendingWindow['spending'],
-          }),
-        );
+          })
+        ).filter((m) => m.used);
+        if (!used.length)
+          return none(
+            'money',
+            fullMonths(await dataStart(), today)
+              ? `No spending of this kind in the last ${months} months`
+              : await noFullMonth(),
+          );
+        return money(dayToDayFromMonths(used, measure as SpendingWindow['measure']));
       }
       case 'round_ups': {
         const step = String(n.params?.step ?? '100');
@@ -393,8 +479,9 @@ export function dataResolver(
             args,
           )
         ).rows[0];
-        if (n.type === 'latest_payment') return { type: 'money', value: r ? Number(r.amount) : null };
-        return { type: 'number', value: r ? diffDays(today, r.day) : null };
+        if (!r) return none(n.type === 'latest_payment' ? 'money' : 'number', 'No payment found');
+        if (n.type === 'latest_payment') return money(r.amount);
+        return { type: 'number', value: diffDays(today, r.day) };
       }
       case 'no_spend_days': {
         const { from, to } = await range(n);
@@ -418,24 +505,24 @@ export function dataResolver(
         const p = incomePattern(series);
         const regular = series.filter((x) => x.cadence !== 'yearly' && x.cadence !== 'half_yearly');
         const main = p.main ?? regular[0] ?? null;
+        const noIncome = 'No regular income found yet';
         switch (what) {
           case 'follows_month':
             return { type: 'boolean', value: p.determinable };
           case 'regular_incomes':
             return { type: 'number', value: regular.length };
           case 'main_income':
-            return money(main ? Math.round(main.amount) : 0);
+            return main ? money(Math.round(main.amount)) : none('money', noIncome);
           case 'main_income_day':
-            return { type: 'number', value: main?.dayOfMonth ?? null };
+            if (!main) return none('number', noIncome);
+            return main.dayOfMonth == null
+              ? none('number', 'Your main income does not come on a day of the month')
+              : { type: 'number', value: main.dayOfMonth };
           case 'second_income_share':
+            if (!main) return none('percentage', noIncome);
             return {
               type: 'percentage',
-              value:
-                main && regular[1] && main.amount
-                  ? Math.round((regular[1].amount / main.amount) * 1000) / 10
-                  : main
-                    ? 0
-                    : null,
+              value: regular[1] && main.amount ? Math.round((regular[1].amount / main.amount) * 1000) / 10 : 0,
             };
           default: {
             const last =
@@ -446,7 +533,7 @@ export function dataResolver(
                   [userId, main.id],
                 )
               ).rows[0].d;
-            return { type: 'number', value: last ? diffDays(today, last) : null };
+            return last ? { type: 'number', value: diffDays(today, last) } : none('number', noIncome);
           }
         }
       }
@@ -476,6 +563,8 @@ export function dataResolver(
       }
       case 'projected_spending': {
         const m = monthStart(today);
+        const gap = periodGap(m, today, await dataStart(), today);
+        if (gap) return none('money', gap);
         const args: unknown[] = [userId, m, today];
         const scope = categoryScope(n, args, 's');
         const spent = Number(
@@ -510,6 +599,7 @@ export function dataResolver(
       case 'seasonal_low': {
         const cats = chosenCategories(n);
         const { first, history } = await monthlyHistory(c, userId, today, 'out', cats.length ? cats : undefined);
+        if (!history.length) return none('money', await noFullMonth());
         const f = seasonalForecast(history, first, 1).forecast[0];
         return money(n.type === 'seasonal_expected' ? f.expected : n.type === 'seasonal_high' ? f.high : f.low);
       }
@@ -536,13 +626,14 @@ export function dataResolver(
         const history = await balanceHistory(c, userId, today, (Number(months) + 1) * TREND_WINDOW, scope === 'all');
         const avg = movingAverage(history.map((d) => d.balance));
         const now = avg[avg.length - 1] ?? null;
-        if (n.type === 'average_balance') return { type: 'money', value: now };
+        if (n.type === 'average_balance')
+          return now === null ? none('money', 'Needs 30 days of bank data') : { type: 'money', value: now };
         // As far back as there is a 30-day average, up to the months chosen, in whole months.
         for (let m = Number(months); m >= 1; m--) {
           const before = avg[avg.length - 1 - m * TREND_WINDOW];
           if (now != null && before != null) return { type: 'money', value: Math.round((now - before) / m) };
         }
-        return { type: 'money', value: null };
+        return none('money', 'Needs 60 days of bank data, to look a month back');
       }
       case 'projected_balance': {
         const p = await projection(n);
@@ -619,7 +710,10 @@ export function dataResolver(
         if (chosen && !goals.length) throw new CalcError('That goal no longer exists');
         const st = goals.map((g) => ({ g, s: goalStatus(g, today) }));
         const sum = (f: (x: (typeof st)[number]) => number) => st.reduce((a, x) => a + f(x), 0);
-        const pct = (a: number, b: number): Value => ({ type: 'percentage', value: b > 0 ? (a / b) * 100 : null });
+        const pct = (a: number, b: number): Value =>
+          b > 0
+            ? { type: 'percentage', value: (a / b) * 100 }
+            : none('percentage', goals.length ? 'Nothing is expected by now yet' : 'No goal yet');
         switch (n.type) {
           case 'goal_balance':
             return money(sum((x) => x.g.balance));
@@ -643,10 +737,8 @@ export function dataResolver(
             );
           default: {
             const open = st.filter((x) => x.s.remaining > 0);
-            return {
-              type: 'number',
-              value: open.length ? Math.max(0, Math.min(...open.map((x) => x.s.daysLeft))) : null,
-            };
+            if (!open.length) return none('number', goals.length ? 'Every goal is reached' : 'No goal yet');
+            return { type: 'number', value: Math.max(0, Math.min(...open.map((x) => x.s.daysLeft))) };
           }
         }
       }

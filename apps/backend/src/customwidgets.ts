@@ -5,7 +5,7 @@
  * target, …) and each slot is filled by one output of the calculation: its result or one of its
  * named outputs. The text can quote the outputs with {{name}}.
  */
-import { evaluateGraph, FIELD_NAME, type NodeResult, type Value } from './calc.js';
+import { evaluateGraph, FIELD_NAME, type GuardResult, type NodeResult, type Value } from './calc.js';
 import { dataResolver, loadGraph } from './calcdata.js';
 import { type Day } from './dates.js';
 import { type Client } from './db.js';
@@ -101,10 +101,28 @@ export async function outputsOf(
   calculationId: string,
   today: Day,
 ): Promise<Record<string, NodeResult> | null> {
+  return (await runOf(c, userId, calculationId, today))?.outputs ?? null;
+}
+
+/** All outputs of a calculation by name, and its guard as worked out today. */
+async function runOf(
+  c: Client,
+  userId: string,
+  calculationId: string,
+  today: Day,
+): Promise<{ outputs: Record<string, NodeResult>; guard?: GuardResult; sentence?: string } | null> {
   const g = await loadGraph(c, userId, calculationId);
   if (!g) return null;
   const run = await evaluateGraph(g, dataResolver(c, userId, today, [calculationId]));
-  return { ...run.fields, [RESULT]: run.result };
+  return {
+    outputs: { ...run.fields, [RESULT]: run.result },
+    guard: run.guard,
+    // The sentence the calculation shows instead of its outcome, when its guard is not met.
+    sentence:
+      run.guard && !run.guard.met && run.guard.otherwise === 'sentence'
+        ? (run.result.value?.why ?? run.guard.why ?? undefined)
+        : undefined,
+  };
 }
 
 /** Problems a widget has with the calculation as it is now, or null. */
@@ -127,7 +145,11 @@ export function checkAgainst(w: WidgetInput, outputs: Record<string, NodeResult>
 
 export const COLS = `w.id, w.calculation_id AS "calculationId", w.screen, w.title, w.body, w.visual, w.fields, w.show_when AS "showWhen"`;
 
-/** The user's widgets for a screen, with the values to draw. Hidden while "show when" is not true or a value is missing. */
+/**
+ * The user's widgets for a screen, with the values to draw. Hidden while "show when" is not true or a
+ * value is missing; while the calculation's guard is not met and it says a sentence, the widget shows
+ * that sentence (`notice`) instead of its picture.
+ */
 export async function customWidgets(c: Client, userId: string, screen: string, today: Day) {
   const rows = (
     await c.query(
@@ -137,11 +159,28 @@ export async function customWidgets(c: Client, userId: string, screen: string, t
     )
   ).rows;
   const out: unknown[] = [];
-  const cache = new Map<string, Record<string, NodeResult> | null>();
+  const cache = new Map<string, Awaited<ReturnType<typeof runOf>>>();
   for (const w of rows) {
-    if (!cache.has(w.calculationId)) cache.set(w.calculationId, await outputsOf(c, userId, w.calculationId, today));
-    const outputs = cache.get(w.calculationId);
-    if (!outputs || checkAgainst(w, outputs)) continue;
+    if (!cache.has(w.calculationId)) cache.set(w.calculationId, await runOf(c, userId, w.calculationId, today));
+    const run = cache.get(w.calculationId);
+    if (!run || checkAgainst(w, run.outputs)) continue;
+    const outputs = run.outputs;
+    const vars = Object.fromEntries(Object.entries(outputs).map(([name, r]) => [name, formatValue(r.value)]));
+    if (run.sentence) {
+      out.push({
+        key: `custom:${w.id}`,
+        custom: true,
+        id: w.id,
+        calculationId: w.calculationId,
+        calculation: w.calculation,
+        visual: w.visual,
+        title: render(w.title, vars).trim(),
+        body: run.sentence,
+        notice: run.sentence,
+        data: {},
+      });
+      continue;
+    }
     if (w.showWhen && outputs[w.showWhen].value!.value !== true) continue;
     const data: Record<string, Value & { label: string }> = {};
     for (const [slot, f] of Object.entries(w.fields as Record<string, string>)) {
@@ -153,7 +192,6 @@ export async function customWidgets(c: Client, userId: string, screen: string, t
       data[slot] = { ...v, label: f === RESULT ? w.calculation : humanise(f) };
     }
     if (data.missing) continue;
-    const vars = Object.fromEntries(Object.entries(outputs).map(([name, r]) => [name, formatValue(r.value)]));
     out.push({
       key: `custom:${w.id}`,
       custom: true,

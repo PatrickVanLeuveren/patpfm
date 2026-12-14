@@ -3,11 +3,16 @@
  * Data nodes read the rollups, the forecast or settings; math and logic nodes combine them.
  * The same engine evaluates system calculations (free to spend) and the ones built in the editor.
  */
+import { isUuid } from './values.js';
+
 export type ValueType = 'money' | 'number' | 'percentage' | 'boolean';
 export interface Value {
   type: ValueType;
+  /** null = no value: too little bank data, a division by zero, nothing to read. */
   value: number | boolean | null;
-} // null = no value (e.g. division by zero)
+  /** Why there is no value, in a sentence for the user. Only with a null value. */
+  why?: string;
+}
 export interface GraphNode {
   id: string;
   type: string;
@@ -25,12 +30,39 @@ export interface GraphOutput {
   name: string;
   node: string;
 }
+/** What a calculation shows when its guard is not met: nothing, a sentence, or another calculation. */
+export const GUARD_OTHERWISE = ['nothing', 'sentence', 'calculation'] as const;
+export type GuardOtherwise = (typeof GUARD_OTHERWISE)[number];
+/**
+ * A guard: what a calculation needs before its outcome counts. When it is not met, the result and the
+ * named outputs have no value (with the sentence as the reason), or come from another calculation.
+ */
+export interface GraphGuard {
+  /** At least this many full calendar months of bank data (1 to 24). */
+  months?: number;
+  /** A regular income found in the bank data. */
+  income?: boolean;
+  otherwise: GuardOtherwise;
+  /** With `sentence`: what the user sees instead. Without one, the reason the guard is not met. */
+  sentence?: string;
+  /** With `calculation`: the calculation whose result and outputs are used instead. */
+  calculation?: string;
+}
 export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
   output: string | null;
   outputs?: GraphOutput[];
+  guard?: GraphGuard;
 }
+/** The guard as evaluated: whether it is met and, when not, why and what is shown instead. */
+export interface GuardResult {
+  met: boolean;
+  why: string | null;
+  otherwise: GuardOtherwise;
+}
+/** The type the source resolver reads a guard with; not a block in the palette. */
+export const GUARD_SOURCE = 'guard';
 /** Names of outputs: lower case, digits and underscores. "result" is the calculation's own result. */
 export const FIELD_NAME = /^[a-z][a-z0-9_]{0,29}$/;
 export interface NodeResult {
@@ -880,20 +912,22 @@ function combine(type: string, params: Record<string, unknown>, i: Record<string
       if (a.type !== 'money' && b.type === 'money') fail('Cannot divide a number by an amount');
       const v = both();
       const t: ValueType = a.type === 'money' && b.type === 'money' ? 'number' : a.type;
-      return { type: t, value: v && v[1] !== 0 ? (b.type === 'percentage' ? (v[0] / v[1]) * 100 : v[0] / v[1]) : null };
+      if (v && v[1] === 0) return { type: t, value: null, why: 'Divided by zero' };
+      return { type: t, value: v && (b.type === 'percentage' ? (v[0] / v[1]) * 100 : v[0] / v[1]) };
     }
     case 'percent_change':
     case 'percent_of': {
       sameKind();
       const v = both();
+      if (v && v[1] === 0)
+        return {
+          type: 'percentage',
+          value: null,
+          why: type === 'percent_change' ? 'Compared with zero' : 'A share of zero',
+        };
       return {
         type: 'percentage',
-        value:
-          v && v[1] !== 0
-            ? type === 'percent_change'
-              ? ((v[0] - v[1]) / Math.abs(v[1])) * 100
-              : (v[0] / v[1]) * 100
-            : null,
+        value: v && (type === 'percent_change' ? ((v[0] - v[1]) / Math.abs(v[1])) * 100 : (v[0] / v[1]) * 100),
       };
     }
     case 'round': {
@@ -998,14 +1032,39 @@ export function validateGraph(g: Graph): Record<string, string> {
   }
   if (!g.nodes.length) errors[''] = 'Add a block to start';
   else if (!g.output || !ids.has(g.output)) errors[''] = 'Choose which block is the result';
+  else if (g.guard !== undefined && g.guard !== null) {
+    const problem = guardProblem(g.guard);
+    if (problem) errors[''] = problem;
+  }
   return errors;
+}
+
+/** What is wrong with a guard, as a sentence, or null. */
+export function guardProblem(guard: GraphGuard): string | null {
+  if (typeof guard !== 'object' || Array.isArray(guard)) return 'Not a guard';
+  const { months, income, otherwise, sentence, calculation } = guard;
+  if (months !== undefined && (!Number.isInteger(months) || months < 1 || months > 24))
+    return 'Needs: choose 1 to 24 months of bank data';
+  if (income !== undefined && typeof income !== 'boolean') return 'Needs: a regular income is yes or no';
+  if (!months && !income) return 'Needs: choose months of bank data or a regular income';
+  if (!GUARD_OTHERWISE.includes(otherwise)) return 'Choose what to show when it is not met';
+  if (sentence !== undefined && (typeof sentence !== 'string' || sentence.length > 160))
+    return 'The sentence is 160 characters at most';
+  if (otherwise === 'calculation' && !isUuid(calculation)) return 'Choose the calculation to use instead';
+  return null;
 }
 
 /** Evaluates every node (so the editor can show intermediate values) and returns the output. */
 export async function evaluateGraph(
   g: Graph,
   source: SourceResolver,
-): Promise<{ result: NodeResult; nodes: Record<string, NodeResult>; fields: Record<string, NodeResult> }> {
+): Promise<{
+  result: NodeResult;
+  nodes: Record<string, NodeResult>;
+  fields: Record<string, NodeResult>;
+  /** The guard, when the calculation has one. */
+  guard?: GuardResult;
+}> {
   const structural = validateGraph(g);
   const nodes: Record<string, NodeResult> = {};
   if (structural[''] && !g?.nodes?.length) return { result: { error: structural[''] }, nodes, fields: {} };
@@ -1028,6 +1087,11 @@ export async function evaluateGraph(
         inputs[i.port] = r.value!;
       }
       out = { value: def!.source ? await source(n) : combine(n.type, n.params ?? {}, inputs) };
+      // A block without a value says why: its own reason, or that of the input it got none from.
+      if (out.value!.value === null && !out.value!.why) {
+        const from = Object.values(inputs).find((v) => v.value === null && v.why);
+        if (from) out.value = { ...out.value!, why: from.why };
+      }
     } catch (e) {
       if (!(e instanceof CalcError)) throw e;
       out = { error: e.message };
@@ -1036,16 +1100,51 @@ export async function evaluateGraph(
     return (nodes[id] = out);
   };
   for (const n of g.nodes) await run(n.id);
-  const result = structural[''] ? { error: structural[''] } : nodes[g.output!];
-  const fields = Object.fromEntries((structural[''] ? [] : (g.outputs ?? [])).map((o) => [o.name, nodes[o.node]]));
-  return { result, nodes, fields };
+  let result = structural[''] ? { error: structural[''] } : nodes[g.output!];
+  let fields = Object.fromEntries((structural[''] ? [] : (g.outputs ?? [])).map((o) => [o.name, nodes[o.node]]));
+  if (structural[''] || !g.guard) return { result, nodes, fields };
+
+  // The guard: when it is not met, the blocks still show their values, but the result and the named
+  // outputs have none (with the reason or the sentence), or come from the other calculation.
+  const read = async (n: GraphNode): Promise<NodeResult> => {
+    try {
+      return { value: await source(n) };
+    } catch (e) {
+      if (!(e instanceof CalcError)) throw e;
+      return { error: e.message };
+    }
+  };
+  const check = await read({ id: '', type: GUARD_SOURCE, params: { ...g.guard } });
+  const met = check.value?.value === true;
+  const guard: GuardResult = {
+    met,
+    why: met ? null : (check.value?.why ?? check.error ?? 'What it needs is not there'),
+    otherwise: g.guard.otherwise,
+  };
+  if (met) return { result, nodes, fields, guard };
+  if (g.guard.otherwise === 'calculation') {
+    const instead = (field?: string) =>
+      read({ id: '', type: 'calculation', params: { calculation: g.guard!.calculation, ...(field ? { field } : {}) } });
+    result = await instead();
+    for (const name of Object.keys(fields)) fields[name] = await instead(name);
+    return { result, nodes, fields, guard };
+  }
+  const shown = (g.guard.otherwise === 'sentence' && g.guard.sentence?.trim()) || guard.why!;
+  const blank = (r: NodeResult): NodeResult =>
+    r.value ? { value: { type: r.value.type, value: null, why: shown } } : r;
+  result = blank(result);
+  fields = Object.fromEntries(Object.entries(fields).map(([k, r]) => [k, blank(r)]));
+  return { result, nodes, fields, guard };
 }
 
 /** Other calculations a graph refers to. */
-export const referencedCalculations = (g: Graph) =>
-  g.nodes
+export const referencedCalculations = (g: Graph) => [
+  ...g.nodes
     .filter((n) => n.type === 'calculation' && typeof n.params?.calculation === 'string')
-    .map((n) => n.params!.calculation as string);
+    .map((n) => n.params!.calculation as string),
+  // The calculation its guard falls back on.
+  ...(g.guard?.otherwise === 'calculation' && typeof g.guard.calculation === 'string' ? [g.guard.calculation] : []),
+];
 
 /** The system definition of free to spend, as the same kind of graph the editor builds. */
 export const FREE_TO_SPEND_GRAPH: Graph = {
@@ -1056,9 +1155,13 @@ export const FREE_TO_SPEND_GRAPH: Graph = {
     { id: 'available', type: 'add', x: 300, y: 50 },
     { id: 'expectedPayments', type: 'expected_payments', params: { window: 'until_income' }, x: 0, y: 270 },
     { id: 'afterPayments', type: 'subtract', x: 560, y: 120 },
-    { id: 'dayToDayPerDay', type: 'day_to_day', x: 0, y: 410 },
-    { id: 'daysLeft', type: 'days_left', x: 0, y: 520 },
-    { id: 'dayToDay', type: 'multiply', x: 300, y: 450 },
+    // Usual spending per day has no value before a full month of bank data: it then counts as €0, as
+    // it did before the block said so.
+    { id: 'usualPerDay', type: 'day_to_day', x: 0, y: 410 },
+    { id: 'noHistory', type: 'constant', params: { unit: 'money', value: 0 }, x: 0, y: 520 },
+    { id: 'dayToDayPerDay', type: 'fallback', x: 300, y: 450 },
+    { id: 'daysLeft', type: 'days_left', x: 0, y: 630 },
+    { id: 'dayToDay', type: 'multiply', x: 560, y: 480 },
     { id: 'afterDayToDay', type: 'subtract', x: 820, y: 220 },
     { id: 'goals', type: 'goal_reservations', x: 300, y: 620 },
     { id: 'buffer', type: 'safety_buffer', x: 300, y: 730 },
@@ -1072,6 +1175,8 @@ export const FREE_TO_SPEND_GRAPH: Graph = {
     { from: 'expectedIncome', to: 'available', port: 'b' },
     { from: 'available', to: 'afterPayments', port: 'a' },
     { from: 'expectedPayments', to: 'afterPayments', port: 'b' },
+    { from: 'usualPerDay', to: 'dayToDayPerDay', port: 'a' },
+    { from: 'noHistory', to: 'dayToDayPerDay', port: 'b' },
     { from: 'dayToDayPerDay', to: 'dayToDay', port: 'a' },
     { from: 'daysLeft', to: 'dayToDay', port: 'b' },
     { from: 'afterPayments', to: 'afterDayToDay', port: 'a' },

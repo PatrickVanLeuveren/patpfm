@@ -17,14 +17,9 @@ PUT /api/bill-cover
 GET /api/budgets
 DELETE /api/budgets/:category
 PUT /api/budgets/:category
-GET /api/calculations
-POST /api/calculations
 DELETE /api/calculations/:id
-GET /api/calculations/:id
-PUT /api/calculations/:id
 PUT /api/calculations/:id/placements
 GET /api/calculations/catalog
-POST /api/calculations/preview
 GET /api/care
 POST /api/care/refresh
 GET /api/commitments
