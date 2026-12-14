@@ -3,6 +3,7 @@
  * monthly costs and a term life insurance for the mortgage. An indication by the Dutch lending norms of
  * 2026, simplified: a mortgage adviser works out what someone can really borrow. Not advice.
  */
+import { addMonths, type Day } from './dates.js';
 
 /** The energy label of the home, in the groups the lending norms use. */
 export const ENERGY_LABELS = ['unknown', 'e_g', 'c_d', 'a_b', 'a1_a2', 'a3', 'a4'] as const;
@@ -173,5 +174,29 @@ export function workOutPurchase(p: PurchaseInput): PurchaseResult {
     monthly: { gross, interest, deduction, net: gross - deduction },
     lifeInsurance: { insured: loan, years: N.termMonths / 12, premium, example: p.premium === null },
     monthlyTotal: gross - deduction + premium,
+  };
+}
+
+/**
+ * The mortgage as worked out before buying, to fill in once its payment shows: an annuity of the loan
+ * from the day of buying, with what is left of it today, the rate fixed from that day, and the price as
+ * the value of the home. The user checks it against the papers. Null when there was nothing to borrow.
+ */
+export function mortgageFromPurchase(p: PurchaseInput, on: Day, today: Day) {
+  const r = workOutPurchase(p);
+  if (!r.loan) return null;
+  let paid = 0;
+  while (paid < NORMS.termMonths && addMonths(on, paid + 1) <= today) paid++;
+  const i = p.ratePct / 100 / 12;
+  const left =
+    i === 0
+      ? r.loan - (r.loan / NORMS.termMonths) * paid
+      : r.loan * (1 + i) ** paid - r.monthly.gross * (((1 + i) ** paid - 1) / i);
+  return {
+    type: 'annuity' as const,
+    balance: Math.max(1, Math.round(left)),
+    ratePct: p.ratePct,
+    fixedUntil: addMonths(on, p.fixedYears * 12),
+    homeValue: p.price,
   };
 }

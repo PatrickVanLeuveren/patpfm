@@ -3,7 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { recompute } from '../recompute.js';
 import { addDays, today, type Day } from '../dates.js';
 import { pool, tx } from '../db.js';
-import { type InsuranceFacts, readInsuranceFacts, InsuranceError, warnInsurance } from '../insurance.js';
+import {
+  type InsuranceFacts,
+  readInsuranceFacts,
+  InsuranceError,
+  looksLikeInsurance,
+  warnInsurance,
+} from '../insurance.js';
 import { type InvestmentFacts, readInvestmentFacts, InvestmentError, warnInvestments } from '../investments.js';
 import { type LoanFacts, readLoanFacts, LoanError, warnLoans } from '../loans.js';
 import { warnMortgages } from '../products.js';
@@ -25,8 +31,8 @@ export function productRoutes(app: FastifyInstance) {
   );
 
   /**
-   * To add a mortgage or an investment plan: the payments it can be behind. The ones that look like
-   * it come first; the user can also pick any other payment going out (monthly for a mortgage).
+   * To add a mortgage, an investment plan or an insurance: the payments it can be behind. The ones that
+   * look like it come first; the user can also pick any other payment going out (monthly for a mortgage).
    */
   web.get('/api/products/start', { schema: Products.start.schema }, async (req) => {
     const { kind } = req.query;
@@ -43,10 +49,10 @@ export function productRoutes(app: FastifyInstance) {
         [req.userId, kind === 'mortgage' ? 'monthly' : null],
       )
     ).rows;
-    // A home bought: the payment to the lender starts around then, so a monthly payment that started
-    // from a month before it looks like one too.
+    // A home bought: the payment to the lender, and the premium of the term life insurance, start
+    // around then, so a payment that started from a month before it looks like one too.
     const home =
-      kind === 'mortgage'
+      kind === 'mortgage' || kind === 'insurance'
         ? ((
             await pool.query(
               `SELECT max(happened_on)::text AS on FROM life_event WHERE user_id = $1 AND kind = 'home_bought' AND state = 'confirmed' AND happened_on <= current_date`,
@@ -55,10 +61,13 @@ export function productRoutes(app: FastifyInstance) {
           ).rows[0]?.on as string | null)
         : null;
     const since = home ? addDays(home as Day, -31) : null;
+    const startedSince = (r: (typeof rows)[number]) => !!since && !!r.firstSeen && r.firstSeen >= since;
     const looks = (r: (typeof rows)[number]) =>
       kind === 'mortgage'
-        ? looksLikeMortgage(r) || (!!since && !!r.firstSeen && r.firstSeen >= since)
-        : looksLikeInvestment(r);
+        ? looksLikeMortgage(r) || startedSince(r)
+        : kind === 'insurance'
+          ? (looksLikeInsurance(r) && !looksLikeMortgage(r)) || (startedSince(r) && !looksLikeMortgage(r))
+          : looksLikeInvestment(r);
     const item = ({ direction: _d, categoryId, firstSeen: _f, ...r }: (typeof rows)[number]) => ({
       ...r,
       category: categoryId ? categoryLabel(categoryId) : null,

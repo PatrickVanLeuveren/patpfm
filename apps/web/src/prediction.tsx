@@ -30,9 +30,9 @@ const dateYear = (s: string) =>
   });
 
 export function Prediction({ id }: { id: string }) {
-  // Opened to add a mortgage or an investment plan to this payment (#recurring/<id>?as=mortgage).
+  // Opened to add a mortgage, an investment plan or an insurance to this payment (#recurring/<id>?as=mortgage).
   const as = new URLSearchParams(location.hash.split('?')[1] ?? '').get('as');
-  const adding = as === 'mortgage' || as === 'investment' ? as : null;
+  const adding = as === 'mortgage' || as === 'investment' || as === 'insurance' ? as : null;
   const { data: s, error, reload: load } = useData<any>(`/recurring/${id}/prediction${adding ? `?as=${adding}` : ''}`);
   // A product added, changed or forgotten: the menu follows. After an answer, the page is the payment's own again.
   const reload = () => {

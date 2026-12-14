@@ -50,7 +50,7 @@ each shipped on its own:
    on Outlook: [life-events-year-ahead.md](life-events-year-ahead.md).
 3. **Buying a home**: an indication of what you can borrow and the monthly costs, the own money
    needed, and the term life insurance to cover the mortgage; after buying, the mortgage and that
-   insurance added in the app. The first half is built: [home-purchase.md](home-purchase.md).
+   insurance added in the app. Built in two parts: [home-purchase.md](home-purchase.md).
 
 ## How it works
 

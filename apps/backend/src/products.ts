@@ -17,6 +17,7 @@ import {
   type SavingsView,
 } from './mortgage.js';
 import { money0 } from './values.js';
+import { mortgageFromPurchase, workOutPurchase, type PurchaseInput } from './homebuy.js';
 
 /**
  * Financial products behind a recurring payment. Bank data shows the payment, not the product: the
@@ -342,6 +343,38 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
   return evaluateRules(c, userId, t, 'mortgage_savings_target', subjects);
 }
 
+/** Buying a home worked out for the last home the user said they bought or plan to buy, with its day. */
+async function purchasePlan(c: Pick<Client, 'query'>, userId: string) {
+  const row = (
+    await c.query(
+      `SELECT happened_on::text AS on, purchase FROM life_event
+       WHERE user_id = $1 AND kind = 'home_bought' AND state = 'confirmed' AND purchase IS NOT NULL
+       ORDER BY happened_on DESC LIMIT 1`,
+      [userId],
+    )
+  ).rows[0];
+  return row ? { on: row.on as Day, input: row.purchase as PurchaseInput } : null;
+}
+
+/**
+ * The term life insurance worked out when buying a home, while no insurance in the app covers life
+ * yet (other than this payment's): to say what a premium may be.
+ */
+async function lifeFromPlan(c: Pick<Client, 'query'>, userId: string, seriesId: string) {
+  const plan = await purchasePlan(c, userId);
+  if (!plan) return null;
+  const covered = (
+    await c.query(
+      `SELECT 1 FROM financial_product WHERE user_id = $1 AND kind = 'insurance' AND status = 'active'
+         AND series_id <> $2 AND facts->'covers' ? 'life' LIMIT 1`,
+      [userId, seriesId],
+    )
+  ).rowCount;
+  if (covered) return null;
+  const r = workOutPurchase(plan.input).lifeInsurance;
+  return r.insured ? { insured: r.insured, years: r.years, premium: r.premium, example: r.example } : null;
+}
+
 /** The product behind a pattern as the app shows it, or what the app suggests it might be. */
 export async function productFor(
   c: Pick<Client, 'query'>,
@@ -358,8 +391,8 @@ export async function productFor(
     cadence: string;
   },
   t: Day,
-  /** The user chose this payment to add a mortgage or an investment plan: ask for that, whatever it looks like. */
-  as: 'mortgage' | 'investment' | null = null,
+  /** The user chose this payment to add a mortgage, an investment plan or an insurance: ask for that, whatever it looks like. */
+  as: 'mortgage' | 'investment' | 'insurance' | null = null,
 ) {
   const found = (
     await c.query(
@@ -395,8 +428,13 @@ export async function productFor(
     };
   }
   // Insurance: the premium comes from the bank, what it covers from the user.
-  if (p?.kind === 'insurance' || (!p && !chosen && looksLikeInsurance(s) && !looksLikeMortgage(s))) {
+  if (
+    p?.kind === 'insurance' ||
+    chosen === 'insurance' ||
+    (!p && !chosen && looksLikeInsurance(s) && !looksLikeMortgage(s))
+  ) {
     const exampleIns = exampleInsurance(s, t);
+    const life = p?.status === 'dismissed' ? null : await lifeFromPlan(c, userId, s.id);
     if (!p)
       return {
         product: null,
@@ -404,6 +442,7 @@ export async function productFor(
         dismissedKind: null,
         suggest: 'insurance',
         exampleInsurance: exampleIns,
+        lifeFromPlan: life,
       };
     if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'insurance', suggest: null };
     const view = await insuranceView(c, userId, s, p.facts as InsuranceFacts, t);
@@ -413,6 +452,7 @@ export async function productFor(
       dismissedKind: null,
       suggest: null,
       exampleInsurance: exampleIns,
+      lifeFromPlan: life,
     };
   }
   // A debt paid off from outside: the repayment comes from the bank, what is still to repay from the user's statement.
@@ -443,11 +483,14 @@ export async function productFor(
   const suggest = !p && monthly && (chosen === 'mortgage' || looksLikeMortgage(s)) ? 'mortgage' : null;
   const can = (suggest || p?.kind === 'mortgage') && monthly;
   const examples = can ? examplesFor(s.amount, t) : null;
+  // A home worked out before buying: its mortgage, to fill in.
+  const plan = can ? await purchasePlan(c, userId) : null;
   const ex = {
     example: examples?.annuity ?? null,
     exampleSavings: examples?.savings ?? null,
     examples,
     exampleNewRate: EXAMPLE_NEW_RATE,
+    fromPlan: plan ? mortgageFromPurchase(plan.input, plan.on, t) : null,
   };
   if (!p || p.status === 'dismissed')
     return {

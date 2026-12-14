@@ -6977,6 +6977,12 @@ input.invalid {
 .home-buy .stats.three {
   margin: 4px 0 8px;
 }
+.home-after li {
+  padding: 6px 0;
+}
+.home-after .start-product {
+  margin-top: 8px;
+}
 .home-buy details summary {
   margin: 4px 0 8px;
 }

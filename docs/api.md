@@ -988,12 +988,23 @@ like it, `others` the rest, largest first:
   "others": [ … ] }
 ```
 
-For a mortgage the answer also has `homeBought`: the day of a confirmed [life event](#life-events)
-*bought a home*, or `null`. Monthly payments that started from a month before it count as likely.
+`kind=insurance` lists every payment going out, with premiums to an insurer as likely (not a lender).
+For a mortgage and an insurance the answer also has `homeBought`: the day of a confirmed
+[life event](#life-events) *bought a home*, or `null`. Payments that started from a month before it
+count as likely (for an insurance, not the ones to a lender): the payment to the lender and the premium
+of the term life insurance start around then.
 
-`GET /api/recurring/{id}/prediction?as=mortgage` (or `as=investment`) then asks for that product
-(`suggest`) on the chosen payment, whatever it looks like and also after an earlier *it is not*;
-`PUT /api/recurring/{id}/product` saves it as before.
+`GET /api/recurring/{id}/prediction?as=mortgage` (or `as=investment`, `as=insurance`) then asks for
+that product (`suggest`) on the chosen payment, whatever it looks like and also after an earlier
+*it is not*; `PUT /api/recurring/{id}/product` saves it as before.
+
+When buying a home was worked out on a confirmed life event (`PUT /api/life-events/{id}/purchase`),
+the prediction of a monthly payment that can be a mortgage has `fromPlan`: the mortgage of that
+calculation as facts to fill in (`type` `annuity`, `balance` after the payments made since the day of
+buying, `ratePct`, `fixedUntil` the day of buying plus the fixed years, `homeValue` the price), or
+`null` without one. An insurance has `lifeFromPlan` (`insured`, `years`, `premium`, `example`): the
+term life insurance of that calculation, while no other insurance in the app covers life; `null`
+otherwise and after *it is not*.
 
 `GET /api/recurring/{id}/prediction` adds:
 
@@ -1242,7 +1253,9 @@ An event:
   is a month or more away, otherwise a year from today. `goal` is the goal made for it, while it is
   there: `POST /api/goals` with `lifeEventId` and `planKey` makes one (400 for a life event of
   someone else). `GET /api/goals` gives each goal its `lifeEventId`.
-- `checks` are what to arrange; `href` is where in the app it is done.
+- `checks` are what to arrange; `href` is where in the app it is done. Once a home was bought (the day
+  has come), `mortgage` and `life_insurance` are `done` by themselves when the app has a mortgage, or an
+  insurance that covers life.
 - `changes` are what changes every month from the event on (counted in the year ahead).
 - `purchase` is buying a home worked out (`PUT /api/life-events/{id}/purchase`): what was filled in and
   its `result`; null until then and for other events.

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { annuityFactor, housingShare, NORMS, workOutPurchase, type PurchaseInput } from '../src/homebuy.js';
+import {
+  annuityFactor,
+  housingShare,
+  mortgageFromPurchase,
+  NORMS,
+  workOutPurchase,
+  type PurchaseInput,
+} from '../src/homebuy.js';
 
 const base: PurchaseInput = {
   price: 30_000_000,
@@ -76,4 +83,22 @@ test('buying a home: a short fixed rate, two incomes, the energy label, starters
   const none = workOutPurchase({ ...base, income: 0 });
   assert.deepEqual([none.loan, none.monthly.net, none.lifeInsurance.premium], [0, 0, 0]);
   assert.equal(none.ownMoney, 30_000_000 + none.costs.total);
+});
+
+test('after buying: the mortgage worked out, with what is left after the payments since the day', () => {
+  const loan = workOutPurchase(base).loan;
+  assert.deepEqual(mortgageFromPurchase(base, '2026-01-15', '2026-01-20'), {
+    type: 'annuity',
+    balance: loan,
+    ratePct: 4,
+    fixedUntil: '2036-01-15',
+    homeValue: 30_000_000,
+  });
+  // Four payments later: the loan grown by the interest, minus the payments.
+  const i = 0.04 / 12,
+    pay = workOutPurchase(base).monthly.gross;
+  const left = Math.round(loan * (1 + i) ** 4 - pay * (((1 + i) ** 4 - 1) / i));
+  assert.equal(mortgageFromPurchase(base, '2026-01-15', '2026-05-20')!.balance, left);
+  assert.ok(left < loan);
+  assert.equal(mortgageFromPurchase({ ...base, income: 0 }, '2026-01-15', '2026-05-20'), null);
 });

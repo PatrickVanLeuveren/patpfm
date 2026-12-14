@@ -3010,8 +3010,8 @@ paths:
         required: false
         schema:
           type: string
-          enum: [mortgage, investment]
-        description: The user picked this payment to add a mortgage or an investment plan. `product` then asks for that (`suggest`), whatever the payment looks like, and an earlier "it is not" gives way. A mortgage needs a monthly payment going out; an investment plan a payment going out.
+          enum: [mortgage, investment, insurance]
+        description: The user picked this payment to add a mortgage, an investment plan or an insurance. `product` then asks for that (`suggest`), whatever the payment looks like, and an earlier "it is not" gives way. A mortgage needs a monthly payment going out; an investment plan and an insurance a payment going out. After buying a home worked out on a life event, a mortgage has `fromPlan` (its facts to fill in) and an insurance `lifeFromPlan` (the term life insurance of that calculation).
       responses:
         '200':
           description: OK
@@ -4403,8 +4403,8 @@ paths:
     get:
       tags:
       - Recurring and expected
-      summary: The payments a mortgage or investment plan can be added to
-      description: To add a mortgage or an investment plan. Payments going out that are not already a product, not transfers between own accounts, and still expected; monthly only for a mortgage. `likely` are those that look like it (a lender or investment provider), `others` the rest, largest first. Open one with `GET /api/recurring/{id}/prediction?as=<kind>`.
+      summary: The payments a mortgage, investment plan or insurance can be added to
+      description: To add a mortgage, an investment plan or an insurance. Payments going out that are not already a product, not transfers between own accounts, and still expected; monthly only for a mortgage. `likely` are those that look like it (a lender, an investment provider or an insurer), `others` the rest, largest first. After buying a home (`homeBought`), payments that started from a month before it count as likely too. Open one with `GET /api/recurring/{id}/prediction?as=<kind>`.
       operationId: get_products_start
       parameters:
       - name: kind
@@ -4412,7 +4412,7 @@ paths:
         required: true
         schema:
           type: string
-          enum: [mortgage, investment]
+          enum: [mortgage, investment, insurance]
       responses:
         '200':
           description: The payments to choose from
@@ -4430,11 +4430,12 @@ paths:
                     enum:
                     - mortgage
                     - investment
+                    - insurance
                   homeBought:
                     anyOf:
                     - type: string
                       format: date
-                      description: 'For a mortgage: the day you said you bought a home. A monthly payment that started from a month before it counts as likely'
+                      description: 'For a mortgage or an insurance: the day you said you bought a home. A payment that started from a month before it counts as likely'
                     - type: 'null'
                   likely:
                     type: array
@@ -4474,8 +4475,8 @@ paths:
                           - type: string
                           - type: 'null'
                       additionalProperties: false
-                      description: A payment going out that a mortgage or investment plan can be added to
-                    description: 'The ones that look like it: a lender or an investment provider'
+                      description: A payment going out that a mortgage, investment plan or insurance can be added to
+                    description: 'The ones that look like it: a lender, an investment provider or an insurer'
                   others:
                     type: array
                     items:
@@ -4514,7 +4515,7 @@ paths:
                           - type: string
                           - type: 'null'
                       additionalProperties: false
-                      description: A payment going out that a mortgage or investment plan can be added to
+                      description: A payment going out that a mortgage, investment plan or insurance can be added to
                     description: Every other payment going out, largest first
                 additionalProperties: false
         '400':

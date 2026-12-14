@@ -76,6 +76,12 @@ export function MortgagePanel({ s, reload }: { s: any; reload: () => void }) {
           papers the app shows what is left to repay, and warns you before the payment changes when your fixed rate
           ends.
         </p>
+        {s.fromPlan && (
+          <p className="small" data-mortgage-from-plan>
+            🏡 What you worked out when buying your home is filled in: {money0(s.fromPlan.balance)} left at{' '}
+            {asPct(s.fromPlan.ratePct)}%. Check it against your papers.
+          </p>
+        )}
         <div className="row">
           <button className="primary" onClick={() => setEditing(true)}>
             Yes, add the facts
@@ -660,7 +666,8 @@ function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onFo
 }
 
 function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: () => void }) {
-  const f = s.product?.facts ?? {};
+  // A new mortgage starts from what was worked out when buying the home, when there is that.
+  const f = s.product?.facts ?? s.fromPlan ?? {};
   const [balance, setBalance] = useState(asEuros(f.balance));
   const [rate, setRate] = useState(asPct(f.ratePct));
   const [until, setUntil] = useState(f.fixedUntil ?? '');
@@ -757,6 +764,13 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
       <p className="muted">
         Your lender's yearly statement has them. Only you see these; change them whenever new figures come.
       </p>
+      {s.fromPlan && !s.product && (
+        <p className="muted small" data-mortgage-plan-note>
+          🏡 Filled in from <a href="#goals">what you worked out when buying your home</a>: what is left after the
+          payments since then, the rate and how long it is fixed, and the price as the value of the home. Check it
+          against your mortgage papers.
+        </p>
+      )}
       <fieldset className="mortgage-type" data-mortgage-kind>
         <legend>How is it repaid?</legend>
         {TYPES.map(([k, name, what]) => (

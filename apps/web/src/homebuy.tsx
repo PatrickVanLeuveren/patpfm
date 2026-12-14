@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { EnergyLabel, LifeEventView, PurchaseView } from '@patpfm/api-contract';
 import { api, money0 } from './api';
+import { StartProduct } from './productstart';
 
 const LABELS: [EnergyLabel, string][] = [
   ['unknown', 'Not known yet'],
@@ -176,6 +177,61 @@ export function HomePurchase({ e, onChange }: { e: LifeEventView; onChange: () =
         An indication by the lending norms of {NORMS.year}, simplified: a mortgage adviser works out what you can really
         borrow. It is not advice.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Once the home is bought: the mortgage and the term life insurance into the app, filled in from what
+ * was worked out. The bank shows their payments; the user picks them.
+ */
+export function AfterBuying({ e }: { e: LifeEventView }) {
+  const [picking, setPicking] = useState(false);
+  const done = (key: string) => e.checks.some((k) => k.key === key && k.done);
+  const p = e.purchase;
+  if (!p || e.planned || (done('mortgage') && done('life_insurance'))) return null;
+  const r = p.result;
+  return (
+    <div className="home-after" data-home-after>
+      <h4>Now that you bought it</h4>
+      <ul className="plain-list">
+        <li data-home-after="mortgage">
+          {done('mortgage') ? (
+            <>
+              ✓ Your mortgage is in the app.{' '}
+              <a href="#mortgage" className="small">
+                Mortgage ›
+              </a>
+            </>
+          ) : (
+            <>
+              <a className="button" href="#mortgage">
+                Add your mortgage
+              </a>{' '}
+              <span className="muted small">
+                Pick the payment to your lender: what you worked out ({money0(r.loan)} at {pct(p.ratePct)}) is filled
+                in, for you to check against your papers.
+              </span>
+            </>
+          )}
+        </li>
+        <li data-home-after="life_insurance">
+          {done('life_insurance') ? (
+            <>✓ Your term life insurance is in the app.</>
+          ) : (
+            <>
+              <button onClick={() => setPicking(!picking)} data-home-after-life>
+                Add your term life insurance
+              </button>{' '}
+              <span className="muted small">
+                Pick the payment of its premium, so the app shows it with your other insurance:{' '}
+                {money0(r.lifeInsurance.insured)} insured, falling with the mortgage.
+              </span>
+              {picking && <StartProduct kind="insurance" />}
+            </>
+          )}
+        </li>
+      </ul>
     </div>
   );
 }

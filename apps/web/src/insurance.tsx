@@ -48,7 +48,8 @@ const coverList = (cs: string[]) =>
  * needed is not for the app to say.
  */
 export function InsurancePanel({ s, reload }: { s: any; reload: () => void }) {
-  const [editing, setEditing] = useState(false);
+  // Editing: true, or the covers to start with (the term life insurance of a home bought).
+  const [editing, setEditing] = useState<boolean | string[]>(false);
   const forget = () => api(`/recurring/${s.id}/product`, { method: 'DELETE' }).then(reload);
   const dismiss = () =>
     api(`/recurring/${s.id}/product`, { method: 'PUT', body: { kind: 'insurance', dismissed: true } }).then(reload);
@@ -56,6 +57,7 @@ export function InsurancePanel({ s, reload }: { s: any; reload: () => void }) {
     return (
       <InsuranceForm
         s={s}
+        covers={Array.isArray(editing) ? editing : undefined}
         onDone={() => {
           setEditing(false);
           reload();
@@ -83,9 +85,20 @@ export function InsurancePanel({ s, reload }: { s: any; reload: () => void }) {
           covers, and the app shows the premium per year and how it changed, what is left of your deductible, when it
           renews, and counts next year's premium in your outlook once your insurer sends it.
         </p>
+        {s.lifeFromPlan && (
+          <p className="small" data-insurance-from-plan>
+            🏡 Is it the term life insurance for your home? You worked out {money0(s.lifeFromPlan.insured)} insured,
+            falling with the mortgage over {s.lifeFromPlan.years} years.
+          </p>
+        )}
         <div className="row">
-          <button className="primary" onClick={() => setEditing(true)}>
-            Yes, say what it covers
+          {s.lifeFromPlan && (
+            <button className="primary" onClick={() => setEditing(['life'])} data-insurance-life>
+              Yes, the term life insurance
+            </button>
+          )}
+          <button className={s.lifeFromPlan ? '' : 'primary'} onClick={() => setEditing(true)}>
+            {s.lifeFromPlan ? 'Another insurance' : 'Yes, say what it covers'}
           </button>
           <button onClick={dismiss}>It is not</button>
         </div>
@@ -203,10 +216,22 @@ function InsuranceCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; on
   );
 }
 
-function InsuranceForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: () => void }) {
+function InsuranceForm({
+  s,
+  covers: start,
+  onDone,
+  onBack,
+}: {
+  s: any;
+  covers?: string[];
+  onDone: () => void;
+  onBack: () => void;
+}) {
   const f = s.product?.kind === 'insurance' ? s.product.facts : null,
     ex = s.exampleInsurance;
-  const [covers, setCovers] = useState<string[]>(f?.covers ?? (ex?.covers?.[0] !== 'other' ? (ex?.covers ?? []) : []));
+  const [covers, setCovers] = useState<string[]>(
+    f?.covers ?? start ?? (ex?.covers?.[0] !== 'other' ? (ex?.covers ?? []) : []),
+  );
   const [renews, setRenews] = useState(f?.renewsOn ?? '');
   const [deductible, setDeductible] = useState(asEuros(f?.deductible));
   const [premium, setPremium] = useState(asEuros(f?.newPremium));
