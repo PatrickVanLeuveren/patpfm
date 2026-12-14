@@ -41,6 +41,8 @@ as everyday spending. With two months of data that gives €53 a day instead of 
 *Working, living with parents*, and €170 instead of €62 for *Married, a baby, own house*, because
 of the mortgage. That is a separate choice, not part of this fix.
 
+Since done: [fixed costs before they are a pattern](fixed-costs-before-patterns.md).
+
 ## Screenshots
 
 | How free to spend is calculated | On a phone |

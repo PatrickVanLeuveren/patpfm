@@ -123,10 +123,33 @@ export function dayToDayFromMonths(
   return Math.round(median(months.map((m) => m.total / m.days)));
 }
 
-/** The condition on a payment for each kind of spending: whether it belongs to a pattern, or its category is essential. */
+/**
+ * The categories of fixed costs: housing, phone, insurance, childcare, car insurance and road tax,
+ * subscriptions, loans and taxes. A payment in one of them, or to a merchant marked as a subscription,
+ * is a fixed cost even before it belongs to a pattern: patterns are only found after a few payments
+ * (three for a monthly one), so without this the rent, mortgage or loan of someone with a month or two
+ * of bank data would count as everyday spending.
+ */
+export const FIXED_COST_CATEGORIES = [
+  'living.housing',
+  'living.phone',
+  'living.health.insurance',
+  'living.children.childcare',
+  'transport.car.insurance',
+  'transport.car.road_tax',
+  'leisure.subscriptions',
+  'finance',
+];
+const FIXED_COST = `(coalesce(k.path <@ ARRAY[${FIXED_COST_CATEGORIES.map((p) => `'${p}'`).join(', ')}]::ltree[], false) OR coalesce(m.is_subscription, false))`;
+
+/**
+ * The condition on a payment for each kind of spending: whether it is a fixed cost (it belongs to a
+ * pattern, its category is one of the fixed costs or its merchant a subscription), or its category is
+ * essential.
+ */
 const SPENDING_WHERE: Record<SpendingWindow['spending'], string> = {
-  day_to_day: 's.id IS NULL',
-  fixed: 's.id IS NOT NULL',
+  day_to_day: `s.id IS NULL AND NOT ${FIXED_COST}`,
+  fixed: `(s.id IS NOT NULL OR ${FIXED_COST})`,
   all: 'true',
   essential: 'k.is_essential',
   non_essential: 'NOT coalesce(k.is_essential, false)',
@@ -134,7 +157,8 @@ const SPENDING_WHERE: Record<SpendingWindow['spending'], string> = {
 
 /**
  * Spending per month for the last full months: by default day-to-day spending, everything that is not
- * a recurring payment or a transfer between own accounts, on the accounts in free to spend.
+ * a fixed cost (a recurring payment, a payment in a category of fixed costs or to a subscription) or a
+ * transfer between own accounts, on the accounts in free to spend.
  *
  * A month counts when the bank data of those accounts covers at least nine tenths of it, as for the
  * periods of the other blocks: the month the data starts in is left out when it starts later than
@@ -155,6 +179,7 @@ export async function dayToDayMonths(
                       JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
                       LEFT JOIN recurring_series s ON s.id = t.recurring_series_id AND s.status IN ('active','ended','paused')
                       LEFT JOIN category k ON k.id = t.category_id
+                      LEFT JOIN merchant m ON m.id = t.merchant_id
                       WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND ${SPENDING_WHERE[w.spending]}
                         AND t.booking_date >= m AND t.booking_date < m + interval '1 month'), 0)::float8 AS total,
             (SELECT min(t.booking_date)::text FROM transaction t JOIN account a ON a.id = t.account_id AND a.in_free_to_spend

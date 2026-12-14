@@ -76,8 +76,11 @@ what it gave before, so free to spend does not change.
 *Usual spending per day* (`day_to_day`) takes three settings: over how many full months (3, 6 or
 12), worked out as a typical month (the median of the months' daily averages, so one expensive month
 does not count heavily) or as the average over all the days, and which spending: day-to-day
-spending without fixed costs, fixed costs only (payments that belong to a recurring pattern), all
-spending, essentials or everything but essentials. Transfers between own accounts never count, and
+spending without fixed costs, fixed costs only, all spending, essentials or everything but
+essentials. Fixed costs are the payments that belong to a recurring pattern, and the payments in the
+categories of fixed costs (housing, phone, health insurance, childcare, car insurance and road tax, subscriptions, loans and taxes) or to a merchant marked as a subscription,
+also before they are a pattern: a monthly pattern needs three payments, so without this the rent of
+someone with two months of bank data would count as everyday spending. Transfers between own accounts never count, and
 only the accounts in free to spend. Without settings (as in older calculations) it is six months,
 the median and day-to-day spending: the number free to spend uses.
 

@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Rent and insurance are no longer everyday spending in your first months
+- The app recognises a regular payment after it has seen it three times. Until then your rent,
+  mortgage, insurance, loan or subscriptions counted as everyday spending, so in your first
+  months your usual spending per day came out far too high, and free to spend far too low.
+- Payments for housing, phone, insurance, childcare, car insurance and road tax, subscriptions,
+  loans and taxes now always count as fixed costs, also the first and second time. For a family
+  with two months of bank data, usual everyday spending goes from about €170 to €50 a day.
+- *How free to spend is calculated* says which payments are left out of everyday spending.
+
 ### Usual spending no longer guesses from a few days
 - When your bank data starts partway through a month, that month no longer counts as a whole
   month in your usual everyday spending. A few days of spending made a typical day look much
