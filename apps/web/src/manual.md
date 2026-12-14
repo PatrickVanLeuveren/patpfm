@@ -124,7 +124,6 @@ Dates follow banking days: a payment that would fall in a weekend or on a bank h
 Your financial picture is the long view: what you have, what comes in and what goes out, month by month.
 
 - **What you have**: the total of your accounts over time.
-- **Life events**: what changed in your life. When your bank data shows signs that you bought a home (a payment to a notary, or a new monthly payment to a lender) and there is no mortgage yet, the app asks **Did you buy a home?** here, once, with a nudge that leads here. **Yes, add my mortgage** takes you to adding it; **No** stops the question. You can also say it yourself: **We bought a home**, with the day. The day helps find the payment to your lender: payments that started since then are listed first.
 - **Your mortgage and investments**: **Add your mortgage** and **Add your investments**, for what the app does not know about yet. Once you have added one, it gets its own page in the menu and its button here goes away.
 - **In and out**: income and spending per month, and **the difference** per month. Below it: the share of your income you kept over these months, next to the savings rate you aim for. Change the aim with the pencil.
 - **Where it goes**: spending per group of categories.
@@ -279,6 +278,11 @@ car loan and revolving credit.
 Goals helps you save towards something.
 
 - **A goal** has a name, a target amount and a date. The app shows what is saved, what you need to set aside per month, and whether you are on pace.
+- **Life events**: what is coming or happened in your life: **Moving in together**, **Buying a home**, **Getting married** or **A baby on the way**. **+ Add a life event**, choose one and the day (planned, or when it happened). Each comes with **the plan**:
+  - **Save for**: what it usually costs, such as the costs of buying a home or baby things, with an example amount. Change the amount and **Save for it** makes it a goal, to be ready by the day itself (or within a year when that is close or past). The plan then shows how far you are.
+  - **Arrange**: what to sort out, such as mortgage advice, a term life insurance, a cohabitation agreement or adding the baby to your health insurance. Tick off what is done; **Go ›** takes you where the app does it.
+  - **Change day** moves it; **Remove** takes it away, and goals you made for it stay. These are general points, not advice.
+- **Did you buy a home?** When your bank data shows signs that you bought a home (a payment to a notary, or a new monthly payment to a lender) and there is no mortgage yet, the app asks it under Life events, once, with a nudge that leads there. **Yes, add my mortgage** takes you to adding it; **No** stops the question. The day helps find the payment to your lender: payments that started since then are listed first.
 - **Pay yourself first**: on payday the app proposes what to move to your goals. You can ask the bank to make the transfer, or mark that you moved it yourself.
 - **Smooth your yearly bills**: bills that come quarterly or yearly are spread over the months, so you put a fixed amount aside and the large bill does not surprise you. Switch it on here or under Preferences.
 - **Extra money**: when more comes in than usual, the app offers to set a share aside. You choose the share in the offer itself (the pencil next to it) or under Preferences.

@@ -12,7 +12,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `pages.tsx`, `widgets.tsx`, `charts.tsx`, `explain.tsx` | Home, Insights, Outlook, Transactions, Recurring; widgets and the tiles of pinned calculations; charts; free to spend explained |
 | `picture.tsx` | Picture: the financial situation over time |
 | `mortgagepage.tsx` | Mortgage: every loan part, the totals and how it comes down per year |
-| `lifeevents.tsx` | Life events on Picture: the app's question when it sees signs of a bought home, telling it yourself, and what happened; a bought home leads into adding the mortgage |
+| `lifeevents.tsx` | Life events on Goals: moving in together, buying a home, a wedding or a baby, planned or past, each with its plan (what to save for, made into goals, and what to arrange, ticked off); the app's question when it sees signs of a bought home, which leads into adding the mortgage |
 | `productstart.tsx` | Adding a mortgage or investments: the payment to pick (`StartProduct`) and the buttons on Picture (`AddProducts`) |
 | `investroom.tsx` | Room to invest, on Investments before there is a plan: savings minus goals minus a buffer of three months of spending, why it is not time yet, and how to start |
 | `investmentspage.tsx` | Investments: the index funds behind the plans, the split of each deposit, worth against put in, the spread by fund, asset class and region, and the value over time against what was put in |

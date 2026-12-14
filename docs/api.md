@@ -1208,15 +1208,40 @@ the fixed rate ends, once each (the pattern is the subject).
 
 ### Life events
 
-What changed in someone's life and changes their money with it; for now a bought home
-(`home_bought`), which leads into adding the mortgage. The design and why it was chosen are in
+What changes in someone's life and changes their money with it: moving in together
+(`living_together`), buying a home (`home_bought`), getting married (`wedding`) and a baby on the way
+(`baby`). The user adds them under Goals, planned or past, and each comes with a plan: what to save
+for and what to arrange. The design and why it was chosen are in
+[designs/life-events-plan.md](designs/life-events-plan.md); the app's question about a bought home in
 [designs/life-events.md](designs/life-events.md).
 
 | Call | What it does |
 |---|---|
-| `GET /api/life-events` | `{ events: [{ id, kind, label, on, source, state, evidence }] }`: the questions (`state` `asked`) first, then what happened (`confirmed`), newest first |
-| `POST /api/life-events` | Body `{ "kind": "home_bought", "on": "2026-11-20" }`: the user says it happened (at most five years ago, not in the future). The same day again confirms it. 201 with `id` |
-| `PATCH /api/life-events/{id}` | Body `{ "state": "confirmed" }` or `"dismissed"`: answers the app's question |
+| `GET /api/life-events` | `{ events, kinds }`: the questions (`state` `asked`) first, then the planned ones (`planned`, soonest first), then what happened (newest first). `kinds` lists the life events there are, with `icon`, `planned` (*Buying a home*) and `happened` (*Bought a home*) |
+| `POST /api/life-events` | Body `{ "kind": "home_bought", "on": "2027-06-14" }`: planned or past, at most five years ago and up to ten years ahead. The same kind on the same day again confirms it. 201 with `id` |
+| `PATCH /api/life-events/{id}` | Any of `{ "state": "confirmed" \| "dismissed", "on": "2027-07-01", "done": ["advice"] }`: answers the app's question, moves the day (400 when the same event is already on that day), or sets which points of the plan are done (the full list) |
+| `DELETE /api/life-events/{id}` | Removes a life event the user added; goals saved for it stay, without the link. A question the app asked is answered with no instead |
+
+An event:
+
+```json
+{ "id": "…", "kind": "home_bought", "icon": "🏡", "label": "Buying a home", "on": "2027-06-14", "planned": true,
+  "source": "told", "state": "confirmed", "evidence": null,
+  "goals": [{ "key": "buying_costs", "name": "Costs of buying a home", "amount": 1500000, "categoryId": "…",
+              "targetDate": "2027-06-14", "why": "The costs a mortgage does not cover: …",
+              "goal": { "id": "…", "target": 1200000, "balance": 0, "progress": 0 } }],
+  "checks": [{ "key": "life_insurance", "text": "Take out a term life insurance, …", "href": null, "done": false },
+             { "key": "mortgage", "text": "Once you have the keys, add your mortgage in the app.", "href": "#mortgage", "done": false }] }
+```
+
+- `goals` are what to save for, with an example amount. `targetDate` is the day of the event when that
+  is a month or more away, otherwise a year from today. `goal` is the goal made for it, while it is
+  there: `POST /api/goals` with `lifeEventId` and `planKey` makes one (400 for a life event of
+  someone else). `GET /api/goals` gives each goal its `lifeEventId`.
+- `checks` are what to arrange; `href` is where in the app it is done.
+- While the app asks (`asked`), `goals` and `checks` are empty.
+
+The plans are in `apps/backend/src/lifeplans.ts`: general points for the Netherlands, not advice.
 
 **Signs of a bought home**, looked for in every recalculation that is not a historical load, only
 while there is no mortgage, over the last 120 days:
@@ -1225,8 +1250,9 @@ while there is no mortgage, over the last 120 days:
 
 On the earliest sign the app keeps a `life_event` (`detected`, `asked`, with the sign as `evidence`)
 and sends the nudge *Did you buy a home?* once (event `home_bought_seen`). It asks nothing new while
-there is a bought home, told or asked, from 120 days before that sign. Its action, **Answer under Picture**
-(screen `picture`), opens the question.
+there is a bought home, told, planned or asked, from 120 days before that sign. Its action, **Answer
+under Goals** (screen `goals`), opens the question. Adding the mortgage uses the latest confirmed
+bought home that is not in the future.
 
 ### Investment plans
 

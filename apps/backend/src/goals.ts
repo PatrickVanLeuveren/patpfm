@@ -24,6 +24,7 @@ export interface Goal {
   targetDate: Day;
   monthlyReservation: number;
   lastMilestone: number;
+  lifeEventId: string | null;
 }
 export type GoalState = 'reached' | 'overdue' | 'not_started' | 'ahead' | 'on_track' | 'behind';
 export interface GoalStatus {
@@ -74,7 +75,7 @@ export function goalStatus(
 }
 
 export const COLS = `id, name, category_id AS "categoryId", target_amount::float8 AS target, balance::float8 AS balance, start_balance::float8 AS "startBalance", start_date AS "startDate", target_date AS "targetDate",
-              monthly_reservation::float8 AS "monthlyReservation", last_milestone AS "lastMilestone"`;
+              monthly_reservation::float8 AS "monthlyReservation", last_milestone AS "lastMilestone", life_event_id AS "lifeEventId"`;
 
 export async function loadGoals(c: Pick<Client, 'query'>, userId: string, id?: string): Promise<Goal[]> {
   return (

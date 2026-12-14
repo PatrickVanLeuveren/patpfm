@@ -3440,8 +3440,8 @@ paths:
     get:
       tags:
       - Goals and saving
-      summary: What changed in your life
-      description: Life events, for now a bought home. The ones the app saw in the bank data and asks about (`state` asked) come first, then what happened, newest first. Answered with no (dismissed) is left out. A bought home leads into adding the mortgage (`GET /api/products/start?kind=mortgage`).
+      summary: Your life events, each with a plan
+      description: Moving in together, buying a home, getting married, a baby on the way; planned or past. The ones the app saw in the bank data and asks about (`state` asked) come first, then the planned ones (soonest first), then what happened (newest first). Answered with no (dismissed) is left out. Each told event has a plan; `goals` are what to save for, with an example amount and the goal made for it (`POST /api/goals` with `lifeEventId` and `planKey`), and `checks` what to arrange, ticked off with `PATCH`. A bought home leads into adding the mortgage (`GET /api/products/start?kind=mortgage`). `kinds` lists the life events there are.
       operationId: get_life_events
       responses:
         '200':
@@ -3452,6 +3452,7 @@ paths:
                 type: object
                 required:
                 - events
+                - kinds
                 properties:
                   events:
                     type: array
@@ -3460,25 +3461,37 @@ paths:
                       required:
                       - id
                       - kind
+                      - icon
                       - label
                       - on
+                      - planned
                       - source
                       - state
                       - evidence
+                      - goals
+                      - checks
                       properties:
                         id:
                           type: string
                           format: uuid
                         kind:
                           enum:
+                          - living_together
                           - home_bought
+                          - wedding
+                          - baby
+                        icon:
+                          type: string
                         label:
                           type: string
-                          description: What happened, e.g. Bought a home
+                          description: Buying a home while planned, Bought a home once it happened
                         on:
                           type: string
                           format: date
-                          description: When it happened, or when the app first saw a sign of it
+                          description: When it happened or is planned, or when the app first saw a sign of it
+                        planned:
+                          type: boolean
+                          description: The day is still to come
                         source:
                           enum:
                           - told
@@ -3488,21 +3501,125 @@ paths:
                           enum:
                           - asked
                           - confirmed
-                          description: 'asked: seen in the bank data and not answered yet; confirmed: it happened'
+                          description: 'asked: seen in the bank data and not answered yet; confirmed: told or answered with yes'
                         evidence:
                           anyOf:
                           - type: string
                             description: What the app saw, as a sentence
                           - type: 'null'
+                        goals:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - key
+                            - name
+                            - amount
+                            - categoryId
+                            - targetDate
+                            - why
+                            - goal
+                            properties:
+                              key:
+                                type: string
+                              name:
+                                type: string
+                              amount:
+                                type: integer
+                                description: An example amount to save, to change before saving for it
+                              categoryId:
+                                anyOf:
+                                - type: string
+                                  format: uuid
+                                - type: 'null'
+                              targetDate:
+                                type: string
+                                format: date
+                                description: 'When to have it: the day of the event, or a year from today when that is close or past'
+                              why:
+                                type: string
+                              goal:
+                                anyOf:
+                                - type: object
+                                  required:
+                                  - id
+                                  - target
+                                  - balance
+                                  - progress
+                                  properties:
+                                    id:
+                                      type: string
+                                      format: uuid
+                                    target:
+                                      type: integer
+                                    balance:
+                                      type: integer
+                                    progress:
+                                      type: number
+                                      description: Percent saved, one decimal
+                                  additionalProperties: false
+                                - type: 'null'
+                            additionalProperties: false
+                          description: What to save for; empty while asked
+                        checks:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - key
+                            - text
+                            - href
+                            - done
+                            properties:
+                              key:
+                                type: string
+                              text:
+                                type: string
+                              href:
+                                anyOf:
+                                - type: string
+                                  description: Where in the app it is done, as a screen hash
+                                - type: 'null'
+                              done:
+                                type: boolean
+                            additionalProperties: false
+                          description: What to arrange; empty while asked
                       additionalProperties: false
+                    description: The questions first, then the planned ones (soonest first), then what happened (newest first)
+                  kinds:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      - icon
+                      - planned
+                      - happened
+                      properties:
+                        kind:
+                          enum:
+                          - living_together
+                          - home_bought
+                          - wedding
+                          - baby
+                        icon:
+                          type: string
+                        planned:
+                          type: string
+                          description: Said of a planned event, e.g. Buying a home
+                        happened:
+                          type: string
+                          description: Said of one that happened, e.g. Bought a home
+                      additionalProperties: false
+                    description: The life events there are, to add one
                 additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
       tags:
       - Goals and saving
-      summary: Say that something happened, such as buying a home
-      description: The day it happened, at most five years ago and not in the future. Telling it again for the same day confirms it (also a question the app asked about that day).
+      summary: Add a life event, planned or past
+      description: The day it happened or is planned, at most five years ago or up to ten years ahead. The same kind on the same day again confirms it (also a question the app asked about that day).
       operationId: post_life_events
       responses:
         '201':
@@ -3532,7 +3649,10 @@ paths:
               properties:
                 kind:
                   enum:
+                  - living_together
                   - home_bought
+                  - wedding
+                  - baby
                 on:
                   type: string
                   format: date
@@ -3540,8 +3660,8 @@ paths:
     patch:
       tags:
       - Goals and saving
-      summary: Answer the app's question about a life event
-      description: '`confirmed`: it happened. `dismissed`: it did not, and the app stops asking about it.'
+      summary: Answer the app's question, move the day, or tick off points of the plan
+      description: '`state` `confirmed`: it happened; `dismissed`: it did not, and the app stops asking about it. `on` moves the day (400 when the same event is already on that day). `done` is the full list of keys of the points of the plan that are done.'
       operationId: patch_life_events_id
       parameters:
       - name: id
@@ -3573,13 +3693,51 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-              - state
               properties:
                 state:
                   enum:
                   - confirmed
                   - dismissed
+                on:
+                  type: string
+                  format: date
+                done:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 40
+                  maxItems: 20
+                  description: The keys of the points of the plan that are done
+    delete:
+      tags:
+      - Goals and saving
+      summary: Remove a life event
+      description: Removes a life event the user added; goals saved for it stay. A question the app asked is answered with no instead, so it is not asked again.
+      operationId: delete_life_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/products/start:
     get:
       tags:
@@ -4753,6 +4911,7 @@ paths:
                       - milestone
                       - state
                       - nextMilestone
+                      - lifeEventId
                       properties:
                         id:
                           type: string
@@ -4817,6 +4976,12 @@ paths:
                           anyOf:
                           - type: integer
                           - type: 'null'
+                        lifeEventId:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                            description: The life event this goal saves for
+                          - type: 'null'
                       additionalProperties: false
                   milestones:
                     type: array
@@ -4875,6 +5040,15 @@ paths:
                   minimum: 0
                   maximum: 1000000000000
                   description: Set aside per month. In cents.
+                lifeEventId:
+                  type: string
+                  format: uuid
+                  description: Saves for this life event (see /api/life-events)
+                planKey:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  description: The point of the life event's plan this goal is for
       responses:
         '201':
           description: Created

@@ -360,6 +360,11 @@ const UPGRADES = `
       updated_at   timestamptz NOT NULL DEFAULT now(),
       UNIQUE (user_id, kind, happened_on)
   );
+  ALTER TABLE life_event DROP CONSTRAINT IF EXISTS life_event_kind_check;
+  ALTER TABLE life_event ADD CONSTRAINT life_event_kind_check CHECK (kind IN ('living_together','home_bought','wedding','baby'));
+  ALTER TABLE life_event ADD COLUMN IF NOT EXISTS done text[] NOT NULL DEFAULT '{}';
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS life_event_id uuid REFERENCES life_event ON DELETE SET NULL;
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS plan_key text;
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS note text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS purpose text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS end_date date;

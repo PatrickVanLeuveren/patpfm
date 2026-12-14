@@ -28,6 +28,7 @@ export const GoalView = Answer({
   milestone: Type.Integer({ description: 'The highest milestone reached, 0 when none' }),
   state: Type.Enum(GOAL_STATES),
   nextMilestone: OrNull(Type.Integer()),
+  lifeEventId: OrNull(Id({ description: 'The life event this goal saves for' })),
 });
 export type GoalView = Static<typeof GoalView>;
 
@@ -77,6 +78,17 @@ export const NewGoal = Body({
   startDate: Type.Optional(goalFields.startDate),
   balance: Type.Optional(goalFields.balance),
   monthlyReservation: Type.Optional(goalFields.monthlyReservation),
+  lifeEventId: Type.Optional(
+    Id({ errorMessage: 'Unknown life event', description: 'Saves for this life event (see /api/life-events)' }),
+  ),
+  planKey: Type.Optional(
+    Type.String({
+      minLength: 1,
+      maxLength: 40,
+      errorMessage: 'Unknown point of the plan',
+      description: "The point of the life event's plan this goal is for",
+    }),
+  ),
 });
 export type NewGoal = Static<typeof NewGoal>;
 

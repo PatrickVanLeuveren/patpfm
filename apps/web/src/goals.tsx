@@ -12,6 +12,7 @@ import { addMonthsTo, api, money, money0, todayIs } from './api';
 import { useData } from './usedata';
 import { Measures } from './widgets';
 import { Empty } from './art';
+import { LifeEvents } from './lifeevents';
 
 const STATE: Record<GoalView['state'], [string, string]> = {
   reached: ['Reached 🎉', 'good'],
@@ -498,11 +499,13 @@ export function Goals() {
   const categories = useData<CategoryView[]>('/categories');
   const aside = useData<SetAsideView>('/set-aside');
   const [form, setForm] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
   if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
   const done = () => {
     setForm(null);
     reload();
     aside.reload();
+    setTick((t) => t + 1);
   };
   const total = data.goals.reduce((a, g) => a + g.balance, 0);
   return (
@@ -522,6 +525,13 @@ export function Goals() {
         </div>
       </div>
       <Measures screen="goals" />
+      <LifeEvents
+        tick={tick}
+        onGoalsChanged={() => {
+          reload();
+          aside.reload();
+        }}
+      />
       {aside.data && (
         <div className="grid2 goals">
           <Payday d={aside.data} reload={done} />

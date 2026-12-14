@@ -1,24 +1,26 @@
 import { LifeEvents, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance } from 'fastify';
-import { addDays, today } from '../dates.js';
+import { addDays, today, type Day } from '../dates.js';
 import { pool } from '../db.js';
-import { lifeEvents } from '../lifeevents.js';
+import { lifeEvents, lifeKinds } from '../lifeevents.js';
+import { LIFE_PLANS, type LifeEventKind } from '../lifeplans.js';
 import { isUuid } from '../values.js';
 
-/** Life events: what the user says happened, and the app's questions about what it saw. */
+const DAY_ERROR = { error: 'Fill in the day: at most five years ago, or up to ten years ahead', field: 'on' };
+/** A life event may be five years past, or up to ten years ahead. */
+const dayFits = (on: Day, t: Day) => on >= addDays(t, -5 * 366) && on <= addDays(t, 10 * 366);
+
+/** Life events: what the user says happened or plans, each with a plan, and the app's questions. */
 export function lifeEventRoutes(base: FastifyInstance) {
   const api = base.withTypeProvider<ContractTypes>();
   api.get('/api/life-events', { schema: LifeEvents.list.schema }, async (req) => ({
-    events: await lifeEvents(pool, req.userId),
+    events: await lifeEvents(pool, req.userId, today()),
+    kinds: lifeKinds(),
   }));
 
   api.post('/api/life-events', { schema: LifeEvents.create.schema }, async (req, reply) => {
     const { kind, on } = req.body;
-    const t = today();
-    if (on > t || on < addDays(t, -5 * 366))
-      return reply
-        .code(400)
-        .send({ error: 'Fill in the day it happened, at most five years ago and not in the future', field: 'on' });
+    if (!dayFits(on, today())) return reply.code(400).send(DAY_ERROR);
     const id = (
       await pool.query(
         `INSERT INTO life_event (user_id, kind, happened_on, source, state) VALUES ($1, $2, $3, 'told', 'confirmed')
@@ -30,14 +32,45 @@ export function lifeEventRoutes(base: FastifyInstance) {
     return reply.code(201).send({ id });
   });
 
-  api.patch('/api/life-events/:id', { schema: LifeEvents.answer.schema }, async (req, reply) => {
+  api.patch('/api/life-events/:id', { schema: LifeEvents.change.schema }, async (req, reply) => {
+    const { id } = req.params;
+    const { state, on, done } = req.body;
+    if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
+    if (on && !dayFits(on, today())) return reply.code(400).send(DAY_ERROR);
+    const row = (await pool.query(`SELECT kind FROM life_event WHERE user_id = $1 AND id = $2`, [req.userId, id]))
+      .rows[0];
+    if (!row) return reply.code(404).send({ error: 'Not found' });
+    const keys = new Set(LIFE_PLANS[row.kind as LifeEventKind].checks.map((k) => k.key));
+    if (done?.some((k) => !keys.has(k)))
+      return reply.code(400).send({ error: 'Unknown point of the plan', field: 'done' });
+    try {
+      await pool.query(
+        `UPDATE life_event SET state = coalesce($3, state), happened_on = coalesce($4::date, happened_on),
+                done = coalesce($5::text[], done), updated_at = now()
+         WHERE user_id = $1 AND id = $2`,
+        [req.userId, id, state ?? null, on ?? null, done ? [...new Set(done)] : null],
+      );
+    } catch (e) {
+      if ((e as { code?: string }).code === '23505')
+        return reply.code(400).send({ error: 'This life event is already there on that day', field: 'on' });
+      throw e;
+    }
+    return { ok: true as const };
+  });
+
+  api.delete('/api/life-events/:id', { schema: LifeEvents.remove.schema }, async (req, reply) => {
     const { id } = req.params;
     if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
-    const r = await pool.query(`UPDATE life_event SET state = $3, updated_at = now() WHERE user_id = $1 AND id = $2`, [
+    // What the user told is removed; a question the app asked is answered with no, so it is not asked again.
+    const told = await pool.query(`DELETE FROM life_event WHERE user_id = $1 AND id = $2 AND source = 'told'`, [
       req.userId,
       id,
-      req.body.state,
     ]);
-    return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
+    if (told.rowCount) return { ok: true as const };
+    const asked = await pool.query(
+      `UPDATE life_event SET state = 'dismissed', updated_at = now() WHERE user_id = $1 AND id = $2 AND source = 'detected'`,
+      [req.userId, id],
+    );
+    return asked.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
 }
