@@ -11,6 +11,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   it gives and how it is worked out. It stays away while you drag blocks around, and it also works
   in the built-in calculations.
 
+### Steadier when the database is restarted
+- The app no longer stops when the database closes a connection the app was not using at that
+  moment, for example during maintenance. It opens a new one when it needs it, so you do not notice.
+
 ### A nudge opens at what it is about
 - **Adjust your goal** on a nudge about a goal that falls behind now takes you to that goal on
   Goals, not to the top of the page. **See your mortgage** takes you to the loan part whose fixed
