@@ -232,6 +232,8 @@ These are your own numbers, not advice: the app does not say what to invest in o
 
 The funds are those of a made-up fund house and the prices come from an **emulated price feed**, not from the market: the page shows how it works, not what your funds are really worth. The example prices grow over the years with ups and downs along the way; that says nothing about what real funds will do. Your provider's app has the real value; the page shows the last one you noted. These are your own numbers, not advice. The example couple's plan buys a world fund, an emerging markets fund and a bond fund.
 
+**Room to invest**: before you have a plan, the page shows whether your savings leave room to start. It takes your savings, minus what you put aside for your goals, minus a buffer of three months of your usual spending: what is left you may not need for years. When that is at least €1,000, more comes in than goes out and you have no expensive loan to pay off first (a personal loan or revolving credit), the app sends the nudge **You could start investing**, at most once every half year. Otherwise the card says why it is not time yet. **How do you start?** lists the steps. These are sums, not advice: whether and how to invest is your choice.
+
 ### Your insurance
 
 Your bank shows the premiums you pay, not your policies. Open the pattern of a premium and the app asks **Is this an insurance?** Under Recurring, **Insurance** adds up all the premiums it found, a month and a year, and shows which ones you have not told it about yet.
@@ -318,7 +320,7 @@ Nudges are short messages from the app. The number on the bell shows how many ar
   type. Nudges that only tell you something, such as a bill that was covered, have no button.
 - **Push messages** are nudges that need your attention soon. They also appear at the top of the screen until you close them or open the inbox. Tapping one takes you straight to its action.
 
-Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, your fixed mortgage rate ends or your mortgage savings reach their target date, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, a transfer takes longer than usual at the bank, someone paid back their share of a split payment or has not yet.
+Examples of what you can be told: your balance is heading below your buffer, a payment did not arrive, your income came in and this is what to set aside, a subscription became more expensive, permission to read an account is about to end, a goal reached a milestone, a bill was covered, your fixed mortgage rate ends or your mortgage savings reach their target date, a scheduled payment due tomorrow does not fit the balance, a scheduled payment was paid or did not go through, a transfer takes longer than usual at the bank, someone paid back their share of a split payment or has not yet, your savings leave room to start investing.
 
 ## Preferences
 
