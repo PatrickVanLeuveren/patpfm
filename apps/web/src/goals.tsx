@@ -184,7 +184,7 @@ function GoalCard({
   const pct = Math.min(100, g.progress);
   const expected = g.target > 0 ? Math.min(100, (g.expectedByNow / g.target) * 100) : 0;
   return (
-    <section className="card goal">
+    <section className="card goal" id={`goals-${g.id}`}>
       <div className="row between">
         <div className="row">
           <span className="ava">{g.icon}</span>

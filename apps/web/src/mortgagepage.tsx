@@ -110,7 +110,7 @@ export function MortgagePage() {
                 </thead>
                 <tbody>
                   {parts.map((p, i) => (
-                    <tr key={p.id} data-part={p.id}>
+                    <tr key={p.id} id={`mortgage-${p.id}`} data-part={p.id}>
                       <td>
                         <i className="key-box" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />
                         <b>{p.name}</b> <span className="tag">{TYPE[p.type] ?? p.type}</span>

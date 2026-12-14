@@ -124,19 +124,56 @@ function App() {
       window.removeEventListener('hashchange', hash);
     };
   }, []);
-  // A link to a part of a page (#pay/scheduled, from a nudge) scrolls to the element with id
-  // "pay-scheduled" once the page has loaded it. An item (#recurring/<id>) has no such element.
+  // A link to a part of a page or to what a nudge is about (#pay/scheduled, #goals/<goal id>,
+  // #mortgage/<loan part id>) scrolls to the element with id "pay-scheduled", "goals-<goal id>"…
+  // once the page has loaded it, and marks it for a moment so the eye finds it. Recurring opens the
+  // payment itself (#recurring/<id>), so it has no such element.
   useEffect(() => {
     if (!sub) return;
     let tries = 0;
-    let timer = 0;
+    let moved = false;
+    let unmark = 0;
+    const timers: number[] = [];
+    const later = (f: () => void, ms: number) => timers.push(window.setTimeout(f, ms));
+    const own = () => (moved = true);
+    const MOVES = ['wheel', 'touchmove', 'keydown', 'mousedown'] as const;
+    for (const e of MOVES) window.addEventListener(e, own, { passive: true });
+    // Something short (a loan part's row) in the middle, with what is around it; a card at the top.
+    const go = (el: HTMLElement) => {
+      el.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight < innerHeight / 3 ? 'center' : 'start' });
+      el.classList.remove('arrived');
+      void el.offsetWidth; // starts the mark again
+      el.classList.add('arrived');
+      clearTimeout(unmark);
+      unmark = window.setTimeout(() => el.classList.remove('arrived'), 2600);
+    };
+    // Cards above it that are still loading push it down: wait until it stays put (at most 1.5 s).
+    let at = NaN;
+    let still = 0;
     const find = () => {
       const el = document.getElementById(`${page}-${sub}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      else if (tries++ < 40) timer = window.setTimeout(find, 100);
+      if (!el) {
+        if (tries++ < 40) later(find, 100);
+        return;
+      }
+      const y = el.getBoundingClientRect().top + scrollY;
+      still = Math.abs(y - at) < 2 ? still + 1 : 0;
+      at = y;
+      if (still < 3 && tries++ < 15) return later(find, 100);
+      go(el);
+      // Something that loads later still pushes it out of sight: bring it back, unless the user scrolls already.
+      const away = () => {
+        const r = el.getBoundingClientRect();
+        return r.top < 56 || (r.height < innerHeight - 140 ? r.bottom > innerHeight - 80 : r.top > innerHeight / 3);
+      };
+      for (const ms of [800, 1800]) later(() => !moved && away() && go(el), ms);
     };
-    timer = window.setTimeout(find, 0);
-    return () => clearTimeout(timer);
+    later(find, 0);
+    return () => {
+      timers.forEach(clearTimeout);
+      clearTimeout(unmark);
+      for (const e of MOVES) window.removeEventListener(e, own);
+    };
   }, [page, sub]);
   // Unread count for the badge: refreshed on navigation and when the inbox is opened.
   const [unread, setUnread] = useState(0);

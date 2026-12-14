@@ -39,6 +39,8 @@
 }
 html {
   background: var(--bg);
+  /* What a link scrolls to stays clear of the sticky header. */
+  scroll-padding-top: 80px;
 }
 body {
   margin: 0;
@@ -7145,4 +7147,70 @@ input.invalid {
 }
 .calc-guard [data-guard-state] {
   margin: 12px 0 0;
+}
+
+/* What a link from a nudge opens at (#goals/<goal id>, #mortgage/<loan part id>, #pay/scheduled):
+   marked for a moment, so the eye finds it. A table row marks its cells. */
+.arrived {
+  animation: arrive 2.4s ease-out;
+}
+tr.arrived {
+  animation: none;
+}
+tr.arrived > td {
+  animation: arrive-row 2.4s ease-out;
+}
+@keyframes arrive {
+  0%,
+  50% {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 3px;
+  }
+}
+@keyframes arrive-row {
+  0%,
+  50% {
+    background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+/* On a phone a loan part's row is a block of its own: it is marked as a whole (an outline would be
+   cut off by the scrolling table around it). */
+@media (max-width: 640px) {
+  .mortgage-parts tr.arrived {
+    animation: arrive-row 2.4s ease-out;
+    border-radius: 10px;
+  }
+  .mortgage-parts tr.arrived > td {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrived {
+    animation: none;
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  tr.arrived {
+    outline: none;
+  }
+  tr.arrived > td {
+    animation: none;
+    background-color: var(--accent-soft);
+  }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 640px) {
+  .mortgage-parts tr.arrived {
+    animation: none;
+    background-color: var(--accent-soft);
+  }
+  .mortgage-parts tr.arrived > td {
+    background-color: transparent;
+  }
 }
