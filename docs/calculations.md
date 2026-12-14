@@ -62,6 +62,14 @@ Two kinds of block exist:
   percentage change, percentage of, minimum, maximum, absolute value, fallback for "no value",
   round. Logic: compare, between, has a value, and, or, not, if-then-else.
 
+*Usual spending per day* (`day_to_day`) takes three settings: over how many full months (3, 6 or
+12), worked out as a typical month (the median of the months' daily averages, so one expensive month
+does not count heavily) or as the average over all the days, and which spending: day-to-day
+spending without fixed costs, fixed costs only (payments that belong to a recurring pattern), all
+spending, essentials or everything but essentials. Transfers between own accounts never count, and
+only the accounts in free to spend. Without settings (as in older calculations) it is six months,
+the median and day-to-day spending: the number free to spend uses.
+
 ## 2. How it is stored
 
 | Table | What it holds |

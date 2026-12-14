@@ -6,6 +6,9 @@ import {
   NECESSITY,
   PERIODS,
   ROUND_STEPS,
+  MONTHS_BACK,
+  MEASURES,
+  SPENDING_KINDS,
   WINDOWS,
   WINDOW_DAYS,
   evaluateGraph,
@@ -20,7 +23,7 @@ import { incomePattern, loadFinancialMonths, loadIncomeSeries, periodEnd, type F
 import { monthlyHistory, seasonalForecast } from './seasonal.js';
 import { addDays, addMonths, diffDays, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
-import { dayToDayPerDay } from './forecast.js';
+import { dayToDayPerDay, type SpendingWindow } from './forecast.js';
 import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 import { categoryById } from './reference.js';
 import { goalStatus, loadGoals } from './goals.js';
@@ -328,8 +331,21 @@ export function dataResolver(
         );
         return money(r.rows[0].v);
       }
-      case 'day_to_day':
-        return money(await dayToDayPerDay(c, userId, today));
+      case 'day_to_day': {
+        const months = String(n.params?.months ?? '6'),
+          measure = String(n.params?.measure ?? 'median'),
+          spending = String(n.params?.spending ?? 'day_to_day');
+        if (!(months in MONTHS_BACK)) throw new CalcError('Choose how many months back');
+        if (!(measure in MEASURES)) throw new CalcError('Choose a typical month or the average');
+        if (!(spending in SPENDING_KINDS)) throw new CalcError('Choose which spending');
+        return money(
+          await dayToDayPerDay(c, userId, today, {
+            months: Number(months),
+            measure: measure as SpendingWindow['measure'],
+            spending: spending as SpendingWindow['spending'],
+          }),
+        );
+      }
       case 'round_ups': {
         const step = String(n.params?.step ?? '100');
         if (!(step in ROUND_STEPS)) throw new CalcError('Choose what to round up to');

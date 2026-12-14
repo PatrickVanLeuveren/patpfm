@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Usual spending per day, your way
+- In a calculation, the block **Usual spending per day** now has settings: over the last 3, 6 or 12
+  months, as a typical month or as the average, and which spending: day-to-day without fixed costs,
+  fixed costs only, all spending, essentials or everything but essentials.
+- Left as they are, nothing changes: free to spend keeps using day-to-day spending in a typical
+  month of the last six.
+
 ### Plan for life events
 - **Life events** are now under Goals, and you add them yourself: **Moving in together**,
   **Buying a home**, **Getting married** or **A baby on the way**, planned or already happened.

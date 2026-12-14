@@ -160,6 +160,9 @@ function OutputName({ id }: { id: string }) {
   );
 }
 
+/** Settings a block works out with its default when they are not set, as *Usual spending per day* in older calculations. */
+const UNSET_IS_DEFAULT = new Set(['months_back', 'measure', 'spending_kind']);
+
 function Block({ id, data }: { id: string; data: BlockData }) {
   const x = useContext(Ctx);
   const def = x.catalog.blocks.find((b: any) => b.type === data.type);
@@ -177,6 +180,9 @@ function Block({ id, data }: { id: string; data: BlockData }) {
       necessity: x.catalog.necessities,
       cover_outcome: x.catalog.coverOutcomes,
       round_step: x.catalog.roundSteps,
+      months_back: x.catalog.monthsBack,
+      measure: x.catalog.measures,
+      spending_kind: x.catalog.spendingKinds,
       calendar: x.catalog.calendar,
       preference: x.catalog.preferences,
       income_fact: x.catalog.incomeFacts,
@@ -233,10 +239,10 @@ function Block({ id, data }: { id: string; data: BlockData }) {
             ) : (
               <select
                 disabled={x.readOnly}
-                value={data.params[p.name] ?? ''}
+                value={data.params[p.name] ?? (UNSET_IS_DEFAULT.has(p.kind) ? p.default : undefined) ?? ''}
                 onChange={(e) => x.setParam(id, p.name, e.target.value || undefined)}
               >
-                {(p.optional || data.params[p.name] === undefined) && (
+                {(p.optional || (data.params[p.name] === undefined && !UNSET_IS_DEFAULT.has(p.kind))) && (
                   <option value="">
                     {p.kind === 'category'
                       ? 'All categories'

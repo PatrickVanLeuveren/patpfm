@@ -56,6 +56,9 @@ type ParamKind =
   | 'preference'
   | 'income_fact'
   | 'round_step'
+  | 'months_back'
+  | 'measure'
+  | 'spending_kind'
   | 'cover_outcome';
 export interface NodeDef {
   type: string;
@@ -123,7 +126,7 @@ export const COVER_OUTCOMES: Record<string, string> = {
   not_possible: 'Could not be covered',
 };
 export const NECESSITY: Record<string, string> = {
-  essential: 'Essentials (housing, groceries, insurance …)',
+  essential: 'Essentials',
   non_essential: 'Everything else',
 };
 export const CALENDAR: Record<string, string> = {
@@ -145,6 +148,23 @@ export const INCOME_FACTS: Record<string, string> = {
   main_income_day: 'Main income: day of the month',
   days_since_income: 'Days since the main income arrived',
   second_income_share: 'Second income as % of the main one',
+};
+/** The settings of *Usual spending per day*. */
+export const MONTHS_BACK: Record<string, string> = {
+  '3': 'Last 3 months',
+  '6': 'Last 6 months',
+  '12': 'Last 12 months',
+};
+export const MEASURES: Record<string, string> = {
+  median: 'Typical month (median)',
+  average: 'Average of all days',
+};
+export const SPENDING_KINDS: Record<string, string> = {
+  day_to_day: 'Day-to-day, no fixed costs',
+  fixed: 'Fixed costs only',
+  all: 'All spending',
+  essential: 'Essentials',
+  non_essential: 'Everything but essentials',
 };
 /** What a payment is rounded up to, in cents. */
 export const ROUND_STEPS: Record<string, string> = { '100': 'The next €1', '200': 'The next €2', '500': 'The next €5' };
@@ -287,9 +307,13 @@ export const CATALOG: NodeDef[] = [
     type: 'day_to_day',
     group: 'Your money',
     label: 'Usual spending per day',
-    hint: 'Your typical day-to-day spending, without fixed costs',
+    hint: 'Your usual spending per day over the last full months; by default day-to-day spending without fixed costs, in a typical month',
     inputs: [],
-    params: [],
+    params: [
+      { name: 'months', label: 'Over', kind: 'months_back', default: '6' },
+      { name: 'measure', label: 'Worked out as', kind: 'measure', default: 'median' },
+      { name: 'spending', label: 'Which spending', kind: 'spending_kind', default: 'day_to_day' },
+    ],
     source: true,
   },
   {
