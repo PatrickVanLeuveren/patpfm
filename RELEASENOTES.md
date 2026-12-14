@@ -5,6 +5,11 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### A new example household: single, renting, saving well
+- Under Preferences → **Start again** there is a seventh example: someone of 34 who rents an
+  apartment alone, has no debts and saves every month. Their savings are well past a buffer and
+  their goals, so you see the nudge **You could start investing** and the **Room to invest** sum.
+
 ### Choose the button of a nudge (administrators)
 - A nudge rule has a fifth step, **Then offer**: keep the button the event offers (with a text of
   your own if you like), let it **open a screen** of your choice, such as *Pay › Scheduled

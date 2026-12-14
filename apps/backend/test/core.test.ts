@@ -1090,9 +1090,9 @@ test('windfall: at least 200 euro and at least a fifth of the main income', () =
   assert.equal(isWindfall(20_000, 50_000), true);
 });
 
-test('prototypes: six example households, repeatable, and the current account never goes below its lowest point', async () => {
+test('prototypes: seven example households, repeatable, and the current account never goes below its lowest point', async () => {
   const { PROTOTYPES, generate, openingBalance } = await import('../src/prototypes.js');
-  assert.equal(PROTOTYPES.length, 6);
+  assert.equal(PROTOTYPES.length, 7);
   assert.deepEqual(
     PROTOTYPES.map((p) => p.age),
     [...PROTOTYPES.map((p) => p.age)].sort((a, b) => a - b),

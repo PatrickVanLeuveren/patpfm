@@ -650,6 +650,63 @@ export const PROTOTYPES: Prototype[] = [
             home: 0.04,
           },
   },
+  {
+    key: 'single_saver',
+    name: 'Single, renting, saving well',
+    age: 34,
+    home: 'A rented apartment, alone',
+    summary:
+      'A good salary as a project manager, an apartment of their own, no debts and a fixed amount saved every month. The savings are well past a buffer and the goals: room to start investing, which the app points out.',
+    low: 75_000,
+    savings: 3_820_000,
+    buffer: 30_000,
+    goals: [
+      ['New bike', null, 250_000, 160_000, 120, 150],
+      ['Sabbatical', 'leisure.holidays', 900_000, 260_000, 200, 900],
+    ],
+    monthly(k, m) {
+      k.inn(m.payday(23), m.ago < 10 ? 4120 : 3940, `SALARIS ${m.ym} BOUWADVIES OOST`, 'BOUWADVIES OOST');
+      if (m.month === 4) k.inn(m.payday(23), 3100, 'VAKANTIEGELD BOUWADVIES OOST', 'BOUWADVIES OOST');
+      k.debit(m.day(1), m.ago < 12 ? 1265 : 1220, 'STADSWONEN VERHUUR', 'HUUR APPARTEMENT 3B');
+      k.debit(
+        m.day(27, 1),
+        WINTER.includes(m.month) ? k.between(95, 125) : k.between(58, 80),
+        'NOORDENERGIE',
+        'TERMIJN',
+      );
+      k.debit(m.day(15), 14.2, 'WATERNET REGIO', 'TERMIJNBEDRAG');
+      k.debit(m.day(3), 44.5, 'GLASNET', 'INTERNET');
+      k.debit(m.day(18), 22, 'MOBITEL', 'SIM ONLY');
+      zorg(k, m);
+      deductibleBills(k, m, 96.5, 74.2);
+      k.debit(m.day(9), 16.9, 'VERZEKERAAR UNIE', 'AANSPRAKELIJKHEID EN INBOEDEL');
+      if (m.month === 1) k.debit(m.day(26), m.ago < 12 ? 312 : 298, 'GEMEENTE BELASTINGEN', 'AANSLAG');
+      k.debit(m.day(5), 34.95, 'FITPOINT', 'LIDMAATSCHAP');
+      streammax(k, m);
+      k.debit(m.day(7), 10.99, 'MUSICBOX', 'PREMIUM');
+      if (m.month === 5) k.card(m.day(10), k.between(900, 1300), 'REISBUREAU ZON');
+      if (m.month === 9) k.card(m.day(4), k.between(500, 750), 'REISBUREAU ZON');
+      k.save(m.day(24), 1300);
+    },
+    orders: [{ counterparty: 'EIGEN REKENING', description: 'SPAREN', euros: 1300, dayOfMonth: 24, toSavings: true }],
+    habits: () => ({
+      shop: [45, 80],
+      midweek: [0.6, 15, 35],
+      small: [0.14, 4, 16],
+      coffee: 0.25,
+      eatOut: [0.3, 30, 70],
+      takeaway: [0.08, 18, 32],
+      nights: [0.15, 15, 45],
+      ov: [0.25, 4, 16],
+      clothes: [0.04, 30, 130],
+      online: [0.05, 12, 80],
+      electronics: 0.01,
+      drugstore: 0.04,
+      cash: 0.01,
+      requests: 0.03,
+      home: 0.01,
+    }),
+  },
 ];
 
 export const prototype = (key: unknown) => PROTOTYPES.find((p) => p.key === key);
