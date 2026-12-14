@@ -568,10 +568,11 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
     <div className={`measures n${Math.min(show.length, 2)}`}>
       {show.map((w) => (
         <section key={w.key} className={`card measure ${w.custom ? 'm-custom' : `m-${w.key}`}`} aria-label={w.title}>
-          <div className="measure-viz">{draw(w)}</div>
+          {/* A calculation that has not got what it needs yet says so instead of drawing its picture. */}
+          {!w.notice && <div className="measure-viz">{draw(w)}</div>}
           <div className="measure-text">
             <h2>{w.title}</h2>
-            <p>{w.body}</p>
+            <p {...(w.notice ? { 'data-widget-notice': true, className: 'muted' } : {})}>{w.body}</p>
             {w.key === 'financial_month_review' && (
               <div className="row wrap">
                 {w.data.suggest && (

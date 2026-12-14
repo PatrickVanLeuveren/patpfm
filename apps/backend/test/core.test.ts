@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
-import { mock, test } from 'node:test';
+import { describe, mock, test } from 'node:test';
 import { moneyDays, projectBalance } from '../src/projection.js';
 import { byYear, extraEffect, HomeError, loanToValue, readHome, schedule } from '../src/mortgagebook.js';
 import { breakRate, comparePeriod, exampleRate } from '../src/ratebreak.js';
 import { FundsError, holdingsOn, moneyWeighted, priceOn, readFunds, shares, valueHistory } from '../src/portfolio.js';
-import { FREE_TO_SPEND_GRAPH, evaluateGraph, type Graph, type SourceResolver, type Value } from '../src/calc.js';
+import {
+  FREE_TO_SPEND_GRAPH,
+  evaluateGraph,
+  referencedCalculations,
+  validateGraph,
+  type Graph,
+  type SourceResolver,
+  type Value,
+} from '../src/calc.js';
 import { CATALOG } from '../src/calc.js';
 import { addDays, addMonths, dayIn, diffDays, today } from '../src/dates.js';
 import { cleanDescriptor } from '../src/enrich.js';
 import { dayToDayFromMonths, projectSeries, untilEnd } from '../src/forecast.js';
 import { readDetails } from '../src/patterns.js';
-import { periodRange } from '../src/calcdata.js';
+import { fullMonths, periodGap, periodRange } from '../src/calcdata.js';
 import { cleanTags } from '../src/plans.js';
 import {
   EVENTS,
@@ -245,7 +253,139 @@ test('dividing by zero gives no value instead of an error', async () => {
   assert.deepEqual((await evaluateGraph(graph, fake({ spending: eur(100) }))).result.value, {
     type: 'money',
     value: null,
+    why: 'Divided by zero',
   });
+});
+
+test('a block without a value says why, and the reason travels with it', async () => {
+  const graph = g(
+    [
+      { id: 'per', type: 'day_to_day' },
+      { id: 'days', type: 'days_left' },
+      { id: 'all', type: 'multiply' },
+      { id: 'zero', type: 'constant', params: { value: 0, unit: 'money' } },
+      { id: 'safe', type: 'fallback' },
+    ],
+    [
+      ['per', 'all', 'a'],
+      ['days', 'all', 'b'],
+      ['all', 'safe', 'a'],
+      ['zero', 'safe', 'b'],
+    ],
+    'all',
+  );
+  const why = 'Needs a full month of bank data; it starts on 3 Dec 2026';
+  const r = await evaluateGraph(
+    graph,
+    fake({ day_to_day: { type: 'money', value: null, why }, days_left: { type: 'number', value: 10 } }),
+  );
+  assert.deepEqual(r.result.value, { type: 'money', value: null, why }, 'through the multiplication');
+  assert.deepEqual(r.nodes.safe.value, { type: 'money', value: 0 }, 'a fallback has a value, so no reason');
+});
+
+test('free to spend counts usual spending as €0 until there is a month of bank data, and shows why', async () => {
+  const why = 'Needs a full month of bank data; it starts on 3 Dec 2026';
+  const r = await evaluateGraph(
+    FREE_TO_SPEND_GRAPH,
+    fake({
+      balance: eur(100000),
+      expected_income: eur(0),
+      expected_payments: eur(0),
+      day_to_day: { type: 'money', value: null, why },
+      days_left: { type: 'number', value: 15 },
+      goal_reservations: eur(0),
+      bill_reserve: eur(0),
+      safety_buffer: eur(0),
+    }),
+  );
+  assert.deepEqual(r.result.value, eur(100000));
+  assert.equal(r.nodes.usualPerDay.value!.why, why);
+  assert.equal(r.nodes.dayToDayPerDay.value!.value, 0);
+});
+
+describe('a guard: what a calculation needs before its outcome counts', () => {
+  const base = (guard: Graph['guard']): Graph => ({
+    ...g(
+      [
+        { id: 'spent', type: 'spending', params: { period: 'avg_3_months' } },
+        { id: 'half', type: 'constant', params: { value: 2, unit: 'number' } },
+        { id: 'out', type: 'divide' },
+      ],
+      [
+        ['spent', 'out', 'a'],
+        ['half', 'out', 'b'],
+      ],
+      'out',
+    ),
+    outputs: [{ name: 'spent', node: 'spent' }],
+    guard,
+  });
+  const notMet = 'Only 2 of 3 full months of bank data so far';
+  const resolver =
+    (met: boolean): SourceResolver =>
+    async (n) => {
+      if (n.type === 'guard')
+        return met ? { type: 'boolean', value: true } : { type: 'boolean', value: null, why: notMet };
+      if (n.type === 'calculation')
+        return n.params?.field === 'spent'
+          ? eur(111)
+          : eur(n.params?.calculation === 'c0ffee00-0000-4000-8000-000000000000' ? 999 : 0);
+      return eur(1000);
+    };
+
+  test('met: the outcome as usual', async () => {
+    const r = await evaluateGraph(base({ months: 3, otherwise: 'nothing' }), resolver(true));
+    assert.deepEqual(r.result.value, eur(500));
+    assert.deepEqual(r.guard, { met: true, why: null, otherwise: 'nothing' });
+  });
+  test('not met, show nothing: no value, with the reason; the blocks keep their values', async () => {
+    const r = await evaluateGraph(base({ months: 3, otherwise: 'nothing' }), resolver(false));
+    assert.deepEqual(r.result.value, { type: 'money', value: null, why: notMet });
+    assert.deepEqual(r.fields.spent.value, { type: 'money', value: null, why: notMet });
+    assert.deepEqual(r.nodes.out.value, eur(500));
+    assert.deepEqual(r.guard, { met: false, why: notMet, otherwise: 'nothing' });
+  });
+  test('not met, show a sentence: the sentence is the reason', async () => {
+    const r = await evaluateGraph(
+      base({ months: 3, otherwise: 'sentence', sentence: 'Back once you have three months of data' }),
+      resolver(false),
+    );
+    assert.equal(r.result.value!.why, 'Back once you have three months of data');
+    assert.equal(r.guard!.why, notMet);
+  });
+  test('not met, use another calculation: its result and outputs', async () => {
+    const r = await evaluateGraph(
+      base({ months: 3, otherwise: 'calculation', calculation: 'c0ffee00-0000-4000-8000-000000000000' }),
+      resolver(false),
+    );
+    assert.deepEqual(r.result.value, eur(999));
+    assert.deepEqual(r.fields.spent.value, eur(111));
+  });
+  test('a guard that asks for nothing, or for too much, is refused', () => {
+    assert.match(validateGraph(base({ otherwise: 'nothing' }))['']!, /months of bank data or a regular income/);
+    assert.match(validateGraph(base({ months: 30, otherwise: 'nothing' }))['']!, /1 to 24 months/);
+    assert.match(validateGraph(base({ income: true, otherwise: 'calculation' }))['']!, /calculation to use instead/);
+    assert.deepEqual(validateGraph(base({ income: true, otherwise: 'sentence', sentence: 'Soon' })), {});
+  });
+  test('the calculation it falls back on counts as one it uses', () => {
+    const id = 'c0ffee00-0000-4000-8000-000000000000';
+    assert.deepEqual(referencedCalculations(base({ months: 1, otherwise: 'calculation', calculation: id })), [id]);
+  });
+});
+
+test('a period counts when the bank data covers nine tenths of it', () => {
+  const today = '2026-12-14';
+  assert.equal(periodGap('2026-12-01', today, '2026-11-02', today), null, 'all of it');
+  assert.equal(periodGap('2026-09-15', today, '2026-09-20', today), null, 'five days of ninety-one missing');
+  assert.equal(
+    periodGap('2026-12-01', today, '2026-12-05', today),
+    'Your bank data starts on 5 Dec 2026, after this period starts (1 Dec 2026)',
+  );
+  assert.equal(periodGap('2026-06-01', '2026-11-30', '2026-09-15', today, 6), 'Only 2 of 6 months of bank data');
+  assert.equal(periodGap('2026-06-01', '2026-11-30', null, today), 'There is no bank data yet');
+  assert.equal(fullMonths('2026-09-15', today), 2, 'October and November');
+  assert.equal(fullMonths('2026-09-01', today), 3);
+  assert.equal(fullMonths(null, today), 0);
 });
 
 test('amount times percentage is an amount', async () => {

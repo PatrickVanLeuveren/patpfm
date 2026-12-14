@@ -83,6 +83,7 @@ It is worked out like this:
 The result is also shown per day. Under **How we got there** on Home you see how it is made up, in three views: swipe sideways, or use the buttons *List*, *Steps* and *Per day* below it. *List* shows each line with its amount; *Steps* draws every line as a bar that starts where the one before ended; *Per day* shows the amount per day and per week and the days until your next income. A dot under a day means bills go out then, a plus that money comes in, such as child benefit; tap the day to see which and how much. They are the same as *Bills on the way* and *Still coming in* in the list, so they are already counted. Your next income is the 💰 at the end; money others still owe you is not marked, as free to spend waits until it has arrived. The view you chose is remembered on this device. In *List*: The line *Safety buffer* has a pencil (or *Set one* when you have none): change the amount there and free to spend follows at once. Click the number, or *Open it up*, for the page **How free to spend is calculated**: it shows the period, every payment and income that was counted, and how the everyday spending was estimated.
 
 - A negative number means you are heading for a shortage before your next income. Home then tells you what you can do.
+- Your usual everyday spending needs a full month of bank data. Until then it counts as €0, so free to spend can come out too high in your first weeks; opening the calculation shows why.
 - The period normally runs from income to income. The line under the card on Home says which period is used; click *Change* next to it to choose another start, or do it under Preferences → *When your month starts*.
 - Which accounts count is set per account: with the switch in the list of accounts on Home, or under Preferences → Accounts.
 
@@ -373,5 +374,7 @@ Preferences tell the app how to look at your money. Open them with 👤.
 **An account at another bank is no longer up to date.** The permission to read it may have ended. Renew it under Preferences → Accounts.
 
 **I get too many messages.** Dismiss suggestions you do not want. An administrator can switch nudge rules off or change when they fire.
+
+**A widget or a number says it needs more bank data.** Calculations that look back over months (an average of the last six months, your usual spending, a balance trend) give no value until your bank data covers that time, and say so instead of guessing. A widget can say when it will be back, such as *Back once there are three months of bank data*.
 
 **Is my data shared?** Your data is yours. Other users of this installation do not see it. Administrators see reports about how the app works; see the administrator part of this manual if you are one.

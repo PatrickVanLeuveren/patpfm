@@ -143,8 +143,18 @@ and for what a user builds.
    `forecast_item`, and so on. Periods such as "this financial month" are turned into dates here.
 4. A problem never stops the run. The block gets an error text instead of a value, and blocks
    that depend on it say which input to fix. The editor shows these on the blocks.
+5. A value can be *no value* (`null`). Then it carries `why`, a sentence for the user: a data
+   block that has too little bank data says so (*Only 1 of 3 months of bank data*), a division
+   by zero says that. A block that gets no value from an input passes the reason on.
+6. When the graph has a **guard** (`graph.guard`: at least N full months of bank data, a regular
+   income), the resolver reads it as an internal block `guard`. When it is not met, the blocks
+   keep their values, but the result and the named outputs get no value with the reason (or the
+   designer's sentence), or are taken from another calculation through the resolver's
+   `calculation` block. The outcome then also holds `guard`: met or not, and why.
 
-The outcome holds the result, the value or error of every block, and the named outputs.
+The outcome holds the result, the value or error of every block, the named outputs and, when there
+is one, the guard. Why blocks give no value rather than a guess, and the options weighed, is in
+[designs/calculation-guard.md](designs/calculation-guard.md).
 
 A run happens inside the database transaction of the request, for the signed-in user, against
 the data as it is at that moment.

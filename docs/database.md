@@ -378,8 +378,9 @@ erDiagram
     }
 ```
 
-- **`graph`** is exactly what the visual editor draws. **`compiled_sql`** is produced from it by
-  the compiler when a version is saved; users never supply SQL.
+- **`graph`** is exactly what the visual editor draws, with its named outputs and, when it has one,
+  its guard (`graph.guard`: what it needs before its outcome counts, see [api.md](api.md#too-little-bank-data-and-a-guard)).
+  **`compiled_sql`** is produced from it by the compiler when a version is saved; users never supply SQL.
 - **Versions are immutable.** Editing creates a new version; `active_version` points to the one
   in use, which makes rollback a one-field change.
 - **`owner_user_id` empty** means a system calculation (a template or one used by system rules),

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { Calculations, type CalcBody, type ContractTypes } from '@patpfm/api-contract';
 import { SLOTS } from '../admin.js';
 import {
   CALENDAR,
@@ -30,20 +31,18 @@ import { isUuid } from '../values.js';
 
 /** Calculations: the graphs behind every number, and the editor that builds them. */
 export async function calculationRoutes(api: FastifyInstance) {
-  const parseCalc = (body: unknown) => {
-    const b = (body ?? {}) as { name?: unknown; description?: unknown; graph?: Graph };
-    const name = typeof b.name === 'string' ? b.name.trim() : '';
-    if (!name || name.length > 80) return { error: 'Give the calculation a name (80 characters at most)' };
-    if (
-      b.description !== undefined &&
-      b.description !== null &&
-      (typeof b.description !== 'string' || b.description.length > 500)
-    )
-      return { error: 'Description is too long' };
-    if (!b.graph || JSON.stringify(b.graph).length > 200_000) return { error: 'graph is missing or too large' };
-    const problems = validateGraph(b.graph);
+  const web = api.withTypeProvider<ContractTypes>();
+  /** A calculation to save, or why it cannot be saved. The schema has checked the fields already. */
+  const parseCalc = (
+    b: CalcBody,
+  ):
+    | { error: string; problems?: Record<string, string> }
+    | { name: string; description: string | null; graph: Graph } => {
+    const graph = b.graph as unknown as Graph;
+    if (JSON.stringify(graph).length > 200_000) return { error: 'graph is missing or too large' };
+    const problems = validateGraph(graph);
     if (Object.keys(problems).length) return { error: problems[''] ?? 'Some blocks are not connected yet', problems };
-    return { name, description: (b.description as string | undefined) ?? null, graph: b.graph };
+    return { name: b.name.trim(), description: b.description ?? null, graph };
   };
   const calcSummary = `k.id, k.ref, k.name, k.description, k.owner_user_id IS NULL AS system, k.active_version AS version, k.updated_at AS "updatedAt"`;
   const visible = `k.status = 'active' AND (k.owner_user_id IS NULL OR k.owner_user_id = $1)`;
@@ -96,7 +95,7 @@ export async function calculationRoutes(api: FastifyInstance) {
   }));
 
   /** All calculations with their current value. */
-  api.get('/api/calculations', async (req) =>
+  web.get('/api/calculations', { schema: Calculations.list.schema }, async (req) =>
     tx(async (c) => {
       const rows = (
         await c.query(
@@ -123,8 +122,8 @@ export async function calculationRoutes(api: FastifyInstance) {
     }),
   );
 
-  api.get('/api/calculations/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
+  web.get('/api/calculations/:id', { schema: Calculations.get.schema }, async (req, reply) => {
+    const { id } = req.params;
     if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
     return txAnswer(reply, async (c, reply) => {
       const r = (
@@ -143,38 +142,58 @@ export async function calculationRoutes(api: FastifyInstance) {
           [req.userId, id],
         )
       ).rows;
-      return { ...r, result: run.result, nodes: run.nodes, fields: run.fields, usedBy };
+      return { ...r, result: run.result, nodes: run.nodes, fields: run.fields, guard: run.guard, usedBy };
     });
   });
 
   /** Evaluates a graph without saving it. Returns the value of every block, so the editor can show them live. */
-  api.post('/api/calculations/preview', async (req, reply) => {
-    const b = (req.body ?? {}) as { graph?: Graph; id?: string };
-    if (
-      !b.graph ||
-      !Array.isArray(b.graph.nodes) ||
-      !Array.isArray(b.graph.edges) ||
-      JSON.stringify(b.graph).length > 200_000
-    )
+  web.post('/api/calculations/preview', { schema: Calculations.preview.schema }, async (req, reply) => {
+    const b = req.body;
+    if (JSON.stringify(b.graph).length > 200_000)
       return reply.code(400).send({ error: 'graph is missing or too large' });
     return tx(async (c) => {
-      const run = await evaluateGraph(b.graph!, dataResolver(c, req.userId, today(), isUuid(b.id) ? [b.id] : []));
-      return { result: run.result, nodes: run.nodes, fields: run.fields };
+      const graph = b.graph as unknown as Graph;
+      const run = await evaluateGraph(graph, dataResolver(c, req.userId, today(), isUuid(b.id) ? [b.id] : []));
+      return { result: run.result, nodes: run.nodes, fields: run.fields, guard: run.guard };
     });
   });
 
+  const KIND: Record<string, string> = {
+    money: 'an amount',
+    number: 'a number',
+    percentage: 'a percentage',
+    boolean: 'yes / no',
+  };
   const saveVersion = async (c: Client, userId: string, id: string, version: number, graph: Graph) => {
     const run = await evaluateGraph(graph, dataResolver(c, userId, today(), [id]));
-    if (!run.result.value) return run.result.error ?? 'The calculation has a problem';
+    // Its own result and outputs, also on a day its guard is not met.
+    const own = run.nodes[graph.output!];
+    if (!own?.value) return own?.error ?? run.result.error ?? 'The calculation has a problem';
     // Named outputs are kept with their kind, so other calculations and widgets can offer them.
-    const fields = [];
-    for (const [name, f] of Object.entries(run.fields)) {
-      if (!f.value) return `Output "${name}": ${f.error ?? 'has a problem'}`;
-      fields.push({ name, type: f.value.type });
+    const fields: { name: string; type: string }[] = [];
+    for (const o of graph.outputs ?? []) {
+      const f = run.nodes[o.node];
+      if (!f?.value) return `Output "${o.name}": ${f?.error ?? 'has a problem'}`;
+      fields.push({ name: o.name, type: f.value.type });
+    }
+    // The calculation used instead when the guard is not met gives the same kinds of values.
+    if (graph.guard?.otherwise === 'calculation') {
+      const other = (
+        await c.query(
+          `SELECT k.name, v.output_type AS type, coalesce(v.display->'fields', '[]'::jsonb) AS fields FROM calculation k
+           JOIN calculation_version v ON v.calculation_id = k.id AND v.version = k.active_version WHERE ${visible} AND k.id = $2`,
+          [userId, graph.guard.calculation],
+        )
+      ).rows[0] as { name: string; type: string; fields: { name: string; type: string }[] } | undefined;
+      if (!other) return 'The calculation to use instead no longer exists';
+      if (other.type !== own.value.type)
+        return `"${other.name}" gives ${KIND[other.type]}, this calculation ${KIND[own.value.type]}: use one that gives the same`;
+      const missing = fields.find((f) => !other.fields.some((x) => x.name === f.name && x.type === f.type));
+      if (missing) return `"${other.name}" has no output "${missing.name}" giving ${KIND[missing.type]}`;
     }
     await c.query(
       `INSERT INTO calculation_version (calculation_id, version, graph, output_type, compiled_sql, data_source, time_dependent, display) VALUES ($1,$2,$3,$4,'','mixed',true,$5)`,
-      [id, version, JSON.stringify(graph), run.result.value.type, JSON.stringify({ fields })],
+      [id, version, JSON.stringify(graph), own.value.type, JSON.stringify({ fields })],
     );
     for (const ref of new Set(referencedCalculations(graph)))
       await c.query(
@@ -188,7 +207,7 @@ export async function calculationRoutes(api: FastifyInstance) {
     return null;
   };
 
-  api.post('/api/calculations', async (req, reply) => {
+  web.post('/api/calculations', { schema: Calculations.create.schema }, async (req, reply) => {
     const p = parseCalc(req.body);
     if ('error' in p) return reply.code(400).send(p);
     const out = await tx(async (c) => {
@@ -206,12 +225,12 @@ export async function calculationRoutes(api: FastifyInstance) {
   });
 
   /** Saving creates a new immutable version and makes it the active one. System calculations cannot be changed. */
-  api.put('/api/calculations/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
+  web.put('/api/calculations/:id', { schema: Calculations.change.schema }, async (req, reply) => {
+    const { id } = req.params;
     const p = parseCalc(req.body);
     if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
     if ('error' in p) return reply.code(400).send(p);
-    const out = await tx(async (c) => {
+    const out = await tx(async (c): Promise<{ status: 400 | 404; error: string } | { id: string; version: number }> => {
       const k = (
         await c.query(
           `SELECT active_version FROM calculation WHERE id = $1 AND owner_user_id = $2 AND status = 'active' FOR UPDATE`,
@@ -225,8 +244,8 @@ export async function calculationRoutes(api: FastifyInstance) {
       const problem = await saveVersion(c, req.userId, id, k.active_version + 1, p.graph);
       if (problem) throw new CalcError(problem);
       return { id, version: k.active_version + 1 };
-    }).catch((e) => (e instanceof CalcError ? { status: 400, error: e.message } : Promise.reject(e)));
-    return 'error' in out ? reply.code((out as { status: number }).status).send({ error: out.error }) : out;
+    }).catch((e) => (e instanceof CalcError ? { status: 400 as const, error: e.message } : Promise.reject(e)));
+    return 'error' in out ? reply.code(out.status).send({ error: out.error }) : out;
   });
 
   api.delete('/api/calculations/:id', async (req, reply) => {

@@ -9,6 +9,7 @@
  * Not every route is here yet: the others are still checked by hand in the backend.
  */
 import type { Static, TSchema } from 'typebox';
+import { Calculations } from './calculations.js';
 import { Goals, SetAside } from './goals.js';
 import { LifeEvents } from './lifeevents.js';
 import { NudgeRules, Nudges } from './nudges.js';
@@ -26,6 +27,7 @@ export * from './products.js';
 export * from './lifeevents.js';
 export * from './nudges.js';
 export * from './outlook.js';
+export * from './calculations.js';
 
 /** Every route in the contract, by area. */
 export const CONTRACT = {
@@ -38,6 +40,7 @@ export const CONTRACT = {
   Outlook,
   Nudges,
   NudgeRules,
+  Calculations,
 } as const;
 
 /** The routes of the contract as a list. */

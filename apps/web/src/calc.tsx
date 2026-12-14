@@ -16,12 +16,13 @@ import {
 import '@xyflow/react/style.css';
 import { createPortal } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { CalcPreview, CalcValue, GraphGuard, GuardResult, NodeResult } from '@patpfm/api-contract';
 import { api, money } from './api';
 import { AdminNote } from './adminmark';
 import { useData } from './usedata';
 
-type Val = { type: string; value: number | boolean | null };
-type Res = { value?: Val; error?: string };
+type Val = CalcValue;
+type Res = NodeResult;
 type BlockData = { type: string; params: Record<string, any> };
 type BlockNode = Node<BlockData>;
 
@@ -290,6 +291,7 @@ function Block({ id, data }: { id: string; data: BlockData }) {
           )
         )}
       </div>
+      {r?.value?.why && <p className="block-why">{r.value.why}</p>}
       <OutputName id={id} />
       <Handle type="source" position={Position.Right} />
     </div>
@@ -317,8 +319,10 @@ const toGraph = (
   output: string | null,
   withPositions = true,
   outputs: { name: string; node: string }[] = [],
+  guard: GraphGuard | null = null,
 ) => ({
   ...(outputs.length ? { outputs: outputs.filter((o) => nodes.some((n) => n.id === o.node)) } : {}),
+  ...(guard ? { guard } : {}),
   nodes: nodes.map((n) => ({
     id: n.id,
     type: n.data.type,
@@ -335,6 +339,7 @@ interface PaletteBlock {
   label: string;
   hint: string;
   how?: string;
+  params: { kind: string }[];
 }
 /** Where the explanation of a palette block shows: beside the palette, or below the button where there is no room. */
 interface BlockTip {
@@ -370,7 +375,8 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
   const [edges, setEdges] = useState<Edge[]>([]);
   const [output, setOutput] = useState<string | null>(null);
   const [outputs, setOutputs] = useState<{ name: string; node: string }[]>([]);
-  const [preview, setPreview] = useState<{ result: Res; nodes: Record<string, Res>; fields?: Record<string, Res> }>({
+  const [guard, setGuard] = useState<GraphGuard | null>(null);
+  const [preview, setPreview] = useState<Partial<CalcPreview> & { result: Res; nodes: Record<string, Res> }>({
     result: {},
     nodes: {},
   });
@@ -390,6 +396,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
         setEdges(f.edges);
         setOutput(c.graph.output);
         setOutputs(c.graph.outputs ?? []);
+        setGuard(c.graph.guard ?? null);
         setMeta({ name: c.name, description: c.description ?? '', system: c.system, usedBy: c.usedBy });
         setLoaded(true);
         setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1 }), 50);
@@ -399,8 +406,8 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
 
   // Only what changes the outcome triggers a new preview: moving blocks around does not.
   const logical = useMemo(
-    () => JSON.stringify(toGraph(nodes, edges, output, false, outputs)),
-    [nodes, edges, output, outputs],
+    () => JSON.stringify(toGraph(nodes, edges, output, false, outputs, guard)),
+    [nodes, edges, output, outputs, guard],
   );
   useEffect(() => {
     if (!loaded) return;
@@ -501,7 +508,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
     const body = {
       name: meta.name,
       description: meta.description || null,
-      graph: toGraph(nodes, edges, output, true, outputs),
+      graph: toGraph(nodes, edges, output, true, outputs, guard),
     };
     (isNew ? api('/calculations', { method: 'POST', body }) : api(`/calculations/${id}`, { method: 'PUT', body }))
       .then((r) => {
@@ -518,7 +525,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
       JSON.stringify({
         name: `${meta.name} (my version)`,
         description: meta.description,
-        graph: toGraph(nodes, edges, output, true, outputs),
+        graph: toGraph(nodes, edges, output, true, outputs, guard),
       }),
     );
     location.hash = 'calculations/new';
@@ -538,6 +545,7 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
     setEdges(f.edges);
     setOutput(d.graph.output);
     setOutputs(d.graph.outputs ?? []);
+    setGuard(d.graph.guard ?? null);
     setMeta({ name: d.name, description: d.description, system: false, usedBy: [] });
     setDirty(true);
     setTimeout(() => flow.fitView({ padding: 0.15, maxZoom: 1 }), 50);
@@ -646,6 +654,11 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
                       <p>{tip.block.how}</p>
                     </>
                   )}
+                  {tip.block.params.some((p) => p.kind === 'period') && (
+                    <p className="muted">
+                      No value, with the reason, when your bank data covers less than nine tenths of the period.
+                    </p>
+                  )}
                 </div>,
                 document.body,
               )}
@@ -686,6 +699,11 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
             <span>{readOnly ? 'Built-in calculation · result' : 'Result'}</span>
             {preview.result.error ? <b>{preview.result.error}</b> : <b>{show(preview.result.value)}</b>}
             {preview.result.value && <i>{KIND[preview.result.value.type]}</i>}
+            {preview.result.value?.why && (
+              <small className="why" data-result-why>
+                {preview.result.value.why}
+              </small>
+            )}
             {outputs.map((o) => (
               <span key={o.name} className="field" title={`Named output "${o.name}"`}>
                 ⇢ {o.name} <b>{preview.fields?.[o.name]?.error ? '⚠' : show(preview.fields?.[o.name]?.value)}</b>
@@ -694,6 +712,18 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
           </div>
         </div>
       </div>
+      {(!readOnly || guard) && (
+        <GuardPanel
+          guard={guard}
+          state={preview.guard}
+          readOnly={readOnly}
+          others={others}
+          onChange={(g) => {
+            setGuard(g);
+            touch();
+          }}
+        />
+      )}
       {meta.usedBy.length > 0 && <p className="muted small">Used by: {meta.usedBy.map((u) => u.name).join(', ')}</p>}
       {!isNew && (
         <CalcWidgets
@@ -708,6 +738,142 @@ function Editor({ id, dark }: { id: string; dark: boolean }) {
         />
       )}
     </Ctx.Provider>
+  );
+}
+
+/**
+ * What a calculation needs before its outcome counts (its guard), and what widgets and rules get when
+ * that is not there yet: nothing, a sentence, or the outcome of another calculation.
+ */
+function GuardPanel({
+  guard,
+  state,
+  readOnly,
+  others,
+  onChange,
+}: {
+  guard: GraphGuard | null;
+  state?: GuardResult;
+  readOnly: boolean;
+  others: { id: string; name: string; type: string }[];
+  onChange: (g: GraphGuard | null) => void;
+}) {
+  const g: GraphGuard = guard ?? { otherwise: 'nothing' };
+  // Ticking nothing takes the guard away; the choice below is kept while something is ticked.
+  const set = (change: Partial<GraphGuard>) => {
+    const next = { ...g, ...change };
+    for (const k of ['months', 'income', 'sentence', 'calculation'] as const)
+      if (next[k] === undefined || next[k] === '' || next[k] === false) delete next[k];
+    onChange(next.months || next.income ? next : null);
+  };
+  return (
+    <section className="card calc-guard" data-calc-guard aria-label="What it needs">
+      <h3>What it needs</h3>
+      <p className="muted small">
+        Before its outcome counts. Blocks without enough bank data already give no value, with the reason; here you say
+        what this calculation needs as a whole, and what widgets and rules get until it is there.
+      </p>
+      <div className="calc-guard-needs">
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={readOnly}
+            checked={!!g.months}
+            onChange={(e) => set({ months: e.target.checked ? 3 : undefined })}
+          />
+          At least
+          <input
+            type="number"
+            min={1}
+            max={24}
+            className="months"
+            aria-label="Full months of bank data"
+            disabled={readOnly || !g.months}
+            value={g.months ?? 3}
+            onChange={(e) => set({ months: Math.max(1, Math.min(24, Number(e.target.value) || 1)) })}
+          />
+          full months of bank data
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={readOnly}
+            checked={!!g.income}
+            onChange={(e) => set({ income: e.target.checked || undefined })}
+          />
+          A regular income
+        </label>
+      </div>
+      {guard && (
+        <fieldset className="calc-guard-otherwise" disabled={readOnly}>
+          <legend>Until then</legend>
+          <label className="check">
+            <input
+              type="radio"
+              name="guard-otherwise"
+              checked={g.otherwise === 'nothing'}
+              onChange={() => set({ otherwise: 'nothing', sentence: undefined, calculation: undefined })}
+            />
+            Show nothing: widgets stay away, rules do not fire
+          </label>
+          <label className="check">
+            <input
+              type="radio"
+              name="guard-otherwise"
+              checked={g.otherwise === 'sentence'}
+              onChange={() => set({ otherwise: 'sentence', calculation: undefined })}
+            />
+            Show a sentence in its widgets
+          </label>
+          {g.otherwise === 'sentence' && (
+            <input
+              className="sentence"
+              maxLength={160}
+              placeholder={state?.why ?? 'Only 2 of 3 full months of bank data so far'}
+              aria-label="The sentence"
+              value={g.sentence ?? ''}
+              onChange={(e) => set({ sentence: e.target.value })}
+            />
+          )}
+          <label className="check">
+            <input
+              type="radio"
+              name="guard-otherwise"
+              checked={g.otherwise === 'calculation'}
+              onChange={() => set({ otherwise: 'calculation', sentence: undefined })}
+            />
+            Use another calculation
+          </label>
+          {g.otherwise === 'calculation' && (
+            <select
+              aria-label="The calculation to use instead"
+              value={g.calculation ?? ''}
+              onChange={(e) => set({ calculation: e.target.value || undefined })}
+            >
+              <option value="">Choose…</option>
+              {others.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({KIND[c.type]})
+                </option>
+              ))}
+            </select>
+          )}
+        </fieldset>
+      )}
+      {guard && state && (
+        <p className={`small ${state.met ? 'pos' : ''}`} data-guard-state role="status">
+          {state.met
+            ? '✓ It has what it needs today.'
+            : `Not today: ${state.why}. ${
+                state.otherwise === 'nothing'
+                  ? 'Its widgets and rules wait.'
+                  : state.otherwise === 'sentence'
+                    ? 'Its widgets show the sentence.'
+                    : 'Widgets and rules use the other calculation.'
+              }`}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -941,6 +1107,7 @@ export function Calculations({ sub, dark }: { sub?: string; dark: boolean }) {
               <div className={`hero small ${c.result.error ? 'error' : ''}`}>
                 {c.result.error ? 'Needs fixing' : show(c.result.value)}
               </div>
+              {c.result.value?.why && <p className="small why">{c.result.value.why}</p>}
               <p className="muted small">{c.description ?? `${c.blocks} blocks`}</p>
             </a>
             <div className="pins">
