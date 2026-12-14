@@ -35,7 +35,12 @@ export interface Item {
   text: string;
   sub: string[];
 }
-export type Block = { kind: 'h3' | 'p' | 'tip'; text: string } | { kind: 'ul' | 'ol'; items: Item[] };
+/** A part of a chapter: a subheading, a paragraph, a tip, or a list (`ul`) or numbered steps (`ol`). */
+export type Block =
+  | { kind: 'h3'; text: string }
+  | { kind: 'p'; text: string }
+  | { kind: 'tip'; text: string }
+  | { kind: 'ul' | 'ol'; items: Item[] };
 
 /** A line that starts something new: a subheading, a list item, a step, a tip or a sub-item. */
 const STARTS = /^(### |- |\d+\. |> | {2,}- )/;
