@@ -1071,7 +1071,7 @@ function Scheduled({ data, reload }: { data: any; reload: () => void }) {
       0,
     );
   return (
-    <section className="card" data-scheduled-list>
+    <section className="card" id="pay-scheduled" data-scheduled-list>
       <div className="row between">
         <h2>Scheduled</h2>
         {perMonth > 0 && <span className="muted small">about {money(Math.round(perMonth))} a month</span>}

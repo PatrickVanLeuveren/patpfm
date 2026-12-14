@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { NudgeInbox, NudgeView } from '@patpfm/api-contract';
 import { api } from './api';
+import { noteActed, nudgeHref } from './paylink';
 import { useData } from './usedata';
 import { AdminNote } from './adminmark';
 import { Art, Empty, nudgeArt } from './art';
@@ -431,15 +433,30 @@ function Rules() {
   );
 }
 
-export function NudgeList({ items, onDismiss }: { items: any[]; onDismiss?: (id: string) => void }) {
+export function NudgeList({ items, onDismiss }: { items: NudgeView[]; onDismiss?: (id: string) => void }) {
   return (
     <div className="nudges">
       {items.map((n) => (
-        <div key={n.id} className={`nudge ${n.state === 'delivered' ? 'new' : ''}`}>
+        <div key={n.id} className={`nudge ${n.state === 'delivered' ? 'new' : ''}`} data-nudge>
           <Art name={nudgeArt(n.reason?.event)} />
           <div>
             <b>{n.title}</b>
             {n.body && <p>{n.body}</p>}
+            {n.actions?.length > 0 && (
+              <div className="row nudge-actions">
+                {n.actions.map((a, i) => (
+                  <a
+                    key={i}
+                    className={`button small ${i === 0 ? 'primary' : ''}`}
+                    href={nudgeHref(a)}
+                    onClick={() => noteActed(n.id)}
+                    data-nudge-action
+                  >
+                    {a.label}
+                  </a>
+                ))}
+              </div>
+            )}
             <span className="muted small">
               {ago(n.createdAt)} ·{' '}
               {n.channel === 'push' && (
@@ -462,7 +479,7 @@ export function NudgeList({ items, onDismiss }: { items: any[]; onDismiss?: (id:
 }
 
 function Inbox() {
-  const { data, error, reload } = useData<any>('/nudges');
+  const { data, error, reload } = useData<NudgeInbox>('/nudges');
   // Opening the inbox marks everything as seen (the badge clears), but this view still shows what was new.
   useEffect(() => {
     if (data?.unread)

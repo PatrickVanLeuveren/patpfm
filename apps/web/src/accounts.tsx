@@ -215,7 +215,7 @@ export function Accounts() {
       setForm(null);
   };
   return (
-    <section className="card">
+    <section className="card" id="preferences-accounts">
       <div className="row between">
         <h2>Accounts</h2>
         {!form && (

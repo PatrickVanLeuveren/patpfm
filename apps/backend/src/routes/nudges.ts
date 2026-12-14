@@ -1,3 +1,4 @@
+import { Nudges, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CalcError, OPS, evaluateGraph, type Value } from '../calc.js';
 import { dataResolver, loadGraph } from '../calcdata.js';
@@ -22,10 +23,22 @@ import { storedFreeToSpend } from '../recompute.js';
 import { isUuid } from '../values.js';
 
 /** The nudge inbox and the rules that fill it. */
-export async function nudgeRoutes(api: FastifyInstance) {
-  api.get('/api/nudges', async (req) => {
+export async function nudgeRoutes(base: FastifyInstance) {
+  const api = base.withTypeProvider<ContractTypes>();
+  api.get('/api/nudges', { schema: Nudges.inbox.schema }, async (req) => {
     const items = await inbox(pool, req.userId, 50);
     return { unread: items.filter((n) => n.state === 'delivered').length, items };
+  });
+  /** The user followed one of the nudge's actions: counted as acted on, for the rule's reporting. */
+  api.post('/api/nudges/:id/acted', { schema: Nudges.acted.schema }, async (req, reply) => {
+    const { id } = req.params;
+    const r = isUuid(id)
+      ? await pool.query(
+          `UPDATE nudge SET state = 'acted', responded_at = now() WHERE user_id = $1 AND id = $2 AND state <> 'dismissed'`,
+          [req.userId, id],
+        )
+      : { rowCount: 0 };
+    return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
   api.post('/api/nudges/seen', async (req) => {
     await pool.query(

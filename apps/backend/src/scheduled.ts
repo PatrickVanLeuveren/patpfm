@@ -21,7 +21,7 @@ import { addDays, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { Enricher } from './enrich.js';
 import { emulatePaymentService, insertRequest, ownAccounts, type Order } from './payments.js';
-import { EXPIRES_AFTER_DAYS, type TransferFollower } from './transfers.js';
+import { EXPIRES_AFTER_DAYS, retryPayment, type TransferFollower } from './transfers.js';
 import { nextDate, type Cadence } from './recurring.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
@@ -241,6 +241,7 @@ export async function warnScheduled(c: Client, userId: string, today: Day) {
   const soon = (
     await c.query(
       `SELECT k.id, k.counterparty_name AS name, (-k.amount)::float8 AS amount, k.due_date, coalesce(nullif(a.brand_name, ''), a.name) AS account, coalesce(a.balance, 0)::float8 AS balance,
+            a.external_ref AS account_ref,
             coalesce(nullif(t.brand_name, ''), t.name) AS to_name
      FROM payment_commitment k JOIN account a ON a.id = k.account_id LEFT JOIN account t ON t.id = k.to_account_id
      WHERE k.user_id = $1 AND k.origin = 'app' AND k.kind = 'payment_order' AND k.status = 'open' AND k.paused_at IS NULL AND k.due_date = $2`,
@@ -253,6 +254,7 @@ export async function warnScheduled(c: Client, userId: string, today: Day) {
   for (const k of soon) {
     const has = left.get(k.account) ?? k.balance;
     left.set(k.account, has - k.amount);
+    const missing = k.amount - Math.max(0, has);
     if (k.amount > has)
       short.push({
         id: k.id,
@@ -265,8 +267,17 @@ export async function warnScheduled(c: Client, userId: string, today: Day) {
           name: k.to_name ?? k.name,
           account: k.account,
           balance: money(Math.max(0, has)),
-          short: money(k.amount - Math.max(0, has)),
+          short: money(missing),
         },
+        // Money into the account, of exactly what is missing; or the order itself, to pause or move.
+        actions: [
+          {
+            label: `Add ${money(missing)}`,
+            screen: 'pay' as const,
+            payment: { iban: k.account_ref, amount: missing, description: `For ${k.to_name ?? k.name} tomorrow` },
+          },
+          { label: 'Pause or move it', screen: 'pay' as const, item: 'scheduled' },
+        ],
       });
   }
   if (!short.length) return 0;
@@ -332,8 +343,13 @@ export async function scheduledOutcome(
   const rule = outcome === 'done' ? SCHEDULED_DONE_RULE : SCHEDULED_FAILED_RULE,
     event = outcome === 'done' ? 'scheduled_payment_done' : 'scheduled_payment_failed';
   await ensureRule(c, userId, event, rule);
+  // One that did not go through can be paid by hand: the same payment, filled in on Pay.
+  const actions =
+    outcome === 'failed'
+      ? [{ label: 'Pay it now', screen: 'pay' as const, payment: await retryPayment(c, userId, requestId) }]
+      : [];
   await evaluateRules(c, userId, today, event, [
-    { id: r.order_id, name: r.name, amount: r.amount, date: r.due_on, key: outcome, vars },
+    { id: r.order_id, name: r.name, amount: r.amount, date: r.due_on, key: outcome, vars, actions },
   ]);
 }
 

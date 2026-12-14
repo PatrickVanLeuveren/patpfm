@@ -103,7 +103,7 @@ export const REQUEST_DUE_RULE: RuleInput = {
 export async function remindIncoming(c: Client, userId: string, t: Day) {
   const rows = (
     await c.query(
-      `SELECT r.id, r.from_name AS name, r.amount::float8 AS amount, r.due_on, r.what FROM incoming_request r ${OPEN_JOIN}
+      `SELECT r.id, r.from_name AS name, r.amount::float8 AS amount, r.due_on, r.what, r.iban FROM incoming_request r ${OPEN_JOIN}
      WHERE r.user_id = $1 AND r.status = 'open' AND ${STILL_ASKED} AND r.due_on <= $2 AND r.due_on >= $2::date - $3::int
        AND NOT EXISTS (SELECT 1 FROM request_mute u WHERE u.user_id = $1 AND u.from_user = r.from_user)`,
       [userId, t, SECOND_REMINDER_DAYS * 2],
@@ -123,6 +123,14 @@ export async function remindIncoming(c: Client, userId: string, t: Day) {
         what: r.what,
         when: late === 0 ? 'is due today' : `was due ${late === 1 ? 'yesterday' : `${late} days ago`}`,
       },
+      // The same payment Pay → Asked of you fills in: to the asker, of the amount asked.
+      actions: [
+        {
+          label: 'Pay it',
+          screen: 'pay' as const,
+          payment: { iban: r.iban, name: r.name, amount: r.amount, description: `Share of ${r.what}` },
+        },
+      ],
     });
   }
   if (!subjects.length) return 0;

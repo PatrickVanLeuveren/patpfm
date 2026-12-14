@@ -10,6 +10,7 @@
  * 3. Never trusting silence: the booking in the transaction stream is a second, independent
  *    confirmation, and a request without any outcome expires and is reported to the user.
  */
+import type { NudgePayment } from '@patpfm/api-contract';
 import { addDays, today as todayIs, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
@@ -266,9 +267,29 @@ async function moveTo(
       date: today,
       key: next,
       vars: { amount: money(r.amount), reason: /[.!?]$/.test(reason) ? reason : reason + '.', outcome: next },
+      actions: [{ label: 'Try again', screen: 'pay', payment: await retryPayment(c, userId, requestId) }],
     },
   ]);
   return true;
+}
+
+/**
+ * A transfer that did not go through, as a payment to fill in on Pay: the same accounts, amount and
+ * description, so trying again takes a check and a confirmation, not typing.
+ */
+export async function retryPayment(c: Client, userId: string, requestId: string): Promise<NudgePayment> {
+  const r = (
+    await c.query(
+      `SELECT r.from_account_id AS "from", r.amount::float8 AS amount, r.description,
+            coalesce(t.external_ref, p.iban, r.creditor_ref) AS iban, coalesce(p.name, r.creditor_name) AS name
+     FROM transfer_request r LEFT JOIN account t ON t.id = r.to_account_id AND t.user_id = r.user_id
+       LEFT JOIN payee p ON p.id = r.payee_id AND p.user_id = r.user_id
+     WHERE r.id = $1 AND r.user_id = $2`,
+      [requestId, userId],
+    )
+  ).rows[0];
+  if (!r) return {};
+  return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== '')) as NudgePayment;
 }
 
 /** The booking was seen in the transactions: the strongest proof there is, also when the result event got lost. */

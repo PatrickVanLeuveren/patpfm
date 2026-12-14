@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Me } from '@patpfm/api-contract';
+import type { Me, NudgeInbox, NudgeView } from '@patpfm/api-contract';
 import { api, setTimeZone } from './api';
 import '@fontsource-variable/plus-jakarta-sans';
 import { Nudges } from './nudges';
@@ -124,13 +124,27 @@ function App() {
       window.removeEventListener('hashchange', hash);
     };
   }, []);
+  // A link to a part of a page (#pay/scheduled, from a nudge) scrolls to the element with id
+  // "pay-scheduled" once the page has loaded it. An item (#recurring/<id>) has no such element.
+  useEffect(() => {
+    if (!sub) return;
+    let tries = 0;
+    let timer = 0;
+    const find = () => {
+      const el = document.getElementById(`${page}-${sub}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else if (tries++ < 40) timer = window.setTimeout(find, 100);
+    };
+    timer = window.setTimeout(find, 0);
+    return () => clearTimeout(timer);
+  }, [page, sub]);
   // Unread count for the badge: refreshed on navigation and when the inbox is opened.
   const [unread, setUnread] = useState(0);
-  const [inbox, setInbox] = useState<any[]>([]);
+  const [inbox, setInbox] = useState<NudgeView[]>([]);
   useEffect(() => {
     if (!signedIn) return;
     const load = () =>
-      api('/nudges')
+      api<NudgeInbox>('/nudges')
         .then((d) => {
           setUnread(d.unread);
           setInbox(d.items);

@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import type { NudgeView } from '@patpfm/api-contract';
 import { api, day, money } from './api';
+import { noteActed, nudgeHref } from './paylink';
 import { useData } from './usedata';
 import { Logo } from './logo';
 
@@ -219,7 +221,7 @@ export function CoverSettings() {
   const upcoming: Row[] = data.upcoming.map((u: any) => upcomingRow(u, s.account?.name, data.today));
   const recent: Row[] = data.recent.map(recentRow);
   return (
-    <section className="card" data-cover-settings>
+    <section className="card" id="preferences-cover" data-cover-settings>
       <h2>Cover bills that don't fit</h2>
       <p className="muted small">
         When an expected payment is larger than what is in the account it is taken from, the app can ask your bank to
@@ -356,7 +358,7 @@ const closedIds = (): string[] => {
  * Push messages, shown the way a phone shows them. There is no push service behind it: the app
  * publishes the request, and this stands in for the device until one is connected.
  */
-export function PushToasts({ items }: { items: any[] }) {
+export function PushToasts({ items }: { items: NudgeView[] }) {
   const [closed, setClosed] = useState(closedIds);
   const open = items
     .filter((n) => n.channel === 'push' && n.state === 'delivered' && !closed.includes(n.id))
@@ -379,7 +381,14 @@ export function PushToasts({ items }: { items: any[] }) {
               <span>PFM</span>
               <span>push message · now</span>
             </div>
-            <a className="plain" href="#nudges" onClick={() => close(n.id)}>
+            <a
+              className="plain"
+              href={n.actions?.[0] ? nudgeHref(n.actions[0]) : '#nudges'}
+              onClick={() => {
+                close(n.id);
+                if (n.actions?.[0]) noteActed(n.id);
+              }}
+            >
               <b>{n.title}</b>
               <p>{n.body}</p>
             </a>

@@ -1,3 +1,4 @@
+import type { NudgeAction } from '@patpfm/api-contract';
 import { type Client } from './db.js';
 import { addDays, toDate, type Day } from './dates.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
@@ -274,15 +275,36 @@ export async function checkBillCover(
       ]);
       covered++;
     } else {
+      const move = moveAction(account.ref, s.short, s.name, why === 'failed' ? source?.id : undefined);
       await ensureRule(c, userId, 'bill_not_covered', NOT_COVERED_RULE);
       await evaluateRules(c, userId, today, 'bill_not_covered', [
-        { id, name: s.name, amount: s.amount, date: s.date, key: why, channel: 'push', vars },
+        {
+          id,
+          name: s.name,
+          amount: s.amount,
+          date: s.date,
+          key: why,
+          channel: 'push',
+          vars,
+          // When the setting is the reason, choosing the account solves it for the next bills too.
+          actions:
+            why === 'off' || why === 'no_account' || why === 'same_account'
+              ? [{ label: 'Choose an account', screen: 'preferences', item: 'cover' }, move]
+              : [move],
+        },
       ]);
       notCovered++;
     }
   }
   return { covered, notCovered };
 }
+
+/** Moving what is short by hand: a payment into the account of the bill, filled in on Pay. */
+const moveAction = (accountRef: string, short: number, name: string, fromId?: string | null): NudgeAction => ({
+  label: `Move ${money(short)}`,
+  screen: 'pay',
+  payment: { ...(fromId ? { from: fromId } : {}), iban: accountRef, amount: short, description: `Cover for ${name}` },
+});
 
 /** Follows transfers (see transfers.ts): a transfer to cover a bill that did not go through opens the bill again. */
 export const coverFollower: TransferFollower = async (c, userId, t, today) => {
@@ -296,7 +318,8 @@ export async function coverFailed(c: Client, userId: string, transferId: string,
   const r = (
     await c.query(
       `UPDATE bill_cover b SET outcome = 'not_possible', reason = 'failed' FROM account a WHERE b.transfer_id = $2 AND b.user_id = $1 AND a.id = b.account_id
-     RETURNING b.id, b.name, b.amount::float8 AS amount, b.short::float8 AS short, b.due_date AS date, a.name AS account`,
+     RETURNING b.id, b.name, b.amount::float8 AS amount, b.short::float8 AS short, b.due_date AS date, a.name AS account,
+            a.external_ref AS account_ref, b.from_account_id`,
       [userId, transferId],
     )
   ).rows[0];
@@ -318,6 +341,7 @@ export async function coverFailed(c: Client, userId: string, transferId: string,
         from_account: '',
         why: WHY.failed,
       },
+      actions: [moveAction(r.account_ref, r.short, r.name, r.from_account_id)],
     },
   ]);
 }

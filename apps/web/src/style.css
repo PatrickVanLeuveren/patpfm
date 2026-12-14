@@ -1177,6 +1177,16 @@ a.plain:hover b {
   text-transform: uppercase;
   vertical-align: middle;
 }
+/* What the nudge offers to do: the main action first */
+.nudge-actions {
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+.nudge-actions .button {
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 13px;
+}
 .nudge.preview {
   background: var(--card2);
   border: 1px solid var(--line);

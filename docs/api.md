@@ -48,7 +48,8 @@ target surface (calculations, nudges, screen placements) is in
 | `POST /api/calculations/preview` | Evaluates an unsaved graph |
 | `POST /api/calculations`, `PUT /api/calculations/{id}` | Create; save a new version |
 | `DELETE /api/calculations/{id}` | Archive (refused with 409 while another calculation uses it) |
-| `GET /api/nudges`, `POST /api/nudges/seen`, `DELETE /api/nudges/{id}` | The inbox with the unread count; mark all as seen; dismiss one |
+| `GET /api/nudges`, `POST /api/nudges/seen`, `DELETE /api/nudges/{id}` | The inbox with the unread count, each nudge with its [actions](#nudge-actions); mark all as seen; dismiss one |
+| `POST /api/nudges/{id}/acted` | The user followed one of the nudge's actions: its state becomes `acted` (404 for someone else's or a dismissed one) |
 | `GET /api/nudge-rules`, `GET /api/nudge-rules/{id}` | Your rules, with how often each has fired |
 | `GET /api/nudge-rules/options` | What the rule form offers: events, comparison operators, message placeholders |
 | `POST /api/nudge-rules/test` | Evaluates an unsaved rule on today's numbers: would it fire, and with what text |
@@ -444,6 +445,37 @@ Conditions: a rule takes one to five checks, joined with `"match": "all"` or `"a
 
 `{{value}}` is the first check's calculation, `{{value2}}` the second, and so on. The single-check
 shape shown above is still accepted.
+
+### Nudge actions
+
+Every nudge in `GET /api/nudges` (and in `nudges` on `GET /api/home`) carries `actions`: what the
+user can do about it, at most two, the main one first. An action names a screen, and where needed
+a part or an item of it, or a payment to fill in on Pay with the nudge's own numbers, so nothing
+has to be typed. The user still checks and confirms the payment.
+
+```json
+{ "label": "Try again", "screen": "pay",
+  "payment": { "from": "<account id>", "iban": "NL91ABNA0417164300", "name": "Landlord", "amount": 2000, "description": "Rent" } }
+{ "label": "Check or pause it", "screen": "recurring", "item": "<recurring payment id>" }
+{ "label": "Pause or move it", "screen": "pay", "item": "scheduled" }
+```
+
+- `screen`: `home`, `pay`, `recurring`, `goals`, `preferences`, `insights`, `outlook`,
+  `mortgage` or `free-to-spend`. `item` is the id of a recurring payment, or a part of the screen:
+  on Pay `scheduled`, `asked`, `owed`; on Goals `payday`; on Preferences `accounts`, `cover`,
+  `your-financial-month`. The web app opens `#<screen>/<item>`, and Pay with a payment as
+  `#pay?from=…&iban=…&name=…&amount=…&desc=…`.
+- `payment`: any of `from` (your account), `iban` (your own account or someone else's), `name`,
+  `amount` (cents) and `description`.
+- Where they come from: the part of the app that raises the event, when it knows the numbers (a
+  failed transfer or scheduled payment: the same payment again; a scheduled payment or bill that does
+  not fit: what is short, into its account; a request someone sent you: the amount, to them).
+  Otherwise the event's own action (a missed payment opens that recurring payment). A rule on a
+  schedule opens the screen of its measure's widget, or of the app's number it looks at (free to
+  spend). Events that only tell (a bill was covered, a payment went through) have none. Rules you
+  make yourself get the action of their event the same way.
+- The actions are stored with the nudge when it is sent. A nudge from before actions existed gets
+  those of its event or measure. They are also in the `nudge.created` and `push.requested` events.
 
 ### Reporting and the admin side
 
@@ -1660,7 +1692,9 @@ What happens, each time the user is brought up to date (not while history is loa
    the default rule puts a nudge in the inbox.
 3. Otherwise the reason is recorded (`off`, `no_account`, `insufficient`, `same_account`) and the
    event `bill_not_covered` fires. Its nudge has channel `push`: besides `nudge.created`, an
-   event `push.requested` (title, body, rule) goes to `pfm.events.v1` for a notification service.
+   event `push.requested` (title, body, rule, actions) goes to `pfm.events.v1` for a notification service.
+   Its action moves the missing amount by hand, filled in on Pay; when the setting is the reason,
+   it first offers to choose the account.
    No such service is connected yet; the web app shows the message as a phone would.
 4. A cover the bank rejects, fails or lets expire becomes `not_possible` with reason `failed`,
    and the user gets the push. It is not asked for again.
