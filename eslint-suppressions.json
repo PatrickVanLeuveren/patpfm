@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "apps/backend/src/routes/nudges.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "apps/backend/test/core.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -133,9 +128,6 @@
     }
   },
   "apps/web/src/nudges.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 22
-    },
     "react-hooks/exhaustive-deps": {
       "count": 2
     }

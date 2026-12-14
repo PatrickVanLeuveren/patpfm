@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { NudgeInbox, NudgeView } from '@patpfm/api-contract';
+import type { NudgeInbox, NudgeView, RuleCheck, RuleOptions, RuleTry, RuleView } from '@patpfm/api-contract';
 import { api } from './api';
 import { noteActed, nudgeHref } from './paylink';
 import { useData } from './usedata';
@@ -17,35 +17,57 @@ const ago = (iso: string) => {
         ? `${Math.round(m / 60)} h ago`
         : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
-const BLANK = {
+/** A rule as the form holds it while it is written: fields can be half filled in. */
+interface Trigger {
+  type: 'event' | 'schedule';
+  event?: string;
+  every?: 'day' | 'week' | 'month';
+  weekday?: number;
+  dayOfMonth?: number;
+}
+type Check = Omit<RuleCheck, 'value'> & { value?: number | '' };
+interface Draft {
+  name: string;
+  trigger: Trigger;
+  condition: { match: 'all' | 'any'; checks: Check[] } | null;
+  message: { title: string; body: string };
+  firingMode: 'edge' | 'level';
+  cooldownDays: number | string;
+}
+/** The calculations a condition can use. */
+interface Catalog {
+  calculations: { id: string; name: string; type: string }[];
+}
+type Tried = Partial<RuleTry> & { empty?: boolean; error?: string | null };
+
+const BLANK: Draft = {
   name: '',
-  trigger: { type: 'schedule', every: 'day' } as any,
-  condition: null as any,
+  trigger: { type: 'schedule', every: 'day' },
+  condition: null,
   message: { title: '', body: '' },
   firingMode: 'edge',
   cooldownDays: 1,
 };
 
-function when(r: any, events: Record<string, string>) {
-  const t = r.trigger;
-  if (t.type === 'event') return events[t.event] ?? t.event;
+function when(t: Trigger, events: Record<string, string>) {
+  if (t.type === 'event') return events[t.event ?? ''] ?? t.event;
   return t.every === 'day'
     ? 'Every day'
     : t.every === 'week'
-      ? `Every ${DAYS[t.weekday - 1]}`
+      ? `Every ${DAYS[(t.weekday ?? 1) - 1]}`
       : `Day ${t.dayOfMonth} of each month`;
 }
 
 function RuleForm({ id }: { id: string }) {
   const isNew = id === 'new';
-  const options = useData<any>('/nudge-rules/options');
-  const calcs = useData<any>('/calculations/catalog');
-  const [rule, setRule] = useState<any>(isNew ? BLANK : null);
-  const [test, setTest] = useState<any>(null);
+  const optionsData = useData<RuleOptions>('/nudge-rules/options');
+  const calcsData = useData<Catalog>('/calculations/catalog');
+  const [rule, setRule] = useState<Draft | null>(isNew ? BLANK : null);
+  const [test, setTest] = useState<Tried | null>(null);
   const [message, setMessage] = useState('');
   useEffect(() => {
     if (!isNew)
-      api(`/nudge-rules/${id}`)
+      api<RuleView>(`/nudge-rules/${id}`)
         .then(setRule)
         .catch((e) => setMessage(e.message));
   }, [id]);
@@ -61,11 +83,11 @@ function RuleForm({ id }: { id: string }) {
   const key = JSON.stringify(body);
   // Live check against today's numbers: would it fire now, and what would it say?
   useEffect(() => {
-    if (!rule) return;
+    if (!rule || !body) return;
     if (!rule.message.title.trim()) return setTest({ empty: true });
     const t = setTimeout(
       () =>
-        api('/nudge-rules/test', {
+        api<RuleTry>('/nudge-rules/test', {
           method: 'POST',
           body: { ...body, name: body.name || 'x', message: { ...body.message, title: body.message.title || ' ' } },
         })
@@ -76,18 +98,21 @@ function RuleForm({ id }: { id: string }) {
     return () => clearTimeout(t);
   }, [key]);
 
-  if (!rule || !options.data || !calcs.data)
+  if (!rule || !body || !optionsData.data || !calcsData.data)
     return <p className={message ? 'error' : 'muted'}>{message || 'Loading…'}</p>;
-  const set = (patch: any) => {
+  const opts = optionsData.data,
+    calculations = calcsData.data.calculations;
+  const set = (patch: Partial<Draft>) => {
     setRule({ ...rule, ...patch });
     setMessage('');
   };
-  const calcOf = (id?: string) => calcs.data.calculations.find((c: any) => c.id === id);
-  const checks: any[] = rule.condition?.checks ?? [];
-  const setChecks = (list: any[], match = rule.condition?.match ?? 'all') =>
+  const calcOf = (id?: string) => calculations.find((c) => c.id === id);
+  const checks = rule.condition?.checks ?? [];
+  const setChecks = (list: Check[], match = rule.condition?.match ?? 'all') =>
     set({ condition: list.length ? { match, checks: list } : null });
-  const setCheck = (i: number, patch: any) => setChecks(checks.map((k, n) => (n === i ? { ...k, ...patch } : k)));
-  const fresh = (cid: string, old: any = {}) =>
+  const setCheck = (i: number, patch: Partial<Check>) =>
+    setChecks(checks.map((k, n) => (n === i ? { ...k, ...patch } : k)));
+  const fresh = (cid: string, old: Partial<Check> = {}): Check =>
     calcOf(cid)?.type === 'boolean'
       ? { calculation: cid }
       : {
@@ -96,15 +121,19 @@ function RuleForm({ id }: { id: string }) {
           value: old.compareTo ? undefined : (old.value ?? 0),
           compareTo: old.compareTo,
         };
-  const firstCalc = calcs.data.calculations[0]?.id;
+  const firstCalc = calculations[0]?.id;
   const trig = rule.trigger.type === 'event' ? rule.trigger.event : rule.trigger.every;
-  const goalRule = rule?.trigger.type === 'event' && (options.data?.goalEvents ?? []).includes(rule.trigger.event);
+  const goalRule = rule.trigger.type === 'event' && opts.goalEvents.includes(rule.trigger.event ?? '');
   const pickTrigger = (v: string) =>
     set({
       trigger:
-        v in options.data.events
+        v in opts.events
           ? { type: 'event', event: v }
-          : { type: 'schedule', every: v, ...(v === 'week' ? { weekday: 1 } : v === 'month' ? { dayOfMonth: 1 } : {}) },
+          : {
+              type: 'schedule',
+              every: v as Trigger['every'],
+              ...(v === 'week' ? { weekday: 1 } : v === 'month' ? { dayOfMonth: 1 } : {}),
+            },
     });
   const save = () =>
     (isNew ? api('/nudge-rules', { method: 'POST', body }) : api(`/nudge-rules/${id}`, { method: 'PUT', body }))
@@ -140,7 +169,7 @@ function RuleForm({ id }: { id: string }) {
           <div className="row">
             <select value={trig} onChange={(e) => pickTrigger(e.target.value)}>
               <optgroup label="When something happens">
-                {Object.entries(options.data.events).map(([k, v]) => (
+                {Object.entries(opts.events).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v as string}
                   </option>
@@ -191,10 +220,16 @@ function RuleForm({ id }: { id: string }) {
           {checks.length > 1 && (
             <div className="row">
               <div className="seg">
-                <button className={rule.condition.match === 'all' ? 'on' : ''} onClick={() => setChecks(checks, 'all')}>
+                <button
+                  className={rule.condition?.match === 'all' ? 'on' : ''}
+                  onClick={() => setChecks(checks, 'all')}
+                >
                   All of these are true
                 </button>
-                <button className={rule.condition.match === 'any' ? 'on' : ''} onClick={() => setChecks(checks, 'any')}>
+                <button
+                  className={rule.condition?.match === 'any' ? 'on' : ''}
+                  onClick={() => setChecks(checks, 'any')}
+                >
                   At least one is true
                 </button>
               </div>
@@ -204,11 +239,11 @@ function RuleForm({ id }: { id: string }) {
           {checks.map((k, i) => {
             const c = calcOf(k.calculation),
               unit = c?.type === 'money' ? '€' : c?.type === 'percentage' ? '%' : '';
-            const peers = calcs.data.calculations.filter((x: any) => x.type === c?.type && x.id !== k.calculation);
+            const peers = calculations.filter((x) => x.type === c?.type && x.id !== k.calculation);
             return (
               <div className="row check" key={i}>
                 <select value={k.calculation} onChange={(e) => setCheck(i, fresh(e.target.value, k))}>
-                  {calcs.data.calculations.map((x: any) => (
+                  {calculations.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
                     </option>
@@ -218,8 +253,8 @@ function RuleForm({ id }: { id: string }) {
                   <span className="muted">is true</span>
                 ) : (
                   <>
-                    <select value={k.op} onChange={(e) => setCheck(i, { op: e.target.value })}>
-                      {Object.entries(options.data.operators).map(([o, v]) => (
+                    <select value={k.op} onChange={(e) => setCheck(i, { op: e.target.value as Check['op'] })}>
+                      {Object.entries(opts.operators).map(([o, v]) => (
                         <option key={o} value={o}>
                           {v as string}
                         </option>
@@ -237,7 +272,7 @@ function RuleForm({ id }: { id: string }) {
                       }
                     >
                       <option value="">a value</option>
-                      {peers.map((x: any) => (
+                      {peers.map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.name}
                         </option>
@@ -299,7 +334,7 @@ function RuleForm({ id }: { id: string }) {
           </label>
           <p className="small muted">
             Insert:{' '}
-            {Object.entries(options.data.placeholders)
+            {Object.entries(opts.placeholders)
               .filter(
                 ([, v]) =>
                   (goalRule || !String(v).includes('(goal events)')) &&
@@ -318,7 +353,7 @@ function RuleForm({ id }: { id: string }) {
             <select
               value={rule.firingMode}
               disabled={!rule.condition}
-              onChange={(e) => set({ firingMode: e.target.value })}
+              onChange={(e) => set({ firingMode: e.target.value as Draft['firingMode'] })}
             >
               <option value="edge">Only when it becomes true</option>
               <option value="level">Every time it is checked and true</option>
@@ -383,21 +418,20 @@ function RuleForm({ id }: { id: string }) {
 }
 
 function Rules() {
-  const { data, error, reload } = useData<any[]>('/nudge-rules');
-  const options = useData<any>('/nudge-rules/options');
-  const calcs = useData<any>('/calculations/catalog');
-  const names: Record<string, string> = Object.fromEntries(
-    (calcs.data?.calculations ?? []).map((c: any) => [c.id, c.name]),
-  );
+  const { data, error, reload } = useData<RuleView[]>('/nudge-rules');
+  const options = useData<RuleOptions>('/nudge-rules/options');
+  const calcs = useData<Catalog>('/calculations/catalog');
+  const names: Record<string, string> = Object.fromEntries((calcs.data?.calculations ?? []).map((c) => [c.id, c.name]));
   if (!data || !options.data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-  const toggle = (r: any) =>
+  const opts = options.data;
+  const toggle = (r: RuleView) =>
     api(`/nudge-rules/${r.id}`, { method: 'PATCH', body: { enabled: !r.enabled } }).then(reload);
   return (
     <div className="calc-grid">
       {data.map((r) => (
         <div key={r.id} className={`card rule-card ${r.enabled ? '' : 'off'}`}>
           <div className="row between">
-            <span className="chip">{when(r, options.data.events)}</span>
+            <span className="chip">{when(r.trigger, opts.events)}</span>
             <button
               className={`switch ${r.enabled ? 'on' : ''}`}
               role="switch"
@@ -413,19 +447,21 @@ function Rules() {
           </a>
           <p className="muted small">
             {r.condition
-              ? r.condition.checks.map((k: any, i: number) => (
+              ? r.condition.checks.map((k, i) => (
                   <span key={i}>
-                    {i ? (r.condition.match === 'any' ? ' or ' : ' and ') : 'If '}
+                    {i ? (r.condition?.match === 'any' ? ' or ' : ' and ') : 'If '}
                     <b>{names[k.calculation] ?? 'a calculation'}</b>{' '}
                     {k.op
-                      ? `${options.data.operators[k.op]} ${k.compareTo ? (names[k.compareTo] ?? 'a calculation') : k.value}`
+                      ? `${opts.operators[k.op]} ${k.compareTo ? (names[k.compareTo] ?? 'a calculation') : k.value}`
                       : 'is true'}
                   </span>
                 ))
               : 'Always'}{' '}
             → “{r.message.title}”
           </p>
-          <p className="muted small">{r.fired ? `Sent ${r.fired}× · last ${ago(r.lastFiredAt)}` : 'Not sent yet'}</p>
+          <p className="muted small">
+            {r.fired && r.lastFiredAt ? `Sent ${r.fired}× · last ${ago(r.lastFiredAt)}` : 'Not sent yet'}
+          </p>
         </div>
       ))}
       {!data.length && <p className="muted">No rules yet. Make your first one.</p>}

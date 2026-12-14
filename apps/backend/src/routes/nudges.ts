@@ -1,5 +1,12 @@
-import { Nudges, type ContractTypes } from '@patpfm/api-contract';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import {
+  NudgeRules,
+  Nudges,
+  type BodyOf,
+  type ContractTypes,
+  type RuleCheck,
+  type RuleView,
+} from '@patpfm/api-contract';
+import type { FastifyInstance } from 'fastify';
 import { CalcError, OPS, evaluateGraph, type Value } from '../calc.js';
 import { dataResolver, loadGraph } from '../calcdata.js';
 import { today } from '../dates.js';
@@ -11,6 +18,7 @@ import {
   conditionGraph,
   evaluateCondition,
   formatValue,
+  PLACEHOLDERS,
   inbox,
   normaliseCondition,
   render,
@@ -40,99 +48,54 @@ export async function nudgeRoutes(base: FastifyInstance) {
       : { rowCount: 0 };
     return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
-  api.post('/api/nudges/seen', async (req) => {
+  api.post('/api/nudges/seen', { schema: Nudges.seen.schema }, async (req) => {
     await pool.query(
       `UPDATE nudge SET state = 'seen', responded_at = now() WHERE user_id = $1 AND state = 'delivered'`,
       [req.userId],
     );
-    return { ok: true };
+    return { ok: true as const };
   });
-  api.delete('/api/nudges/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
+  api.delete('/api/nudges/:id', { schema: Nudges.dismiss.schema }, async (req, reply) => {
+    const { id } = req.params;
     const r = isUuid(id)
       ? await pool.query(`UPDATE nudge SET state = 'dismissed', responded_at = now() WHERE user_id = $1 AND id = $2`, [
           req.userId,
           id,
         ])
       : { rowCount: 0 };
-    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
+    return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
 
-  const ruleOut = (r: any) => ({
-    id: r.id,
-    name: r.name,
-    enabled: r.status === 'active',
-    version: r.version,
-    trigger:
-      r.trigger_type === 'event'
-        ? { type: 'event', event: r.trigger_event }
-        : { type: 'schedule', ...r.trigger_schedule },
-    condition: normaliseCondition(r.condition_graph.spec),
-    message: r.message.en,
-    firingMode: r.firing_mode,
-    cooldownDays: r.cooldown_days,
-    fired: r.fired,
-    lastFiredAt: r.last_fired,
-  });
   const ruleSql = `SELECT r.id, r.name, r.status, v.version, v.trigger_type, v.trigger_event, v.trigger_schedule, v.condition_graph, v.message, v.firing_mode,
                           coalesce(extract(day FROM v.cooldown), 0)::int AS cooldown_days,
                           (SELECT count(*)::int FROM nudge n WHERE n.rule_id = r.id) AS fired, (SELECT max(created_at) FROM nudge n WHERE n.rule_id = r.id) AS last_fired
                    FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version
                    WHERE r.owner_user_id = $1 AND r.status <> 'archived'`;
+  const rules = async (userId: string, id?: string) =>
+    (
+      await pool.query<RuleRow>(
+        id ? `${ruleSql} AND r.id = $2` : `${ruleSql} ORDER BY r.created_at`,
+        id ? [userId, id] : [userId],
+      )
+    ).rows.map(ruleOut);
 
-  api.get('/api/nudge-rules', async (req) =>
-    (await pool.query(`${ruleSql} ORDER BY r.created_at`, [req.userId])).rows.map(ruleOut),
-  );
+  api.get('/api/nudge-rules', { schema: NudgeRules.list.schema }, async (req) => rules(req.userId));
   /** Option lists for the rule form. */
-  api.get('/api/nudge-rules/options', async () => ({
+  api.get('/api/nudge-rules/options', { schema: NudgeRules.options.schema }, async () => ({
     events: EVENTS,
     operators: OPS,
-    placeholders: {
-      value: 'the value of the first condition',
-      value2: 'the value of the second condition',
-      free_to_spend: 'your free-to-spend amount',
-      per_day: 'free to spend per day',
-      name: 'who the payment is to (missed payments)',
-      amount: 'the expected amount (missed payments)',
-      date: 'the expected date (missed payments)',
-      income: 'the income that arrived (payday)',
-      set_aside: 'what to move to your goals (payday)',
-      goals: 'the goals it is for (payday)',
-      left_after: 'income minus what you set aside (payday)',
-      bills_per_month: 'your yearly bills per month (payday)',
-      reason: 'why it did not go through (failed transfer)',
-      short: 'what is missing for the payment (bill cover)',
-      account: 'the account the payment is taken from (bill cover)',
-      from_account: 'the account the cover comes from (bill cover)',
-      why: 'why it could not be covered (bill cover)',
-      setting: 'the preference that changed (preference change)',
-      from: 'its value before (preference change)',
-      to: 'its new value (preference change)',
-      what_changed: 'your income pattern before and now (income pattern)',
-      advice: 'what it means for your financial month (income pattern)',
-      goal: 'the name of the goal (goal events)',
-      milestone: 'the milestone that was reached (goal events)',
-      balance: 'what is saved (goal events)',
-      target: 'the target amount (goal events)',
-      remaining: 'what is still to save (goal events)',
-      progress: 'saved as % of the target (goal events)',
-      pace: 'saved as % of where you should be by now (goal events)',
-      needed_per_month: 'what to set aside each month to make it (goal events)',
-      target_date: 'the target date (goal events)',
-      days_left: 'days to the target date (goal events)',
-    },
+    placeholders: PLACEHOLDERS,
     goalEvents: [...GOAL_EVENTS],
   }));
-  api.get('/api/nudge-rules/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const r = isUuid(id) ? (await pool.query(`${ruleSql} AND r.id = $2`, [req.userId, id])).rows[0] : null;
-    return r ? ruleOut(r) : reply.code(404).send({ error: 'Not found' });
+  api.get('/api/nudge-rules/:id', { schema: NudgeRules.get.schema }, async (req, reply) => {
+    const { id } = req.params;
+    const [r] = isUuid(id) ? await rules(req.userId, id) : [];
+    return r ?? reply.code(404).send({ error: 'Not found' });
   });
 
   /** Evaluates an unsaved rule against today's numbers and shows the message it would send. Nothing is stored. */
-  api.post('/api/nudge-rules/test', async (req, reply) => {
-    const rule = req.body as RuleInput;
-    if (rule && typeof rule === 'object') rule.condition = normaliseCondition(rule.condition);
+  api.post('/api/nudge-rules/test', { schema: NudgeRules.test.schema }, async (req, reply) => {
+    const rule = ruleIn(req.body);
     const problem = validateRule(rule);
     if (problem) return reply.code(400).send({ error: problem });
     return tx(async (c) => {
@@ -197,41 +160,109 @@ export async function nudgeRoutes(base: FastifyInstance) {
     });
   });
 
-  const writeRule = async (req: FastifyRequest, reply: FastifyReply, id: string | null) => {
-    const rule = req.body as RuleInput;
-    if (rule && typeof rule === 'object') rule.condition = normaliseCondition(rule.condition);
+  /** Saves the rule: a new one, or a new version of `id`. Null when there is no such rule. */
+  const writeRule = (userId: string, id: string | null, body: RuleBody) => {
+    const rule = ruleIn(body);
     const problem = validateRule(rule);
-    if (problem) return reply.code(400).send({ error: problem });
-    const out = await tx((c) => saveRule(c, req.userId, id, rule)).catch((e) =>
-      e instanceof CalcError ? { error: e.message } : Promise.reject(e),
-    );
-    return 'error' in out ? reply.code(400).send(out) : reply.code(id ? 200 : 201).send(out);
+    if (problem) return { error: problem };
+    return tx(async (c) => {
+      if (id) {
+        const mine = isUuid(id)
+          ? (
+              await c.query(`SELECT 1 FROM nudge_rule WHERE id = $1 AND owner_user_id = $2 AND status <> 'archived'`, [
+                id,
+                userId,
+              ])
+            ).rowCount
+          : 0;
+        if (!mine) return null;
+      }
+      return saveRule(c, userId, id, rule);
+    }).catch((e) => (e instanceof CalcError ? { error: e.message } : Promise.reject(e)));
   };
-  api.post('/api/nudge-rules', (req, reply) => writeRule(req, reply, null));
-  api.put('/api/nudge-rules/:id', (req, reply) => {
-    const { id } = req.params as { id: string };
-    return isUuid(id) ? writeRule(req, reply, id) : reply.code(404).send({ error: 'Not found' });
+  api.post('/api/nudge-rules', { schema: NudgeRules.create.schema }, async (req, reply) => {
+    const out = (await writeRule(req.userId, null, req.body))!;
+    return 'error' in out ? reply.code(400).send(out) : reply.code(201).send(out);
+  });
+  api.put('/api/nudge-rules/:id', { schema: NudgeRules.change.schema }, async (req, reply) => {
+    const out = await writeRule(req.userId, req.params.id, req.body);
+    return !out ? reply.code(404).send({ error: 'Not found' }) : 'error' in out ? reply.code(400).send(out) : out;
   });
   /** Switch a rule on or off without changing it. */
-  api.patch('/api/nudge-rules/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
-    const enabled = (req.body as { enabled?: unknown } | null)?.enabled;
-    if (!isUuid(id) || typeof enabled !== 'boolean')
-      return reply.code(400).send({ error: 'enabled must be true or false' });
-    const r = await pool.query(
-      `UPDATE nudge_rule SET status = $3, updated_at = now() WHERE id = $1 AND owner_user_id = $2 AND status <> 'archived'`,
-      [id, req.userId, enabled ? 'active' : 'paused'],
-    );
-    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
+  api.patch('/api/nudge-rules/:id', { schema: NudgeRules.enable.schema }, async (req, reply) => {
+    const { id } = req.params;
+    const r = isUuid(id)
+      ? await pool.query(
+          `UPDATE nudge_rule SET status = $3, updated_at = now() WHERE id = $1 AND owner_user_id = $2 AND status <> 'archived'`,
+          [id, req.userId, req.body.enabled ? 'active' : 'paused'],
+        )
+      : { rowCount: 0 };
+    return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
-  api.delete('/api/nudge-rules/:id', async (req, reply) => {
-    const { id } = req.params as { id: string };
+  api.delete('/api/nudge-rules/:id', { schema: NudgeRules.remove.schema }, async (req, reply) => {
+    const { id } = req.params;
     const r = isUuid(id)
       ? await pool.query(
           `UPDATE nudge_rule SET status = 'archived', updated_at = now() WHERE id = $1 AND owner_user_id = $2`,
           [id, req.userId],
         )
       : { rowCount: 0 };
-    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not found' });
+    return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
+}
+
+type RuleBody = BodyOf<typeof NudgeRules.create>;
+
+/** A rule as it was sent, in the shape the engine takes. Left out, the condition is "always". */
+const ruleIn = (b: RuleBody): RuleInput => ({ ...b, condition: b.condition ?? null });
+
+interface RuleRow {
+  id: string;
+  name: string;
+  status: string;
+  version: number;
+  trigger_type: 'event' | 'schedule';
+  trigger_event: string | null;
+  trigger_schedule: { every: 'day' | 'week' | 'month'; weekday?: number | null; dayOfMonth?: number | null } | null;
+  condition_graph: { spec?: unknown };
+  message: { en: { title: string; body: string } };
+  firing_mode: 'edge' | 'level';
+  cooldown_days: number;
+  fired: number;
+  last_fired: Date | null;
+}
+
+/** A stored rule as the API shows it: exactly the fields of the contract. */
+function ruleOut(r: RuleRow): RuleView {
+  const s = r.trigger_schedule;
+  const condition = normaliseCondition(r.condition_graph.spec);
+  return {
+    id: r.id,
+    name: r.name,
+    enabled: r.status === 'active',
+    version: r.version,
+    trigger:
+      r.trigger_type === 'event' || !s
+        ? { type: 'event', event: r.trigger_event ?? '' }
+        : {
+            type: 'schedule',
+            every: s.every,
+            ...(Number.isInteger(s.weekday) ? { weekday: s.weekday! } : {}),
+            ...(Number.isInteger(s.dayOfMonth) ? { dayOfMonth: s.dayOfMonth! } : {}),
+          },
+    condition: condition && {
+      match: condition.match,
+      checks: condition.checks.map((k) => ({
+        calculation: k.calculation,
+        ...(k.op !== undefined ? { op: k.op as RuleCheck['op'] } : {}),
+        ...(Number.isFinite(k.value) ? { value: k.value } : {}),
+        ...(k.compareTo ? { compareTo: k.compareTo } : {}),
+      })),
+    },
+    message: { title: r.message.en.title, body: r.message.en.body },
+    firingMode: r.firing_mode,
+    cooldownDays: r.cooldown_days,
+    fired: r.fired,
+    lastFiredAt: r.last_fired ? r.last_fired.toISOString() : null,
+  };
 }
