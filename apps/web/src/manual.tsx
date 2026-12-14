@@ -1,114 +1,62 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { blocks, chapters, spans } from './guide';
 import user from './manual.md?raw';
 import admin from './manual-admin.md?raw';
 
 /**
  * The user manual. The text lives in manual.md (and manual-admin.md for the admin side), so it
- * reads on GitHub as well; this page shows it with a table of contents and a search box.
+ * reads on GitHub as well; this page shows it with a table of contents and a search box. How the
+ * text is read, and the part of Markdown it may use, is in guide.ts.
  */
 
-interface Chapter {
-  title: string;
-  slug: string;
-  body: string;
-  admin: boolean;
-}
-export const slugOf = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, '')
-    .trim()
-    .replace(/ +/g, '-');
-const chapters = (text: string, isAdmin: boolean): Chapter[] =>
-  text
-    .split(/^## /m)
-    .slice(1)
-    .map((part) => {
-      const [title, ...rest] = part.split('\n');
-      return { title: title.trim(), slug: slugOf(title), body: rest.join('\n').trim(), admin: isAdmin };
-    });
-
-/** Bold, italic, code and links within a line. */
+/** A line of text with its bold, italic, code and links. */
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/).map((t, i) => {
-    if (t.startsWith('**')) return <b key={i}>{t.slice(2, -2)}</b>;
-    if (t.startsWith('`')) return <code key={i}>{t.slice(1, -1)}</code>;
-    if (t.startsWith('*') && t.length > 2) return <em key={i}>{t.slice(1, -1)}</em>;
-    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(t);
-    return link ? (
-      <a key={i} href={link[2]}>
-        {link[1]}
+  return spans(text).map((s, i) =>
+    s.kind === 'b' ? (
+      <b key={i}>{s.text}</b>
+    ) : s.kind === 'i' ? (
+      <em key={i}>{s.text}</em>
+    ) : s.kind === 'code' ? (
+      <code key={i}>{s.text}</code>
+    ) : s.kind === 'link' ? (
+      <a key={i} href={s.href}>
+        {s.text}
       </a>
     ) : (
-      <Fragment key={i}>{t}</Fragment>
-    );
-  });
+      <Fragment key={i}>{s.text}</Fragment>
+    ),
+  );
 }
 
-/** A line that starts something new: a subheading, a list item, a step, a tip or a sub-item. */
-const STARTS = /^(### |- |\d+\. |> | {2,}- )/;
-/**
- * The lines from `i` on that carry on the text before them, as in Markdown: a sentence may be
- * wrapped over several lines, and only a blank line or a new block ends it.
- */
-function wrapped(lines: string[], i: number): string[] {
-  const more: string[] = [];
-  while (i + more.length < lines.length && lines[i + more.length].trim() && !STARTS.test(lines[i + more.length]))
-    more.push(lines[i + more.length].trim());
-  return more;
-}
-
-/** The small part of Markdown the manual uses: paragraphs, subheadings, lists (one level of nesting), numbered steps and tips. */
+/** A chapter's text: subheadings, paragraphs, tips, lists and numbered steps. */
 function Body({ text }: { text: string }) {
-  const out: ReactNode[] = [];
-  const lines = text.split('\n');
-  for (let i = 0; i < lines.length;) {
-    const l = lines[i];
-    if (!l.trim()) {
-      i++;
-      continue;
-    }
-    if (l.startsWith('### ')) {
-      out.push(<h3 key={i}>{inline(l.slice(4).trim())}</h3>);
-      i++;
-      continue;
-    }
-    const kind = /^- /.test(l) ? 'ul' : /^\d+\. /.test(l) ? 'ol' : l.startsWith('> ') ? 'tip' : 'p';
-    if (kind === 'p' || kind === 'tip') {
-      const more = wrapped(lines, i + 1);
-      const all = [kind === 'tip' ? l.slice(2) : l, ...more].join(' ');
-      out.push(
-        <p key={i} className={kind === 'tip' ? 'manual-tip' : undefined}>
-          {inline(all)}
-        </p>,
-      );
-      i += 1 + more.length;
-      continue;
-    }
-    const items: { text: string; sub: string[] }[] = [];
-    while (i < lines.length && STARTS.test(lines[i]) && !/^(### |> )/.test(lines[i])) {
-      const sub = /^ /.test(lines[i]);
-      const more = wrapped(lines, i + 1);
-      const line = [lines[i].trim().replace(/^(- |\d+\. )/, ''), ...more].join(' ');
-      if (sub) items[items.length - 1]?.sub.push(line);
-      else items.push({ text: line, sub: [] });
-      i += 1 + more.length;
-    }
-    const lis = items.map((it, k) => (
-      <li key={k}>
-        {inline(it.text)}
-        {it.sub.length > 0 && (
-          <ul>
-            {it.sub.map((s, j) => (
-              <li key={j}>{inline(s)}</li>
-            ))}
-          </ul>
-        )}
-      </li>
-    ));
-    out.push(kind === 'ul' ? <ul key={i}>{lis}</ul> : <ol key={i}>{lis}</ol>);
-  }
-  return <>{out}</>;
+  return (
+    <>
+      {blocks(text).map((b, k) => {
+        if (b.kind === 'h3') return <h3 key={k}>{inline(b.text)}</h3>;
+        if (b.kind === 'p') return <p key={k}>{inline(b.text)}</p>;
+        if (b.kind === 'tip')
+          return (
+            <p key={k} className="manual-tip">
+              {inline(b.text)}
+            </p>
+          );
+        const lis = b.items.map((it, j) => (
+          <li key={j}>
+            {inline(it.text)}
+            {it.sub.length > 0 && (
+              <ul>
+                {it.sub.map((s, n) => (
+                  <li key={n}>{inline(s)}</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ));
+        return b.kind === 'ul' ? <ul key={k}>{lis}</ul> : <ol key={k}>{lis}</ol>;
+      })}
+    </>
+  );
 }
 
 export function Manual({ sub, admin: showAdmin }: { sub?: string; admin: boolean }) {

@@ -56,6 +56,8 @@ feed records over HTTP and keeps every user up to date. The design splits this i
   in `transfers.ts`: the payday, a scheduled payment, a bill to cover).
 
 `test/structure.test.ts` checks these rules on every test run, `test/contract.test.ts` the contract.
+`test/guide.test.ts` checks the user guide of the web app (`apps/web/src/manual.md` and
+`manual-admin.md`): only the Markdown its page shows, and links that go to a chapter.
 
 The endpoints are in [docs/api.md](../../docs/api.md). The schema is `db/schema.sql`; a change goes
 there and in `UPGRADES` in `src/db.ts`.
