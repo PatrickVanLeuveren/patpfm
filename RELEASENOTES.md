@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### See what a life event changes every month
+- The plan of a life event under Goals now shows what changes in your money every month from then
+  on: childcare and child benefit with a baby, sharing the costs of the home when you move in
+  together, or a mortgage instead of rent when you buy a home. Change the amounts to your own.
+- **The year ahead** on Outlook shows per month what is left over, with those changes from the
+  month they start, so you see in time whether a month would come up short.
+
 ### More choices in calculation blocks
 - **Average balance** and **Balance trend per month** can include all your accounts, savings too,
   and the trend can look back 3, 6 or 12 months.

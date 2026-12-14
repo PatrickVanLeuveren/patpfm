@@ -34,21 +34,32 @@ export function lifeEventRoutes(base: FastifyInstance) {
 
   api.patch('/api/life-events/:id', { schema: LifeEvents.change.schema }, async (req, reply) => {
     const { id } = req.params;
-    const { state, on, done } = req.body;
+    const { state, on, done, changes } = req.body;
     if (!isUuid(id)) return reply.code(404).send({ error: 'Not found' });
     if (on && !dayFits(on, today())) return reply.code(400).send(DAY_ERROR);
     const row = (await pool.query(`SELECT kind FROM life_event WHERE user_id = $1 AND id = $2`, [req.userId, id]))
       .rows[0];
     if (!row) return reply.code(404).send({ error: 'Not found' });
-    const keys = new Set(LIFE_PLANS[row.kind as LifeEventKind].checks.map((k) => k.key));
+    const plan = LIFE_PLANS[row.kind as LifeEventKind];
+    const keys = new Set(plan.checks.map((k) => k.key));
     if (done?.some((k) => !keys.has(k)))
       return reply.code(400).send({ error: 'Unknown point of the plan', field: 'done' });
+    const changeKeys = new Set(plan.changes.map((ch) => ch.key));
+    if (changes && Object.keys(changes).some((k) => !changeKeys.has(k)))
+      return reply.code(400).send({ error: 'Unknown change of the plan', field: 'changes' });
     try {
       await pool.query(
         `UPDATE life_event SET state = coalesce($3, state), happened_on = coalesce($4::date, happened_on),
-                done = coalesce($5::text[], done), updated_at = now()
+                done = coalesce($5::text[], done), changes = changes || coalesce($6::jsonb, '{}'), updated_at = now()
          WHERE user_id = $1 AND id = $2`,
-        [req.userId, id, state ?? null, on ?? null, done ? [...new Set(done)] : null],
+        [
+          req.userId,
+          id,
+          state ?? null,
+          on ?? null,
+          done ? [...new Set(done)] : null,
+          changes ? JSON.stringify(changes) : null,
+        ],
       );
     } catch (e) {
       if ((e as { code?: string }).code === '23505')

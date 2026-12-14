@@ -1211,7 +1211,8 @@ the fixed rate ends, once each (the pattern is the subject).
 What changes in someone's life and changes their money with it: moving in together
 (`living_together`), buying a home (`home_bought`), getting married (`wedding`) and a baby on the way
 (`baby`). The user adds them under Goals, planned or past, and each comes with a plan: what to save
-for and what to arrange. The design and why it was chosen are in
+for, what to arrange, and what changes every month from the event on (counted in the year ahead on
+Outlook, [designs/life-events-year-ahead.md](designs/life-events-year-ahead.md)). The design and why it was chosen are in
 [designs/life-events-plan.md](designs/life-events-plan.md); the app's question about a bought home in
 [designs/life-events.md](designs/life-events.md).
 
@@ -1219,7 +1220,8 @@ for and what to arrange. The design and why it was chosen are in
 |---|---|
 | `GET /api/life-events` | `{ events, kinds }`: the questions (`state` `asked`) first, then the planned ones (`planned`, soonest first), then what happened (newest first). `kinds` lists the life events there are, with `icon`, `planned` (*Buying a home*) and `happened` (*Bought a home*) |
 | `POST /api/life-events` | Body `{ "kind": "home_bought", "on": "2027-06-14" }`: planned or past, at most five years ago and up to ten years ahead. The same kind on the same day again confirms it. 201 with `id` |
-| `PATCH /api/life-events/{id}` | Any of `{ "state": "confirmed" \| "dismissed", "on": "2027-07-01", "done": ["advice"] }`: answers the app's question, moves the day (400 when the same event is already on that day), or sets which points of the plan are done (the full list) |
+| `PATCH /api/life-events/{id}` | Any of `{ "state": "confirmed" \| "dismissed", "on": "2027-07-01", "done": ["advice"], "changes": { "childcare": 45000 } }`: answers the app's question, moves the day (400 when the same event is already on that day), sets which points of the plan are done (the full list), or sets your own amounts for monthly changes of the plan (by key, in cents, at most €20,000; the sign follows the change, 0 switches it off, keys left out keep what they had; 400 for a key the plan does not have) |
+| `GET /api/outlook/year` | The year ahead: `months` (twelve, this one first: `month`, `income` and `fixedCosts` per month from the recurring patterns on the accounts in free to spend without transfers to your own accounts, `dayToDay` for the days of the month, `plans` counted in it, `usual` and `leftOver`) and `changes` (the monthly changes of confirmed life events whose first day is still to come, with `eventId`, `icon`, `event`, `key`, `name`, `amount`, `from`, `every` 1 or 3, `way`, `why`, `own`). A change counts in the month of its first day and every month or quarter after; once its day has passed it is no longer counted, as the user's own payments show it. Not in the projected balance or free to spend |
 | `DELETE /api/life-events/{id}` | Removes a life event the user added; goals saved for it stay, without the link. A question the app asked is answered with no instead |
 
 An event:

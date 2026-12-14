@@ -7012,3 +7012,37 @@ input.invalid {
   letter-spacing: 0.07em;
   opacity: 0.65;
 }
+/* The year ahead on Outlook: left over per month, below the line when a month comes up short. */
+.chart svg path.year-bar {
+  fill: var(--mark);
+}
+.chart svg path.year-bar.short {
+  fill: var(--bad);
+}
+.chart .year-usual {
+  stroke: var(--text);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.legend i.year-swatch {
+  background: var(--mark);
+}
+.legend i.year-dash {
+  width: 16px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px solid var(--text);
+  opacity: 0.6;
+}
+.year-changes {
+  margin: 10px 0 4px;
+}
+.year-changes li {
+  padding: 3px 0;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.year-tip {
+  white-space: normal;
+}

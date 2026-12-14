@@ -22,6 +22,7 @@ import { Measures, Tiles } from './widgets';
 import { AccountList, accountName } from './accounts';
 import { TagChips, TxTable } from './tx';
 import { Logo, Seasonal } from './merchant';
+import { YearAhead } from './yearahead';
 
 export const CADENCE: Record<string, string> = {
   weekly: 'Weekly',
@@ -812,6 +813,7 @@ export function Outlook() {
         />
       </section>
       <BalanceTrend trend={data.trend} />
+      <YearAhead />
       <section className="card">
         <h2>Expected payments and incomes</h2>
         <Items items={data.items} empty="Nothing expected." />

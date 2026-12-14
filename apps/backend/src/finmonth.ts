@@ -35,7 +35,8 @@ export interface IncomePattern {
   description: string;
   main?: IncomeSeries;
 }
-const PER_MONTH: Record<string, number> = {
+/** How many times a month a recurring payment comes, on average. */
+export const PER_MONTH: Record<string, number> = {
   weekly: 52 / 12,
   four_weekly: 13 / 12,
   monthly: 1,

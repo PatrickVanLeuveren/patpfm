@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { LifeEventKind, LifeEventList, LifeEventView, PlanGoalView } from '@patpfm/api-contract';
+import type { LifeEventKind, LifeEventList, LifeEventView, PlanChangeView, PlanGoalView } from '@patpfm/api-contract';
 import { addMonthsTo, api, money0, todayIs } from './api';
 import { useData } from './usedata';
 
@@ -81,6 +81,49 @@ function SaveFor({ e, g, onChange }: { e: LifeEventView; g: PlanGoalView; onChan
   );
 }
 
+/**
+ * A change every month (or quarter) from the event on: what it is, from when, and its amount, which
+ * the user sets to their own. Counted in the year ahead on Outlook while its first day is still to come.
+ */
+function MonthlyChange({ c, onSave }: { c: PlanChangeView; onSave: (key: string, cents: number) => Promise<unknown> }) {
+  const [amount, setAmount] = useState(String(Math.abs(c.amount) / 100));
+  useEffect(() => setAmount(String(Math.abs(c.amount) / 100)), [c.amount]);
+  const changed = euros(amount || '0') !== Math.abs(c.amount);
+  const per = c.every === 3 ? 'a quarter' : 'a month';
+  return (
+    <li className="plan-goal plan-change" data-plan-change={c.key}>
+      <div>
+        <b>{c.name}</b>{' '}
+        <span className={`small ${c.way === 'in' ? 'pos' : ''}`}>
+          {c.amount === 0 ? 'not counted' : `${c.way === 'in' ? '+' : '−'}${money0(Math.abs(c.amount))} ${per}`}
+        </span>
+        <div className="muted small">
+          {c.ahead ? `From ${dateYear(c.from)}. ` : `Started on ${dateYear(c.from)}: your own payments show it now. `}
+          {c.why}
+        </div>
+      </div>
+      <form
+        className="plan-goal-start"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          onSave(c.key, euros(amount || '0'));
+        }}
+      >
+        <label className="small">
+          {c.way === 'in' ? '+' : '−'}€
+          <input
+            inputMode="decimal"
+            value={amount}
+            aria-label={`${c.name}, ${c.way === 'in' ? 'more left' : 'more going out'} ${per}`}
+            onChange={(ev) => setAmount(ev.target.value)}
+          />
+        </label>
+        {changed && <button data-plan-change-save>Save</button>}
+      </form>
+    </li>
+  );
+}
+
 function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) {
   const [moving, setMoving] = useState(false);
   const [on, setOn] = useState(e.on);
@@ -141,6 +184,21 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
             <SaveFor key={g.key} e={e} g={g} onChange={onChange} />
           ))}
         </ul>
+        {e.changes.length > 0 && (
+          <>
+            <h4>
+              Every month{' '}
+              <a className="small" href="#outlook" data-plan-year>
+                See the year ahead ›
+              </a>
+            </h4>
+            <ul className="plain-list plan-goals">
+              {e.changes.map((c) => (
+                <MonthlyChange key={c.key} c={c} onSave={(key, cents) => change({ changes: { [key]: cents } })} />
+              ))}
+            </ul>
+          </>
+        )}
         <h4>Arrange</h4>
         <ul className="plain-list plan-checks">
           {e.checks.map((k) => (

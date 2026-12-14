@@ -46,7 +46,8 @@ B gives every event a useful plan straight away and builds on goals. C is where 
 each shipped on its own:
 1. **Life events with a plan under Goals** (this step).
 2. **The monthly changes in the outlook**: from the day of the event, what changes each month (the
-   childcare, the child benefit, the shared rent) is counted in the outlook.
+   childcare, the child benefit, the shared rent) is counted in the outlook. Built as the year ahead
+   on Outlook: [life-events-year-ahead.md](life-events-year-ahead.md).
 3. **Buying a home**: an indication of what you can borrow and the monthly costs, the own money
    needed, and the term life insurance to cover the mortgage; after buying, the mortgage and that
    insurance added in the app.

@@ -6,7 +6,8 @@
  */
 import type { Client } from './db.js';
 import { addDays, type Day } from './dates.js';
-import { goalDate, LIFE_EVENT_KINDS, LIFE_PLANS, type LifeEventKind } from './lifeplans.js';
+import { PER_MONTH } from './finmonth.js';
+import { goalDate, LIFE_EVENT_KINDS, LIFE_PLANS, resolveChanges, type LifeEventKind } from './lifeplans.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { looksLikeMortgage } from './products.js';
 import { categoryByPath } from './reference.js';
@@ -147,6 +148,54 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
 }
 
 /**
+ * What the user pays for their home per month, from their recurring payments on the accounts in free
+ * to spend: all housing payments (rent or mortgage, energy, water, internet) and the rent alone.
+ */
+export async function housingPerMonth(c: Pick<Client, 'query'>, userId: string) {
+  const rows = (
+    await c.query(
+      `SELECT k.path::text AS path, abs(s.amount_expected)::float8 AS amount, s.cadence
+       FROM recurring_series s JOIN account a ON a.id = s.account_id AND a.in_free_to_spend JOIN category k ON k.id = s.category_id
+       WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = 'out' AND k.path <@ 'living.housing'`,
+      [userId],
+    )
+  ).rows as { path: string; amount: number; cadence: string }[];
+  const perMonth = (keep: (path: string) => boolean) =>
+    Math.round(rows.filter((r) => keep(r.path)).reduce((t, r) => t + r.amount * (PER_MONTH[r.cadence] ?? 1), 0));
+  return {
+    all: perMonth(() => true),
+    rent: perMonth((p) => p === 'living.housing.rent' || p.startsWith('living.housing.rent.')),
+  };
+}
+
+/**
+ * The monthly changes of the plans of the life events the user confirmed that are still ahead: they
+ * count in the year ahead from their first day. Once that day has passed, the user's own payments
+ * show the change.
+ */
+export async function changesAhead(c: Pick<Client, 'query'>, userId: string, today: Day) {
+  const rows = (
+    await c.query(
+      `SELECT id, kind, happened_on::text AS on, changes FROM life_event WHERE user_id = $1 AND state = 'confirmed' ORDER BY happened_on, created_at`,
+      [userId],
+    )
+  ).rows;
+  if (!rows.length) return [];
+  const housing = await housingPerMonth(c, userId);
+  return rows.flatMap((r) => {
+    const plan = LIFE_PLANS[r.kind as LifeEventKind];
+    return resolveChanges(r.kind, r.on, r.changes ?? {}, housing)
+      .filter((ch) => ch.from > today && ch.amount !== 0)
+      .map((ch) => ({
+        ...ch,
+        eventId: r.id as string,
+        icon: plan.icon,
+        event: r.on > today ? plan.planned : plan.happened,
+      }));
+  });
+}
+
+/**
  * The life events of a user, each with its plan: the ones the app asks about first, then the planned
  * ones (soonest first), then what happened (newest first). A point of the plan to save for shows the
  * goal made for it, while that goal is there.
@@ -154,7 +203,7 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
 export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT id, kind, happened_on::text AS on, source, state, evidence, done FROM life_event
+      `SELECT id, kind, happened_on::text AS on, source, state, evidence, done, changes FROM life_event
        WHERE user_id = $1 AND state <> 'dismissed'
        ORDER BY state = 'asked' DESC, happened_on > $2 DESC,
                 CASE WHEN happened_on > $2 THEN happened_on END, happened_on DESC, created_at DESC`,
@@ -168,6 +217,9 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
       [userId],
     )
   ).rows;
+  const housing = rows.some((r) => LIFE_PLANS[r.kind as LifeEventKind].changes.some((ch) => ch.from))
+    ? await housingPerMonth(c, userId)
+    : { all: 0, rent: 0 };
   return rows.map((r) => {
     const plan = LIFE_PLANS[r.kind as LifeEventKind];
     const planned = r.on > today;
@@ -207,6 +259,12 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
       checks: asked
         ? []
         : plan.checks.map((k) => ({ key: k.key, text: k.text, href: k.href ?? null, done: done.has(k.key) })),
+      changes: asked
+        ? []
+        : resolveChanges(r.kind as LifeEventKind, r.on as Day, r.changes ?? {}, housing).map((ch) => ({
+            ...ch,
+            ahead: ch.from > today,
+          })),
     };
   });
 }
