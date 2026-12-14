@@ -111,7 +111,8 @@ export function FreeToSpendExplain() {
       how: (
         <>
           {money(x.dayToDay.perDay)} a day × {x.dayToDay.days} days. The amount per day is the middle one of your last
-          six months, without recurring payments and transfers.
+          six months, without transfers and fixed costs: recurring payments, and payments for housing, phone, insurance,
+          childcare, loans, taxes and subscriptions.
         </>
       ),
       detail: (
