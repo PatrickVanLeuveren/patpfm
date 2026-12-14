@@ -376,6 +376,8 @@ export function dataResolver(
         if (!v) throw new CalcError('Choose a preference');
         return v;
       }
+      case 'bank_data_months':
+        return { type: 'number', value: fullMonths(await dataStart(), today) };
       case 'calendar': {
         const what = String(n.params?.what ?? '');
         if (!(what in CALENDAR)) throw new CalcError('Choose what to read from the calendar');

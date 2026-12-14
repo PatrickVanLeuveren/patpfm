@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### A block for how much bank data there is
+- In the calculation editor, **Months of bank data** under *Numbers* gives how many full months of
+  bank data someone has. Connect it to *Compare* and *If … then … else* to work something out
+  another way while the history is short, for example a little more careful in the first months.
+- It counts the same way as *What it needs*, so the block and that check always agree. Trying the
+  calculation on an example person shows which way it goes for someone with little data.
+
 ### Rent and insurance are no longer everyday spending in your first months
 - The app recognises a regular payment after it has seen it three times. Until then your rent,
   mortgage, insurance, loan or subscriptions counted as everyday spending, so in your first

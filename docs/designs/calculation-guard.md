@@ -52,6 +52,8 @@ The owner chose 1 and 3, as advised.
   the guard the question asked about.
 - The "enough data" output (2) can come later, should designers want to branch within one graph; with
   1 + 3 it is needed less often. Option 4 is covered by the guard.
+- Later added: option 4 after all, as the block *Months of bank data*, for a threshold of your own
+  within one graph ([months-of-bank-data.md](months-of-bank-data.md)).
 
 ## As built
 
