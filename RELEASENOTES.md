@@ -11,6 +11,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   what to fix, such as "Choose a day of the month (1 to 28)". How rules work does not change; this
   prepares choosing the button a rule's nudges get.
 
+### Room to start investing?
+- When your savings are more than a buffer of three months of spending plus what you put aside for
+  your goals, the app sends a nudge: **You could start investing**. It comes at most once every
+  half year, and only when you have no expensive loan to pay off first and more comes in than goes
+  out.
+- The nudge takes you to **Investments**, where **Room to invest** shows the sum line by line, or
+  why it is not time yet, and how to start. The app only does the sums: whether to invest is up to
+  you.
+
 ### Bought a home? Start your mortgage from there
 - **Life events** on Picture: when your bank data shows signs that you bought a home, such as a
   payment to a notary or a new monthly payment to a lender, the app asks **Did you buy a home?**

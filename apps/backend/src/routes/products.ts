@@ -14,13 +14,20 @@ import { looksLikeInvestment } from '../investments.js';
 import { looksLikeMortgage } from '../products.js';
 import { SERIES_NAME } from '../recurring.js';
 import { categoryLabel } from '../reference.js';
+import { investRoom } from '../investroom.js';
 
 export function productRoutes(app: FastifyInstance) {
+  const web = app.withTypeProvider<ContractTypes>();
+
+  /** Whether there is room in savings to start investing: savings minus goals minus a buffer. */
+  web.get('/api/investments/room', { schema: Products.investRoom.schema }, async (req) =>
+    investRoom(pool, req.userId, today()),
+  );
+
   /**
    * To add a mortgage or an investment plan: the payments it can be behind. The ones that look like
    * it come first; the user can also pick any other payment going out (monthly for a mortgage).
    */
-  const web = app.withTypeProvider<ContractTypes>();
   web.get('/api/products/start', { schema: Products.start.schema }, async (req) => {
     const { kind } = req.query;
     const rows = (

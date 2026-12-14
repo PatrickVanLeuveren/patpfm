@@ -2892,6 +2892,33 @@ test('life events: a payment to a notary is named after the notary, wherever the
   );
 });
 
+test('room to invest: savings minus goals minus three months of spending, and only when nothing stands in the way', async () => {
+  const { roomFrom } = await import('../src/investroom.js');
+  const base = {
+    savings: 2_000_000,
+    goals: 300_000,
+    monthlySpending: 250_000,
+    keptPerMonth: 40_000,
+    months: 6,
+    debts: [],
+    investing: false,
+  };
+  const r = roomFrom(base);
+  assert.equal(r.buffer, 750_000);
+  assert.equal(r.room, 950_000);
+  assert.deepEqual(r.reasons, []);
+  assert.equal(r.ready, true);
+  // Already investing: the sums stay, the nudge does not come.
+  assert.equal(roomFrom({ ...base, investing: true }).ready, false);
+  assert.deepEqual(roomFrom({ ...base, debts: ['Lening Snel'] }).reasons, ['debt']);
+  assert.deepEqual(roomFrom({ ...base, months: 2 }).reasons, ['history']);
+  assert.deepEqual(roomFrom({ ...base, keptPerMonth: 0 }).reasons, ['kept']);
+  // Under €1,000 left after the buffer and the goals.
+  const low = roomFrom({ ...base, savings: 1_140_000 });
+  assert.equal(low.room, 90_000);
+  assert.deepEqual(low.reasons, ['room']);
+});
+
 test('every nudge event either offers an action or needs nothing done', () => {
   // These only tell: a bill that was covered, a late transfer the app follows, a payment that went through.
   const onlyTell = [
