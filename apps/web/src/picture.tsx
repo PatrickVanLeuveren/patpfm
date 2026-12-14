@@ -1,5 +1,4 @@
 import { AddProducts } from './productstart';
-import { LifeEvents } from './lifeevents';
 import { useState } from 'react';
 import { axisMoney, ticks, useWidth } from './charts';
 import { day, money0, month, monthYear } from './api';
@@ -377,8 +376,6 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
           ]}
         />
       </section>
-
-      <LifeEvents hasMortgage={!!products?.mortgage} />
 
       <AddProducts products={products} />
 

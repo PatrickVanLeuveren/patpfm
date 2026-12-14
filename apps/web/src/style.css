@@ -6837,7 +6837,7 @@ input.invalid {
   font-weight: 600;
 }
 
-/* Life events on Picture: the app's question, saying it yourself, and what happened. */
+/* Life events on Goals: the app's question, adding one, and the plan of each. */
 .life-ask {
   border-left: 3px solid var(--accent, var(--s1));
   padding: 4px 0 4px 14px;
@@ -6853,6 +6853,102 @@ input.invalid {
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
+}
+
+.life-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.life-kind.on {
+  border-color: var(--accent, var(--s1));
+  background: var(--accent-soft, transparent);
+  font-weight: 600;
+}
+.life-event {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 4px;
+}
+.life-event h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.life-event h4 {
+  margin: 12px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.life-event details > summary {
+  cursor: pointer;
+  margin-top: 6px;
+}
+.life-move {
+  margin: 8px 0;
+  gap: 8px;
+}
+.plan-goal {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 6px 0;
+}
+.plan-goal-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.plan-goal-start input {
+  width: 90px;
+  margin-left: 4px;
+}
+.plan-goal-saved {
+  min-width: 140px;
+  text-align: right;
+}
+.plan-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.plan-bar span {
+  display: block;
+  height: 100%;
+  background: var(--s1);
+  border-radius: 3px;
+}
+.plan-checks label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 3px 0;
+  font-size: 14px;
+}
+.plan-checks input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 3px 0 0;
+  padding: 0;
+}
+.life-event-head {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+@media (max-width: 560px) {
+  .plan-goal {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .plan-goal-saved {
+    text-align: left;
+  }
 }
 
 /* Room to invest: the sum before an investment plan */

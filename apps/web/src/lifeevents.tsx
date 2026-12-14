@@ -1,37 +1,229 @@
-import { useState } from 'react';
-import type { LifeEventView } from '@patpfm/api-contract';
-import { api, dayLong } from './api';
+import { useEffect, useState } from 'react';
+import type { LifeEventKind, LifeEventList, LifeEventView, PlanGoalView } from '@patpfm/api-contract';
+import { addMonthsTo, api, money0, todayIs } from './api';
 import { useData } from './usedata';
 
-const ICON: Record<string, string> = { home_bought: '🏡' };
+const dateYear = (s: string) =>
+  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+const euros = (v: string) => Math.round(Number(String(v).replace(',', '.')) * 100);
+
+/** How far away a planned day is, in words. */
+function until(on: string) {
+  const t = todayIs();
+  let months = 0;
+  while (addMonthsTo(t, months + 1) <= on) months++;
+  if (months >= 24) return `in ${Math.floor(months / 12)} years`;
+  if (months >= 1) return `in ${months} month${months > 1 ? 's' : ''}`;
+  const days = Math.round((Date.parse(`${on}T00:00:00Z`) - Date.parse(`${t}T00:00:00Z`)) / 86_400_000);
+  return days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+
+/** A point of the plan to save for: the goal made for it, or the example amount to start one with. */
+function SaveFor({ e, g, onChange }: { e: LifeEventView; g: PlanGoalView; onChange: () => void }) {
+  const [amount, setAmount] = useState(String(g.amount / 100));
+  const [error, setError] = useState('');
+  const start = () =>
+    api('/goals', {
+      method: 'POST',
+      body: {
+        name: g.name,
+        categoryId: g.categoryId,
+        targetAmount: euros(amount || '0'),
+        targetDate: g.targetDate,
+        lifeEventId: e.id,
+        planKey: g.key,
+      },
+    })
+      .then(onChange)
+      .catch((x) => setError(x.message));
+  return (
+    <li className="plan-goal" data-plan-goal={g.key}>
+      <div>
+        <b>{g.name}</b>
+        <div className="muted small">{g.why}</div>
+      </div>
+      {g.goal ? (
+        <div className="plan-goal-saved" data-plan-goal-saved>
+          <div className="small">
+            {money0(g.goal.balance)} of {money0(g.goal.target)} saved
+          </div>
+          <div className="plan-bar" aria-hidden>
+            <span style={{ width: `${Math.min(100, g.goal.progress)}%` }} />
+          </div>
+        </div>
+      ) : (
+        <form
+          className="plan-goal-start"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            start();
+          }}
+        >
+          <label className="small">
+            €
+            <input
+              inputMode="decimal"
+              value={amount}
+              aria-label={`Amount to save for ${g.name}`}
+              onChange={(ev) => setAmount(ev.target.value)}
+            />
+          </label>
+          <button data-plan-save>Save for it</button>
+          {error && <span className="error small">{error}</span>}
+        </form>
+      )}
+    </li>
+  );
+}
+
+function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) {
+  const [moving, setMoving] = useState(false);
+  const [on, setOn] = useState(e.on);
+  const [error, setError] = useState('');
+  const change = (body: Record<string, unknown>) =>
+    api(`/life-events/${e.id}`, { method: 'PATCH', body })
+      .then(() => (setMoving(false), onChange()))
+      .catch((x) => setError(x.message));
+  const tick = (key: string, done: boolean) =>
+    change({ done: e.checks.filter((k) => (k.key === key ? done : k.done)).map((k) => k.key) });
+  const remove = () =>
+    api(`/life-events/${e.id}`, { method: 'DELETE' })
+      .then(onChange)
+      .catch((x) => setError(x.message));
+  const saved = e.goals.filter((g) => g.goal).length;
+  const arranged = e.checks.filter((k) => k.done).length;
+  return (
+    <article className={`life-event ${e.planned ? 'planned' : ''}`} data-life-event={e.kind}>
+      <div className="row between life-event-head">
+        <h3>
+          <span aria-hidden>{e.icon}</span> {e.label}{' '}
+          <span className="muted small">
+            · {dateYear(e.on)}
+            {e.planned && ` (${until(e.on)})`}
+          </span>
+        </h3>
+        <div className="row">
+          <button className="link small" onClick={() => setMoving(!moving)} data-life-move>
+            Change day
+          </button>
+          <button className="link small" onClick={remove} aria-label={`Remove ${e.label}`} data-life-remove>
+            Remove
+          </button>
+        </div>
+      </div>
+      {moving && (
+        <form
+          className="row life-move"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            change({ on });
+          }}
+        >
+          <input type="date" value={on} onChange={(ev) => setOn(ev.target.value)} required />
+          <button className="primary">Save</button>
+        </form>
+      )}
+      <details open={e.planned}>
+        <summary>
+          The plan{' '}
+          <span className="muted small">
+            · {saved} of {e.goals.length} saved for, {arranged} of {e.checks.length} arranged
+          </span>
+        </summary>
+        <h4>Save for</h4>
+        <ul className="plain-list plan-goals">
+          {e.goals.map((g) => (
+            <SaveFor key={g.key} e={e} g={g} onChange={onChange} />
+          ))}
+        </ul>
+        <h4>Arrange</h4>
+        <ul className="plain-list plan-checks">
+          {e.checks.map((k) => (
+            <li key={k.key}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={k.done}
+                  onChange={(ev) => tick(k.key, ev.target.checked)}
+                  data-plan-check={k.key}
+                />
+                <span>
+                  {k.text}
+                  {k.href && (
+                    <>
+                      {' '}
+                      <a href={k.href}>Go ›</a>
+                    </>
+                  )}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {error && <p className="error">{error}</p>}
+    </article>
+  );
+}
 
 /**
- * Life events on Picture: the app's question when the bank data shows signs of a bought home, a way
- * to say it yourself, and what happened. A bought home leads into adding the mortgage.
+ * Life events on Goals: what is coming or happened, such as moving in together, buying a home, a
+ * wedding or a baby, each with a plan of what to save for and what to arrange. Also the app's
+ * question when the bank data shows signs of a bought home, which leads into adding the mortgage.
  */
-export function LifeEvents({ hasMortgage }: { hasMortgage: boolean }) {
-  const { data, reload } = useData<{ events: LifeEventView[] }>('/life-events');
-  const [telling, setTelling] = useState(false);
-  const [on, setOn] = useState(() => new Date().toISOString().slice(0, 10));
+export function LifeEvents({ tick, onGoalsChanged }: { tick: number; onGoalsChanged: () => void }) {
+  const { data, reload } = useData<LifeEventList>('/life-events');
+  const [adding, setAdding] = useState(false);
+  const [kind, setKind] = useState<LifeEventKind | ''>('');
+  const [on, setOn] = useState(() => addMonthsTo(todayIs(), 6));
   const [error, setError] = useState('');
+  useEffect(() => {
+    if (tick) reload();
+  }, [tick, reload]);
   if (!data) return null;
-  const asked = data.events.filter((e) => e.state === 'asked');
-  const happened = data.events.filter((e) => e.state === 'confirmed');
-  const toMortgage = () => {
-    window.dispatchEvent(new Event('products-changed'));
-    location.hash = '#mortgage';
+  const changed = () => {
+    reload();
+    onGoalsChanged();
   };
+  const asked = data.events.filter((e) => e.state === 'asked');
+  const told = data.events.filter((e) => e.state === 'confirmed');
   const answer = (id: string, state: 'confirmed' | 'dismissed') =>
     api(`/life-events/${id}`, { method: 'PATCH', body: { state } })
-      .then(() => (state === 'confirmed' && !hasMortgage ? toMortgage() : reload()))
-      .catch((e) => setError(e.message));
-  const tell = () =>
-    api('/life-events', { method: 'POST', body: { kind: 'home_bought', on } })
-      .then(() => (hasMortgage ? (setTelling(false), reload()) : toMortgage()))
-      .catch((e) => setError(e.message));
+      .then(() => {
+        if (state === 'confirmed') {
+          window.dispatchEvent(new Event('products-changed'));
+          location.hash = '#mortgage';
+        } else reload();
+      })
+      .catch((x) => setError(x.message));
+  const add = () =>
+    api('/life-events', { method: 'POST', body: { kind, on } })
+      .then(() => {
+        setAdding(false);
+        setKind('');
+        reload();
+      })
+      .catch((x) => setError(x.message));
+  const chosen = data.kinds.find((k) => k.kind === kind);
   return (
     <section className="card life-events" data-life-events>
-      <h2>Life events</h2>
+      <div className="row between">
+        <h2>Life events</h2>
+        {!adding && (
+          <button onClick={() => setAdding(true)} data-life-add>
+            + Add a life event
+          </button>
+        )}
+      </div>
+      <p className="muted small">
+        Plan for what is coming. For each life event the app suggests what to save for and what to arrange; the amounts
+        are examples to change.
+      </p>
       {asked.map((e) => (
         <div key={e.id} className="life-ask" data-life-ask={e.kind}>
           <h3>🏡 Did you buy a home?</h3>
@@ -41,7 +233,7 @@ export function LifeEvents({ hasMortgage }: { hasMortgage: boolean }) {
           </p>
           <div className="row">
             <button className="primary" data-life-yes onClick={() => answer(e.id, 'confirmed')}>
-              {hasMortgage ? 'Yes' : 'Yes, add my mortgage'}
+              Yes, add my mortgage
             </button>
             <button data-life-no onClick={() => answer(e.id, 'dismissed')}>
               No
@@ -49,50 +241,51 @@ export function LifeEvents({ hasMortgage }: { hasMortgage: boolean }) {
           </div>
         </div>
       ))}
-      {happened.length > 0 && (
-        <ul className="plain-list life-list">
-          {happened.map((e) => (
-            <li key={e.id}>
-              {ICON[e.kind] ?? '•'} {e.label} <span className="muted small">· {dayLong(e.on)}</span>
-              {e.kind === 'home_bought' && !hasMortgage && (
-                <>
-                  {' '}
-                  <a className="small" href="#mortgage">
-                    Add your mortgage ›
-                  </a>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {telling ? (
+      {adding && (
         <form
           className="life-tell"
           onSubmit={(ev) => {
             ev.preventDefault();
-            tell();
+            add();
           }}
         >
-          <label>
-            🏡 We bought a home on
-            <input type="date" value={on} onChange={(ev) => setOn(ev.target.value)} required />
-          </label>
+          <div className="life-kinds" role="radiogroup" aria-label="Life event">
+            {data.kinds.map((k) => (
+              <button
+                key={k.kind}
+                type="button"
+                role="radio"
+                aria-checked={k.kind === kind}
+                className={`life-kind ${k.kind === kind ? 'on' : ''}`}
+                onClick={() => setKind(k.kind)}
+                data-life-kind={k.kind}
+              >
+                <span aria-hidden>{k.icon}</span> {k.planned}
+              </button>
+            ))}
+          </div>
+          {chosen && (
+            <label>
+              When? <span className="muted small">(planned, or when it happened)</span>
+              <input type="date" value={on} onChange={(ev) => setOn(ev.target.value)} required />
+            </label>
+          )}
           <div className="row">
-            <button className="primary" data-life-tell>
-              {hasMortgage ? 'Save' : 'Next: add the mortgage'}
+            <button className="primary" disabled={!kind} data-life-save>
+              Add
             </button>
-            <button type="button" onClick={() => setTelling(false)}>
+            <button type="button" onClick={() => (setAdding(false), setKind(''))}>
               Cancel
             </button>
           </div>
         </form>
-      ) : (
-        <p className="muted small">
-          Something changed?{' '}
-          <button className="link" data-life-start onClick={() => setTelling(true)}>
-            🏡 We bought a home
-          </button>
+      )}
+      {told.map((e) => (
+        <LifeEvent key={e.id} e={e} onChange={changed} />
+      ))}
+      {!told.length && !asked.length && !adding && (
+        <p className="small" data-life-empty>
+          Moving in together, buying a home, getting married or a baby on the way? Add it and see what to plan for.
         </p>
       )}
       {error && <p className="error">{error}</p>}

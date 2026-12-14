@@ -1,18 +1,19 @@
 /**
- * Life events: what changes in someone's life and changes their money with it. The first one is
- * buying a home, which leads into adding the mortgage. The user can say it happened, or the app
- * sees signs of it in the bank data and asks.
+ * Life events: what changes in someone's life and changes their money with it, such as moving in
+ * together, buying a home, getting married or a baby on the way. The user adds them, planned or past,
+ * and each comes with a plan: what to save for and what to arrange. The app also sees signs of a
+ * bought home in the bank data and asks about it.
  */
 import type { Client } from './db.js';
 import { addDays, type Day } from './dates.js';
+import { goalDate, LIFE_EVENT_KINDS, LIFE_PLANS, type LifeEventKind } from './lifeplans.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { looksLikeMortgage } from './products.js';
+import { categoryByPath } from './reference.js';
 import { ensureRule } from './subscriptions.js';
 import { money0 } from './values.js';
 
-export const LIFE_EVENT_KINDS = ['home_bought'] as const;
-export type LifeEventKind = (typeof LIFE_EVENT_KINDS)[number];
-export const LIFE_EVENT_LABEL: Record<LifeEventKind, string> = { home_bought: 'Bought a home' };
+export { LIFE_EVENT_KINDS, type LifeEventKind };
 
 /** How far back the app looks for signs, and the smallest payment to a notary it counts. */
 export const LOOK_BACK_DAYS = 120;
@@ -97,7 +98,7 @@ export const HOME_BOUGHT_RULE: RuleInput = {
   cooldownDays: 0,
   message: {
     title: 'Did you buy a home? 🏡',
-    body: '{{evidence}} If you bought a home, add your mortgage under Picture: the app then shows what is left to repay and warns you before your payment changes.',
+    body: '{{evidence}} If you bought a home, say so under Goals and add your mortgage: the app then shows what is left to repay and warns you before your payment changes.',
   },
 };
 
@@ -120,7 +121,7 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
   if (!sign) return 0;
   // Already told, answered or asked about a home in this time: no new question.
   const known = await c.query(
-    `SELECT 1 FROM life_event WHERE user_id = $1 AND kind = 'home_bought' AND happened_on >= $2 LIMIT 1`,
+    `SELECT 1 FROM life_event WHERE user_id = $1 AND kind = 'home_bought' AND happened_on >= $2 LIMIT 1`, // planned ones too
     [userId, addDays(sign.on, -LOOK_BACK_DAYS)],
   );
   if (known.rowCount) return 0;
@@ -145,13 +146,76 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
   ]);
 }
 
-/** The life events of a user: the ones the app asks about first, then what happened, newest first. */
-export async function lifeEvents(c: Pick<Client, 'query'>, userId: string) {
-  return (
+/**
+ * The life events of a user, each with its plan: the ones the app asks about first, then the planned
+ * ones (soonest first), then what happened (newest first). A point of the plan to save for shows the
+ * goal made for it, while that goal is there.
+ */
+export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today: Day) {
+  const rows = (
     await c.query(
-      `SELECT id, kind, happened_on::text AS on, source, state, evidence FROM life_event
-       WHERE user_id = $1 AND state <> 'dismissed' ORDER BY state = 'asked' DESC, happened_on DESC, created_at DESC`,
+      `SELECT id, kind, happened_on::text AS on, source, state, evidence, done FROM life_event
+       WHERE user_id = $1 AND state <> 'dismissed'
+       ORDER BY state = 'asked' DESC, happened_on > $2 DESC,
+                CASE WHEN happened_on > $2 THEN happened_on END, happened_on DESC, created_at DESC`,
+      [userId, today],
+    )
+  ).rows;
+  const goals = (
+    await c.query(
+      `SELECT id, life_event_id AS "eventId", plan_key AS key, target_amount::float8 AS target, balance::float8 AS balance
+       FROM goal WHERE user_id = $1 AND status = 'active' AND life_event_id IS NOT NULL ORDER BY created_at`,
       [userId],
     )
-  ).rows.map((r) => ({ ...r, label: LIFE_EVENT_LABEL[r.kind as LifeEventKind] ?? r.kind }));
+  ).rows;
+  return rows.map((r) => {
+    const plan = LIFE_PLANS[r.kind as LifeEventKind];
+    const planned = r.on > today;
+    const asked = r.state === 'asked';
+    const done = new Set<string>(r.done ?? []);
+    return {
+      id: r.id as string,
+      kind: r.kind as LifeEventKind,
+      icon: plan.icon,
+      label: planned ? plan.planned : plan.happened,
+      on: r.on as Day,
+      planned,
+      source: r.source as 'told' | 'detected',
+      state: r.state as 'asked' | 'confirmed',
+      evidence: r.evidence as string | null,
+      goals: asked
+        ? []
+        : plan.goals.map((g) => {
+            const goal = goals.find((x) => x.eventId === r.id && x.key === g.key);
+            return {
+              key: g.key,
+              name: g.name,
+              amount: g.amount,
+              categoryId: g.category ? categoryByPath(g.category).id : null,
+              targetDate: goalDate(r.on as Day, today),
+              why: g.why,
+              goal: goal
+                ? {
+                    id: goal.id as string,
+                    target: Number(goal.target),
+                    balance: Number(goal.balance),
+                    progress: Math.round((Number(goal.balance) / Number(goal.target)) * 1000) / 10,
+                  }
+                : null,
+            };
+          }),
+      checks: asked
+        ? []
+        : plan.checks.map((k) => ({ key: k.key, text: k.text, href: k.href ?? null, done: done.has(k.key) })),
+    };
+  });
 }
+
+/** The kinds of life events there are, to add one. */
+export const lifeKinds = () =>
+  LIFE_EVENT_KINDS.map((kind) => ({
+    kind,
+    icon: LIFE_PLANS[kind].icon,
+    planned: LIFE_PLANS[kind].planned,
+    happened: LIFE_PLANS[kind].happened,
+  }));

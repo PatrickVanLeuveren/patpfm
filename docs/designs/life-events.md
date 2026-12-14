@@ -1,5 +1,8 @@
 # Life events: a way into the mortgage
 
+> Since then, life events are managed under Goals, with a plan for each: see
+> [life-events-plan.md](life-events-plan.md). The question below stays, in that place.
+
 A mortgage starts with a life event: buying a home. Most people do not go looking for a *Mortgage*
 page in an app; they bought a home, and only then does the mortgage matter. This design adds life
 events as a second way into adding the mortgage, next to *Add your mortgage* under Picture.

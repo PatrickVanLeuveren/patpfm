@@ -53,7 +53,20 @@ export async function goalRoutes(base: FastifyInstance) {
     const start = b.startDate ?? today;
     if (b.targetDate <= start)
       return reply.code(400).send({ error: 'The target date must be after the start date', field: 'targetDate' });
+    if (b.planKey && !b.lifeEventId)
+      return reply.code(400).send({ error: 'A point of a plan needs its life event', field: 'lifeEventId' });
     return txAnswer(reply, async (c, reply) => {
+      // A life event of this user only.
+      if (
+        b.lifeEventId &&
+        !(
+          await c.query(`SELECT 1 FROM life_event WHERE user_id = $1 AND id = $2 AND state = 'confirmed'`, [
+            req.userId,
+            b.lifeEventId,
+          ])
+        ).rowCount
+      )
+        return reply.code(400).send({ error: 'Unknown life event', field: 'lifeEventId' });
       const first = !(await c.query(`SELECT 1 FROM goal WHERE user_id = $1 LIMIT 1`, [req.userId])).rowCount;
       const balance = b.balance ?? 0;
       // A goal that starts now starts from what is already there; for a start in the past that amount is not known, so the line starts at zero.
@@ -67,8 +80,8 @@ export async function goalRoutes(base: FastifyInstance) {
       // What is already saved counts as reached: no confetti for milestones passed before the goal existed here.
       const id = (
         await c.query(
-          `INSERT INTO goal (user_id, name, category_id, target_amount, currency, target_date, start_date, balance, monthly_reservation, last_milestone, start_balance)
-         VALUES ($1,$2,$3,$4,(SELECT base_currency FROM app_user WHERE id = $1),$5,$6,$7,$8,$9,$10) RETURNING id`,
+          `INSERT INTO goal (user_id, name, category_id, target_amount, currency, target_date, start_date, balance, monthly_reservation, last_milestone, start_balance, life_event_id, plan_key)
+         VALUES ($1,$2,$3,$4,(SELECT base_currency FROM app_user WHERE id = $1),$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
           [
             req.userId,
             b.name.trim(),
@@ -80,6 +93,8 @@ export async function goalRoutes(base: FastifyInstance) {
             b.monthlyReservation ?? 0,
             goalStatus(g, today).milestone,
             g.startBalance,
+            b.lifeEventId ?? null,
+            b.planKey ?? null,
           ],
         )
       ).rows[0].id as string;

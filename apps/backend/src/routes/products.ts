@@ -49,7 +49,7 @@ export function productRoutes(app: FastifyInstance) {
       kind === 'mortgage'
         ? ((
             await pool.query(
-              `SELECT max(happened_on)::text AS on FROM life_event WHERE user_id = $1 AND kind = 'home_bought' AND state = 'confirmed'`,
+              `SELECT max(happened_on)::text AS on FROM life_event WHERE user_id = $1 AND kind = 'home_bought' AND state = 'confirmed' AND happened_on <= current_date`,
               [req.userId],
             )
           ).rows[0]?.on as string | null)

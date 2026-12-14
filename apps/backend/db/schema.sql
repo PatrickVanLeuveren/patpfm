@@ -386,11 +386,12 @@ CREATE UNIQUE INDEX financial_product_series ON financial_product (user_id, seri
 CREATE TABLE life_event (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id      uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
-    kind         text NOT NULL CHECK (kind IN ('home_bought')),
-    happened_on  date NOT NULL,
+    kind         text NOT NULL CHECK (kind IN ('living_together','home_bought','wedding','baby')),
+    happened_on  date NOT NULL,                     -- when it happened, or when it is planned
     source       text NOT NULL CHECK (source IN ('told','detected')),
     state        text NOT NULL CHECK (state IN ('asked','confirmed','dismissed')),  -- asked: seen in the bank data, not answered yet
     evidence     text,                             -- what the app saw, as a sentence
+    done         text[] NOT NULL DEFAULT '{}',     -- the points of its plan the user ticked off
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_at   timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, kind, happened_on)
@@ -528,6 +529,8 @@ CREATE TABLE goal (
     start_balance        bigint NOT NULL DEFAULT 0,          -- what was already there on the start date
     balance              bigint NOT NULL DEFAULT 0,          -- what is saved now
     monthly_reservation  bigint NOT NULL DEFAULT 0,          -- kept out of free to spend each month
+    life_event_id        uuid REFERENCES life_event ON DELETE SET NULL, -- saving for a life event (a point of its plan) …
+    plan_key             text,                                          -- … this one
     last_milestone       smallint NOT NULL DEFAULT 0,        -- highest of 25/50/75/100 already celebrated
     status               text NOT NULL DEFAULT 'active',
     created_at           timestamptz NOT NULL DEFAULT now()

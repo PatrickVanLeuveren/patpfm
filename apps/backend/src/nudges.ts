@@ -390,7 +390,7 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   pattern_ending: series('See it'),
   payment_request_due: open('Send a reminder', 'pay', 'owed'),
   payment_request_asked: open('Pay it', 'pay', 'asked'),
-  home_bought_seen: open('Answer under Picture', 'picture'),
+  home_bought_seen: open('Answer under Goals', 'goals'),
   ready_to_invest: open('See what it takes', 'investments'),
 };
 

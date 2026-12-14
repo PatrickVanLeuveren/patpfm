@@ -2925,6 +2925,21 @@ test('room to invest: savings minus goals minus three months of spending, and on
   assert.deepEqual(low.reasons, ['room']);
 });
 
+test('life plans: every life event has something to save for and to arrange, with keys of its own', async () => {
+  const { LIFE_PLANS, LIFE_EVENT_KINDS, goalDate } = await import('../src/lifeplans.js');
+  for (const kind of LIFE_EVENT_KINDS) {
+    const p = LIFE_PLANS[kind];
+    assert.ok(p.goals.length && p.checks.length, kind);
+    assert.equal(new Set(p.goals.map((g) => g.key)).size, p.goals.length, kind);
+    assert.equal(new Set(p.checks.map((k) => k.key)).size, p.checks.length, kind);
+    for (const g of p.goals) assert.ok(g.amount > 0, `${kind}.${g.key}`);
+  }
+  // Save by the day itself when it is a month or more away; otherwise within a year.
+  assert.equal(goalDate('2027-08-01', '2026-12-14'), '2027-08-01');
+  assert.equal(goalDate('2027-01-01', '2026-12-14'), '2027-12-14');
+  assert.equal(goalDate('2025-05-01', '2026-12-14'), '2027-12-14');
+});
+
 test('every nudge event either offers an action or needs nothing done', () => {
   // These only tell: a bill that was covered, a late transfer the app follows, a payment that went through.
   const onlyTell = [

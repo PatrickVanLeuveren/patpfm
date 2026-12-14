@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Plan for life events
+- **Life events** are now under Goals, and you add them yourself: **Moving in together**,
+  **Buying a home**, **Getting married** or **A baby on the way**, planned or already happened.
+- Each comes with a plan. **Save for** suggests what it usually costs, such as the costs of buying
+  a home or baby things: change the amount and it becomes a goal, ready by the day itself.
+  **Arrange** lists what to sort out, such as mortgage advice and a term life insurance when you buy
+  a home, or adding the baby to your health insurance. Tick off what is done.
+- The question **Did you buy a home?** after a payment to a notary is now there too.
+
 ### A new example household: single, renting, saving well
 - Under Preferences → **Start again** there is a seventh example: someone of 34 who rents an
   apartment alone, has no debts and saves every month. Their savings are well past a buffer and
