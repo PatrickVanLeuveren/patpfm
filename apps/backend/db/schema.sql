@@ -393,6 +393,7 @@ CREATE TABLE life_event (
     evidence     text,                             -- what the app saw, as a sentence
     done         text[] NOT NULL DEFAULT '{}',     -- the points of its plan the user ticked off
     changes      jsonb NOT NULL DEFAULT '{}',      -- the user's own amounts for the monthly changes of its plan: key → cents
+    purchase     jsonb,                            -- buying a home: what the user filled in under What you can borrow
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_at   timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, kind, happened_on)

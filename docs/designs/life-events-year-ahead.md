@@ -56,6 +56,7 @@ started, the user's own payments show it: the year ahead stops counting it then,
   | Buying a home | Mortgage | −€1,300 | the day |
   | | Rent | the rent you pay now, no longer paid | a month later |
   | | Costs of owning a home | −€250 | the day |
+  | | Term life insurance (added with [buying a home worked out](home-purchase.md)) | −€20 | the day |
   | A baby | Costs of a baby | −€250 | the day |
   | | Child benefit | +€280 a quarter | three months later |
   | | Childcare | −€600 | four months later |

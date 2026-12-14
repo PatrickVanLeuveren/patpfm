@@ -159,6 +159,14 @@ export const LIFE_PLANS: Record<LifeEventKind, LifePlan> = {
         every: 1,
         why: 'As an owner you insure the building, pay property tax and the water board, and put money aside for upkeep. An example: set your own amount.',
       },
+      {
+        key: 'life_insurance',
+        name: 'Term life insurance',
+        amount: -2_000,
+        after: 0,
+        every: 1,
+        why: 'Pays off the mortgage, or part of it, if one of you dies. The premium depends on your age, your health and the amount: an example, fill in a quote.',
+      },
     ],
   },
   wedding: {
@@ -264,18 +272,20 @@ export interface ResolvedChange {
 
 /**
  * The monthly changes of a plan for one event: from the day of the event plus the months the change
- * waits, with the user's own amount when they set one, otherwise the example or what their own housing
- * payments (per month) give.
+ * waits, with the user's own amount when they set one, otherwise what was worked out for the event (the
+ * mortgage of a home worked out), the example, or what their own housing payments (per month) give.
  */
 export function resolveChanges(
   kind: LifeEventKind,
   on: Day,
   own: Record<string, number>,
   housing: { all: number; rent: number },
+  workedOut: Record<string, { amount: number; why: string }> = {},
 ): ResolvedChange[] {
   return LIFE_PLANS[kind].changes.map((c) => {
     const way = c.from || c.amount > 0 ? 'in' : 'out';
-    const worked = c.from ? Math.round(housing[c.from.housing] * c.from.share) : c.amount;
+    const w = workedOut[c.key];
+    const worked = w ? w.amount : c.from ? Math.round(housing[c.from.housing] * c.from.share) : c.amount;
     // An own amount is taken by its size: the change decides whether it costs or leaves more.
     const mine = typeof own[c.key] === 'number' ? Math.abs(own[c.key]) * (way === 'out' ? -1 : 1) || 0 : null;
     return {
@@ -285,7 +295,8 @@ export function resolveChanges(
       from: addMonths(on, c.after),
       every: c.every,
       way,
-      why: c.why,
+      // What was worked out explains its own amount; an own amount takes the plan's general text.
+      why: (mine === null && w?.why) || c.why,
       own: mine !== null,
     };
   });

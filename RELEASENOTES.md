@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### Work out buying a home
+- Planning to buy a home? The plan under Goals now works out **what you can borrow**: fill in the
+  price, your income (and your partner's), the interest rate and the energy label.
+- You see the own money you need for the costs of buying, what the home costs a month after the
+  interest back from the tax office, and a term life insurance for the mortgage.
+- Your savings goal for the costs of buying and the year ahead on Outlook use these figures straight
+  away. It is an indication, not advice.
+
 ### See what a life event changes every month
 - The plan of a life event under Goals now shows what changes in your money every month from then
   on: childcare and child benefit with a baby, sharing the costs of the home when you move in

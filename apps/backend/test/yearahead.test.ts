@@ -23,6 +23,17 @@ test('the monthly changes of a plan: from the day plus the months they wait, own
       ['mortgage', -130_000, '2027-01-01'],
       ['rent', 110_000, '2027-02-01'],
       ['owner_costs', -25_000, '2027-01-01'],
+      ['life_insurance', -2_000, '2027-01-01'],
+    ],
+  );
+  // Worked out elsewhere (a home worked out under What you can borrow): before the example, after an own amount.
+  const worked = { mortgage: { amount: -95_000, why: 'Worked out' }, life_insurance: { amount: -1_500, why: 'Quote' } };
+  const planned = resolveChanges('home_bought', '2027-01-01', { life_insurance: 1_800 }, { all: 0, rent: 0 }, worked);
+  assert.deepEqual(
+    planned.filter((c) => c.key !== 'rent' && c.key !== 'owner_costs').map((c) => [c.key, c.amount, c.why, c.own]),
+    [
+      ['mortgage', -95_000, 'Worked out', false],
+      ['life_insurance', -1_800, LIFE_PLANS.home_bought.changes[3].why, true],
     ],
   );
   // An own amount is taken by its size: a cost stays a cost.

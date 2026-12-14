@@ -7,6 +7,7 @@
 import type { Client } from './db.js';
 import { addDays, type Day } from './dates.js';
 import { PER_MONTH } from './finmonth.js';
+import { workOutPurchase, type PurchaseInput } from './homebuy.js';
 import { goalDate, LIFE_EVENT_KINDS, LIFE_PLANS, resolveChanges, type LifeEventKind } from './lifeplans.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { looksLikeMortgage } from './products.js';
@@ -148,6 +149,41 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
 }
 
 /**
+ * A home worked out under What you can borrow, and what it changes in the plan of buying it: the own
+ * money to save for, and the mortgage and the term life insurance every month.
+ */
+export function fromPurchase(input: PurchaseInput | null) {
+  if (!input) return null;
+  const r = workOutPurchase(input);
+  const above = r.priceAboveLoan ? ` and the part of the price above the mortgage (${money0(r.priceAboveLoan)})` : '';
+  const rate = `${input.ratePct.toLocaleString('en-GB', { maximumFractionDigits: 2 })}%`;
+  return {
+    input,
+    result: r,
+    goals: {
+      buying_costs: {
+        amount: r.ownMoney,
+        why: `Worked out under What you can borrow: the costs of buying (${money0(r.costs.total)})${above}.`,
+      },
+    } as Record<string, { amount: number; why: string }>,
+    changes: {
+      mortgage: {
+        amount: -r.monthly.net,
+        why: r.loan
+          ? `Worked out under What you can borrow: ${money0(r.loan)} at ${rate} over 30 years, ${money0(r.monthly.gross)} a month before the interest back from the tax office.`
+          : 'Worked out under What you can borrow: with this income there is no mortgage to count.',
+      },
+      life_insurance: {
+        amount: -r.lifeInsurance.premium,
+        why: r.lifeInsurance.example
+          ? `For ${money0(r.lifeInsurance.insured)}, falling with the mortgage over 30 years. The premium depends on your age, your health and the amount: an example, fill in a quote.`
+          : `The premium you filled in under What you can borrow, for ${money0(r.lifeInsurance.insured)} falling with the mortgage over 30 years.`,
+      },
+    } as Record<string, { amount: number; why: string }>,
+  };
+}
+
+/**
  * What the user pays for their home per month, from their recurring payments on the accounts in free
  * to spend: all housing payments (rent or mortgage, energy, water, internet) and the rent alone.
  */
@@ -176,7 +212,7 @@ export async function housingPerMonth(c: Pick<Client, 'query'>, userId: string) 
 export async function changesAhead(c: Pick<Client, 'query'>, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT id, kind, happened_on::text AS on, changes FROM life_event WHERE user_id = $1 AND state = 'confirmed' ORDER BY happened_on, created_at`,
+      `SELECT id, kind, happened_on::text AS on, changes, purchase FROM life_event WHERE user_id = $1 AND state = 'confirmed' ORDER BY happened_on, created_at`,
       [userId],
     )
   ).rows;
@@ -184,7 +220,8 @@ export async function changesAhead(c: Pick<Client, 'query'>, userId: string, tod
   const housing = await housingPerMonth(c, userId);
   return rows.flatMap((r) => {
     const plan = LIFE_PLANS[r.kind as LifeEventKind];
-    return resolveChanges(r.kind, r.on, r.changes ?? {}, housing)
+    const bought = r.kind === 'home_bought' ? fromPurchase(r.purchase) : null;
+    return resolveChanges(r.kind, r.on, r.changes ?? {}, housing, bought?.changes)
       .filter((ch) => ch.from > today && ch.amount !== 0)
       .map((ch) => ({
         ...ch,
@@ -203,7 +240,7 @@ export async function changesAhead(c: Pick<Client, 'query'>, userId: string, tod
 export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT id, kind, happened_on::text AS on, source, state, evidence, done, changes FROM life_event
+      `SELECT id, kind, happened_on::text AS on, source, state, evidence, done, changes, purchase FROM life_event
        WHERE user_id = $1 AND state <> 'dismissed'
        ORDER BY state = 'asked' DESC, happened_on > $2 DESC,
                 CASE WHEN happened_on > $2 THEN happened_on END, happened_on DESC, created_at DESC`,
@@ -225,6 +262,7 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
     const planned = r.on > today;
     const asked = r.state === 'asked';
     const done = new Set<string>(r.done ?? []);
+    const bought = r.kind === 'home_bought' && !asked ? fromPurchase(r.purchase) : null;
     return {
       id: r.id as string,
       kind: r.kind as LifeEventKind,
@@ -239,13 +277,14 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
         ? []
         : plan.goals.map((g) => {
             const goal = goals.find((x) => x.eventId === r.id && x.key === g.key);
+            const worked = bought?.goals[g.key];
             return {
               key: g.key,
               name: g.name,
-              amount: g.amount,
+              amount: worked?.amount ?? g.amount,
               categoryId: g.category ? categoryByPath(g.category).id : null,
               targetDate: goalDate(r.on as Day, today),
-              why: g.why,
+              why: worked?.why ?? g.why,
               goal: goal
                 ? {
                     id: goal.id as string,
@@ -261,10 +300,11 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
         : plan.checks.map((k) => ({ key: k.key, text: k.text, href: k.href ?? null, done: done.has(k.key) })),
       changes: asked
         ? []
-        : resolveChanges(r.kind as LifeEventKind, r.on as Day, r.changes ?? {}, housing).map((ch) => ({
+        : resolveChanges(r.kind as LifeEventKind, r.on as Day, r.changes ?? {}, housing, bought?.changes).map((ch) => ({
             ...ch,
             ahead: ch.from > today,
           })),
+      purchase: bought ? { ...bought.input, result: bought.result } : null,
     };
   });
 }
