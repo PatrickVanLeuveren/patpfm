@@ -138,6 +138,7 @@ const HOUSEHOLD_PHOTO = new Set([
   'starter_shared',
   'couple_renting',
   'family_baby',
+  'single_saver',
 ]);
 export const householdPhoto = (key: string) => (HOUSEHOLD_PHOTO.has(key) ? `/images/profiles/${key}.webp` : null);
 

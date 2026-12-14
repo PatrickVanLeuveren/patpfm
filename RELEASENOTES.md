@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 14 December 2026
 
+### A photo for the single saver
+- Under Preferences → Start again, the example household *Single, renting, saving well* now has a
+  photo like the others. On a computer the seven examples fit in one row.
+
 ### For developers: a check on the user guide
 - A test now checks the user guide behind **?** on every change: it uses only the formatting its
   page can show, so a heading or a bold word never shows as loose `#` or `*` signs again, and each
