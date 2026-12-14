@@ -62,7 +62,8 @@ bank data, €56.02 with two months and €8.92 with three weeks:
 - With three weeks the few days of the first month are counted as a whole month, which makes it
   far too low.
 
-Free to spend uses the same number. This is for a separate change; the editor now makes it visible.
+Free to spend uses the same number. The partial first month is now left out
+([fix](usual-spending-first-month.md)); fixed costs before patterns are found are still open.
 
 ## Screenshots
 

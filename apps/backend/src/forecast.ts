@@ -135,33 +135,42 @@ const SPENDING_WHERE: Record<SpendingWindow['spending'], string> = {
 /**
  * Spending per month for the last full months: by default day-to-day spending, everything that is not
  * a recurring payment or a transfer between own accounts, on the accounts in free to spend.
+ *
+ * A month counts when the bank data of those accounts covers at least nine tenths of it, as for the
+ * periods of the other blocks: the month the data starts in is left out when it starts later than
+ * that (`partial`), so a few days of spending are never spread over a whole month. A month that
+ * counts although the data starts a few days in is divided by the days it covers. Months without
+ * any spending are left out as well.
  */
 export async function dayToDayMonths(
   c: Pick<Client, 'query'>,
   userId: string,
   today: Day,
   w: Pick<SpendingWindow, 'months' | 'spending'> = DAY_TO_DAY,
-): Promise<{ month: Day; days: number; total: number; perDay: number; used: boolean }[]> {
+): Promise<{ month: Day; days: number; total: number; perDay: number; used: boolean; partial: boolean }[]> {
   const from = addMonths(monthStart(today), -w.months);
   const { rows } = await c.query(
-    `SELECT m::date AS month, extract(day FROM m + interval '1 month' - interval '1 day')::int AS days,
+    `SELECT m::date::text AS month, extract(day FROM m + interval '1 month' - interval '1 day')::int AS days,
             coalesce((SELECT sum(-t.amount - t.shared_out) FROM transaction t
                       JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
                       LEFT JOIN recurring_series s ON s.id = t.recurring_series_id AND s.status IN ('active','ended','paused')
                       LEFT JOIN category k ON k.id = t.category_id
                       WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND ${SPENDING_WHERE[w.spending]}
-                        AND t.booking_date >= m AND t.booking_date < m + interval '1 month'), 0)::float8 AS total
+                        AND t.booking_date >= m AND t.booking_date < m + interval '1 month'), 0)::float8 AS total,
+            (SELECT min(t.booking_date)::text FROM transaction t JOIN account a ON a.id = t.account_id AND a.in_free_to_spend
+             WHERE t.user_id = $1) AS start
      FROM generate_series($2::date, $3::date - interval '1 month', interval '1 month') m`,
     [userId, from, monthStart(today)],
   );
-  // Months without any spending are left out: they are before the first data, not a month of spending nothing.
-  return rows.map((r) => ({
-    month: r.month,
-    days: r.days,
-    total: r.total,
-    perDay: Math.round(r.total / r.days),
-    used: r.total > 0,
-  }));
+  return rows.map((r) => {
+    const month = r.month as Day,
+      start = r.start as Day | null;
+    // The days of the month the bank data covers.
+    const covered = !start || start <= month ? r.days : Math.max(0, r.days - diffDays(start, month));
+    const partial = covered > 0 && covered * 10 < r.days * 9;
+    const used = r.total > 0 && !partial;
+    return { month, days: covered, total: r.total, perDay: used ? Math.round(r.total / covered) : 0, used, partial };
+  });
 }
 
 export async function dayToDayPerDay(

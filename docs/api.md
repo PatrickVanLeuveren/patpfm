@@ -109,7 +109,7 @@ it adds up to those totals:
 |---|---|
 | `accounts` | *In your account*: every active account with `counted` (in free to spend or not) and its balance |
 | `income`, `payments` | *Still coming in* and *Bills on the way*: the expected items before `period.end`, with `seriesId` (opens the prediction), `nominal` when moved to a banking day, and `source` |
-| `dayToDay` | *Everyday spending*: `perDay`, `days`, and the last six months with `total`, `perDay` and `used`; the amount per day is the median of the used months |
+| `dayToDay` | *Everyday spending*: `perDay`, `days`, and the last six months with `total`, `perDay`, `used` and `partial`; the amount per day is the median of the used months. A month counts when the bank data covers at least nine tenths of it (`days` is then the days it covers); the month the bank data starts in is `partial` and left out when it starts later than that |
 | `goals` | *Set aside for goals*: the goals with a monthly amount, and the latest payday with its status |
 | `bills` | *Set aside for yearly bills*: per bill the `reserve` and `dueThisPeriod`; empty while bill smoothing is off |
 | `buffer` | *Safety buffer* |
@@ -360,7 +360,7 @@ Blocks never guess when the bank data is too short; they give no value with the 
 | Block | No value when |
 |---|---|
 | Every block with a `period` (spending, income, number of payments, left over, savings rate, essentials, merchant, tag, spending per day, average payment, round-ups, largest payment, days without spending) | The bank data (from the first transaction) covers less than nine tenths of the period: *Only 1 of 3 months of bank data*, or *Your bank data starts on 15 Oct 2026, after this period starts (1 Jan 2025)* |
-| `day_to_day` | No full month with spending of the chosen kind: *Needs a full month of bank data; it starts on …*, or *There is no bank data yet*. With fewer months than asked, it uses the ones there are |
+| `day_to_day` | No full month with spending of the chosen kind: *Needs a full month of bank data; it starts on …*, or *There is no bank data yet*. A month counts when the bank data covers at least nine tenths of it, as for the periods above; the month the data starts in is left out when it starts later. With fewer months than asked, it uses the ones there are |
 | `average_balance`, `balance_trend` | Less than 30 days, or 60 days, of bank data |
 | `projected_spending` | The bank data starts after this month did |
 | `seasonal_expected`, `seasonal_high`, `seasonal_low` | No full month of bank data |

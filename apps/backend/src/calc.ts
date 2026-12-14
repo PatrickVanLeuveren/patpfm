@@ -357,7 +357,7 @@ export const CATALOG: NodeDef[] = [
     type: 'day_to_day',
     group: 'Your money',
     label: 'Usual spending per day',
-    how: 'For each full month: the spending of the kind you choose, divided by the days in that month. A typical month is the median of those numbers, so one expensive month does not count heavily; the average adds up all the spending and divides it by all the days. Fixed costs are payments that belong to a recurring pattern, essentials the categories marked as essential. Only the accounts in free to spend count, and never transfers between them. Without a full month of bank data: no value, with the reason.',
+    how: 'For each full month: the spending of the kind you choose, divided by the days in that month. A typical month is the median of those numbers, so one expensive month does not count heavily; the average adds up all the spending and divides it by all the days. Fixed costs are payments that belong to a recurring pattern, essentials the categories marked as essential. Only the accounts in free to spend count, and never transfers between them. A month counts when the bank data covers at least nine tenths of it: the month the data starts in is left out when it starts later, so a few days are never spread over a whole month. Without a full month of bank data: no value, with the reason.',
     hint: 'Your usual spending per day over the last full months; by default day-to-day spending without fixed costs, in a typical month',
     inputs: [],
     params: [
