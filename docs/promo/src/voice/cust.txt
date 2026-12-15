@@ -1,0 +1,16 @@
+Your banking app tells you what you have. PFM tells you what you can spend.
+One number: free to spend. Until your next payday, and per day.
+It is not a black box. Your balance, plus income still coming, minus bills on the way, everyday spending, and your buffer.
+Open any line, and see the payments behind it.
+Your month runs from payday to payday. PFM finds your salary itself, and follows the banking days.
+And when your income changes? A second salary comes in, so there is no single payday to follow. PFM tells you, and suggests a fixed day instead.
+PFM also looks ahead. It finds your recurring payments, and predicts your balance, day by day.
+Every prediction shows what it is based on.
+And you stay in charge. Accept a suggestion, or reject it. Pause a subscription you cancelled. Or add a payment yourself: free to spend follows at once.
+Looking back is just as easy: where your money went, in the view that suits you.
+When something needs your attention, a nudge tells you, with a button that takes you straight there.
+Set a goal, and PFM works out what to set aside each month, and shows whether you are on track.
+Yearly bills stop being a surprise. A little is set aside every month, inside free to spend.
+And a bill that is larger than your balance? PFM sees it days ahead, and moves only what is missing from your savings.
+It is your bank too. Pay, schedule, split a bill: every payment checked against what you can spend.
+PFM. Know what you can spend.

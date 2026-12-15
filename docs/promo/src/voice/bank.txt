@@ -1,0 +1,17 @@
+Your customers get one number they can trust. This film is about the part that is built for you: the bank.
+Next to the customer screens are the admin pages. Here, you decide what the help is.
+Free to spend itself is a calculation: blocks, connected, each one showing its live value.
+Let's build a new one. Spending on eating out, this month. The same, in a usual month. And the difference between the two.
+No formulas, no code. The result is there while you build.
+Does it work for every customer? Try it on an example person, even one with only three weeks of bank data.
+Now turn it into help. A rule: when a transaction comes in, and eating out is above usual, send this message, with a button that opens Insights.
+Try it on today's numbers, before any customer sees it. Today, it stays quiet.
+Now a customer pays for dinner. We send that payment in, exactly as your core banking system would.
+Seconds later, on the customer's phone: the nudge, with one tap to see where the money went.
+Back at the bank, every rule shows how often it was sent, and how often customers followed it.
+Usage tells you that customers open the app. Care tells you whether it helps: eight questions every customer has about money, scored for each customer.
+See which groups you serve well, and where your next rule should go.
+Nothing is a black box for you either. Every number has a cause, and every nudge a reason.
+When money has to move, PFM asks your payment systems, and follows the answer, step by step. It never holds money itself.
+And it is not only insight. Payments, scheduled orders and split bills live in the same app.
+PFM. You shape the help.

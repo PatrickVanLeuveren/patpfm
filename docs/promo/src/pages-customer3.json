@@ -1,0 +1,311 @@
+[
+ {
+  "k": "cover",
+  "h": "Know what you can spend.",
+  "p": "What your customers get: one number they can trust, a look ahead they can correct, and an app that acts.",
+  "img": [
+   "home"
+  ],
+  "foot": "pfm. For your customers."
+ },
+ {
+  "k": "2",
+  "kick": "Why",
+  "h": "A balance is not an answer",
+  "p": "Customers bring eleven questions to a money app. A balance answers none of them. PFM answers each one on its own screen, and measures for every customer how well it does.",
+  "list": [
+   [
+    "Can I spend this?",
+    "Free to spend, until payday and per day"
+   ],
+   [
+    "Will I make it to payday?",
+    "The outlook, with the lowest point ahead"
+   ],
+   [
+    "Where does my money go?",
+    "Insights, in four views"
+   ],
+   [
+    "What is coming up?",
+    "Recurring payments, found and predicted"
+   ],
+   [
+    "Am I getting ahead or falling behind?",
+    "The long picture of in, out and kept"
+   ],
+   [
+    "Will I reach what I am saving for?",
+    "Goals, with pace and a monthly amount"
+   ],
+   [
+    "Do I keep my spending in hand?",
+    "Budgets and nudges with a way to act"
+   ],
+   [
+    "Can I stop thinking about it?",
+    "Rules that set aside, cover and warn"
+   ],
+   [
+    "What do I owe, and when am I rid of it?",
+    "Loans with an end date, and what you own next to what you owe"
+   ],
+   [
+    "Are we square?",
+    "Split a bill and see who paid you back"
+   ],
+   [
+    "Can I afford this?",
+    "A check on the outlook: yes, only just or no"
+   ]
+  ],
+  "status": "<b>What makes PFM different for customers.</b> One number that shows its work, answers to questions in plain words, insight in several views, nudges with a button to act at once, rules that do the work, and goals that get reached. How your bank shapes and measures all this is in the brochure for the bank's own teams."
+ },
+ {
+  "k": "3",
+  "kick": "Free to spend",
+  "h": "One number that shows its work",
+  "p": "What is in the account, plus income still coming, minus the bills on the way, usual everyday spending and the buffer the customer chose. Every line opens to the payments behind it, and the app says why the number moved.",
+  "img": [
+   "fts-list",
+   "fts-steps",
+   "fts-day"
+  ],
+  "caps": [
+   [
+    "As a list",
+    "Each part of the sum, with its amount."
+   ],
+   [
+    "As steps",
+    "From balance to free to spend, bar by bar."
+   ],
+   [
+    "Per day",
+    "A day budget and the days until payday."
+   ]
+  ]
+ },
+ {
+  "k": "4",
+  "kick": "Financial month",
+  "h": "A month that follows your payday",
+  "p": "The month runs from income to income. PFM finds the salary itself and follows the banking days, so a salary paid early still counts for the month it is meant for. When the income pattern changes, it tells the customer and suggests what fits.",
+  "img": [
+   "finmonth",
+   "income-nudge"
+  ],
+  "caps": [
+   [
+    "Payday to payday",
+    "Follow the income, a fixed day or the calendar month."
+   ],
+   [
+    "When income changes",
+    "A second salary: no single payday to follow. PFM says so and falls back to a fixed day."
+   ]
+  ]
+ },
+ {
+  "k": "5",
+  "kick": "Prediction",
+  "h": "A prediction you can correct",
+  "p": "Recurring payments and income are found, and the balance is predicted day by day with its lowest point. The customer stays in charge: accept or reject a suggestion, pause or remove a pattern, add one by hand. Free to spend follows at once.",
+  "img": [
+   "outlook",
+   "prediction",
+   "notsure"
+  ],
+  "caps": [
+   [
+    "Day by day",
+    "The projected balance, against the buffer."
+   ],
+   [
+    "Shows its basis",
+    "The payments each prediction is built on."
+   ],
+   [
+    "Accept or reject",
+    "Patterns the app is not sure about are offered, not assumed."
+   ]
+  ]
+ },
+ {
+  "k": "6",
+  "kick": "Insight",
+  "h": "Insight in the way that suits you",
+  "p": "Spending per category on four levels, the month in moments, the rhythm of the year and the long picture of what comes in, goes out and stays. Facts and trends in plain sentences, without a verdict.",
+  "img": [
+   "insights",
+   "moments",
+   "picture"
+  ],
+  "caps": [
+   [
+    "Where it went",
+    "Categories, merchants and single payments."
+   ],
+   [
+    "The month in moments",
+    "What stood out, in sentences."
+   ],
+   [
+    "The long picture",
+    "In, out and kept, over the years."
+   ]
+  ]
+ },
+ {
+  "k": "t",
+  "kick": "Your own labels",
+  "h": "Tags: your spending, your way",
+  "p": "Categories come from the bank; tags are the customer's own. A payment gets a tag such as holiday, christmas or work, next to its category. Payments can then be found by tag, and Insights shows the spending per tag, so a trip adds up across fuel, food and parking.",
+  "img": [
+   "tag-edit",
+   "tag-search",
+   "tag-insight"
+  ],
+  "caps": [
+   [
+    "Tag a payment",
+    "A word of your own; tags used before are suggested."
+   ],
+   [
+    "Search by tag",
+    "Every payment with the tag, whatever its category."
+   ],
+   [
+    "Insight per tag",
+    "Spending per tag in the period, with the payments behind it."
+   ]
+  ]
+ },
+ {
+  "k": "a",
+  "kick": "Just ask",
+  "h": "Answers, not only screens",
+  "p": "A customer can ask in their own words: what did I spend on groceries, what is coming up, can I afford this? Each answer comes from the customer's own figures, with the numbers behind it and a button to the screen that shows them. The same check is on the outlook, with the lowest balance that follows. And a word such as buffer or direct debit is explained right where it stands.",
+  "img": [
+   "ask",
+   "afford",
+   "term"
+  ],
+  "caps": [
+   [
+    "Ask",
+    "Spending, balance, bills ahead, goals: answered from your own figures."
+   ],
+   [
+    "Can I afford this?",
+    "Yes, only just or no, and it can be kept as a planned payment."
+   ],
+   [
+    "In plain words",
+    "A ? next to a term opens its explanation on the spot."
+   ]
+  ]
+ },
+ {
+  "k": "l",
+  "kick": "Everyday life",
+  "h": "Trips, receipts and a look back",
+  "p": "A trip gets its days, and what is paid on them is collected by itself: what the trip cost, per day and per category. A photo of the receipt stays with its payment, and one payment for several things is divided over categories. At the end of a month or a year the app looks back, with a picture to share that carries no amounts.",
+  "img": [
+   "trip",
+   "receipt",
+   "review-share"
+  ],
+  "caps": [
+   [
+    "What the trip cost",
+    "Next to what a day at home costs."
+   ],
+   [
+    "The receipt, kept",
+    "For a warranty, a return, or to know later what it was."
+   ],
+   [
+    "Your month, to share",
+    "What stood out, in shares and names only."
+   ]
+  ]
+ },
+ {
+  "k": "7",
+  "kick": "Action",
+  "h": "It acts, and it is your bank too",
+  "p": "A nudge comes with a button that opens the place to act. A bill that will not fit is seen days ahead and covered from savings, with only the missing amount. And daily banking is in the same app: pay, schedule and split a bill, each payment checked against free to spend.",
+  "img": [
+   "nudge",
+   "cover",
+   "pay"
+  ],
+  "caps": [
+   [
+    "Nudge to action",
+    "One tap from the message to the fix."
+   ],
+   [
+    "Bills covered",
+    "Automatic, or a push message in time to act."
+   ],
+   [
+    "Pay with a check",
+    "What it does to free to spend, before sending."
+   ]
+  ]
+ },
+ {
+  "k": "g",
+  "kick": "Getting ahead",
+  "h": "The whole picture, and a push",
+  "p": "Everything a customer owns next to everything they owe, also what the bank cannot see. Short challenges make saving a game: the app keeps count from the payments. And it looks beyond the account: an allowance the customer may be missing, the tax return that brings money back, a travel product that should be stopped in time.",
+  "img": [
+   "networth",
+   "challenges",
+   "allowances"
+  ],
+  "caps": [
+   [
+    "Own and owe",
+    "Accounts, loans, and what you add yourself."
+   ],
+   [
+    "Challenges",
+    "A no-spend weekend, a week under your usual."
+   ],
+   [
+    "Money you may be missing",
+    "A signal from the data, with the official test one tap away."
+   ]
+  ]
+ },
+ {
+  "k": "8",
+  "kick": "Saving",
+  "h": "Goals reached, yearly bills ready",
+  "p": "A goal card shows what is saved, the milestones, the pace and what to set aside each month. On payday the app proposes to pay the goals first. Quarterly and yearly bills are spread over the months inside free to spend, so the money is there when the bill comes.",
+  "img": [
+   "goalcard",
+   "payfirst",
+   "smooth"
+  ],
+  "caps": [
+   [
+    "The goal card",
+    "Saved, still to save, pace and days left."
+   ],
+   [
+    "Pay yourself first",
+    "A monthly amount per goal, moved on payday."
+   ],
+   [
+    "Yearly bills smoothed",
+    "A little every month instead of one large hit."
+   ]
+  ],
+  "status": "<b>Status, December 2026.</b> A working web app with example households. The bank connection and payments are emulated; a phone app is planned.",
+  "contact": "<b>See it live, or try it with your own scenarios.</b><br>Contact: [name · e-mail · phone]"
+ }
+]

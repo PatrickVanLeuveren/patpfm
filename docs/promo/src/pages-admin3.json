@@ -1,0 +1,186 @@
+[
+ {
+  "k": "cover",
+  "h": "Your bank shapes it.",
+  "p": "For product, data and customer care teams: decide what PFM works out and what it says, and see for every customer whether it helps.",
+  "wideimg": "calc-fts",
+  "foot": "pfm. For the bank's own teams."
+ },
+ {
+  "k": "2",
+  "kick": "Free to spend",
+  "h": "How free to spend is put together",
+  "p": "The number your customers steer by is not a black box: it is a calculation of blocks you can open, read and copy into a version of your own.",
+  "wide": [
+   [
+    "calc-fts-graph",
+    "Free to spend in the calculation editor.",
+    "Inputs on the left, the sum from left to right, the result on the right. Here for the example household, on 15 December.",
+    101,
+    "top"
+   ]
+  ],
+  "parts": {
+   "rows": [
+    [
+     "",
+     "Balance<small>the accounts that count for free to spend</small>",
+     "€1,662.50"
+    ],
+    [
+     "+",
+     "Expected income<small>until the next income</small>",
+     "€291.50"
+    ],
+    [
+     "−",
+     "Expected payments<small>recurring and announced bills until the next income</small>",
+     "€25.59"
+    ],
+    [
+     "−",
+     "Everyday spending<small>usual spending per day (€55.40, typical month of the last 6) × 9 days until income</small>",
+     "€498.60"
+    ],
+    [
+     "−",
+     "Set aside for goals",
+     "€0.00"
+    ],
+    [
+     "−",
+     "Safety buffer<small>chosen by the customer</small>",
+     "€100.00"
+    ],
+    [
+     "−",
+     "Set aside for yearly bills<small>when the customer smooths them</small>",
+     "€0.00"
+    ],
+    [
+     "=",
+     "Free to spend",
+     "€1,329.81",
+     "tot"
+    ]
+   ],
+   "note": "<b>Make my own version</b> copies the calculation, so your bank can change a period, a category or a part of the sum without a release.",
+   "phone": [
+    "fts-list",
+    "What the customer sees",
+    "The same parts, the same amounts."
+   ]
+  }
+ },
+ {
+  "k": "9",
+  "kick": "Your own nudges",
+  "h": "From idea to nudge, without a release",
+  "p": "Your own people build what the app works out and what it says. In the film we build this one from scratch: eating out this month, against a usual month.",
+  "steps": [
+   [
+    "1 · Build",
+    "Click blocks from a catalog of 73, connect them, and see the live result on every block."
+   ],
+   [
+    "2 · Make a rule",
+    "When to look, what must be true, the message, how often, and the button it offers."
+   ],
+   [
+    "3 · Try it",
+    "On today's numbers, and on example customers with only a few weeks of data."
+   ],
+   [
+    "4 · It is live",
+    "A payment comes in, the rule fires, and the customer has the nudge."
+   ]
+  ],
+  "duo": [
+   [
+    "calc-new",
+    "The calculation editor.",
+    "Two spending blocks and their difference, with the result while you build."
+   ],
+   [
+    "phone-nudge",
+    "On the phone",
+    "Seconds after the payment, with one tap to Insights."
+   ]
+  ],
+  "wide": [
+   [
+    "rules",
+    "Every rule shows its result.",
+    "How often it was sent, and how often customers followed it.",
+    48
+   ]
+  ]
+ },
+ {
+  "k": "4",
+  "kick": "Control",
+  "h": "Tried before, explained after",
+  "p": "A rule is tried on today's numbers before a customer sees it. Afterwards, Reporting shows every run: what set it off, what was worked out, how free to spend moved and which rules sent a nudge.",
+  "wide": [
+   [
+    "rule",
+    "The rule editor.",
+    "When, if, what to say and what to offer, with the outcome for today on the right.",
+    96
+   ],
+   [
+    "reporting",
+    "Reporting.",
+    "One line per run, from the payment that came in to the nudge that went out.",
+    96
+   ]
+  ]
+ },
+ {
+  "k": "b",
+  "kick": "Beyond the account",
+  "h": "More help, nothing leaves your walls",
+  "p": "Customers ask their questions in their own words. The answers are worked out by the app itself from the customer's own figures: no outside service and no language model to govern, the same question gets the same answer, and every answer shows the figures behind it. The allowance check reads the data you already hold against the public limits of the year. And a monthly review, trips and challenges give customers a reason to come back.",
+  "img": [
+   "b-ask",
+   "b-allowances",
+   "b-challenges"
+  ],
+  "caps": [
+   [
+    "Ask",
+    "Answered inside the app; questions are not kept."
+   ],
+   [
+    "Money they may be missing",
+    "A signal, not a decision, with the official test one tap away."
+   ],
+   [
+    "Challenges",
+    "Counted from the payments, with a nudge at the end."
+   ]
+  ]
+ },
+ {
+  "k": "10",
+  "kick": "Proof",
+  "h": "You know that it helps",
+  "p": "Usage tells you that customers open the app. Care tells you whether it helps: eleven questions customers have about money, scored for every customer, and the groups you serve well or not yet. Reporting gives every number a cause and every nudge a reason. When money has to move, PFM asks your payment systems and follows the answer; it never holds money itself.",
+  "wide": [
+   [
+    "care",
+    "Care.",
+    "The questions, the screen that answers each, and the score over all customers.",
+    62
+   ],
+   [
+    "care-groups",
+    "Who you do well for.",
+    "Groups by characteristics read from the data, never by name, with the question that costs them most.",
+    62
+   ]
+  ],
+  "status": "<b>Status, December 2026.</b> A working web app with example households. The bank connection and payments are emulated; a phone app is planned.",
+  "contact": "<b>See it live, or try it with your own scenarios.</b><br>Contact: [name · e-mail · phone]"
+ }
+]
