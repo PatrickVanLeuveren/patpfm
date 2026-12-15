@@ -530,15 +530,24 @@ curl -X POST https://pfm.example.com/api/transactions/batch \
 ```
 
 ```json
-{ "received": 1, "inserted": 1, "duplicates": 0, "unknownAccount": 0, "freeToSpend": 111802 }
+{ "received": 1, "inserted": 1, "duplicates": 0, "unknownAccount": 0, "booked": 0, "freeToSpend": 111802, "pending": true }
 ```
 
 An unknown `accountRef` creates a current account with that reference and a zero starting balance.
 Optional fields per transaction: `currency`, `counterpartyName`, `counterpartyAccount` (when it is
 one of your own accounts the transaction is treated as an internal transfer), `status`. Set
-`"historical": true` on the request for a backfill. At most 50,000 transactions per call. Each
-call categorises, updates the rollups, re-runs recurring detection and the predictions, and
-recomputes free to spend, in one database transaction.
+`"historical": true` on the request for a backfill. At most 50,000 transactions per call. A
+transaction that misses a field is refused with the sentence of that field (`field` is
+`transactions`).
+
+Each call categorises and stores the transactions and updates the rollups, in one database
+transaction: they are in the lists and totals at once. What follows from them (recurring
+patterns, the predictions, free to spend, nudges) is worked out a moment later from a queue, once
+for everything that came in for that user meanwhile. The answer then has `"pending": true` and
+`freeToSpend` as it was before these transactions (null when it was never worked out).
+`RECOMPUTE_DELAY_MS` (default 2000) is how long a user waits after the first transaction of a
+burst; with `0` everything is worked out in the request and `pending` is false, as it always is
+for a backfill. `POST /api/feeds/transactions` answers `pending` in the same way.
 
 ### Nudge rules
 
@@ -662,11 +671,16 @@ A run is recorded in the same transaction as the work, so a run that failed leav
 and rounds are kept for 30 days.
 
 **Predictions: when, how long, how many at once.** Predictions are made again for one user
-whenever that user's data changes, inside the request that changed it, and for every active user
-at start and when the day changes. In such a round up to `REFRESH_CONCURRENCY` users (default 4,
-at most 8) are handled at the same time, each in its own transaction. No sliding window or
-prepared data is used: each run reads the user's whole booked history. The screen shows what that
-costs, so it is visible when that stops being good enough.
+whenever that user's data changes. A change the user makes is worked out inside the request.
+Transactions from a feed queue their user (`recompute_queue`), and `REFRESH_CONCURRENCY` workers
+(default 4, at most 8) bring the users in the queue up to date, each in its own transaction.
+After the day changes every active user is put in that queue at a moment of their own within
+`DAY_ROLL_SPREAD_MINUTES` (default 60); at start only the users who did not have their day yet. A
+user whose first request of the day comes before their turn is brought up to date in that request.
+After a feed, pattern detection reads only the counterparties that got transactions; once a day
+and after other changes it reads the user's whole booked history. `queue` in the answer says how
+many users wait now, how long the longest is past their moment, and how many jobs were given up
+after five attempts; `method` has the two settings.
 
 **Events.** Besides transfer requests, the app now writes these to the outbox on `pfm.events.v1`,
 keyed by user: `free_to_spend.updated`, `recurring.series_detected`, `recurring.series_ended`,

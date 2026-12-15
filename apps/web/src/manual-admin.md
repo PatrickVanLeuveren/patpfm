@@ -18,6 +18,7 @@ Calculations are your own numbers, built from blocks. No formulas needed.
   the result then show what they would be for that person, and the part *What it needs* says whether
   they have it. The person is made up for each try (it takes a second or two) and gone right after:
   your own data is not used or changed, and they never get a nudge. Saving works the same as always.
+- **A limit on data**: a calculation is worked out for every user it is shown to, so it may read data in 40 places at most, counting the calculations it uses. One that reads more is not saved and says so; use fewer data blocks, or one block over a longer period instead of several.
 - **Named outputs**: a calculation can give several values a name, to show together.
 - **Versions**: saving makes a new version; the earlier ones are kept.
 - **Widgets**: show the result of a calculation as a tile on Home, Insights or Outlook. Choose the calculation, the place and how it is shown, optionally with a colour that depends on a check (for example red below zero).

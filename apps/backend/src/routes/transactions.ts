@@ -1,4 +1,6 @@
+import { Transactions, type ContractTypes } from '@patpfm/api-contract';
 import type { FastifyInstance } from 'fastify';
+import { config } from '../config.js';
 import { accountExtras } from '../admin.js';
 import { dueDates } from '../commitments.js';
 import { CONNECTION_COLUMNS, withConnection } from '../connections.js';
@@ -10,6 +12,7 @@ import { ingest, type IncomingTransaction } from '../ledger.js';
 import { loanChanges, loansOf, looksLikeLoan } from '../loans.js';
 import { DetailsError, readDetails, saveDetails, warnEndingPatterns, type PatternDetails } from '../patterns.js';
 import { insuranceChanges, looksLikeMortgage, mortgageChangesFor, productFor } from '../products.js';
+import { afterTransactions } from '../queue.js';
 import { recompute } from '../recompute.js';
 import { SEEN_TWICE_SQL, SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
 import { categoryById, categoryIcon, categoryLabel } from '../reference.js';
@@ -17,6 +20,7 @@ import { isUuid, isDay } from '../values.js';
 
 /** Transactions, recurring patterns and accounts. */
 export async function transactionRoutes(api: FastifyInstance) {
+  const web = api.withTypeProvider<ContractTypes>();
   api.get('/api/transactions', async (req) => {
     const q = req.query as Record<string, string>;
     const limit = Math.min(200, Math.max(1, Number(q.limit) || 50));
@@ -346,36 +350,29 @@ export async function transactionRoutes(api: FastifyInstance) {
     return n ? { ok: true } : reply.code(404).send({ error: 'Not found' });
   });
 
-  /** Batch entry point for your own data until the Kafka consumers exist. Safe to repeat: duplicates are skipped. */
-  api.post('/api/transactions/batch', async (req, reply) => {
-    const body = req.body as { source?: string; historical?: boolean; transactions?: IncomingTransaction[] } | null;
-    const items = body?.transactions;
-    if (!Array.isArray(items) || items.length > 50_000)
-      return reply.code(400).send({ error: 'transactions must be an array of at most 50000 items' });
-    const bad = items.findIndex(
-      (i) =>
-        !i ||
-        typeof i.externalId !== 'string' ||
-        typeof i.accountRef !== 'string' ||
-        !isDay(i.bookingDate) ||
-        !Number.isInteger(i.amount) ||
-        typeof i.description !== 'string',
-    );
-    if (bad >= 0)
-      return reply.code(400).send({
-        error: `transactions[${bad}] needs externalId, accountRef, bookingDate (YYYY-MM-DD), amount (integer cents) and description`,
-      });
+  /**
+   * Batch entry point for your own data until the Kafka consumers exist. Safe to repeat: duplicates
+   * are skipped. The transactions are stored at once; what follows from them (patterns, the outlook,
+   * free to spend, nudges) is worked out a moment later, once for a burst (see queue.ts).
+   */
+  web.post('/api/transactions/batch', { schema: Transactions.batch.schema }, async (req) => {
+    const body = req.body;
+    const historical = !!body.historical;
     return tx(async (c) => {
-      const result = await ingest(c, req.userId, items, {
-        source: body?.source ?? 'api',
-        historical: !!body?.historical,
+      const result = await ingest(c, req.userId, body.transactions as IncomingTransaction[], {
+        source: body.source ?? 'api',
+        historical,
         createAccounts: true,
       });
-      const fts = await recompute(c, req.userId, today(), {
-        type: 'transaction',
-        detail: { batch: result.inserted, historical: !!body?.historical },
-      });
-      return { ...result, freeToSpend: fts.amount };
+      const after = await afterTransactions(
+        c,
+        req.userId,
+        today(),
+        result.inserted + result.booked,
+        { historical, delayMs: config.recomputeDelayMs },
+        recompute,
+      );
+      return { ...result, ...after };
     });
   });
 

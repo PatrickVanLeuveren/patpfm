@@ -102,6 +102,5 @@ GET /api/transactions/:id
 PATCH /api/transactions/:id
 DELETE /api/transactions/:id/split
 PUT /api/transactions/:id/split
-POST /api/transactions/batch
 GET /api/transfers
 GET /api/widgets

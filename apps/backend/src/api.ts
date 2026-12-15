@@ -48,6 +48,8 @@ import {
   tooManyAttempts,
 } from './auth.js';
 import { config } from './config.js';
+import { today } from './dates.js';
+import { bringUpToDate } from './recompute.js';
 import { pool } from './db.js';
 
 const COOKIE = 'pfm_session';
@@ -110,8 +112,13 @@ export async function routes(app: FastifyInstance) {
     if (!userId && checkToken(req.headers.authorization?.replace(/^Bearer /, '')))
       userId = (await demoUserId()) ?? null;
     const u =
-      userId && (await pool.query(`SELECT role FROM app_user WHERE id = $1 AND status = 'active'`, [userId])).rows[0];
+      userId &&
+      (await pool.query(`SELECT role, refreshed_on FROM app_user WHERE id = $1 AND status = 'active'`, [userId]))
+        .rows[0];
     if (!u) return reply.code(401).send({ error: 'Not signed in' });
+    // The first request of a user's day: the once-a-day work is done now when the queue did not get to
+    // them yet, so they never look at yesterday's outlook. A failure is the queue's to try again.
+    if (u.refreshed_on && u.refreshed_on < today()) await bringUpToDate(userId!).catch((e) => req.log.error(e));
     req.userId = userId!;
     req.role = u.role;
     // The admin parts are open to everyone unless the installation says administrators only.
@@ -123,6 +130,12 @@ export async function routes(app: FastifyInstance) {
   app.register(async (api) => {
     // Before anything else: a request without a session is refused before its body is read or checked.
     api.addHook('onRequest', guard);
+    // Every change a user makes raises their data version, so nothing kept from before it is shown
+    // after it (see `runOf` in customwidgets.ts). Before the answer leaves: the next request finds it.
+    api.addHook('onSend', async (req, reply) => {
+      if (req.method !== 'GET' && req.userId && reply.statusCode < 400)
+        await pool.query(`UPDATE app_user SET data_version = data_version + 1 WHERE id = $1`, [req.userId]);
+    });
     await adminRoutes(api);
     await planRoutes(api);
     await merchantRoutes(api);

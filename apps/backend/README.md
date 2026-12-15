@@ -27,6 +27,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `nudges.ts`, `measures.ts` | Nudge rules: validation, condition, firing, message; the ready-made measures |
 | `picture.ts` | The financial picture over time |
 | `connections.ts` | Accounts at other banks: last refresh, permission, refresh and renew |
+| `queue.ts` | The users waiting to be brought up to date: queued by a feed and by the day changing, done by workers (started by `startKeepingUp` in `recompute.ts`) |
 | `runlog.ts`, `reporting.ts` | The run log, the outbox and the Reporting endpoints |
 | `nextstep.ts`, `income.ts` | What the app proposes: one step when the balance is sliding, and a careful month when income varies |
 | `afford.ts` | "Can I afford this?": an amount on a day against the predicted balance |
@@ -52,6 +53,10 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 - **Recalculating** happens through `recompute` in `recompute.ts`. A logic function that has to
   recalculate takes `recompute: Recompute` (from `recompute-types.ts`) as a parameter; the route
   passes it in. A new step goes into `STEPS`, in its place, with `when` if it does not always run.
+  A route that stores transactions from a feed calls `afterTransactions` (`queue.ts`) instead: it
+  queues the user, and a worker recalculates a moment later, once for a burst. Whatever stores or
+  moves transactions calls `markForDetection` (`recurring.ts`), so that run knows which
+  counterparties to look at.
 - **Two parts are connected at start-up** by `connectParts` in `app.ts`, because the modules they
   call use them: rules read their data through the calculations (`connectRuleData` in
   `nudges.ts`), and the outcome of a transfer goes to the part that asked for it (`followTransfers`

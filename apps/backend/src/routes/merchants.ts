@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { config } from '../config.js';
+import { afterTransactions } from '../queue.js';
 import { recompute } from '../recompute.js';
 import {
   CADENCES,
@@ -208,17 +210,22 @@ export async function merchantRoutes(api: FastifyInstance) {
       const categories = await applyCategories(c, req.userId, [...waiting, ...inline]);
       // Bookings that name their direct debit or payment order settle it; the rest is matched in recompute.
       for (const [kind, id, txId] of refs) await settleByReference(c, req.userId, kind, id, txId);
-      const fts = await recompute(c, req.userId, today(), {
-        type: 'transaction',
-        detail: { batch: result.inserted + result.booked, historical },
-      });
+      const after = await afterTransactions(
+        c,
+        req.userId,
+        today(),
+        result.inserted + result.booked,
+        { historical, delayMs: config.recomputeDelayMs },
+        recompute,
+      );
       return {
         topic: TOPICS.transactions,
         ...result,
         received: recs.length,
         rejected,
         categoriesApplied: categories.applied,
-        freeToSpend: fts.amount,
+        freeToSpend: after.freeToSpend,
+        pending: after.pending,
       };
     });
   });

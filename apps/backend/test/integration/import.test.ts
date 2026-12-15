@@ -104,12 +104,13 @@ describe('import, totals and recalculation', { skip }, () => {
     await totalsMatchLedger();
   });
 
-  test('a record without the required fields is refused with its position', async () => {
+  test('a record without the required fields is refused, with what it needs', async () => {
     const r = await owner.call('POST', '/api/transactions/batch', {
       transactions: [items[0], { ...items[1], amount: 12.5 }],
     });
     assert.equal(r.statusCode, 400);
-    assert.match(r.json().error, /transactions\[1\]/);
+    assert.equal(r.json().error, 'Every transaction needs an amount in whole cents');
+    assert.equal(r.json().field, 'transactions');
   });
 
   test('Insights: spending and income of a month, without the transfers between own accounts', async () => {

@@ -1,3 +1,4 @@
+import { queueState } from '../queue.js';
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
 import { today } from '../dates.js';
@@ -59,11 +60,15 @@ export async function reportingRoutes(api: FastifyInstance) {
       results,
       nudges,
       messages,
+      // The users waiting to be brought up to date right now.
+      queue: await queueState(),
       // How the predictions are made, as the code does it today. Nothing here is a setting.
       method: {
         refreshConcurrency: config.refreshConcurrency,
-        window: 'all booked transactions',
+        window: 'after a feed: the counterparties with new transactions; otherwise all booked transactions',
         preparedData: false,
+        recomputeDelayMs: config.recomputeDelayMs,
+        dayRollSpreadMinutes: config.dayRollSpreadMinutes,
         canRelay: all,
       },
     };

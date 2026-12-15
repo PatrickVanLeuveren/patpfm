@@ -66,6 +66,29 @@ export async function txAnswer<R extends Answer, T>(reply: R, fn: (c: Client, re
 
 /** Changes since the first schema. Every statement can run again safely; they run at each start. */
 const UPGRADES = `
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS refreshed_on date;
+  CREATE TABLE IF NOT EXISTS recompute_queue (   -- users waiting to be brought up to date, at most one row per user and kind
+      user_id      uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      kind         text NOT NULL CHECK (kind IN ('transaction','daily')),
+      transactions int NOT NULL DEFAULT 0,           -- transactions that came in since it was queued
+      batch_id     bigint,                           -- the round over all users it belongs to
+      due_at       timestamptz NOT NULL,
+      version      int NOT NULL DEFAULT 1,           -- goes up when more comes in while it waits or runs
+      claimed_at   timestamptz,                      -- a worker is on it
+      attempts     int NOT NULL DEFAULT 0,
+      failed       boolean NOT NULL DEFAULT false,   -- gave up after several attempts; kept to look at
+      last_error   text,
+      requested_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, kind)
+  );
+  CREATE INDEX IF NOT EXISTS recompute_queue_due_idx ON recompute_queue (due_at) WHERE NOT failed;
+  CREATE TABLE IF NOT EXISTS recurring_dirty (   -- counterparties with new transactions: pattern detection looks at these only
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      account_id  uuid NOT NULL,
+      merchant_id uuid NOT NULL,
+      label       text NOT NULL DEFAULT '',     -- without a known merchant: the counterparty's name (see WHO_SQL)
+      PRIMARY KEY (user_id, account_id, merchant_id, label)
+  );
   ALTER TABLE nudge ADD COLUMN IF NOT EXISTS helpful boolean;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS login text;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_hash text;

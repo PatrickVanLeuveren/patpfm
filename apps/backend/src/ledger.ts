@@ -1,6 +1,7 @@
 import type { Client } from './db.js';
 import { Enricher } from './enrich.js';
 import { addMonths, monthStart, type Day } from './dates.js';
+import { markForDetection } from './recurring.js';
 import { categoryByPath } from './reference.js';
 
 export interface IncomingTransaction {
@@ -166,6 +167,7 @@ export async function ingest(
     res.inserted++;
   }
   await applyRollup(c, userId, ids, 1);
+  await markForDetection(c, userId, ids);
   for (const [accountId, d] of delta)
     if (d !== 0 || res.inserted)
       await c.query(

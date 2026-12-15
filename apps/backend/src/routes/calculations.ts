@@ -21,7 +21,7 @@ import {
   validateGraph,
   type Graph,
 } from '../calc.js';
-import { dataResolver, wouldCycle } from '../calcdata.js';
+import { dataResolver, tooCostly, wouldCycle } from '../calcdata.js';
 import { ExampleBusy, onExample } from '../examples.js';
 import { prototype } from '../prototypes.js';
 import { recompute } from '../recompute.js';
@@ -182,7 +182,10 @@ export async function calculationRoutes(api: FastifyInstance) {
     boolean: 'yes / no',
   };
   const saveVersion = async (c: Client, userId: string, id: string, version: number, graph: Graph) => {
-    const run = await evaluateGraph(graph, dataResolver(c, userId, today(), [id]));
+    const meter = { reads: 0 };
+    const run = await evaluateGraph(graph, dataResolver(c, userId, today(), [id], { meter }));
+    const costly = tooCostly(meter.reads);
+    if (costly) return costly;
     // Its own result and outputs, also on a day its guard is not met.
     const own = run.nodes[graph.output!];
     if (!own?.value) return own?.error ?? run.result.error ?? 'The calculation has a problem';
