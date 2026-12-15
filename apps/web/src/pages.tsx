@@ -626,9 +626,12 @@ export function Insights() {
                       note: <span className="muted">{m.count}×</span>,
                     }))}
                     format={money0}
-                    onPick={(id) =>
-                      setPick({ kind: 'merchant', id, name: data.merchants.find((m: any) => m.id === id).name })
-                    }
+                    onPick={(id) => {
+                      const m = data.merchants.find((x: any) => x.id === id);
+                      // A merchant the app knows has a page of its own; what it could not name is listed here.
+                      if (m.name === 'Unknown') setPick({ kind: 'merchant', id, name: m.name });
+                      else location.hash = `merchant/${id}`;
+                    }}
                   />
                   {data.tags.length > 0 && (
                     <>
@@ -657,7 +660,9 @@ export function Insights() {
                 </div>
               )}
               {!pick && !parent && (
-                <p className="muted small">Tip: click a category, merchant or tag to see the transactions behind it.</p>
+                <p className="muted small">
+                  Tip: click a category or tag to see the transactions behind it, and a merchant for its own page.
+                </p>
               )}
             </>
           );

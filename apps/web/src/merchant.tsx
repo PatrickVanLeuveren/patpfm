@@ -155,7 +155,9 @@ export function MerchantCard({ tx, canEdit, onChange }: { tx: any; canEdit: bool
         <div className="row">
           <Logo src={tx.merchantLogo} icon={tx.icon} big />
           <div>
-            <b className="merchant-name">{tx.merchant}</b>
+            <a className="plain merchant-name" href={`#merchant/${tx.merchantId}`}>
+              <b>{tx.merchant}</b> ›
+            </a>
             {place && <div className="muted small">📍 {place}</div>}
             {tx.merchantWebsite && (
               <div className="small">

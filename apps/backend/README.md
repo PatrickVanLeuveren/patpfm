@@ -33,6 +33,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `allowances.ts` | The allowances check: care, rent and childcare allowance as received, possibly missed, worth checking or unlikely, from what is paid, what comes in and the limits of the year (`FIGURES`); the nudge once a year |
 | `parts.ts` | A payment divided over categories: the parts, what is accepted as one, and moving the rollups with it |
 | `receipts.ts` | The photo of a receipt with a transaction: what is accepted as a picture (by its first bytes, at most 800 KB), keeping, reading and removing it |
+| `merchantpage.ts` | The page of one merchant for one user: totals per calendar month and year, the patterns at that merchant and the latest payments |
 | `trips.ts` | Trips: what is accepted as one, tagging the payments of its days (also as a step of bringing a user up to date), remembering what the user took out, and the summary |
 | `networth.ts` | What someone owns and owes: the accounts, investment plans, home, mortgage and loans as lines, what the user adds, and the totals |
 | `ask.ts` | Ask: recognising a question in plain words (the days, the category or shop, what is asked) and answering it from the user's own data, or searching the transactions for its words |

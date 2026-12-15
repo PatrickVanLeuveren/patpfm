@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { Merchants, type ContractTypes } from '@patpfm/api-contract';
 import { config } from '../config.js';
 import { afterTransactions } from '../queue.js';
 import { recompute } from '../recompute.js';
@@ -22,6 +23,7 @@ import {
   upsertMerchant,
   type MerchantRecord,
 } from '../merchants.js';
+import { merchantOverview } from '../merchantpage.js';
 import { UNKNOWN_MERCHANT, categoryLabel, categoryIcon } from '../reference.js';
 import { isUuid, isDay } from '../values.js';
 
@@ -57,6 +59,13 @@ export async function merchantRoutes(api: FastifyInstance) {
       ])
     ).rows.map((r) => r.value);
     return { ...merchantOut(m), descriptors, editable: adminOnly(req) && id !== UNKNOWN_MERCHANT };
+  });
+
+  /** One merchant as the user knows it: what they paid there, per month, its recurring payments, the latest payments. */
+  const web = api.withTypeProvider<ContractTypes>();
+  web.get('/api/merchants/:id/overview', { schema: Merchants.overview.schema }, async (req, reply) => {
+    const page = isUuid(req.params.id) ? await merchantOverview(pool, req.userId, today(), req.params.id) : null;
+    return page ?? reply.code(404).send({ error: 'Not found' });
   });
 
   const write = async (rec: MerchantRecord, reply: any) => {

@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### A page for every merchant
+- **Tap a merchant** under *Top merchants* on Insights, or the name of the merchant on a
+  payment, and you get its own page: what you paid there this month and this year, a bar per
+  month, what a payment there costs on average and how often you come.
+- The page also shows what **recurs** there, such as a subscription, and your **latest
+  payments**, with a button to all of them.
+
 ### What a word means, where you meet it
 - **A small ?** next to words such as *Free to spend*, *Safety buffer*, *Lowest point* and
   *Recurring*: tap it for what it means, in a few sentences, without leaving the screen.
