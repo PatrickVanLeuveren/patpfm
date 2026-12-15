@@ -4,6 +4,7 @@ import { axisMoney, ticks, useWidth } from './charts';
 import { day, money0, month, monthYear } from './api';
 import { useData } from './usedata';
 import { InlineMoney } from './inline';
+import { NetWorthCard } from './networth';
 
 /**
  * Your whole financial situation over time. It shows numbers and trends and leaves the verdict
@@ -354,6 +355,8 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
           note={avg(income) > 0 ? `${Math.round((avg(kept) / avg(income)) * 100)}% of what came in` : 'nothing came in'}
         />
       </div>
+
+      <NetWorthCard />
 
       <section className="card">
         <h2>What you have</h2>

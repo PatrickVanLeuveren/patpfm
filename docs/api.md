@@ -1787,6 +1787,20 @@ it by hand stays out.
 | `PUT /api/trips/{id}` with the same fields | Other days or another name. Payments of days that are no longer part of it lose the tag, the new days get it, and a new name replaces the tag everywhere |
 | `DELETE /api/trips/{id}` | Removes the trip and takes its tag off the payments; the payments themselves do not change |
 
+**What you own and owe.** `GET /api/net-worth` puts everything on two sides: `assets` and `debts`,
+each largest first, with `totalAssets`, `totalDebts` and `net`. A line has a `source`: `accounts`
+(an own, active account: what is on it is owned, what it is in the red is owed), `investments` (a
+plan at today's prices, else the user's own figure, else what was put in; `note` says which),
+`home` (the value given with the mortgage), `mortgage` (what is left, and what a savings mortgage
+has built up as something owned), `loans` (what is left of each loan) and `own`: what the user
+added. `link` is the page that shows it. `types` lists what a user can add per side.
+
+| Request | What it does |
+|---|---|
+| `POST /api/net-worth/items` with `{ "side": "asset", "type": "crypto", "name": "Bitcoin", "amount": 125000 }` | Adds something the app cannot see (201, answers the whole list). `side` is `asset` or `debt`; `type` one of `types` for that side (`crypto`, `investments`, `savings`, `vehicle`, `other`; `study`, `pay_later`, `credit_card`, `family`, `other`); `amount` in cents, above 0 |
+| `PUT /api/net-worth/items/{id}` with the same fields | Changes it. Another amount is a figure of today (`valuedOn`); the same amount keeps its day |
+| `DELETE /api/net-worth/items/{id}` | Removes it |
+
 
 `GET /api/transactions/{id}` gives `parts` and `splitOut` (their sum); the list gives `splitOut`.
 A split over people comes first: shares can take at most what is not divided over categories.

@@ -450,6 +450,17 @@ const UPGRADES = `
       transaction_id uuid NOT NULL,
       PRIMARY KEY (user_id, trip_id, transaction_id)
   );
+  CREATE TABLE IF NOT EXISTS worth_item (   -- something a user owns or owes that the app cannot see: crypto, a car, study debt
+      id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      side       text NOT NULL CHECK (side IN ('asset','debt')),
+      type       text NOT NULL,
+      name       text NOT NULL,
+      amount     bigint NOT NULL CHECK (amount > 0),
+      valued_on  date NOT NULL,                 -- the day of the figure: the user's own
+      created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS worth_item_user ON worth_item (user_id);
   CREATE TABLE IF NOT EXISTS transaction_receipt (   -- a photo of the receipt with a payment, one per transaction
       user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
       transaction_id uuid NOT NULL,

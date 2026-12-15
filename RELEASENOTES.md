@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### What you own and what you owe
+- **Your whole balance in one place**, on Picture: what you own (accounts, investments, your home)
+  next to what you owe (mortgage, loans), and the difference.
+- **Add what the app cannot see**: crypto, savings or investments elsewhere, a car, study debt,
+  pay-later, money borrowed from family. Give it a name and what it is worth or what is left to
+  pay, and change the figure when it changes.
+
 ### Trips
 - **Add a trip** under Insights: a name, the first day and the last day. What you pay on those
   days is counted for the trip by itself; rent, subscriptions and other fixed costs stay out.

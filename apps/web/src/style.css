@@ -6131,6 +6131,18 @@ input.invalid {
 .trips li + li {
   border-top: 1px solid var(--line);
 }
+.worth-net b {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.worth-total {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+li.trip-line {
+  align-items: flex-start;
+}
 .trip-page > * + * {
   margin-top: 16px;
 }

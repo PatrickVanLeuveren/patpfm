@@ -143,6 +143,7 @@ Dates follow banking days: a payment that would fall in a weekend or on a bank h
 
 Your financial picture is the long view: what you have, what comes in and what goes out, month by month.
 
+- **What you own and what you owe**: everything on two sides and the difference between them. On one side your accounts, your investments and your home; on the other your mortgage and your loans. The app fills in what it knows. **Add something the app cannot see** is for the rest: crypto, savings or investments elsewhere, a car, study debt, pay-later, money borrowed from family or friends. Give it a name and what it is worth, or what is left to pay; **Change** the figure when it changes, and the line shows the day of your figure. It is a snapshot of today, not a valuation.
 - **What you have**: the total of your accounts over time.
 - **Your mortgage and investments**: **Add your mortgage** and **Add your investments**, for what the app does not know about yet. Once you have added one, it gets its own page in the menu and its button here goes away.
 - **In and out**: income and spending per month, and **the difference** per month. Below it: the share of your income you kept over these months, next to the savings rate you aim for. Change the aim with the pencil.
