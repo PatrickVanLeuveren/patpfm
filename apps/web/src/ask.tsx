@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AskAnswer, AskExamples } from '@patpfm/api-contract';
 import { api } from './api';
+import { t } from './i18n';
 import { useData } from './usedata';
 
 /** What was asked since the page was opened: kept while the app is open, so a link and back shows it again. Never stored. */
@@ -41,10 +42,11 @@ export function AskPage() {
     <div className="ask-page" data-ask>
       <div className="page-head">
         <div>
-          <h1>Ask</h1>
+          <h1>{t('Ask')}</h1>
           <p className="muted">
-            Ask about your money in your own words. The answer comes from your own figures, inside the app: no question
-            or figure goes anywhere else, and questions are not kept.
+            {t(
+              'Ask about your money in your own words. The answer comes from your own figures, inside the app: no question or figure goes anywhere else, and questions are not kept.',
+            )}
           </p>
         </div>
       </div>
@@ -86,18 +88,18 @@ export function AskPage() {
           value={question}
           maxLength={200}
           autoFocus
-          aria-label="Your question"
-          placeholder="What did I spend on groceries last month?"
+          aria-label={t('Your question')}
+          placeholder={t('What did I spend on groceries last month?')}
           onChange={(e) => setQuestion(e.target.value)}
         />
         <button className="primary" disabled={busy || !question.trim()}>
-          Ask
+          {t('Ask')}
         </button>
       </form>
       {error && <p className="error">{error}</p>}
       {starters.length > 0 && (
         <p className="ask-more">
-          <span className="muted small">{answers.length ? 'Or ask:' : 'For example:'}</span>
+          <span className="muted small">{answers.length ? t('Or ask:') : t('For example:')}</span>
           {starters.map((s) => (
             <button key={s} type="button" className="chip" onClick={() => ask(s)}>
               {s}
@@ -114,7 +116,7 @@ export function AskPage() {
               setAnswers([]);
             }}
           >
-            Clear
+            {t('Clear')}
           </button>
         </p>
       )}

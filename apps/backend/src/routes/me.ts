@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
 import { today } from '../dates.js';
 import { pool } from '../db.js';
-import { allCategories, categoryIcon, categoryLabel } from '../reference.js';
+import { allCategories, categoryIcon, categoryLabel, categoryName } from '../reference.js';
 import { adminAccess } from '../reporting.js';
 
 /** Who is signed in, how the app looks for them, and the categories. */
@@ -58,7 +58,7 @@ export async function meRoutes(base: FastifyInstance) {
       id: c.id,
       path: c.path,
       level: c.level,
-      name: c.name,
+      name: categoryName(c),
       label: categoryLabel(c.id),
       icon: categoryIcon(c.id),
       kind: c.kind,

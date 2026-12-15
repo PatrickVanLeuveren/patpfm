@@ -8,6 +8,7 @@ import { MAX_AMOUNT, passwordOk } from '../payments.js';
 import { nextDate } from '../recurring.js';
 import { MAX_AHEAD_DAYS, dom, listScheduled, runScheduled, askBank } from '../scheduled.js';
 import { isUuid, isDay } from '../values.js';
+import { t } from '../i18n.js';
 
 export async function scheduledRoutes(api: FastifyInstance) {
   /**
@@ -60,7 +61,7 @@ export async function scheduledRoutes(api: FastifyInstance) {
     }
     const cadence = b.cadence === undefined ? k.cadence : b.cadence === null || b.cadence === 'once' ? null : b.cadence;
     if (cadence !== null && !(CADENCES as unknown[]).includes(cadence))
-      return reply.code(400).send({ error: `How often is one of: once, ${CADENCES.join(', ')}`, field: 'cadence' });
+      return reply.code(400).send({ error: t('How often is one of: once, {list}', { list: CADENCES.join(', ') }), field: 'cadence' });
     if (b.cadence !== undefined) set.cadence = cadence;
     let next: Day = k.due_date;
     if (b.nextDate !== undefined) {

@@ -10,7 +10,7 @@ import { outlookEvents } from '../products.js';
 import { moneyDays, projectBalance } from '../projection.js';
 import { storedFreeToSpend } from '../recompute.js';
 import { SEEN_TWICE_SQL, SERIES_NAME } from '../recurring.js';
-import { allCategories, categoryById, categoryIcon, categoryLabel } from '../reference.js';
+import { allCategories, categoryById, categoryIcon, categoryLabel, categoryName } from '../reference.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from '../seasonal.js';
 import { TREND_WINDOW, balanceHistory, buildTrend } from '../trend.js';
 import { isUuid, isDay } from '../values.js';
@@ -156,7 +156,7 @@ export async function homeRoutes(api: FastifyInstance) {
       const hasChildren = allCategories().some((x) => x.parentId === c.id);
       return {
         id: r.id,
-        name: c.name,
+        name: categoryName(c),
         icon: categoryIcon(c.id),
         amount: r.amount,
         count: r.count,
@@ -240,7 +240,7 @@ export async function homeRoutes(api: FastifyInstance) {
         : [];
     const trail = [];
     for (let c = parent; c; c = c.parentId ? categoryById(c.parentId) : undefined)
-      trail.unshift({ id: c.id, name: c.name });
+      trail.unshift({ id: c.id, name: categoryName(c) });
     return {
       from,
       to,
@@ -319,7 +319,7 @@ export async function homeRoutes(api: FastifyInstance) {
     const daysInMonth = diffDays(addMonths(monthStart(t), 1), monthStart(t));
     return {
       direction,
-      category: category ? { id: category.id, name: category.name } : null,
+      category: category ? { id: category.id, name: categoryName(category) } : null,
       history: history.map((amount, i) => ({ month: addMonths(first, i), amount })),
       current: { month: monthStart(t), amount: current, dayOfMonth: diffDays(t, monthStart(t)) + 1, daysInMonth },
       forecast: model.forecast,

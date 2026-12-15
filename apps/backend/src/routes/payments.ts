@@ -25,6 +25,7 @@ import { runScheduledNow } from './scheduled.js';
 import { loadTransfers } from '../transfers.js';
 import { recompute } from '../recompute.js';
 import { isUuid } from '../values.js';
+import { t } from '../i18n.js';
 
 // ---- Routes ----------------------------------------------------------------------------------------
 
@@ -43,7 +44,7 @@ export async function paymentRoutes(api: FastifyInstance) {
       transfers: await loadTransfers(pool, req.userId),
       scheduled: await listScheduled(pool, req.userId),
       cadences: CADENCES,
-      examples: accounts.some((a) => isMadeUp(a.ref)) ? EXAMPLE_PAYEES : [],
+      examples: accounts.some((a) => isMadeUp(a.ref)) ? EXAMPLE_PAYEES.map((p) => ({ ...p, hint: t(p.hint) })) : [],
       maxAmount: MAX_AMOUNT,
     };
   });
@@ -75,7 +76,7 @@ export async function paymentRoutes(api: FastifyInstance) {
       return {
         id: again.id,
         repeated: true,
-        transfer: (await loadTransfers(pool, req.userId)).find((t) => t.id === again.id),
+        transfer: (await loadTransfers(pool, req.userId)).find((x) => x.id === again.id),
       };
     const planned = (
       await pool.query(`SELECT id FROM payment_commitment WHERE user_id = $1 AND client_key = $2`, [req.userId, b.key])
@@ -101,7 +102,9 @@ export async function paymentRoutes(api: FastifyInstance) {
       return reply.code(409).send({
         error:
           r.nameCheck.result === 'close_match'
-            ? `The bank knows this account as "${r.nameCheck.holder}". Use that name, or confirm that you still want to pay.`
+            ? t('The bank knows this account as "{holder}". Use that name, or confirm that you still want to pay.', {
+                holder: r.nameCheck.holder ?? '',
+              })
             : 'The name does not match this account. Check both, or confirm that you still want to pay.',
         field: 'name',
         review: r,
@@ -135,7 +138,7 @@ export async function paymentRoutes(api: FastifyInstance) {
     });
     if (!id) return reply.code(409).send({ error: 'This order was sent already' });
     void emulatePaymentService(req.userId, id, recompute);
-    return reply.code(202).send({ id, transfer: (await loadTransfers(pool, req.userId)).find((t) => t.id === id) });
+    return reply.code(202).send({ id, transfer: (await loadTransfers(pool, req.userId)).find((x) => x.id === id) });
   });
 
   /** The name check on its own, while you type a new payee. */

@@ -118,7 +118,7 @@ export function guessLoanKind(s: {
 
 const amount = (v: unknown) => (v == null || v === '' ? null : v);
 /** Reads the facts; each wrong one gives an error naming its field. The balance counts from today. */
-export function readLoanFacts(v: unknown, t: Day): LoanFacts {
+export function readLoanFacts(v: unknown, today: Day): LoanFacts {
   const f = (v ?? {}) as Record<string, unknown>;
   if (!LOAN_KINDS.includes(f.kind as LoanKind))
     throw new LoanError(`Pick what kind of debt it is: ${LOAN_KINDS.join(', ')}`, 'kind');
@@ -137,7 +137,7 @@ export function readLoanFacts(v: unknown, t: Day): LoanFacts {
   return {
     kind: f.kind as LoanKind,
     balance: balance as number,
-    balanceOn: t,
+    balanceOn: today,
     ratePct: Math.round(rate * 100) / 100,
     limit,
   };
@@ -332,7 +332,7 @@ export function exampleLoan(
     nextExpected?: Day | null;
     endDate?: Day | null;
   },
-  t: Day,
+  today: Day,
   as?: LoanKind,
 ): LoanFacts {
   const kind = as ?? guessLoanKind(s),
@@ -342,7 +342,7 @@ export function exampleLoan(
   if (kind === 'revolving') {
     // Lenders ask about 2% of the limit a month; half of it drawn.
     const limit = Math.round((pay * 12) / perYear / 0.02 / 10000) * 10000 || 100000;
-    return { kind, balance: Math.round(limit / 2), balanceOn: t, ratePct, limit };
+    return { kind, balance: Math.round(limit / 2), balanceOn: today, ratePct, limit };
   }
   let n = Math.round((EXAMPLE_MONTHS[kind] * perYear) / 12);
   if (s.endDate && s.nextExpected && s.endDate >= s.nextExpected) {
@@ -352,7 +352,7 @@ export function exampleLoan(
   return {
     kind,
     balance: Math.round(presentValue(pay, ratePct, Math.max(1, n), perYear) / 100) * 100,
-    balanceOn: t,
+    balanceOn: today,
     ratePct,
     limit: null,
   };
@@ -420,11 +420,11 @@ export async function loanChanges(c: Pick<Client, 'query'>, userId: string) {
 }
 
 /** A nudge within a month of the last payment of a loan whose last payment is worked out from the balance, once. */
-export async function warnLoans(c: Client, userId: string, t: Day) {
+export async function warnLoans(c: Client, userId: string, today: Day) {
   const subjects = (await loansOf(c, userId)).flatMap((l) => {
     const v = l.view;
     if (v.lastSource !== 'computed' || !v.lastPayment) return [];
-    const days = diffDays(v.lastPayment, t);
+    const days = diffDays(v.lastPayment, today);
     if (days < 0 || days > 31) return [];
     return [
       {
@@ -439,5 +439,5 @@ export async function warnLoans(c: Client, userId: string, t: Day) {
   });
   if (!subjects.length) return 0;
   await ensureRule(c, userId, 'loan_last_payment', LOAN_LAST_RULE);
-  return evaluateRules(c, userId, t, 'loan_last_payment', subjects);
+  return evaluateRules(c, userId, today, 'loan_last_payment', subjects);
 }

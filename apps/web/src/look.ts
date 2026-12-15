@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Look } from '@patpfm/api-contract';
 import { api } from './api';
+import { t } from './i18n';
 
 /**
  * How the app looks: the colour theme and light or dark. Kept with the user, so it follows them
@@ -10,17 +11,17 @@ import { api } from './api';
 export type { Look };
 /** The colour themes, with the two colours their sample is drawn in. The colours themselves are in style.css. */
 export const THEMES: { key: Look['theme']; name: string; hint: string; sample: [string, string] }[] = [
-  { key: 'violet', name: 'Violet', hint: 'The look the app came with', sample: ['#6d4dff', '#ff4fa3'] },
-  { key: 'ocean', name: 'Ocean', hint: 'Blue into teal', sample: ['#1668d6', '#12a5a8'] },
-  { key: 'forest', name: 'Forest', hint: 'Green, calm', sample: ['#0b7d57', '#5aa63c'] },
-  { key: 'sunset', name: 'Sunset', hint: 'Orange into pink', sample: ['#c2500e', '#e8457a'] },
-  { key: 'rose', name: 'Rose', hint: 'Pink into purple', sample: ['#c22566', '#a45cf0'] },
-  { key: 'slate', name: 'Slate', hint: 'Grey-blue, little colour', sample: ['#47577a', '#6f7f9f'] },
+  { key: 'violet', name: t('Violet'), hint: t('The look the app came with'), sample: ['#6d4dff', '#ff4fa3'] },
+  { key: 'ocean', name: t('Ocean'), hint: t('Blue into teal'), sample: ['#1668d6', '#12a5a8'] },
+  { key: 'forest', name: t('Forest'), hint: t('Green, calm'), sample: ['#0b7d57', '#5aa63c'] },
+  { key: 'sunset', name: t('Sunset'), hint: t('Orange into pink'), sample: ['#c2500e', '#e8457a'] },
+  { key: 'rose', name: t('Rose'), hint: t('Pink into purple'), sample: ['#c22566', '#a45cf0'] },
+  { key: 'slate', name: t('Slate'), hint: t('Grey-blue, little colour'), sample: ['#47577a', '#6f7f9f'] },
 ];
 export const MODES: [Look['mode'], string][] = [
-  ['system', 'Same as my device'],
-  ['light', 'Light'],
-  ['dark', 'Dark'],
+  ['system', t('Same as my device')],
+  ['light', t('Light')],
+  ['dark', t('Dark')],
 ];
 
 const KEY = 'look';
@@ -29,7 +30,7 @@ const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 const clean = (v: unknown): Look => {
   const x = (v ?? {}) as { theme?: unknown; mode?: unknown };
   return {
-    theme: THEMES.find((t) => t.key === x.theme)?.key ?? 'violet',
+    theme: THEMES.find((th) => th.key === x.theme)?.key ?? 'violet',
     mode: x.mode === 'light' || x.mode === 'dark' ? x.mode : 'system',
   };
 };

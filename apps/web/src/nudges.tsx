@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type {
   NudgeAction,
   NudgeInbox,
@@ -10,21 +10,22 @@ import type {
   RuleView,
 } from '@patpfm/api-contract';
 import { api } from './api';
+import { locale, plural, rich, t } from './i18n';
 import { noteActed, nudgeHref } from './paylink';
 import { useData } from './usedata';
 import { AdminNote } from './adminmark';
 import { Art, Empty, nudgeArt } from './art';
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAYS = [t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday'), t('Sunday')];
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 1
-    ? 'just now'
+    ? t('just now')
     : m < 60
-      ? `${m} min ago`
+      ? t('{n} min ago', { n: m })
       : m < 1440
-        ? `${Math.round(m / 60)} h ago`
-        : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        ? t('{n} h ago', { n: Math.round(m / 60) })
+        : new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 };
 /** A rule as the form holds it while it is written: fields can be half filled in. */
 interface Trigger {
@@ -61,10 +62,10 @@ const BLANK: Draft = {
 };
 
 /** What a button opens at, on a screen where it opens at what the nudge is about. */
-const ABOUT: Record<string, string> = {
-  recurring: 'the payment it is about',
-  goals: 'the goal or life event it is about',
-  mortgage: 'the loan part it is about',
+const ABOUT: Record<string, (screen: string) => string> = {
+  recurring: (screen) => t('{screen}, at the payment it is about', { screen }),
+  goals: (screen) => t('{screen}, at the goal or life event it is about', { screen }),
+  mortgage: (screen) => t('{screen}, at the loan part it is about', { screen }),
 };
 
 /** Where a button goes, in words: "Goals › Payday", "Mortgage, at the loan part it is about". */
@@ -72,7 +73,8 @@ function whereTo(a: { screen?: string; item?: string }, screens: RuleOptions['sc
   const s = screens.find((x) => x.screen === a.screen);
   const part = s?.parts.find((p) => p.item === a.item)?.name;
   const about = a.item && !part ? ABOUT[a.screen ?? ''] : undefined;
-  return `${s?.name ?? a.screen ?? ''}${part ? ` › ${part}` : about ? `, at ${about}` : ''}`;
+  const name = s?.name ?? a.screen ?? '';
+  return part ? `${name} › ${part}` : about ? about(name) : name;
 }
 
 /** The buttons of a nudge as they look, without doing anything: for the preview. */
@@ -88,13 +90,13 @@ function Buttons({ actions }: { actions: NudgeAction[] }) {
   );
 }
 
-function when(t: Trigger, events: Record<string, string>) {
-  if (t.type === 'event') return events[t.event ?? ''] ?? t.event;
-  return t.every === 'day'
-    ? 'Every day'
-    : t.every === 'week'
-      ? `Every ${DAYS[(t.weekday ?? 1) - 1]}`
-      : `Day ${t.dayOfMonth} of each month`;
+function when(trigger: Trigger, events: Record<string, string>) {
+  if (trigger.type === 'event') return events[trigger.event ?? ''] ?? trigger.event;
+  return trigger.every === 'day'
+    ? t('Every day')
+    : trigger.every === 'week'
+      ? t('Every {weekday}', { weekday: DAYS[(trigger.weekday ?? 1) - 1] ?? '' })
+      : t('Day {day} of each month', { day: trigger.dayOfMonth ?? 1 });
 }
 
 function RuleForm({ id }: { id: string }) {
@@ -125,7 +127,7 @@ function RuleForm({ id }: { id: string }) {
   useEffect(() => {
     if (!rule || !body) return;
     if (!rule.message.title.trim()) return setTest({ empty: true });
-    const t = setTimeout(
+    const timer = setTimeout(
       () =>
         api<RuleTry>('/nudge-rules/test', {
           method: 'POST',
@@ -135,11 +137,11 @@ function RuleForm({ id }: { id: string }) {
           .catch((e) => setTest({ error: e.message })),
       250,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [key]);
 
   if (!rule || !body || !optionsData.data || !calcsData.data)
-    return <p className={message ? 'error' : 'muted'}>{message || 'Loading…'}</p>;
+    return <p className={message ? 'error' : 'muted'}>{message || t('Loading…')}</p>;
   const opts = optionsData.data,
     calculations = calcsData.data.calculations;
   const set = (patch: Partial<Draft>) => {
@@ -180,7 +182,7 @@ function RuleForm({ id }: { id: string }) {
       .then(() => (location.hash = 'nudges/rules'))
       .catch((e) => setMessage(e.message));
   const del = () =>
-    confirm(`Delete "${rule.name}"?`) &&
+    confirm(t('Delete "{name}"?', { name: rule.name })) &&
     api(`/nudge-rules/${id}`, { method: 'DELETE' }).then(() => (location.hash = 'nudges/rules'));
   const insert = (p: string) => set({ message: { ...rule.message, body: `${rule.message.body}{{${p}}}` } });
   const offer = rule.offer;
@@ -191,37 +193,37 @@ function RuleForm({ id }: { id: string }) {
     <>
       <div className="page-head">
         <div>
-          <a href="#nudges/rules">‹ Rules</a>
-          <h1>{isNew ? 'New nudge rule' : 'Edit rule'}</h1>
+          <a href="#nudges/rules">{t('‹ Rules')}</a>
+          <h1>{isNew ? t('New nudge rule') : t('Edit rule')}</h1>
         </div>
       </div>
       <div className="grid2">
         <section className="card rule-form">
           <label>
-            Name
+            {t('Name')}
             <input
               value={rule.name}
-              placeholder="e.g. Eating out is getting pricey"
+              placeholder={t('e.g. Eating out is getting pricey')}
               onChange={(e) => set({ name: e.target.value })}
             />
           </label>
 
           <h3>
-            <span className="step">1</span> When
+            <span className="step">1</span> {t('When')}
           </h3>
           <div className="row">
             <select value={trig} onChange={(e) => pickTrigger(e.target.value)}>
-              <optgroup label="When something happens">
+              <optgroup label={t('When something happens')}>
                 {Object.entries(opts.events).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v as string}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="On a schedule">
-                <option value="day">Every day</option>
-                <option value="week">Every week</option>
-                <option value="month">Every month</option>
+              <optgroup label={t('On a schedule')}>
+                <option value="day">{t('Every day')}</option>
+                <option value="week">{t('Every week')}</option>
+                <option value="month">{t('Every month')}</option>
               </optgroup>
             </select>
             {rule.trigger.every === 'week' && (
@@ -231,34 +233,39 @@ function RuleForm({ id }: { id: string }) {
               >
                 {DAYS.map((d, i) => (
                   <option key={d} value={i + 1}>
-                    on {d}
+                    {t('on {weekday}', { weekday: d })}
                   </option>
                 ))}
               </select>
             )}
             {rule.trigger.every === 'month' && (
               <label className="inline">
-                on day
-                <input
-                  type="number"
-                  min={1}
-                  max={28}
-                  value={rule.trigger.dayOfMonth}
-                  onChange={(e) => set({ trigger: { ...rule.trigger, dayOfMonth: Number(e.target.value) } })}
-                />
+                {rich('on day {input}', {
+                  input: (
+                    <input
+                      type="number"
+                      min={1}
+                      max={28}
+                      value={rule.trigger.dayOfMonth}
+                      onChange={(e) => set({ trigger: { ...rule.trigger, dayOfMonth: Number(e.target.value) } })}
+                    />
+                  ),
+                })}
               </label>
             )}
           </div>
 
           {goalRule && (
             <p className="muted small">
-              Runs for each savings goal separately. In the conditions, goal numbers such as <i>Savings pace</i> are
-              those of that one goal, and the message can name it with {'{{goal}}'}.
+              {rich(
+                'Runs for each savings goal separately. In the conditions, goal numbers such as <i>Savings pace</i> are those of that one goal, and the message can name it with {placeholder}.',
+                { i: (text) => <i>{text}</i>, placeholder: '{{goal}}' },
+              )}
             </p>
           )}
 
           <h3>
-            <span className="step">2</span> If
+            <span className="step">2</span> {t('If')}
           </h3>
           {checks.length > 1 && (
             <div className="row">
@@ -267,18 +274,18 @@ function RuleForm({ id }: { id: string }) {
                   className={rule.condition?.match === 'all' ? 'on' : ''}
                   onClick={() => setChecks(checks, 'all')}
                 >
-                  All of these are true
+                  {t('All of these are true')}
                 </button>
                 <button
                   className={rule.condition?.match === 'any' ? 'on' : ''}
                   onClick={() => setChecks(checks, 'any')}
                 >
-                  At least one is true
+                  {t('At least one is true')}
                 </button>
               </div>
             </div>
           )}
-          {!checks.length && <p className="muted">No condition: the rule fires every time its "when" happens.</p>}
+          {!checks.length && <p className="muted">{t('No condition: the rule fires every time its "when" happens.')}</p>}
           {checks.map((k, i) => {
             const c = calcOf(k.calculation),
               unit = c?.type === 'money' ? '€' : c?.type === 'percentage' ? '%' : '';
@@ -293,7 +300,7 @@ function RuleForm({ id }: { id: string }) {
                   ))}
                 </select>
                 {c?.type === 'boolean' ? (
-                  <span className="muted">is true</span>
+                  <span className="muted">{t('is true')}</span>
                 ) : (
                   <>
                     <select value={k.op} onChange={(e) => setCheck(i, { op: e.target.value as Check['op'] })}>
@@ -314,7 +321,7 @@ function RuleForm({ id }: { id: string }) {
                         )
                       }
                     >
-                      <option value="">a value</option>
+                      <option value="">{t('a value')}</option>
                       {peers.map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.name}
@@ -337,7 +344,7 @@ function RuleForm({ id }: { id: string }) {
                 )}
                 <button
                   className="block-x"
-                  title="Remove this condition"
+                  title={t('Remove this condition')}
                   onClick={() => setChecks(checks.filter((_, n) => n !== i))}
                 >
                   ×
@@ -347,28 +354,29 @@ function RuleForm({ id }: { id: string }) {
           })}
           {checks.length < 5 && firstCalc && (
             <button onClick={() => setChecks([...checks, fresh(firstCalc)])}>
-              + {checks.length ? 'Another condition' : 'Add a condition'}
+              {checks.length ? t('+ Another condition') : t('+ Add a condition')}
             </button>
           )}
           <p className="muted small">
-            Conditions use your calculations: they can look back (averages, last week, last year), look ahead (lowest
-            balance, spending by month end) and at habits (largest payment, days without spending). Need a new number?{' '}
-            <a href="#calculations/new">Build a calculation</a> first, then pick it here.
+            {rich(
+              'Conditions use your calculations: they can look back (averages, last week, last year), look ahead (lowest balance, spending by month end) and at habits (largest payment, days without spending). Need a new number? <a>Build a calculation</a> first, then pick it here.',
+              { a: (text) => <a href="#calculations/new">{text}</a> },
+            )}
           </p>
 
           <h3>
-            <span className="step">3</span> Then tell me
+            <span className="step">3</span> {t('Then tell me')}
           </h3>
           <label>
-            Title
+            {t('Title')}
             <input
               value={rule.message.title}
-              placeholder="Heads up: {{value}} left until payday"
+              placeholder={t('Heads up: {{value}} left until payday')}
               onChange={(e) => set({ message: { ...rule.message, title: e.target.value } })}
             />
           </label>
           <label>
-            Text
+            {t('Text')}
             <textarea
               rows={3}
               value={rule.message.body}
@@ -376,7 +384,7 @@ function RuleForm({ id }: { id: string }) {
             />
           </label>
           <p className="small muted">
-            Insert:{' '}
+            {t('Insert:')}{' '}
             {Object.entries(opts.placeholders)
               .filter(
                 ([, v]) =>
@@ -390,7 +398,7 @@ function RuleForm({ id }: { id: string }) {
           </p>
 
           <h3>
-            <span className="step">4</span> How often
+            <span className="step">4</span> {t('How often')}
           </h3>
           <div className="row">
             <select
@@ -398,29 +406,31 @@ function RuleForm({ id }: { id: string }) {
               disabled={!rule.condition}
               onChange={(e) => set({ firingMode: e.target.value as Draft['firingMode'] })}
             >
-              <option value="edge">Only when it becomes true</option>
-              <option value="level">Every time it is checked and true</option>
+              <option value="edge">{t('Only when it becomes true')}</option>
+              <option value="level">{t('Every time it is checked and true')}</option>
             </select>
             <label className="inline">
-              then stay quiet for
-              <input
-                type="number"
-                min={0}
-                max={365}
-                value={rule.cooldownDays}
-                onChange={(e) => set({ cooldownDays: e.target.value })}
-              />
-              days
+              {rich('then stay quiet for {input} days', {
+                input: (
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={rule.cooldownDays}
+                    onChange={(e) => set({ cooldownDays: e.target.value })}
+                  />
+                ),
+              })}
             </label>
           </div>
 
           <h3>
-            <span className="step">5</span> Then offer
+            <span className="step">5</span> {t('Then offer')}
           </h3>
           <div className="row">
             <div className="seg">
               <button className={offer.offer === 'event' ? 'on' : ''} onClick={() => setOffer({ offer: 'event' })}>
-                What this event offers
+                {t('What this event offers')}
               </button>
               <button
                 className={offer.offer === 'screen' ? 'on' : ''}
@@ -429,20 +439,20 @@ function RuleForm({ id }: { id: string }) {
                   setOffer({ offer: 'screen', screen: 'home', label: `Open ${opts.screens[0]?.name ?? 'Home'}` })
                 }
               >
-                Open a screen
+                {t('Open a screen')}
               </button>
               <button className={offer.offer === 'none' ? 'on' : ''} onClick={() => setOffer({ offer: 'none' })}>
-                No button
+                {t('No button')}
               </button>
             </div>
           </div>
           {offer.offer === 'event' && (
             <>
               <label>
-                Text of the main button
+                {t('Text of the main button')}
                 <input
                   value={offer.label ?? ''}
-                  placeholder="Keep the event's own text"
+                  placeholder={t("Keep the event's own text")}
                   maxLength={40}
                   onChange={(e) =>
                     setOffer(e.target.value ? { offer: 'event', label: e.target.value } : { offer: 'event' })
@@ -451,8 +461,10 @@ function RuleForm({ id }: { id: string }) {
               </label>
               <p className="muted small">
                 {test && 'outcome' in test && !test.actions?.length
-                  ? 'This event has no button of its own. Choose a screen to give its nudges one.'
-                  : "The button goes where the user can do something about it; when money has to move, it opens Pay filled in with the nudge's own numbers."}
+                  ? t('This event has no button of its own. Choose a screen to give its nudges one.')
+                  : t(
+                      "The button goes where the user can do something about it; when money has to move, it opens Pay filled in with the nudge's own numbers.",
+                    )}
               </p>
             </>
           )}
@@ -481,17 +493,17 @@ function RuleForm({ id }: { id: string }) {
                       setOffer(e.target.value ? { ...rest, item: e.target.value } : rest);
                     }}
                   >
-                    <option value="">at the top</option>
+                    <option value="">{t('at the top')}</option>
                     {parts.map((p) => (
                       <option key={p.item} value={p.item}>
-                        at {p.name}
+                        {t('at {part}', { part: p.name })}
                       </option>
                     ))}
                   </select>
                 )}
               </div>
               <label>
-                Text of the button
+                {t('Text of the button')}
                 <input
                   value={offer.label ?? ''}
                   maxLength={40}
@@ -500,57 +512,64 @@ function RuleForm({ id }: { id: string }) {
               </label>
             </>
           )}
-          {offer.offer === 'none' && <p className="muted small">The nudge only tells: it gets no button.</p>}
+          {offer.offer === 'none' && <p className="muted small">{t('The nudge only tells: it gets no button.')}</p>}
 
           <div className="row end">
             {message && <span className="error">{message}</span>}
-            {!isNew && <button onClick={del}>Delete</button>}
+            {!isNew && <button onClick={del}>{t('Delete')}</button>}
             <button className="primary" disabled={!rule.name.trim() || !rule.message.title.trim()} onClick={save}>
-              Save rule
+              {t('Save rule')}
             </button>
           </div>
         </section>
 
         <section className="card">
-          <h2>Try it on today's numbers</h2>
+          <h2>{t("Try it on today's numbers")}</h2>
           {!test ? (
-            <p className="muted">Checking…</p>
+            <p className="muted">{t('Checking…')}</p>
           ) : test.empty ? (
             <p className="muted">
-              Write a title and you'll see here whether the rule would send a nudge right now, and what it would say.
+              {t(
+                "Write a title and you'll see here whether the rule would send a nudge right now, and what it would say.",
+              )}
             </p>
           ) : test.error && !('outcome' in test) ? (
             <p className="error">{test.error}</p>
           ) : (
             <>
               <p className={`verdict ${test.outcome ? 'yes' : 'no'}`}>
-                {test.outcome ? '🔔 Would send a nudge right now' : '😴 Would stay quiet right now'}
+                {test.outcome ? t('🔔 Would send a nudge right now') : t('😴 Would stay quiet right now')}
               </p>
               {test.error && <p className="error">{test.error}</p>}
               {checks.map((k, i) => (
                 <p className="muted" key={i}>
-                  {calcOf(k.calculation)?.name} is <b>{test.values?.[i] ?? '—'}</b> today.
+                  {rich('{calculation} is <b>{value}</b> today.', {
+                    calculation: calcOf(k.calculation)?.name ?? '',
+                    b: (text) => <b>{text}</b>,
+                    value: test.values?.[i] ?? '—',
+                  })}
                 </p>
               ))}
               <div className="nudge preview">
                 <Art name={nudgeArt(rule.trigger.type === 'event' ? rule.trigger.event : null)} />
                 <div>
-                  <b>{test.title || 'Your title'}</b>
+                  <b>{test.title || t('Your title')}</b>
                   <p>{test.body}</p>
                   {!!test.actions?.length && <Buttons actions={test.actions} />}
                 </div>
               </div>
               {test.actions?.map((a, i) => (
                 <p className="muted small" key={i}>
-                  <b>{a.label}</b> opens {whereTo(a, opts.screens)}
-                  {test.filled &&
-                    a.screen === 'pay' &&
-                    ", filled in with the nudge's own payment: amount, accounts and description"}
-                  .
+                  {rich(
+                    test.filled && a.screen === 'pay'
+                      ? "<b>{label}</b> opens {where}, filled in with the nudge's own payment: amount, accounts and description."
+                      : '<b>{label}</b> opens {where}.',
+                    { b: (text) => <b>{text}</b>, label: a.label, where: whereTo(a, opts.screens) },
+                  )}
                 </p>
               ))}
-              {test.actions && !test.actions.length && <p className="muted small">No button: the nudge only tells.</p>}
-              <p className="muted small">Missed-payment placeholders are filled with an example here.</p>
+              {test.actions && !test.actions.length && <p className="muted small">{t('No button: the nudge only tells.')}</p>}
+              <p className="muted small">{t('Missed-payment placeholders are filled with an example here.')}</p>
             </>
           )}
         </section>
@@ -564,7 +583,7 @@ function Rules() {
   const options = useData<RuleOptions>('/nudge-rules/options');
   const calcs = useData<Catalog>('/calculations/catalog');
   const names: Record<string, string> = Object.fromEntries((calcs.data?.calculations ?? []).map((c) => [c.id, c.name]));
-  if (!data || !options.data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  if (!data || !options.data) return <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>;
   const opts = options.data;
   const toggle = (r: RuleView) =>
     api(`/nudge-rules/${r.id}`, { method: 'PATCH', body: { enabled: !r.enabled } }).then(reload);
@@ -578,7 +597,7 @@ function Rules() {
               className={`switch ${r.enabled ? 'on' : ''}`}
               role="switch"
               aria-checked={r.enabled}
-              title={r.enabled ? 'Switch off' : 'Switch on'}
+              title={r.enabled ? t('Switch off') : t('Switch on')}
               onClick={() => toggle(r)}
             >
               <i />
@@ -589,35 +608,67 @@ function Rules() {
           </a>
           <p className="muted small">
             {r.condition
-              ? r.condition.checks.map((k, i) => (
-                  <span key={i}>
-                    {i ? (r.condition?.match === 'any' ? ' or ' : ' and ') : 'If '}
-                    <b>{names[k.calculation] ?? 'a calculation'}</b>{' '}
-                    {k.op
-                      ? `${opts.operators[k.op]} ${k.compareTo ? (names[k.compareTo] ?? 'a calculation') : k.value}`
-                      : 'is true'}
-                  </span>
-                ))
-              : 'Always'}{' '}
+              ? r.condition.checks.map((k, i) => {
+                  const any = r.condition?.match === 'any';
+                  // The operator is the server's text ("is less than"); what it compares with follows it.
+                  const test = k.op
+                    ? [opts.operators[k.op], k.compareTo ? (names[k.compareTo] ?? t('a calculation')) : k.value].join(' ')
+                    : null;
+                  const parts = {
+                    b: (text: ReactNode) => <b>{text}</b>,
+                    calculation: names[k.calculation] ?? t('a calculation'),
+                    test,
+                  };
+                  return (
+                    <span key={i}>
+                      {i > 0 && ' '}
+                      {test === null
+                        ? rich(
+                            i === 0
+                              ? 'If <b>{calculation}</b> is true'
+                              : any
+                                ? 'or <b>{calculation}</b> is true'
+                                : 'and <b>{calculation}</b> is true',
+                            parts,
+                          )
+                        : rich(
+                            i === 0
+                              ? 'If <b>{calculation}</b> {test}'
+                              : any
+                                ? 'or <b>{calculation}</b> {test}'
+                                : 'and <b>{calculation}</b> {test}',
+                            parts,
+                          )}
+                    </span>
+                  );
+                })
+              : t('Always')}{' '}
             → “{r.message.title}”
           </p>
           {r.offer.offer !== 'event' || r.offer.label ? (
             <p className="muted small">
               {r.offer.offer === 'none'
-                ? 'No button'
+                ? t('No button')
                 : r.offer.offer === 'screen'
-                  ? `Button “${r.offer.label}” opens ${whereTo(r.offer, opts.screens)}`
-                  : `Button “${r.offer.label}”`}
+                  ? t('Button “{label}” opens {where}', {
+                      label: r.offer.label ?? '',
+                      where: whereTo(r.offer, opts.screens),
+                    })
+                  : t('Button “{label}”', { label: r.offer.label ?? '' })}
             </p>
           ) : null}
           <p className="muted small">
             {r.fired && r.lastFiredAt
-              ? `Sent ${r.fired}× · followed ${r.acted}× · last ${ago(r.lastFiredAt)}`
-              : 'Not sent yet'}
+              ? t('Sent {fired}× · followed {acted}× · last {when}', {
+                  fired: r.fired,
+                  acted: r.acted,
+                  when: ago(r.lastFiredAt),
+                })
+              : t('Not sent yet')}
           </p>
         </div>
       ))}
-      {!data.length && <p className="muted">No rules yet. Make your first one.</p>}
+      {!data.length && <p className="muted">{t('No rules yet. Make your first one.')}</p>}
     </div>
   );
 }
@@ -630,20 +681,20 @@ function Helpful({ n }: { n: NudgeView }) {
   if (answer !== null)
     return (
       <div className="nudge-helpful muted small" data-nudge-helpful>
-        Thanks: you said {answer ? 'it helped 👍' : 'it did not help 👎'}.{' '}
+        {answer ? t('Thanks: you said it helped 👍.') : t('Thanks: you said it did not help 👎.')}{' '}
         <button className="link" onClick={() => say(!answer)}>
-          Change
+          {t('Change')}
         </button>
       </div>
     );
   return (
     <div className="nudge-helpful muted small" data-nudge-helpful>
-      Did this help?{' '}
+      {t('Did this help?')}{' '}
       <button className="link" onClick={() => say(true)}>
-        👍 Yes
+        {t('👍 Yes')}
       </button>{' '}
       <button className="link" onClick={() => say(false)}>
-        👎 No
+        {t('👎 No')}
       </button>
     </div>
   );
@@ -678,14 +729,14 @@ export function NudgeList({ items, onDismiss }: { items: NudgeView[]; onDismiss?
               {ago(n.createdAt)} ·{' '}
               {n.channel === 'push' && (
                 <>
-                  <span className="status">Push message</span> ·{' '}
+                  <span className="status">{t('Push message')}</span> ·{' '}
                 </>
               )}
-              rule: {n.reason.rule}
+              {t('rule: {rule}', { rule: n.reason.rule })}
             </span>
           </div>
           {onDismiss && (
-            <button className="block-x" title="Dismiss" onClick={() => onDismiss(n.id)}>
+            <button className="block-x" title={t('Dismiss')} onClick={() => onDismiss(n.id)}>
               ×
             </button>
           )}
@@ -702,11 +753,13 @@ function Inbox() {
     if (data?.unread)
       api('/nudges/seen', { method: 'POST' }).then(() => window.dispatchEvent(new Event('nudges-seen')));
   }, [data?.unread]);
-  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>;
   if (!data.items.length)
     return (
       <section className="card">
-        <Empty art="nudges">All quiet ✌️ Nudges show up here when one of your rules has something to say.</Empty>
+        <Empty art="nudges">
+          {t('All quiet ✌️ Nudges show up here when one of your rules has something to say.')}
+        </Empty>
       </section>
     );
   return (
@@ -736,12 +789,12 @@ export function Nudges({ sub, admin }: { sub?: string; admin: boolean }) {
     <>
       <div className="page-head">
         <div>
-          <h1>Nudges</h1>
-          <p className="muted">Little heads-ups, on your terms. You decide when, why and what they say.</p>
+          <h1>{t('Nudges')}</h1>
+          <p className="muted">{t('Little heads-ups, on your terms. You decide when, why and what they say.')}</p>
         </div>
         {rules && (
           <a className="button primary" href="#nudges/new">
-            + New rule
+            {t('+ New rule')}
           </a>
         )}
       </div>
@@ -749,10 +802,10 @@ export function Nudges({ sub, admin }: { sub?: string; admin: boolean }) {
         <div className="toolbar">
           <div className="seg">
             <a className={rules ? '' : 'on'} href="#nudges">
-              Inbox
+              {t('Inbox')}
             </a>
             <a className={`adm ${rules ? 'on' : ''}`} href="#nudges/rules">
-              Rules <span className="admin-badge">Admin</span>
+              {t('Rules')} <span className="admin-badge">{t('Admin')}</span>
             </a>
           </div>
         </div>

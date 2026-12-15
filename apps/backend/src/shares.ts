@@ -6,6 +6,7 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryByPath, UNCATEGORISED } from './reference.js';
 import { checkIban, compareNames, formatIban, MAX_AMOUNT } from './payments.js';
 import { isDay, money } from './values.js';
+import { plural, t } from './i18n.js';
 
 /**
  * Payment requests: a payment split over people. The user's own share is what counts in categories;
@@ -44,31 +45,34 @@ export interface Split {
  * Reads a split: up to twenty people, each with a name and an amount (cents), optionally an IBAN.
  * Together they may be at most the payment (`room`): what is left is the user's own share.
  */
-export function readSplit(v: unknown, room: number, t: Day): Split {
+export function readSplit(v: unknown, room: number, today: Day): Split {
   const b = (v ?? {}) as { shares?: unknown; expectedOn?: unknown; note?: unknown };
   if (!Array.isArray(b.shares) || !b.shares.length)
-    throw new SplitError('Add at least one person who pays you back', 'shares');
-  if (b.shares.length > MAX_SHARES) throw new SplitError(`At most ${MAX_SHARES} people`, 'shares');
+    throw new SplitError(t('Add at least one person who pays you back'), 'shares');
+  if (b.shares.length > MAX_SHARES) throw new SplitError(t('At most {n} people', { n: MAX_SHARES }), 'shares');
   const shares = b.shares.map((x, i): ShareInput => {
     const s = (x ?? {}) as { name?: unknown; amount?: unknown; iban?: unknown };
     const name = typeof s.name === 'string' ? s.name.trim().replace(/\s+/g, ' ') : '';
     if (!name || name.length > 60)
-      throw new SplitError(`Person ${i + 1}: give a name of at most 60 characters`, `shares[${i}].name`);
+      throw new SplitError(t('Person {n}: give a name of at most 60 characters', { n: i + 1 }), `shares[${i}].name`);
     if (typeof s.amount !== 'number' || !Number.isInteger(s.amount) || s.amount <= 0 || s.amount > MAX_AMOUNT)
-      throw new SplitError(`${name}: the amount must be more than €0`, `shares[${i}].amount`);
+      throw new SplitError(t('{name}: the amount must be more than €0', { name }), `shares[${i}].amount`);
     let iban: string | null = null;
     if (typeof s.iban === 'string' && s.iban.trim()) {
       const ib = checkIban(s.iban);
-      if (!ib.ok) throw new SplitError(`${name}: ${ib.error}`, `shares[${i}].iban`);
+      if (!ib.ok) throw new SplitError(t('{name}: {problem}', { name, problem: ib.error }), `shares[${i}].iban`);
       iban = ib.iban;
     }
     return { name, amount: s.amount, iban };
   });
   const sum = shares.reduce((a, s) => a + s.amount, 0);
   if (sum > room)
-    throw new SplitError(`Together that is ${money(sum)}, more than the ${money(room)} that can be shared`, 'shares');
-  if (!isDay(b.expectedOn) || b.expectedOn < t || b.expectedOn > addDays(t, 180))
-    throw new SplitError('Expected back by must be a date from today up to half a year ahead', 'expectedOn');
+    throw new SplitError(
+      t('Together that is {sum}, more than the {room} that can be shared', { sum: money(sum), room: money(room) }),
+      'shares',
+    );
+  if (!isDay(b.expectedOn) || b.expectedOn < today || b.expectedOn > addDays(today, 180))
+    throw new SplitError(t('Expected back by must be a date from today up to half a year ahead'), 'expectedOn');
   const note = typeof b.note === 'string' && b.note.trim() ? b.note.trim().slice(0, 80) : null;
   return { shares, expectedOn: b.expectedOn, note };
 }
@@ -127,7 +131,7 @@ export async function markPaidBack(c: Client, userId: string, transactionId: str
 }
 
 /** Open shares as expected incomes: on their date, or today once that passed, until two weeks after it. */
-export async function applyShares(c: Client, userId: string, t: Day) {
+export async function applyShares(c: Client, userId: string, today: Day) {
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'payment_request'`, [userId]);
   const cat = categoryByPath('transfers.paid_back');
   await c.query(
@@ -135,7 +139,7 @@ export async function applyShares(c: Client, userId: string, t: Day) {
      SELECT p.user_id, x.account_id, greatest(p.expected_on, $2::date), p.amount, p.amount, p.amount, x.currency, 'payment_request', $4, 0.6, 'expected', p.name || ' pays you back', p.id
      FROM payment_share p JOIN transaction x ON x.id = p.transaction_id AND x.user_id = p.user_id
      WHERE p.user_id = $1 AND p.status = 'open' AND p.expected_on >= $2::date - $3::int`,
-    [userId, t, EXPECTED_FOR_DAYS, cat?.id ?? null],
+    [userId, today, EXPECTED_FOR_DAYS, cat?.id ?? null],
   );
 }
 
@@ -215,18 +219,18 @@ export const SHARE_PAID_RULE: RuleInput = {
 };
 
 /** Two reminders for a share that is not paid: on the day it was expected and a week later. */
-export async function remindShares(c: Client, userId: string, t: Day) {
+export async function remindShares(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT p.id, p.name, p.amount::float8 AS amount, p.expected_on, ${WHAT} AS what
      FROM payment_share p JOIN transaction x ON x.id = p.transaction_id AND x.user_id = p.user_id LEFT JOIN merchant m ON m.id = x.merchant_id
      WHERE p.user_id = $1 AND p.status = 'open' AND p.expected_on <= $2 AND p.expected_on >= $2::date - $3::int`,
-      [userId, t, SECOND_REMINDER_DAYS * 2],
+      [userId, today, SECOND_REMINDER_DAYS * 2],
     )
   ).rows;
   const subjects = [];
   for (const r of rows) {
-    const late = diffDays(t, r.expected_on);
+    const late = diffDays(today, r.expected_on);
     const stage = late < SECOND_REMINDER_DAYS ? 'r1' : late <= SECOND_REMINDER_DAYS * 2 ? 'r2' : null;
     if (!stage) continue;
     subjects.push({
@@ -240,22 +244,24 @@ export async function remindShares(c: Client, userId: string, t: Day) {
         when:
           stage === 'r1'
             ? late === 0
-              ? 'was expected today'
-              : `was expected ${late === 1 ? 'yesterday' : `${late} days ago`}`
-            : `is still open after ${late} days`,
+              ? t('was expected today')
+              : late === 1
+                ? t('was expected yesterday')
+                : t('was expected {n} days ago', { n: late })
+            : t('is still open after {n} days', { n: late }),
         advice:
           stage === 'r1'
-            ? 'Send them a reminder: Pay → Owed to you writes the text for you.'
-            : 'Send one more reminder, or let it go if it will not come; then it counts as your own spending.',
+            ? t('Send them a reminder: Pay → Owed to you writes the text for you.')
+            : t('Send one more reminder, or let it go if it will not come; then it counts as your own spending.'),
       },
     });
   }
   if (!subjects.length) return 0;
   await ensureRule(c, userId, 'payment_request_due', SHARE_DUE_RULE);
-  return evaluateRules(c, userId, t, 'payment_request_due', subjects);
+  return evaluateRules(c, userId, today, 'payment_request_due', subjects);
 }
 
-async function paidNudges(c: Client, userId: string, t: Day, paid: Awaited<ReturnType<typeof matchRepayments>>) {
+async function paidNudges(c: Client, userId: string, today: Day, paid: Awaited<ReturnType<typeof matchRepayments>>) {
   if (!paid.length) return;
   const left = (
     await c.query(
@@ -267,7 +273,7 @@ async function paidNudges(c: Client, userId: string, t: Day, paid: Awaited<Retur
   await evaluateRules(
     c,
     userId,
-    t,
+    today,
     'payment_request_paid',
     paid.map((p) => ({
       id: p.id,
@@ -278,15 +284,17 @@ async function paidNudges(c: Client, userId: string, t: Day, paid: Awaited<Retur
       vars: {
         what: p.what,
         left: left.n
-          ? `Still to come: ${money(left.v)} from ${left.n} ${left.n === 1 ? 'person' : 'people'}.`
-          : 'Everyone has paid you back.',
+          ? plural(left.n, 'Still to come: {amount} from {n} person.', 'Still to come: {amount} from {n} people.', {
+              amount: money(left.v),
+            })
+          : t('Everyone has paid you back.'),
       },
     })),
   );
 }
 
 /** The recompute step: recognise repayments, then put what is still open in the forecast. */
-export async function refreshShares(c: Client, userId: string, t: Day, historical: boolean) {
+export async function refreshShares(c: Client, userId: string, today: Day, historical: boolean) {
   const paid = await matchRepayments(c, userId);
   for (const p of paid)
     await setShared(
@@ -294,8 +302,8 @@ export async function refreshShares(c: Client, userId: string, t: Day, historica
       userId,
       (await c.query(`SELECT transaction_id FROM payment_share WHERE id = $1`, [p.id])).rows[0].transaction_id,
     );
-  await applyShares(c, userId, t);
-  if (!historical) await paidNudges(c, userId, t, paid);
+  await applyShares(c, userId, today);
+  if (!historical) await paidNudges(c, userId, today, paid);
   return paid.length;
 }
 

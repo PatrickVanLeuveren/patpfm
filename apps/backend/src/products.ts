@@ -48,8 +48,8 @@ export const insuranceChanges = (f: InsuranceFacts): AmountChange[] =>
     : [];
 /** How far ahead a linear mortgage gets a new amount each month: the forecast does not look further. */
 const STEP_MONTHS = 15;
-export function mortgageChanges(f: MortgageFacts, payment: number, nextDue: Day, t: Day): AmountChange[] {
-  const v = viewOf(f, payment, nextDue, t),
+export function mortgageChanges(f: MortgageFacts, payment: number, nextDue: Day, today: Day): AmountChange[] {
+  const v = viewOf(f, payment, nextDue, today),
     out: AmountChange[] = [];
   const rateNote = `at ${pct(v.newRatePct)} after the fixed rate ends, an estimate`;
   const paidOff = (months: number | null) => {
@@ -84,7 +84,7 @@ export function mortgageChanges(f: MortgageFacts, payment: number, nextDue: Day,
   if (v.newPayment !== null) out.push({ from: f.fixedUntil, amount: v.newPayment, kind: 'rate', note: rateNote });
   if (!f.type || f.type === 'annuity') paidOff(v.monthsLeft);
   const io = v.interestOnly;
-  if (io?.endDate && io.endDate > t) {
+  if (io?.endDate && io.endDate > today) {
     // The month of the end date: the whole loan at once, with that month's interest. Nothing after it.
     const rate = io.endDate >= f.fixedUntil && !v.rateEnded ? v.newRatePct : f.ratePct;
     out.push({
@@ -98,7 +98,7 @@ export function mortgageChanges(f: MortgageFacts, payment: number, nextDue: Day,
   const sv = v.savings;
   // From the month after the target date the savings have paid off the loan: the deposit stops, and so does
   // the interest on what they paid off. What is left of the payment is interest on the loan they did not cover.
-  if (sv && sv.targetDate > t)
+  if (sv && sv.targetDate > today)
     out.push({ from: sv.payoutFrom, amount: sv.paymentAfter, kind: 'payoff', note: payoutNote(sv) });
   return out;
 }
@@ -120,7 +120,7 @@ export async function mortgageChangesFor(
   f: MortgageFacts,
   payment: number,
   next: Day,
-  t: Day,
+  today: Day,
   simulate: unknown,
 ): Promise<AmountChange[]> {
   const e = await effectiveMortgage(c, userId, seriesId, f, payment, simulate);
@@ -136,14 +136,14 @@ export async function mortgageChangesFor(
             },
           ]
         : [];
-    return [...contract, ...mortgageChanges(f, e.payment, next, t)];
+    return [...contract, ...mortgageChanges(f, e.payment, next, today)];
   }
   if (e.facts.balance === 0) return [{ from: next, amount: 0, kind: 'payoff', note: SIM_NOTE }];
   return [
     ...(Math.round(e.payment) !== Math.round(payment)
       ? [{ from: next, amount: e.payment, kind: 'step' as const, note: SIM_NOTE }]
       : []),
-    ...mortgageChanges(e.facts, e.payment, next, t),
+    ...mortgageChanges(e.facts, e.payment, next, today),
   ];
 }
 
@@ -151,7 +151,7 @@ export async function mortgageChangesFor(
 export async function amountChanges(
   c: Pick<Client, 'query'>,
   userId: string,
-  t: Day,
+  today: Day,
 ): Promise<Map<string, AmountChange[]>> {
   const rows = (
     await c.query(
@@ -162,7 +162,7 @@ export async function amountChanges(
   ).rows;
   const out = new Map<string, AmountChange[]>();
   for (const r of rows) {
-    const ch = await mortgageChangesFor(c, userId, r.series_id, r.facts, r.payment, r.next, t, r.simulate);
+    const ch = await mortgageChangesFor(c, userId, r.series_id, r.facts, r.payment, r.next, today, r.simulate);
     if (ch.length) out.set(r.series_id, ch);
   }
   for (const r of (
@@ -191,20 +191,20 @@ export const MORTGAGE_RATE_RULE: RuleInput = {
 };
 
 /** Nudges six, three and one month before a fixed rate ends: once for each. */
-export async function warnMortgages(c: Client, userId: string, t: Day) {
+export async function warnMortgages(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT p.series_id, p.facts, s.amount_expected::float8 AS payment, s.next_expected AS next, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your mortgage') AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.next_expected IS NOT NULL AND (p.facts->>'fixedUntil')::date > $2`,
-      [userId, t],
+      [userId, today],
     )
   ).rows;
   const subjects = [];
   for (const r of rows) {
-    const days = diffDays(r.facts.fixedUntil, t);
+    const days = diffDays(r.facts.fixedUntil, today);
     const stage = days <= 31 ? '1m' : days <= 92 ? '3m' : days <= 183 ? '6m' : null;
-    const v = viewOf(r.facts, r.payment, r.next, t);
+    const v = viewOf(r.facts, r.payment, r.next, today);
     if (!stage || v.change === null) continue;
     // The pattern is the subject, so entering the facts again does not nudge a second time.
     subjects.push({
@@ -223,9 +223,9 @@ export async function warnMortgages(c: Client, userId: string, t: Day) {
   let n = 0;
   if (subjects.length) {
     await ensureRule(c, userId, 'mortgage_rate_ending', MORTGAGE_RATE_RULE);
-    n += await evaluateRules(c, userId, t, 'mortgage_rate_ending', subjects);
+    n += await evaluateRules(c, userId, today, 'mortgage_rate_ending', subjects);
   }
-  return n + (await warnSavingsTargets(c, userId, t)) + (await warnEndDates(c, userId, t));
+  return n + (await warnSavingsTargets(c, userId, today)) + (await warnEndDates(c, userId, today));
 }
 
 export const MORTGAGE_END_RULE: RuleInput = {
@@ -241,20 +241,20 @@ export const MORTGAGE_END_RULE: RuleInput = {
 };
 
 /** Nudges two years, one year and three months before the whole loan of an interest-only mortgage is due. */
-export async function warnEndDates(c: Client, userId: string, t: Day) {
+export async function warnEndDates(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT p.series_id, p.facts, s.amount_expected::float8 AS payment, s.next_expected AS next, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your mortgage') AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.next_expected IS NOT NULL AND p.facts->>'type' = 'interest_only'
        AND (p.facts->>'endDate')::date > $2`,
-      [userId, t],
+      [userId, today],
     )
   ).rows;
   const subjects = [];
   for (const r of rows) {
-    const io = viewOf(r.facts, r.payment, r.next, t).interestOnly!;
-    const days = diffDays(io.endDate!, t);
+    const io = viewOf(r.facts, r.payment, r.next, today).interestOnly!;
+    const days = diffDays(io.endDate!, today);
     const stage = days <= 92 ? '3m' : days <= 366 ? '12m' : days <= 731 ? '24m' : null;
     if (!stage) continue;
     subjects.push({
@@ -274,7 +274,7 @@ export async function warnEndDates(c: Client, userId: string, t: Day) {
   }
   if (!subjects.length) return 0;
   await ensureRule(c, userId, 'mortgage_end_date', MORTGAGE_END_RULE);
-  return evaluateRules(c, userId, t, 'mortgage_end_date', subjects);
+  return evaluateRules(c, userId, today, 'mortgage_end_date', subjects);
 }
 
 export const MORTGAGE_SAVINGS_RULE: RuleInput = {
@@ -302,20 +302,20 @@ export const taxSentence = (k: KewView | null) =>
           : ` Tax: the payout is more than the exemption of ${money0(k.available)}; fill in the premiums paid to see what is taxed.`;
 
 /** Nudges a year and a month before the savings of a savings mortgage pay off the loan, saying whether they will be enough. */
-export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
+export async function warnSavingsTargets(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT p.series_id, p.facts, s.amount_expected::float8 AS payment, s.next_expected AS next, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your mortgage') AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.next_expected IS NOT NULL AND p.facts->>'type' = 'savings'
        AND (p.facts#>>'{savings,targetDate}')::date > $2`,
-      [userId, t],
+      [userId, today],
     )
   ).rows;
   const subjects = [];
   for (const r of rows) {
-    const sv = viewOf(r.facts, r.payment, r.next, t).savings!;
-    const days = diffDays(sv.targetDate, t);
+    const sv = viewOf(r.facts, r.payment, r.next, today).savings!;
+    const days = diffDays(sv.targetDate, today);
     const stage = days <= 31 ? '1m' : days <= 366 ? '12m' : null;
     if (!stage) continue;
     const short = sv.shortfall > 0;
@@ -340,7 +340,7 @@ export async function warnSavingsTargets(c: Client, userId: string, t: Day) {
   }
   if (!subjects.length) return 0;
   await ensureRule(c, userId, 'mortgage_savings_target', MORTGAGE_SAVINGS_RULE);
-  return evaluateRules(c, userId, t, 'mortgage_savings_target', subjects);
+  return evaluateRules(c, userId, today, 'mortgage_savings_target', subjects);
 }
 
 /** Buying a home worked out for the last home the user said they bought or plan to buy, with its day. */
@@ -390,7 +390,7 @@ export async function productFor(
     endDate?: Day | null;
     cadence: string;
   },
-  t: Day,
+  today: Day,
   /** The user chose this payment to add a mortgage, an investment plan or an insurance: ask for that, whatever it looks like. */
   as: 'mortgage' | 'investment' | 'insurance' | null = null,
 ) {
@@ -407,8 +407,8 @@ export async function productFor(
   // Investing: the deposits come from the bank, the value from the user.
   if (p?.kind === 'investment' || chosen === 'investment' || (!p && !chosen && looksLikeInvestment(s))) {
     const facts = p?.status === 'active' ? (p.facts as InvestmentFacts) : null;
-    const view = await investmentView(c, userId, s.id, facts, t);
-    const exampleInvest = await exampleInvestment(c, userId, s.id, t);
+    const view = await investmentView(c, userId, s.id, facts, today);
+    const exampleInvest = await exampleInvestment(c, userId, s.id, today);
     if (!p)
       return {
         product: null,
@@ -433,7 +433,7 @@ export async function productFor(
     chosen === 'insurance' ||
     (!p && !chosen && looksLikeInsurance(s) && !looksLikeMortgage(s))
   ) {
-    const exampleIns = exampleInsurance(s, t);
+    const exampleIns = exampleInsurance(s, today);
     const life = p?.status === 'dismissed' ? null : await lifeFromPlan(c, userId, s.id);
     if (!p)
       return {
@@ -445,7 +445,7 @@ export async function productFor(
         lifeFromPlan: life,
       };
     if (p.status === 'dismissed') return { product: null, dismissed: true, dismissedKind: 'insurance', suggest: null };
-    const view = await insuranceView(c, userId, s, p.facts as InsuranceFacts, t);
+    const view = await insuranceView(c, userId, s, p.facts as InsuranceFacts, today);
     return {
       product: { id: p.id, kind: p.kind, facts: p.facts, example: p.example, updatedAt: p.updatedAt, view },
       dismissed: false,
@@ -458,8 +458,8 @@ export async function productFor(
   // A debt paid off from outside: the repayment comes from the bank, what is still to repay from the user's statement.
   if (p?.kind === 'loan' || (!p && !chosen && looksLikeLoan(s) && !looksLikeMortgage(s))) {
     // Example figures for the kind it looks like, and for each kind to switch to.
-    const exampleL = exampleLoan(s, t),
-      exampleLoans = Object.fromEntries(LOAN_KINDS.map((k) => [k, exampleLoan(s, t, k)]));
+    const exampleL = exampleLoan(s, today),
+      exampleLoans = Object.fromEntries(LOAN_KINDS.map((k) => [k, exampleLoan(s, today, k)]));
     if (!p)
       return {
         product: null,
@@ -482,7 +482,7 @@ export async function productFor(
   }
   const suggest = !p && monthly && (chosen === 'mortgage' || looksLikeMortgage(s)) ? 'mortgage' : null;
   const can = (suggest || p?.kind === 'mortgage') && monthly;
-  const examples = can ? examplesFor(s.amount, t) : null;
+  const examples = can ? examplesFor(s.amount, today) : null;
   // A home worked out before buying: its mortgage, to fill in.
   const plan = can ? await purchasePlan(c, userId) : null;
   const ex = {
@@ -490,7 +490,7 @@ export async function productFor(
     exampleSavings: examples?.savings ?? null,
     examples,
     exampleNewRate: EXAMPLE_NEW_RATE,
-    fromPlan: plan ? mortgageFromPurchase(plan.input, plan.on, t) : null,
+    fromPlan: plan ? mortgageFromPurchase(plan.input, plan.on, today) : null,
   };
   if (!p || p.status === 'dismissed')
     return {
@@ -514,15 +514,15 @@ export async function productFor(
     p.facts,
     pay,
     s.nextExpected!,
-    t,
+    today,
     await mortgageExtras(c, userId, s.id),
     readSimulate(p.simulate),
   );
   const e = await effectiveMortgage(c, userId, s.id, p.facts, s.amount, p.simulate);
   const view =
     e.simulated && e.facts.balance > 0
-      ? viewOf(e.facts, e.payment, s.nextExpected!, t)
-      : viewOf(p.facts, pay, s.nextExpected!, t);
+      ? viewOf(e.facts, e.payment, s.nextExpected!, today)
+      : viewOf(p.facts, pay, s.nextExpected!, today);
   return {
     product: {
       id: p.id,
@@ -541,7 +541,7 @@ export async function productFor(
 }
 
 /** Date markers for the outlook: the days a payment changes. */
-export async function outlookEvents(c: Pick<Client, 'query'>, userId: string, t: Day, until: Day) {
+export async function outlookEvents(c: Pick<Client, 'query'>, userId: string, today: Day, until: Day) {
   const names = new Map(
     (
       await c.query(
@@ -551,7 +551,7 @@ export async function outlookEvents(c: Pick<Client, 'query'>, userId: string, t:
     ).rows.map((r) => [r.id, r.name]),
   );
   const out: { date: Day; text: string; name: string; seriesId: string; change: number }[] = [];
-  for (const [seriesId, changes] of await amountChanges(c, userId, t)) {
+  for (const [seriesId, changes] of await amountChanges(c, userId, today)) {
     let pay = (await c.query(`SELECT amount_expected::float8 AS a FROM recurring_series WHERE id = $1`, [seriesId]))
       .rows[0].a;
     for (const ch of changes) {
@@ -613,7 +613,7 @@ const RHYTHM: Record<string, string> = {
  * Not for a payment the user said is no debt, nor for one that looks like a mortgage, an insurance
  * or an investment plan (those are asked about as such).
  */
-export async function askLoanFigures(c: Client, userId: string, t: Day) {
+export async function askLoanFigures(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'your lender') AS name, s.direction, s.category_id AS "categoryId", s.purpose, s.cadence,
@@ -645,7 +645,7 @@ export async function askLoanFigures(c: Client, userId: string, t: Day) {
       id: s.id,
       name: s.name,
       amount: s.amount,
-      date: t,
+      date: today,
       key: `figures-${s.id}`,
       vars: {
         rhythm_text: RHYTHM[s.cadence] ?? 'regularly',
@@ -657,5 +657,5 @@ export async function askLoanFigures(c: Client, userId: string, t: Day) {
     }));
   if (!subjects.length) return 0;
   await ensureRule(c, userId, 'loan_figures_asked', LOAN_FIGURES_RULE);
-  return evaluateRules(c, userId, t, 'loan_figures_asked', subjects);
+  return evaluateRules(c, userId, today, 'loan_figures_asked', subjects);
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { plural, t } from './i18n';
 
 /**
  * Illustrations: one per kind of nudge, and one for each screen that has nothing to show yet.
@@ -98,15 +99,15 @@ export function Moments({
   if (!shown.length) return null;
   return (
     <section className="card" data-moments>
-      <h2>Your month in moments</h2>
-      <p className="muted small">{period} · booked payments</p>
+      <h2>{t('Your month in moments')}</h2>
+      <p className="muted small">{t('{period} · booked payments', { period })}</p>
       <div className="moments">
         {shown.map((m) => (
           <button
             key={m.id}
             className={`moment ${picked === m.id ? 'on' : ''}`}
             onClick={() => onPick(m)}
-            title={`Show the ${m.name.toLowerCase()} payments`}
+            title={t('Show the {category} payments', { category: m.name.toLowerCase() })}
           >
             <img
               src={`/images/${MOMENT_PHOTO[m.path]}.webp`}
@@ -118,10 +119,7 @@ export function Moments({
             />
             <b>{m.name}</b>
             <span>
-              {money(m.amount)} ·{' '}
-              <span className="nowrap">
-                {m.count} {m.count === 1 ? 'payment' : 'payments'}
-              </span>
+              {money(m.amount)} · <span className="nowrap">{plural(m.count, '{n} payment', '{n} payments')}</span>
             </span>
           </button>
         ))}

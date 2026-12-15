@@ -1,5 +1,6 @@
 import { FREE_TO_SPEND_GRAPH } from './calc.js';
 import type { Client } from './db.js';
+import { t } from './i18n.js';
 
 export const UNKNOWN_MERCHANT = '00000000-0000-0000-0000-000000000000';
 export const UNCATEGORISED = 'other.uncategorised';
@@ -239,12 +240,22 @@ export const categoryByPath = (p: string) => {
 };
 export const categoryById = (id: string) => byId.get(id);
 export const allCategories = () => [...byPath.values()];
-/** "Living › Housing › Energy" */
+/**
+ * The name of a category in the running language. `Category.name` is the English one, as it is stored:
+ * the Dutch names are in `nl/answers.ts` under it.
+ */
+export const categoryName = (c: Pick<Category, 'name'>) => t(c.name);
+/** "Living › Housing › Energy", in the running language. */
 export const categoryLabel = (id: string) => {
   const c = byId.get(id);
   if (!c) return '';
   const parts = c.path.split('.');
-  return parts.map((_, i) => byPath.get(parts.slice(0, i + 1).join('.'))?.name).join(' › ');
+  return parts
+    .map((_, i) => {
+      const k = byPath.get(parts.slice(0, i + 1).join('.'));
+      return k && categoryName(k);
+    })
+    .join(' › ');
 };
 
 const ICONS: [string, string][] = [

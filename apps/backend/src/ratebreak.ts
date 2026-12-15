@@ -57,8 +57,8 @@ const paymentsBefore = (nextDue: Day, until: Day) => {
 };
 
 /** The payment at another rate from the next payment: over the same remaining term (annuity), the same repayment (linear), or interest only. */
-export function paymentAt(f: MortgageFacts, payment: number, nextDue: Day, t: Day, ratePct: number): number {
-  const v = viewOf(f, payment, nextDue, t);
+export function paymentAt(f: MortgageFacts, payment: number, nextDue: Day, today: Day, ratePct: number): number {
+  const v = viewOf(f, payment, nextDue, today);
   if (f.type === 'interest_only') return Math.round((f.balance * ratePct) / 1200);
   if (f.type === 'linear') return Math.round(v.repayment + (f.balance * ratePct) / 1200);
   return Math.round(annuity(f.balance, ratePct, v.monthsLeft ?? 360));
@@ -100,12 +100,12 @@ export function breakRate(
   f: MortgageFacts,
   payment: number,
   nextDue: Day,
-  t: Day,
+  today: Day,
   o: { compareRatePct: number; years: number; newRatePct: number; free: number },
 ): BreakResult {
-  const m = f.fixedUntil > t ? paymentsBefore(nextDue, f.fixedUntil) : 0;
+  const m = f.fixedUntil > today ? paymentsBefore(nextDue, f.fixedUntil) : 0;
   const w = Math.max(m, o.years * 12);
-  const keepRows = schedule({ ...f, newRatePct: o.newRatePct }, payment, nextDue, t).slice(0, w);
+  const keepRows = schedule({ ...f, newRatePct: o.newRatePct }, payment, nextDue, today).slice(0, w);
   const rc = o.compareRatePct / 1200;
   let pv = 0;
   keepRows.slice(0, m).forEach((_, k) => {
@@ -117,8 +117,8 @@ export function breakRate(
   const fixedUntil = addMonths(monthStart(nextDue), o.years * 12);
   // A new contract at a rate for the new fixed period; after it, today's new rate.
   const way = (ratePct: number, upfront: number): BreakWay => {
-    const p = paymentAt(f, payment, nextDue, t, ratePct);
-    const n = schedule({ ...f, ratePct, fixedUntil, newRatePct: o.newRatePct }, p, nextDue, t).slice(0, w);
+    const p = paymentAt(f, payment, nextDue, today, ratePct);
+    const n = schedule({ ...f, ratePct, fixedUntil, newRatePct: o.newRatePct }, p, nextDue, today).slice(0, w);
     let gain = -upfront,
       breakEven: Day | null = null;
     if (upfront > 0)
@@ -141,8 +141,8 @@ export function breakRate(
   if (penalty > 0) {
     // The surcharge whose interest over the new fixed period, discounted at the new rate, pays the penalty.
     const r = o.newRatePct / 1200,
-      np = paymentAt(f, payment, nextDue, t, o.newRatePct);
-    const path = schedule({ ...f, ratePct: o.newRatePct, fixedUntil, newRatePct: o.newRatePct }, np, nextDue, t).slice(
+      np = paymentAt(f, payment, nextDue, today, o.newRatePct);
+    const path = schedule({ ...f, ratePct: o.newRatePct, fixedUntil, newRatePct: o.newRatePct }, np, nextDue, today).slice(
       0,
       o.years * 12,
     );
@@ -209,7 +209,7 @@ export async function rateBreak(
   userId: string,
   partId: string,
   q: { years: number; compareRatePct?: number; newRatePct?: number },
-  t: Day,
+  today: Day,
 ) {
   const r = await breakablePart(c, userId, partId);
   if ('error' in r) return r;
@@ -222,13 +222,13 @@ export async function rateBreak(
   const f = r.facts,
     payment = f.contract?.payment ?? Math.abs(r.payment);
   const risk = await riskClass(c, userId);
-  const monthsLeft = f.fixedUntil > t ? paymentsBefore(r.next, f.fixedUntil) : 0;
+  const monthsLeft = f.fixedUntil > today ? paymentsBefore(r.next, f.fixedUntil) : 0;
   const cmpYears = comparePeriod(monthsLeft);
   const compareRatePct = q.compareRatePct ?? exampleRate(cmpYears, risk.cls, risk.nhg);
   const newRatePct = q.newRatePct ?? exampleRate(q.years, risk.cls, risk.nhg);
   const free = Math.max(
     0,
-    Math.round(f.balance * MORTGAGE_FREE_SHARE) - (await paidExtraThisYear(c, userId, r.iban, t)),
+    Math.round(f.balance * MORTGAGE_FREE_SHARE) - (await paidExtraThisYear(c, userId, r.iban, today)),
   );
   return {
     part: {
@@ -250,7 +250,7 @@ export async function rateBreak(
       compare: exampleRate(cmpYears, risk.cls, risk.nhg),
     },
     yours: { compare: q.compareRatePct !== undefined, rate: q.newRatePct !== undefined },
-    ...breakRate(f, payment, r.next, t, { compareRatePct, years: q.years, newRatePct, free }),
+    ...breakRate(f, payment, r.next, today, { compareRatePct, years: q.years, newRatePct, free }),
   };
 }
 

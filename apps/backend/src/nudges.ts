@@ -13,6 +13,8 @@ import {
 import { CalcError, OPS, evaluateGraph, type Graph, type SourceResolver, type Value } from './calc.js';
 import { toDate, today, type Day } from './dates.js';
 import type { Client } from './db.js';
+import { msg, t } from './i18n.js';
+import { language, locale } from './language.js';
 import { logged, noteRule, publish } from './runlog.js';
 import { isUuid, money } from './values.js';
 
@@ -189,11 +191,37 @@ export interface RuleInput {
     | { type: 'schedule'; every: 'day' | 'week' | 'month'; weekday?: number; dayOfMonth?: number };
   /** null = always. */
   condition: Condition | null;
-  message: { title: string; body: string };
+  message: Wording;
   firingMode: 'edge' | 'level';
   cooldownDays: number;
   /** The button its nudges get; left out, what the event offers. */
   offer?: RuleOffer | null;
+}
+
+/** The title and body of a rule's nudge, with `{{placeholders}}`. */
+export interface Wording {
+  title: string;
+  body: string;
+}
+/**
+ * The message as a rule version stores it: the English wording, as the rule form writes it, and a
+ * Dutch one when the rule has its own.
+ */
+export interface StoredMessage {
+  en: Wording;
+  nl?: Wording;
+}
+
+/**
+ * The wording of a rule in the language that is running, before its placeholders are filled: the
+ * rule's own in that language, else its English one looked up as a text. The rules the app adds
+ * itself have their Dutch wording in `nl/`; a rule whose wording was changed shows in English until
+ * it gets a Dutch one.
+ */
+export function wording(message: StoredMessage): Wording {
+  const own = language() === 'en' ? undefined : message[language()];
+  if (own?.title) return own;
+  return { title: t(message.en.title), body: t(message.en.body) };
 }
 
 /**
@@ -224,14 +252,17 @@ const NO_SUBJECT = '00000000-0000-0000-0000-000000000000';
 export function validateRule(r: RuleInput): string | null {
   if (!r || typeof r.name !== 'string' || !r.name.trim() || r.name.length > 80)
     return 'Give the rule a name (80 characters at most)';
-  const t = r.trigger as any;
-  if (t?.type === 'event') {
-    if (!(t.event in EVENTS)) return 'Choose what the rule reacts to';
-  } else if (t?.type === 'schedule') {
-    if (!['day', 'week', 'month'].includes(t.every)) return 'Choose how often the rule is checked';
-    if (t.every === 'week' && !(Number.isInteger(t.weekday) && t.weekday >= 1 && t.weekday <= 7))
+  const when = r.trigger as any;
+  if (when?.type === 'event') {
+    if (!(when.event in EVENTS)) return 'Choose what the rule reacts to';
+  } else if (when?.type === 'schedule') {
+    if (!['day', 'week', 'month'].includes(when.every)) return 'Choose how often the rule is checked';
+    if (when.every === 'week' && !(Number.isInteger(when.weekday) && when.weekday >= 1 && when.weekday <= 7))
       return 'Choose a day of the week';
-    if (t.every === 'month' && !(Number.isInteger(t.dayOfMonth) && t.dayOfMonth >= 1 && t.dayOfMonth <= 28))
+    if (
+      when.every === 'month' &&
+      !(Number.isInteger(when.dayOfMonth) && when.dayOfMonth >= 1 && when.dayOfMonth <= 28)
+    )
       return 'Choose a day of the month (1 to 28)';
   } else return 'Choose when the rule is checked';
   if (r.condition !== null) {
@@ -299,10 +330,12 @@ export function conditionGraph(
 
 export function formatValue(v: Value | undefined): string {
   if (!v || v.value === null) return '—';
-  if (v.type === 'boolean') return v.value ? 'yes' : 'no';
+  if (v.type === 'boolean') return v.value ? t('yes') : t('no');
   if (v.type === 'money') return money(v.value as number);
   const n = Math.round((v.value as number) * 10) / 10;
-  return v.type === 'percentage' ? `${n}%` : String(n);
+  // English as it always was; a Dutch reader gets a decimal comma.
+  const number = language() === 'en' ? String(n) : n.toLocaleString(locale());
+  return v.type === 'percentage' ? `${number}%` : number;
 }
 
 /** {{value}} is the first condition's calculation, {{value2}} the second, and so on. */
@@ -395,36 +428,36 @@ const at = (label: string, screen: NudgeScreen) => (subjectId: string | null) =>
  * Events without an entry (a bill that was covered, a transfer that is only late) need nothing done.
  */
 export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null) => NudgeAction[]>> = {
-  transaction_received: open('See where it goes', 'insights'),
-  payment_missed: series('Check or pause it'),
-  income_received: open('Set it aside', 'goals', 'payday'),
-  transfer_failed: open('Try again', 'pay'),
-  scheduled_payment_soon: open('Pause or move it', 'pay', 'scheduled'),
-  scheduled_payment_failed: open('Pay it now', 'pay'),
-  bill_not_covered: open('Choose an account', 'preferences', 'cover'),
-  income_pattern_changed: open('See your financial month', 'preferences', 'your-financial-month'),
-  consent_expiring: open('Renew permission', 'preferences', 'accounts'),
-  price_increased: series('Review it'),
-  windfall_received: open('Move it to savings', 'home'),
-  goal_checked: at('Adjust your goal', 'goals'),
-  mortgage_rate_ending: at('See your mortgage', 'mortgage'),
-  mortgage_savings_target: at('See your mortgage', 'mortgage'),
-  mortgage_end_date: at('See your mortgage', 'mortgage'),
-  investment_value_old: series('Update the value'),
-  investment_new_year: series('Add the value'),
-  insurance_health_switch: series('See the policy'),
-  insurance_renewal: series('See the policy'),
-  loan_last_payment: series('See the loan'),
-  loan_figures_asked: series('Fill in what is left'),
-  pattern_ending: series('See it'),
-  payment_request_due: open('Send a reminder', 'pay', 'owed'),
-  payment_request_asked: open('Pay it', 'pay', 'asked'),
-  home_bought_seen: at('Answer under Goals', 'goals'),
-  ready_to_invest: open('See what it takes', 'investments'),
-  allowance_possible: open('See the check', 'home'),
-  student_travel_stop: open('See what to do', 'home'),
-  tax_return_due: open('See the check', 'home'),
-  challenge_done: open('Try another', 'goals'),
+  transaction_received: open(msg('See where it goes'), 'insights'),
+  payment_missed: series(msg('Check or pause it')),
+  income_received: open(msg('Set it aside'), 'goals', 'payday'),
+  transfer_failed: open(msg('Try again'), 'pay'),
+  scheduled_payment_soon: open(msg('Pause or move it'), 'pay', 'scheduled'),
+  scheduled_payment_failed: open(msg('Pay it now'), 'pay'),
+  bill_not_covered: open(msg('Choose an account'), 'preferences', 'cover'),
+  income_pattern_changed: open(msg('See your financial month'), 'preferences', 'your-financial-month'),
+  consent_expiring: open(msg('Renew permission'), 'preferences', 'accounts'),
+  price_increased: series(msg('Review it')),
+  windfall_received: open(msg('Move it to savings'), 'home'),
+  goal_checked: at(msg('Adjust your goal'), 'goals'),
+  mortgage_rate_ending: at(msg('See your mortgage'), 'mortgage'),
+  mortgage_savings_target: at(msg('See your mortgage'), 'mortgage'),
+  mortgage_end_date: at(msg('See your mortgage'), 'mortgage'),
+  investment_value_old: series(msg('Update the value')),
+  investment_new_year: series(msg('Add the value')),
+  insurance_health_switch: series(msg('See the policy')),
+  insurance_renewal: series(msg('See the policy')),
+  loan_last_payment: series(msg('See the loan')),
+  loan_figures_asked: series(msg('Fill in what is left')),
+  pattern_ending: series(msg('See it')),
+  payment_request_due: open(msg('Send a reminder'), 'pay', 'owed'),
+  payment_request_asked: open(msg('Pay it'), 'pay', 'asked'),
+  home_bought_seen: at(msg('Answer under Goals'), 'goals'),
+  ready_to_invest: open(msg('See what it takes'), 'investments'),
+  allowance_possible: open(msg('See the check'), 'home'),
+  student_travel_stop: open(msg('See what to do'), 'home'),
+  tax_return_due: open(msg('See the check'), 'home'),
+  challenge_done: open(msg('Try another'), 'goals'),
 };
 
 /**
@@ -432,19 +465,19 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
  * amount already worked out: "move it to savings" takes the amount the widget shows.
  */
 export const WIDGET_ACTIONS: Record<string, NudgeAction[]> = {
-  low_balance_ahead: [go('See how to prevent it', 'outlook')],
-  short_ahead: [go('See how to prevent it', 'outlook')],
-  spending_pace: [go('See where it goes', 'insights')],
-  budget_fast: [go('See your budgets', 'insights')],
-  savings_rate_low: [go('See your savings', 'insights')],
-  goals_underfunded: [go('Adjust your goals', 'goals')],
-  sweep_spare: [go('Move it to savings', 'home')],
-  round_ups: [go('Move them to savings', 'goals')],
+  low_balance_ahead: [go(msg('See how to prevent it'), 'outlook')],
+  short_ahead: [go(msg('See how to prevent it'), 'outlook')],
+  spending_pace: [go(msg('See where it goes'), 'insights')],
+  budget_fast: [go(msg('See your budgets'), 'insights')],
+  savings_rate_low: [go(msg('See your savings'), 'insights')],
+  goals_underfunded: [go(msg('Adjust your goals'), 'goals')],
+  sweep_spare: [go(msg('Move it to savings'), 'home')],
+  round_ups: [go(msg('Move them to savings'), 'goals')],
 };
 
 /** A rule on one of the app's own numbers opens the screen that explains it. */
 export const CALCULATION_ACTIONS: Record<string, NudgeAction[]> = {
-  'sys.free_to_spend': [go('See how it adds up', 'free-to-spend')],
+  'sys.free_to_spend': [go(msg('See how it adds up'), 'free-to-spend')],
 };
 
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{8,30}$/;
@@ -481,7 +514,8 @@ export function cleanActions(list: NudgeAction[]): NudgeAction[] {
 
 /**
  * The actions of a nudge: the subject's own, else those of its event, its measure or the app's own
- * number it looks at, in that order.
+ * number it looks at, in that order. The subject's own come written in the running language; the
+ * others are put into it here.
  */
 export function actionsFor(o: {
   event: string;
@@ -491,16 +525,15 @@ export function actionsFor(o: {
   own?: NudgeAction[];
 }): NudgeAction[] {
   const byEvent = EVENT_ACTIONS[o.event as NudgeEvent];
-  const list = o.own?.length
-    ? o.own
-    : byEvent
-      ? byEvent(o.subjectId)
-      : o.widget && WIDGET_ACTIONS[o.widget]
-        ? WIDGET_ACTIONS[o.widget]
-        : o.calculationRef && CALCULATION_ACTIONS[o.calculationRef]
-          ? CALCULATION_ACTIONS[o.calculationRef]
-          : [];
-  return cleanActions(list);
+  if (o.own?.length) return cleanActions(o.own);
+  const list = byEvent
+    ? byEvent(o.subjectId)
+    : o.widget && WIDGET_ACTIONS[o.widget]
+      ? WIDGET_ACTIONS[o.widget]
+      : o.calculationRef && CALCULATION_ACTIONS[o.calculationRef]
+        ? CALCULATION_ACTIONS[o.calculationRef]
+        : [];
+  return cleanActions(list.map((a) => ({ ...a, label: t(a.label) })));
 }
 
 // ---------------------------------------------------------------- the button a rule chooses
@@ -700,11 +733,14 @@ async function evaluateRulesNow(
           name: s?.name ?? '',
           amount: s ? money(Math.abs(s.amount)) : '',
           date: s
-            ? toDate(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+            ? toDate(s.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })
             : '',
           ...s?.vars,
         };
-        const msg = r.message.en;
+        // Written in the language of the user it is for, and kept like that in the inbox.
+        const text = wording(r.message);
+        const title = render(text.title, vars).trim();
+        const body = render(text.body, vars).trim();
         const actions = offered(
           r.offer,
           actionsFor({
@@ -727,8 +763,8 @@ async function evaluateRulesNow(
                 r.version,
                 `${r.id}:${s ? `${s.id}:${s.date}${s.key ? `:${s.key}` : ''}` : today}`,
                 s?.id ?? null,
-                render(msg.title, vars).trim(),
-                render(msg.body, vars).trim(),
+                title,
+                body,
                 JSON.stringify({ rule: r.name, event, value: cond.value ?? null, condition: spec ?? null }),
                 r.priority,
                 s?.channel ?? 'inbox',
@@ -743,16 +779,16 @@ async function evaluateRulesNow(
             ruleVersion: r.version,
             event,
             subject: s?.name ?? null,
-            title: render(msg.title, vars).trim(),
-            body: render(msg.body, vars).trim(),
+            title,
+            body,
             channel: s?.channel ?? 'inbox',
             actions,
           });
         // The push itself is sent by a notification service that reads this event; the app only asks for it.
         if (inserted && s?.channel === 'push')
           await publish(c, userId, 'push.requested', {
-            title: render(msg.title, vars).trim(),
-            body: render(msg.body, vars).trim(),
+            title,
+            body,
             rule: r.name,
             event,
             subject: s.name,
@@ -798,9 +834,9 @@ export async function saveRule(
   const typeOf = async (id: string) => {
     const g = await data().loadGraph(c, userId, id);
     if (!g) throw new CalcError('That calculation no longer exists');
-    const t = (await evaluateGraph(g, data().resolver(c, userId, now, [id]))).result.value?.type;
-    if (!t) throw new CalcError('A chosen calculation has a problem; fix it first');
-    return t;
+    const type = (await evaluateGraph(g, data().resolver(c, userId, now, [id]))).result.value?.type;
+    if (!type) throw new CalcError('A chosen calculation has a problem; fix it first');
+    return type;
   };
   const types: Value['type'][] = [];
   for (const k of r.condition?.checks ?? []) {
@@ -834,16 +870,18 @@ export async function saveRule(
       )
     ).rows[0].id as string;
   }
-  const t = r.trigger;
+  const when = r.trigger;
   await c.query(
     `INSERT INTO nudge_rule_version (rule_id, version, trigger_type, trigger_event, trigger_schedule, condition_graph, condition_sql, message, channels, cooldown, firing_mode, created_by, action)
      VALUES ($1,$2,$3,$4,$5,$6,'',$7,'{inbox}', make_interval(days => $8), $9, $10, $11)`,
     [
       ruleId,
       version,
-      t.type,
-      t.type === 'event' ? t.event : null,
-      t.type === 'schedule' ? JSON.stringify({ every: t.every, weekday: t.weekday, dayOfMonth: t.dayOfMonth }) : null,
+      when.type,
+      when.type === 'event' ? when.event : null,
+      when.type === 'schedule'
+        ? JSON.stringify({ every: when.every, weekday: when.weekday, dayOfMonth: when.dayOfMonth })
+        : null,
       JSON.stringify(conditionGraph(r.condition, types)),
       JSON.stringify({ en: { title: r.message.title.trim(), body: r.message.body.trim() } }),
       r.cooldownDays,
@@ -901,8 +939,10 @@ export async function ensureDefaultRules(c: Client, userId: string) {
       firingMode: 'level',
       cooldownDays: 0,
       message: {
-        title: "{{name}} didn't come in 👀",
-        body: 'We expected {{amount}} on {{date}}. Cancelled it? Pause it under Recurring so your outlook stays right.',
+        title: msg("{{name}} didn't come in 👀"),
+        body: msg(
+          'We expected {{amount}} on {{date}}. Cancelled it? Pause it under Recurring so your outlook stays right.',
+        ),
       },
     },
     {
@@ -912,8 +952,8 @@ export async function ensureDefaultRules(c: Client, userId: string) {
       firingMode: 'edge',
       cooldownDays: 3,
       message: {
-        title: 'Heads up: {{value}} left until payday',
-        body: "That's {{per_day}} a day. Maybe a quiet week? 🫶",
+        title: msg('Heads up: {{value}} left until payday'),
+        body: msg("That's {{per_day}} a day. Maybe a quiet week? 🫶"),
       },
     },
     {
@@ -923,8 +963,8 @@ export async function ensureDefaultRules(c: Client, userId: string) {
       firingMode: 'edge',
       cooldownDays: 7,
       message: {
-        title: "You're spending {{value}} more than last month 📈",
-        body: 'Compared with the same days last month. Check Insights to see where it goes.',
+        title: msg("You're spending {{value}} more than last month 📈"),
+        body: msg('Compared with the same days last month. Check Insights to see where it goes.'),
       },
     },
   ];

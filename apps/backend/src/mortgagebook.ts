@@ -30,9 +30,9 @@ const paymentsUntil = (nextDue: Day, until: Day) => {
  * its pattern. Payments before the fixed rate ends are at today's rate, after it at the rate
  * expected then; an annuity then gets the payment that repays the rest in the same time.
  */
-export function schedule(f: MortgageFacts, payment: number, nextDue: Day, t: Day): ScheduleMonth[] {
+export function schedule(f: MortgageFacts, payment: number, nextDue: Day, today: Day): ScheduleMonth[] {
   const newRate = f.newRatePct ?? EXAMPLE_NEW_RATE;
-  const rateOn = (d: Day) => (f.fixedUntil > t && d >= f.fixedUntil ? newRate : f.ratePct);
+  const rateOn = (d: Day) => (f.fixedUntil > today && d >= f.fixedUntil ? newRate : f.ratePct);
   const out: ScheduleMonth[] = [];
   let bal = f.balance;
   const push = (date: Day, interest: number, repayment: number, savings?: number) => {
@@ -111,10 +111,10 @@ export interface YearRow {
 /** Per calendar year: what is left of each part at the end of it, and the interest and repayments in it. The first row is today. */
 export function byYear(
   parts: { id: string; balance: number; savings: number; months: ScheduleMonth[] }[],
-  t: Day,
+  today: Day,
 ): YearRow[] {
-  const first = Number(t.slice(0, 4));
-  const last = Math.max(first, ...parts.map((p) => Number((p.months.at(-1)?.date ?? t).slice(0, 4))));
+  const first = Number(today.slice(0, 4));
+  const last = Math.max(first, ...parts.map((p) => Number((p.months.at(-1)?.date ?? today).slice(0, 4))));
   const rows: YearRow[] = [
     {
       year: null,
@@ -166,17 +166,17 @@ export class HomeError extends Error {
 }
 
 /** Checks what the user filled in about the home; throws a HomeError with the field. */
-export function readHome(v: unknown, t: Day): Home {
+export function readHome(v: unknown, today: Day): Home {
   const b = (v ?? {}) as Record<string, unknown>;
   const cents = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 5_000_000_000;
-  const year = Number(t.slice(0, 4));
+  const year = Number(today.slice(0, 4));
   const name = b.name === undefined || b.name === null ? 'Our home' : typeof b.name === 'string' ? b.name.trim() : '';
   if (name.length < 1 || name.length > 60) throw new HomeError('The name must be 1 to 60 characters', 'name');
   if (!cents(b.marketValue)) throw new HomeError('The value must be more than €0', 'marketValue');
   if (
     typeof b.valuedOn !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(b.valuedOn) ||
-    b.valuedOn > t ||
+    b.valuedOn > today ||
     b.valuedOn < `${year - 30}-01-01`
   )
     throw new HomeError('Valued on must be a date in the last 30 years, not after today', 'valuedOn');
@@ -237,7 +237,7 @@ const HOME_COLUMNS = `name, market_value::float8 AS "marketValue", valued_on AS 
   energy_label AS "energyLabel", built_year AS "builtYear", example, updated_at AS "updatedAt"`;
 
 /** Everything on the Mortgage page: each loan part, the totals, how it comes down per year, and payments that may be one not filled in yet. */
-export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: Day) {
+export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT p.series_id AS id, p.facts, p.simulate, p.example, p.updated_at AS "updatedAt", s.amount_expected::float8 AS payment, s.next_expected AS next,
@@ -275,9 +275,9 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: 
       facts: ef,
       example: r.example,
       payment: Math.round(ep),
-      view: viewOf(ef, ep, r.next, t),
+      view: viewOf(ef, ep, r.next, today),
       simulated: e.simulated && readSimulate(r.simulate).on,
-      months: schedule(ef, ep, r.next, t),
+      months: schedule(ef, ep, r.next, today),
     });
   }
   const balance = parts.reduce((x, p) => x + p.facts.balance, 0);
@@ -290,7 +290,7 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: 
       savings: p.facts.savings?.balance ?? 0,
       months: p.months,
     })),
-    t,
+    today,
   );
   const home = ((await c.query(`SELECT ${HOME_COLUMNS} FROM home_collateral WHERE user_id = $1`, [userId])).rows[0] ??
     null) as (Home & { updatedAt: string }) | null;
@@ -317,7 +317,7 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, t: 
     .filter(looksLikeMortgage)
     .map((s) => ({ id: s.id, name: s.name, amount: Math.abs(s.amount) }));
   return {
-    today: t,
+    today: today,
     parts: parts.map(({ months, facts, ...p }) => ({
       ...p,
       balance: facts.balance,
@@ -367,16 +367,16 @@ export function extraEffect(
   f: MortgageFacts,
   payment: number,
   next: Day,
-  t: Day,
+  today: Day,
   amount: number,
   freeEachYear: number,
   paidThisYear: number,
 ) {
   const freeLeft = Math.max(0, freeEachYear - paidThisYear);
-  const before = figures(f, payment, next, t);
+  const before = figures(f, payment, next, today);
   const after = (mode: 'payment' | 'term') => {
     const p = processed(f, payment, amount, mode)!;
-    const a = figures(p.facts, p.payment, next, t);
+    const a = figures(p.facts, p.payment, next, today);
     return {
       ...a,
       interestSaved:
@@ -418,21 +418,21 @@ export async function loadPart(c: Pick<Client, 'query'>, userId: string, partId:
 }
 
 /** Paid extra this calendar year: booked payments to the lender's account outside the monthly pattern. */
-export async function paidExtraThisYear(c: Pick<Client, 'query'>, userId: string, iban: string | null, t: Day) {
+export async function paidExtraThisYear(c: Pick<Client, 'query'>, userId: string, iban: string | null, today: Day) {
   return iban
     ? Number(
         (
           await c.query(
             `SELECT coalesce(sum(-amount), 0)::float8 AS v FROM transaction WHERE user_id = $1 AND status = 'booked' AND amount < 0 AND recurring_series_id IS NULL AND NOT is_internal_transfer
        AND counterparty_account = $2 AND booking_date >= $3`,
-            [userId, iban, `${t.slice(0, 4)}-01-01`],
+            [userId, iban, `${today.slice(0, 4)}-01-01`],
           )
         ).rows[0].v,
       )
     : 0;
 }
 
-export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, partId: string, amount: number, t: Day) {
+export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, partId: string, amount: number, today: Day) {
   const r = await loadPart(c, userId, partId);
   if (!r) return { error: 'No mortgage on this part', status: 404 } as const;
   const f0 = r.facts as MortgageFacts;
@@ -455,8 +455,8 @@ export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, p
       field: 'amount',
     } as const;
   // Paid extra this calendar year: payments to the lender's account outside the monthly pattern.
-  const paidThisYear = await paidExtraThisYear(c, userId, r.iban, t);
-  const x = extraEffect(f, payment, r.next, t, amount, Math.round(f0.balance * MORTGAGE_FREE_SHARE), paidThisYear);
+  const paidThisYear = await paidExtraThisYear(c, userId, r.iban, today);
+  const x = extraEffect(f, payment, r.next, today, amount, Math.round(f0.balance * MORTGAGE_FREE_SHARE), paidThisYear);
   const type = f.type ?? 'annuity';
   return {
     part: { id: partId, name: r.name, type, ratePct: f.ratePct, fixedUntil: f.fixedUntil, simulated: e.simulated },

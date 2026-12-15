@@ -307,9 +307,9 @@ const moveAction = (accountRef: string, short: number, name: string, fromId?: st
 });
 
 /** Follows transfers (see transfers.ts): a transfer to cover a bill that did not go through opens the bill again. */
-export const coverFollower: TransferFollower = async (c, userId, t, today) => {
-  if (t.purpose !== COVER_PURPOSE || t.status === 'executed') return false;
-  await coverFailed(c, userId, t.requestId, today);
+export const coverFollower: TransferFollower = async (c, userId, outcome, today) => {
+  if (outcome.purpose !== COVER_PURPOSE || outcome.status === 'executed') return false;
+  await coverFailed(c, userId, outcome.requestId, today);
   return true;
 };
 

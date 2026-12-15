@@ -250,12 +250,12 @@ export interface ValuePoint {
 /** Weekly points back from today to the first deposit, oldest first. */
 export function valueHistory(
   plans: { deposits: { date: Day; amount: number }[]; split: FundSplit[] }[],
-  t: Day,
+  today: Day,
 ): ValuePoint[] {
   const first = plans.flatMap((p) => p.deposits.filter((d) => d.amount < 0).map((d) => d.date)).sort()[0];
   if (!first) return [];
   const dates: Day[] = [];
-  for (let d = t; d >= first && dates.length < 52 * 30; d = addDays(d, -7)) dates.unshift(d);
+  for (let d = today; d >= first && dates.length < 52 * 30; d = addDays(d, -7)) dates.unshift(d);
   if (dates[0] > first) dates.unshift(first);
   return dates.map((date) => {
     let value = 0,
@@ -273,10 +273,10 @@ export function valueHistory(
  * The money-weighted return a year (as XIRR): the rate at which the deposits, grown to today, are
  * worth what the funds are worth now. Null for less than a year: annualising a few months misleads.
  */
-export function moneyWeighted(flows: { date: Day; amount: number }[], value: number, t: Day): number | null {
+export function moneyWeighted(flows: { date: Day; amount: number }[], value: number, today: Day): number | null {
   const out = flows.filter((f) => f.amount !== 0);
-  if (!out.length || diffDays(t, out[0].date) < 365) return null;
-  const fv = (r: number) => out.reduce((s, f) => s - f.amount * (1 + r) ** (diffDays(t, f.date) / 365), 0) - value;
+  if (!out.length || diffDays(today, out[0].date) < 365) return null;
+  const fv = (r: number) => out.reduce((s, f) => s - f.amount * (1 + r) ** (diffDays(today, f.date) / 365), 0) - value;
   let lo = -0.99,
     hi = 1;
   if (fv(lo) * fv(hi) > 0) return null;
@@ -288,7 +288,7 @@ export function moneyWeighted(flows: { date: Day; amount: number }[], value: num
   return Math.round(((lo + hi) / 2) * 1000) / 10;
 }
 
-export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day) {
+export async function portfolio(c: Pick<Client, 'query'>, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT p.series_id AS id, p.facts, p.example, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Investment plan') AS name, s.amount_expected::float8 AS amount
@@ -307,9 +307,9 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
     const split = f.funds ?? null;
     if (split) withSplit.push({ deposits, split });
     const funds = split
-      ? holdingsOn(deposits, split, t).map((h) => {
+      ? holdingsOn(deposits, split, today).map((h) => {
           const fund = FUND.get(h.fund)!,
-            price = priceOn(h.fund, t),
+            price = priceOn(h.fund, today),
             value = Math.round(h.units * price);
           const e = all.get(h.fund) ?? { value: 0, putIn: 0 };
           all.set(h.fund, { value: e.value + value, putIn: e.putIn + h.putIn });
@@ -351,9 +351,9 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
       byRegion.set(k, (byRegion.get(k) ?? 0) + (h.value * w) / 100);
   }
   // Value over time and returns, for the plans with a split. Deposits are negative, money back positive.
-  const history = valueHistory(withSplit, t);
+  const history = valueHistory(withSplit, today);
   const flows = withSplit.flatMap((x) => x.deposits).sort((a, b) => (a.date < b.date ? -1 : 1));
-  const yearAgo = addDays(t, -365),
+  const yearAgo = addDays(today, -365),
     then = history.find((h) => h.date >= yearAgo);
   const year =
     history.length && history[0].date <= yearAgo && then
@@ -368,13 +368,13 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
         })()
       : null;
   return {
-    today: t,
-    pricesOn: t,
+    today: today,
+    pricesOn: today,
     emulated: true,
     plans,
     history,
     returns: held.length
-      ? { since: history[0]?.date ?? null, moneyWeightedPct: moneyWeighted(flows, value, t), year }
+      ? { since: history[0]?.date ?? null, moneyWeightedPct: moneyWeighted(flows, value, today), year }
       : null,
     totals: held.length
       ? {
@@ -397,8 +397,8 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
       asset: f.asset,
       regions: f.regions,
       ter: f.ter,
-      price: priceOn(f.id, t),
-      yearAgo: priceOn(f.id, addDays(t, -365)),
+      price: priceOn(f.id, today),
+      yearAgo: priceOn(f.id, addDays(today, -365)),
     })),
   };
 }

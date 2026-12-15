@@ -43,18 +43,18 @@ export class TaxError extends Error {
 }
 
 /** Reads the tax facts of the savings part; null when left out. Each wrong one gives an error naming its field. */
-export function readSavingsTax(v: unknown, t: Day): SavingsTax | null {
+export function readSavingsTax(v: unknown, today: Day): SavingsTax | null {
   if (v == null) return null;
   const f = v as Record<string, unknown>;
   if (!KEW_PRODUCTS.includes(f.product as KewProduct))
     throw new TaxError('Pick KEW, SEW or BEW', 'savings.tax.product');
-  if (!isDay(f.startedOn) || f.startedOn > t || f.startedOn < '1970-01-01')
+  if (!isDay(f.startedOn) || f.startedOn > today || f.startedOn < '1970-01-01')
     throw new TaxError('Fill in the day it started, as on the policy or the account', 'savings.tax.startedOn');
   const paid = f.premiumsPaid == null || f.premiumsPaid === '' ? null : f.premiumsPaid;
   if (paid !== null && (!Number.isInteger(paid) || (paid as number) < 0 || (paid as number) > 5_000_000_000))
     throw new TaxError('Premiums paid is an amount in whole cents', 'savings.tax.premiumsPaid');
   const used = f.exemptionUsed == null || f.exemptionUsed === '' ? 0 : f.exemptionUsed;
-  const most = exemptionFor(Number(t.slice(0, 4))) * (f.partner ? 2 : 1);
+  const most = exemptionFor(Number(today.slice(0, 4))) * (f.partner ? 2 : 1);
   if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > most)
     throw new TaxError(
       `Exemption used before is an amount in whole cents, up to the exemption of ${money0(most)}`,
@@ -180,10 +180,10 @@ const long = (d: Day) =>
  * Example tax facts that fit the savings: a KEW started 30 years before the target date (but before 2013), both partners
  * beneficiaries, and the premiums that a steady deposit would have paid to reach today's savings at its rate.
  */
-export function exampleSavingsTax(sv: { balance: number; ratePct: number; targetDate: Day }, t: Day): SavingsTax {
+export function exampleSavingsTax(sv: { balance: number; ratePct: number; targetDate: Day }, today: Day): SavingsTax {
   let startedOn = addMonths(sv.targetDate, -360);
   if (startedOn >= '2013-01-01') startedOn = '2012-12-01' as Day;
-  const months = Math.max(1, Math.round(diffDays(t, startedOn) / 30.44)),
+  const months = Math.max(1, Math.round(diffDays(today, startedOn) / 30.44)),
     r = sv.ratePct / 1200;
   const premiumsPaid =
     r === 0 ? sv.balance : Math.round((sv.balance * r * months) / ((1 + r) ** months - 1) / 100) * 100;

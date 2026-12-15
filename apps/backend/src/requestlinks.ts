@@ -59,7 +59,7 @@ export const isOpen = (r: { linkStatus: string; shareStatus: string }) =>
 // ---------------------------------------------------------------- the person asked: in their own app
 
 /** Open requests in the outlook as payments to make: on their date, or today once that passed, until two weeks after it. */
-export async function applyIncoming(c: Client, userId: string, t: Day) {
+export async function applyIncoming(c: Client, userId: string, today: Day) {
   await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'request_in'`, [userId]);
   await c.query(
     `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source, certainty, status, label, request_id)
@@ -68,7 +68,7 @@ export async function applyIncoming(c: Client, userId: string, t: Day) {
      FROM incoming_request r ${OPEN_JOIN}
      WHERE r.user_id = $1 AND r.status = 'open' AND r.due_on >= $2::date - $3::int AND ${STILL_ASKED}
        AND EXISTS (SELECT 1 FROM account WHERE user_id = r.user_id AND type = 'current')`,
-    [userId, t, EXPECTED_FOR_DAYS],
+    [userId, today, EXPECTED_FOR_DAYS],
   );
 }
 /** A request is still asked while its link is open and the share is not settled by the asker. */
@@ -100,18 +100,18 @@ export const REQUEST_DUE_RULE: RuleInput = {
 };
 
 /** Two reminders, from the person's own app: on the day asked and a week later. None for a muted asker. */
-export async function remindIncoming(c: Client, userId: string, t: Day) {
+export async function remindIncoming(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT r.id, r.from_name AS name, r.amount::float8 AS amount, r.due_on, r.what, r.iban FROM incoming_request r ${OPEN_JOIN}
      WHERE r.user_id = $1 AND r.status = 'open' AND ${STILL_ASKED} AND r.due_on <= $2 AND r.due_on >= $2::date - $3::int
        AND NOT EXISTS (SELECT 1 FROM request_mute u WHERE u.user_id = $1 AND u.from_user = r.from_user)`,
-      [userId, t, SECOND_REMINDER_DAYS * 2],
+      [userId, today, SECOND_REMINDER_DAYS * 2],
     )
   ).rows;
   const subjects = [];
   for (const r of rows) {
-    const late = diffDays(t, r.due_on);
+    const late = diffDays(today, r.due_on);
     const stage = late < SECOND_REMINDER_DAYS ? 'r1' : 'r2';
     subjects.push({
       id: r.id,
@@ -135,16 +135,16 @@ export async function remindIncoming(c: Client, userId: string, t: Day) {
   }
   if (!subjects.length) return 0;
   await ensureRule(c, userId, 'payment_request_asked', REQUEST_DUE_RULE);
-  return evaluateRules(c, userId, t, 'payment_request_asked', subjects);
+  return evaluateRules(c, userId, today, 'payment_request_asked', subjects);
 }
 
 /** The recompute step for requests to you: recognise the payment, then put what is still open in the outlook. */
-export async function refreshIncoming(c: Client, userId: string, t: Day, historical: boolean, recompute: Recompute) {
+export async function refreshIncoming(c: Client, userId: string, today: Day, historical: boolean, recompute: Recompute) {
   await matchIncoming(c, userId);
-  await applyIncoming(c, userId, t);
+  await applyIncoming(c, userId, today);
   if (!historical) {
-    await remindIncoming(c, userId, t);
-    await followAskers(c, userId, t, recompute);
+    await remindIncoming(c, userId, today);
+    await followAskers(c, userId, today, recompute);
   }
 }
 
@@ -154,21 +154,21 @@ export async function refreshIncoming(c: Client, userId: string, t: Day, histori
  * each other stops at anyone already being updated.
  */
 const updating = new Set<string>();
-export async function followAskers(c: Client, userId: string, t: Day, recompute: Recompute) {
+export async function followAskers(c: Client, userId: string, today: Day, recompute: Recompute) {
   const others = (
     await c.query(
       `SELECT DISTINCT r.user_id FROM incoming_request r ${OPEN_JOIN}
      WHERE r.from_user = $1 AND r.user_id <> $1 AND r.status = 'open' AND (
        (EXISTS (SELECT 1 FROM forecast_item f WHERE f.request_id = r.id) AND NOT coalesce(${STILL_ASKED}, false))
        OR (NOT EXISTS (SELECT 1 FROM forecast_item f WHERE f.request_id = r.id) AND coalesce(${STILL_ASKED}, false) AND r.due_on >= $2::date - $3::int))`,
-      [userId, t, EXPECTED_FOR_DAYS],
+      [userId, today, EXPECTED_FOR_DAYS],
     )
   ).rows
     .map((r) => r.user_id as string)
     .filter((u) => !updating.has(u));
   updating.add(userId);
   try {
-    for (const u of others) await recompute(c, u, t, { type: 'settings', detail: { requestFrom: userId } });
+    for (const u of others) await recompute(c, u, today, { type: 'settings', detail: { requestFrom: userId } });
   } finally {
     updating.delete(userId);
   }

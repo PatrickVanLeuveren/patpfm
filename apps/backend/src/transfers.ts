@@ -16,6 +16,7 @@ import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { publish } from './runlog.js';
 import { isUuid, money } from './values.js';
+import { t } from './i18n.js';
 
 export const TRANSFER_TOPICS = { requests: 'pfm.transfer-requests.v1', results: 'pfm.transfer-results.v1' };
 /** Days a request may stay without a final outcome before it is given up on. */
@@ -75,17 +76,17 @@ export async function requestTransfer(
     ).rows;
     from = own.find((a) => a.id === o.fromId);
     to = own.find((a) => a.id === o.toId);
-    if (!from || !to || from.id === to.id) return { error: 'Choose two of your own accounts' };
+    if (!from || !to || from.id === to.id) return { error: t('Choose two of your own accounts') };
   }
-  if (!from || !to) return { error: 'Add a savings account under Admin first: that is where the money goes' };
-  if (!(o.amount > 0)) return { error: 'There is nothing to move' };
+  if (!from || !to) return { error: t('Add a savings account under Admin first: that is where the money goes') };
+  if (!(o.amount > 0)) return { error: t('There is nothing to move') };
   const busy = (
     await c.query(
       `SELECT 1 FROM transfer_request WHERE payday_id = $1 AND status IN ('requested','accepted','executed')`,
       [o.paydayId],
     )
   ).rowCount;
-  if (busy) return { error: 'A transfer for this payday is already under way' };
+  if (busy) return { error: t('A transfer for this payday is already under way') };
   const currency = (await c.query(`SELECT base_currency FROM app_user WHERE id = $1`, [userId])).rows[0]
     .base_currency as string;
   const expires = addDays(today, EXPIRES_AFTER_DAYS);
@@ -167,7 +168,14 @@ export async function tellTransferDelayed(c: Client, requestId: string): Promise
   }
   const day = todayIs();
   const sent = await evaluateRules(c, r.userId, day, 'transfer_delayed', [
-    { id: requestId, name: 'Transfer', amount: r.amount, date: day, key: 'delayed', vars: { amount: money(r.amount) } },
+    {
+      id: requestId,
+      name: t('Transfer'),
+      amount: r.amount,
+      date: day,
+      key: 'delayed',
+      vars: { amount: money(r.amount) },
+    },
   ]);
   return { nudged: sent > 0, why: sent ? 'sent' : 'sent before, or the rule is off or muted' };
 }
@@ -188,7 +196,7 @@ export interface TransferOutcome {
  * payment moves on, a bill to cover is open again. It returns true when it told the user about a
  * transfer that did not go through; the next followers and the general message are then skipped.
  */
-export type TransferFollower = (c: Client, userId: string, t: TransferOutcome, today: Day) => Promise<boolean>;
+export type TransferFollower = (c: Client, userId: string, outcome: TransferOutcome, today: Day) => Promise<boolean>;
 
 let followers: TransferFollower[] = [];
 /**
@@ -255,19 +263,19 @@ async function moveTo(
   const reason =
     outcome.reason ||
     (next === 'expired'
-      ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.`
+      ? t('The bank did not answer within {days} days.', { days: EXPIRES_AFTER_DAYS })
       : next === 'rejected'
-        ? 'The bank refused it.'
-        : 'Something went wrong at the bank.');
+        ? t('The bank refused it.')
+        : t('Something went wrong at the bank.'));
   await evaluateRules(c, userId, today, 'transfer_failed', [
     {
       id: requestId,
-      name: 'Transfer',
+      name: t('Transfer'),
       amount: r.amount,
       date: today,
       key: next,
       vars: { amount: money(r.amount), reason: /[.!?]$/.test(reason) ? reason : reason + '.', outcome: next },
-      actions: [{ label: 'Try again', screen: 'pay', payment: await retryPayment(c, userId, requestId) }],
+      actions: [{ label: t('Try again'), screen: 'pay', payment: await retryPayment(c, userId, requestId) }],
     },
   ]);
   return true;
