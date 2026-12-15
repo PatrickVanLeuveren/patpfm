@@ -4151,6 +4151,56 @@ paths:
                 additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
+  /api/terms:
+    get:
+      tags:
+      - Screens
+      summary: 'What the terms mean: the texts behind the ? next to a term and in Ask'
+      operationId: get_terms
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - terms
+                properties:
+                  terms:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - text
+                      - link
+                      properties:
+                        id:
+                          type: string
+                          description: How a screen names the term, such as direct-debit
+                        name:
+                          type: string
+                        text:
+                          type: string
+                          description: What it means, in a few sentences
+                        link:
+                          anyOf:
+                          - type: object
+                            required:
+                            - label
+                            - href
+                            properties:
+                              label:
+                                type: string
+                              href:
+                                type: string
+                            additionalProperties: false
+                          - type: 'null'
+                          description: The screen that shows the user’s own, when there is one
+                      additionalProperties: false
+                additionalProperties: false
   /api/trips:
     get:
       tags:

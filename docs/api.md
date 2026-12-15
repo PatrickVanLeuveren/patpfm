@@ -1819,6 +1819,9 @@ model and no outside service is involved, and nothing is stored: the words are m
 a set of questions the app knows. It answers `text` (sentences), `facts` (label and value, ready
 to show), `links` (places in the web app, such as `#transactions?category=…&from=…&to=…`), `more`
 (other questions to try) and `understood`. `GET /api/ask` gives `examples` to start from.
+`GET /api/terms` gives the terms Ask can explain, each with `id`, `name`, `text` and a `link` to
+the screen that shows the user's own (or null): the web app shows them behind the ? next to a
+term on a screen.
 
 | It recognises | From |
 |---|---|

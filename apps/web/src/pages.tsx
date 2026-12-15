@@ -1,3 +1,4 @@
+import { Term } from './term';
 import { Budgets } from './budgets';
 import { InsuranceSummary } from './insurance';
 import { AffordCheck } from './afford';
@@ -211,7 +212,9 @@ export function Home() {
       <Tiles key={`t${rev}`} slot="home.tiles" />
       <div className="grid2">
         <section className="card hero-card">
-          <span className="eyebrow">Free to spend</span>
+          <span className="eyebrow">
+            Free to spend <Term id="free-to-spend" />
+          </span>
           <a className="plain" href="#free-to-spend" title="Show how this is calculated">
             <div className="hero">{money(f.amount)}</div>
           </a>
@@ -250,7 +253,9 @@ export function Home() {
                             </tr>
                           ))}
                         <tr className="buffer-row">
-                          <td>Safety buffer</td>
+                          <td>
+                            Safety buffer <Term id="buffer" />
+                          </td>
                           <td className="right num">
                             <InlineMoney
                               prefKey="safetyBuffer"
@@ -782,12 +787,16 @@ export function Outlook() {
           <b>{money(data.totals.payments)}</b>
         </div>
         <div className="card stat">
-          <span>Lowest point</span>
+          <span>
+            Lowest point <Term id="overdraft" />
+          </span>
           <b>{money(data.lowPoint.balance)}</b>
           <small className="muted">on {day(data.lowPoint.date)}</small>
         </div>
         <div className="card stat" data-outlook-buffer>
-          <span>Safety buffer</span>
+          <span>
+            Safety buffer <Term id="buffer" />
+          </span>
           <b>
             <InlineMoney
               prefKey="safetyBuffer"
@@ -1317,7 +1326,9 @@ export function Recurring() {
     <>
       <div className="page-head">
         <div>
-          <h1>Recurring</h1>
+          <h1>
+            Recurring <Term id="fixed-costs" />
+          </h1>
           <p className="muted">
             Patterns we found in your transactions, and the ones you add yourself. Patterns feed your outlook and free
             to spend.
@@ -1346,7 +1357,9 @@ export function Recurring() {
       )}
       {(known.data?.length ?? 0) > 0 && (
         <section className="card">
-          <h2>Announced and scheduled</h2>
+          <h2>
+            Announced and scheduled <Term id="direct-debit" />
+          </h2>
           <p className="muted">
             Direct debits that were announced with an invoice, and payment orders scheduled at the bank. Exact amounts
             and dates: they take the place of a prediction, and leave the list when the booking arrives.

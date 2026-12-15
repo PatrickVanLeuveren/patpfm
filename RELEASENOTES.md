@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### What a word means, where you meet it
+- **A small ?** next to words such as *Free to spend*, *Safety buffer*, *Lowest point* and
+  *Recurring*: tap it for what it means, in a few sentences, without leaving the screen.
+- The same explanations as in Ask, for example of a direct debit, an overdraft and interest
+  on a debt.
+
 ### Ask
 - **Ask about your money in your own words**, behind 💬 at the top: *What did I spend on
   groceries last month?*, *Can I afford €200?*, *When do I get paid?*, *What is a direct debit?*

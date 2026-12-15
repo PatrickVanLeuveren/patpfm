@@ -1,7 +1,8 @@
 /** Ask as pure logic: the days a question is about, the amount in it, and what it asks. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amountOf, earlier, GLOSSARY, spanOf, understand } from '../src/ask.js';
+import { amountOf, earlier, spanOf, understand } from '../src/ask.js';
+import { GLOSSARY } from '../src/glossary.js';
 
 const TODAY = '2026-12-15'; // a Tuesday
 const categories = [
@@ -83,6 +84,8 @@ test('what a term means, unless it is about the user’s own', () => {
   assert.deepEqual(what('what is free to spend'), { kind: 'explain', topic: 'free to spend' });
   assert.equal(what('how much is free to spend').kind, 'free');
   for (const g of GLOSSARY) assert.equal(what(`What is ${g.words[0]}?`).kind, 'explain', g.topic);
+  assert.equal(new Set(GLOSSARY.map((g) => g.id)).size, GLOSSARY.length, 'each term has an id of its own');
+  for (const g of GLOSSARY) assert.match(g.id, /^[a-z-]+$/);
 });
 
 test('anything else is a search, and nothing is nothing', () => {
