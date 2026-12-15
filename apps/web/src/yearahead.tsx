@@ -3,9 +3,9 @@ import type { ChangeAhead, MonthAhead, YearAhead as YearAheadView } from '@patpf
 import { money0, month, monthYear } from './api';
 import { ValueAxis, ticks, useWidth } from './charts';
 import { useData } from './usedata';
+import { rich, t } from './i18n';
 
 const signed = (cents: number) => `${cents >= 0 ? '+' : '−'}${money0(Math.abs(cents))}`;
-const per = (c: { every: number }) => (c.every === 3 ? 'a quarter' : 'a month');
 
 /**
  * What is left over per month, a year ahead: a bar per month (below the line when the month comes up
@@ -47,7 +47,10 @@ function MonthsChart({ months, withPlans }: { months: MonthAhead[]; withPlans: b
       <svg
         viewBox={`0 0 ${W} ${height}`}
         role="img"
-        aria-label={`Left over per month, ${monthYear(months[0].month)} to ${monthYear(months[months.length - 1].month)}`}
+        aria-label={t('Left over per month, {from} to {to}', {
+          from: monthYear(months[0].month),
+          to: monthYear(months[months.length - 1].month),
+        })}
       >
         <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         {months.map((mo, i) => {
@@ -72,7 +75,14 @@ function MonthsChart({ months, withPlans }: { months: MonthAhead[]; withPlans: b
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
               tabIndex={0}
-              aria-label={`${monthYear(mo.month)}: ${mo.leftOver < 0 ? 'short' : 'left over'} ${money0(Math.abs(mo.leftOver))}`}
+              aria-label={
+                mo.leftOver < 0
+                  ? t('{month}: short {amount}', { month: monthYear(mo.month), amount: money0(Math.abs(mo.leftOver)) })
+                  : t('{month}: left over {amount}', {
+                      month: monthYear(mo.month),
+                      amount: money0(Math.abs(mo.leftOver)),
+                    })
+              }
             >
               <rect x={pad.l + i * step} y={0} width={step} height={height} fill="transparent" />
               <path
@@ -103,11 +113,19 @@ function MonthsChart({ months, withPlans }: { months: MonthAhead[]; withPlans: b
       {m && (
         <div className="tip year-tip" style={{ left: tipAt(hover!), top: 0, width: TIP }}>
           <b>
-            {monthYear(m.month)}: {m.leftOver < 0 ? `${money0(-m.leftOver)} short` : `${money0(m.leftOver)} left over`}
+            {m.leftOver < 0
+              ? t('{month}: {amount} short', { month: monthYear(m.month), amount: money0(-m.leftOver) })
+              : t('{month}: {amount} left over', { month: monthYear(m.month), amount: money0(m.leftOver) })}
           </b>
-          <span>Coming in {money0(m.income)}</span>
-          <span>Fixed costs −{money0(m.fixedCosts)}</span>
-          <span>Day-to-day −{money0(m.dayToDay)}</span>
+          <span>
+            {t('Coming in')} {money0(m.income)}
+          </span>
+          <span>
+            {t('Fixed costs')} −{money0(m.fixedCosts)}
+          </span>
+          <span>
+            {t('Day-to-day')} −{money0(m.dayToDay)}
+          </span>
           {m.plans.map((p) => (
             <span key={`${p.eventId}${p.key}`}>
               {p.icon} {p.name} <span style={{ whiteSpace: 'nowrap' }}>{signed(p.amount)}</span>
@@ -125,11 +143,13 @@ function ChangeLine({ c }: { c: ChangeAhead }) {
     <li data-year-change={c.key}>
       <span aria-hidden>{c.icon}</span> {c.name}{' '}
       <b className={c.amount > 0 ? 'pos' : ''}>
-        {signed(c.amount)} {per(c)}
+        {c.every === 3
+          ? t('{amount} a quarter', { amount: signed(c.amount) })
+          : t('{amount} a month', { amount: signed(c.amount) })}
       </b>{' '}
       <span className="muted">
-        from {monthYear(c.from)} · {c.event}
-        {!c.own && ' · an example'}
+        {t('from {month}', { month: monthYear(c.from) })} · {c.event}
+        {!c.own && ` · ${t('an example')}`}
       </span>
     </li>
   );
@@ -145,20 +165,22 @@ export function YearAhead() {
   const withPlans = data.changes.length > 0;
   return (
     <section className="card" data-year-ahead>
-      <h2>The year ahead</h2>
+      <h2>{t('The year ahead')}</h2>
       <p className="muted">
-        What a usual month leaves over: your regular income, minus your fixed costs and your usual day-to-day spending.
+        {t(
+          'What a usual month leaves over: your regular income, minus your fixed costs and your usual day-to-day spending.',
+        )}{' '}
         {withPlans
-          ? ' With what your life events change, from the month they start.'
-          : ' Plan a life event under Goals, such as moving in together or a baby, to see what it changes.'}
+          ? t('With what your life events change, from the month they start.')
+          : t('Plan a life event under Goals, such as moving in together or a baby, to see what it changes.')}
       </p>
       {withPlans && (
         <div className="legend small" aria-hidden>
           <span>
-            <i className="year-swatch" /> Left over with your plans
+            <i className="year-swatch" /> {t('Left over with your plans')}
           </span>
           <span>
-            <i className="year-dash" /> A usual month
+            <i className="year-dash" /> {t('A usual month')}
           </span>
         </div>
       )}
@@ -171,27 +193,28 @@ export function YearAhead() {
             ))}
           </ul>
           <p className="muted small">
-            These are plans, not payments: they are not in the projected balance or in free to spend. Set your own
-            amounts under <a href="#goals">Goals</a>. Once a change has started, your own payments show it.
+            {t('These are plans, not payments: they are not in the projected balance or in free to spend.')}{' '}
+            {rich('Set your own amounts under <a>Goals</a>.', { a: (text) => <a href="#goals">{text}</a> })}{' '}
+            {t('Once a change has started, your own payments show it.')}
           </p>
         </>
       ) : (
         <p className="small">
-          <a href="#goals">Plan a life event ›</a>
+          <a href="#goals">{t('Plan a life event ›')}</a>
         </p>
       )}
       <details className="small">
-        <summary>As a table</summary>
+        <summary>{t('As a table')}</summary>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Month</th>
-                <th className="num">Coming in</th>
-                <th className="num">Fixed costs</th>
-                <th className="num">Day-to-day</th>
-                {withPlans && <th className="num">Your plans</th>}
-                <th className="num">Left over</th>
+                <th>{t('Month')}</th>
+                <th className="num">{t('Coming in')}</th>
+                <th className="num">{t('Fixed costs')}</th>
+                <th className="num">{t('Day-to-day')}</th>
+                {withPlans && <th className="num">{t('Your plans')}</th>}
+                <th className="num">{t('Left over')}</th>
               </tr>
             </thead>
             <tbody>

@@ -14,6 +14,7 @@ import {
   ON_TRACK_FROM,
   type Goal,
 } from '../goals.js';
+import { t } from '../i18n.js';
 import { categoryById, categoryLabel, categoryIcon } from '../reference.js';
 import { isUuid, money } from '../values.js';
 
@@ -139,7 +140,9 @@ export async function goalRoutes(base: FastifyInstance) {
         monthlyReservation: b.monthlyReservation ?? g.monthlyReservation,
       };
       if (next.balance < 0)
-        return reply.code(400).send({ error: `You can take out ${money(g.balance)} at most`, field: 'deposit' });
+        return reply
+          .code(400)
+          .send({ error: t('You can take out {amount} at most', { amount: money(g.balance) }), field: 'deposit' });
       if (next.targetDate <= next.startDate)
         return reply.code(400).send({ error: 'The target date must be after the start date', field: 'targetDate' });
       await c.query(

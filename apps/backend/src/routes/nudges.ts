@@ -9,9 +9,10 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { CalcError, OPS, evaluateGraph, type Value } from '../calc.js';
 import { dataResolver, loadGraph } from '../calcdata.js';
-import { today } from '../dates.js';
+import { toDate, today } from '../dates.js';
 import { pool, tx } from '../db.js';
 import { goalSubject, loadGoals } from '../goals.js';
+import { t } from '../i18n.js';
 import {
   EVENTS,
   GOAL_EVENTS,
@@ -31,10 +32,13 @@ import {
   saveRule,
   validateRule,
   valueVars,
+  wording,
   type RuleInput,
+  type StoredMessage,
 } from '../nudges.js';
 import { storedFreeToSpend } from '../recompute.js';
-import { isUuid } from '../values.js';
+import { locale } from '../language.js';
+import { isUuid, money } from '../values.js';
 
 /** The nudge inbox and the rules that fill it. */
 export async function nudgeRoutes(base: FastifyInstance) {
@@ -136,7 +140,7 @@ export async function nudgeRoutes(base: FastifyInstance) {
         if (!goals.length)
           return {
             outcome: false,
-            error: 'Add a savings goal first: this rule runs for each goal',
+            error: t('Add a savings goal first: this rule runs for each goal'),
             values: [],
             title: '',
             body: '',
@@ -163,14 +167,14 @@ export async function nudgeRoutes(base: FastifyInstance) {
         free_to_spend: fts ? formatValue({ type: 'money', value: fts.amount }) : '',
         per_day: fts ? formatValue({ type: 'money', value: fts.perDay }) : '',
         name: 'FitPoint',
-        amount: '€29.95',
-        date: '5 Dec',
-        reason: 'There was not enough money in the account.',
-        income: '€2,850.00',
-        set_aside: '€350.00',
-        goals: 'Summer trip, New laptop',
-        left_after: '€2,500.00',
-        bills_per_month: '€95.00',
+        amount: money(29_95),
+        date: toDate('2025-12-05').toLocaleDateString(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+        reason: t('There was not enough money in the account.'),
+        income: money(2850_00),
+        set_aside: money(350_00),
+        goals: t('Summer trip, New laptop'),
+        left_after: money(2500_00),
+        bills_per_month: money(95_00),
         ...sample,
       };
       // The buttons as the nudge would get them. A recurring payment stands in for the one a nudge is about.
@@ -191,12 +195,14 @@ export async function nudgeRoutes(base: FastifyInstance) {
         actionsFor({ event, subjectId: 'example', calculationRef: ref ?? null }),
         vars,
       );
+      // As the nudge would be written for whoever tries it: in their language, when the wording has one.
+      const words = wording({ en: rule.message });
       return {
         outcome: cond.outcome,
         error: cond.error ?? null,
         values: (cond.values ?? []).map((v) => formatValue(v)),
-        title: render(rule.message.title, vars).trim(),
-        body: render(rule.message.body, vars).trim(),
+        title: render(words.title, vars).trim(),
+        body: render(words.body, vars).trim(),
         actions,
         filled: FILLED_EVENTS.has(event) && (!rule.offer || rule.offer.offer === 'event'),
       };
@@ -268,7 +274,7 @@ interface RuleRow {
   trigger_event: string | null;
   trigger_schedule: { every: 'day' | 'week' | 'month'; weekday?: number | null; dayOfMonth?: number | null } | null;
   condition_graph: { spec?: unknown };
-  message: { en: { title: string; body: string } };
+  message: StoredMessage;
   firing_mode: 'edge' | 'level';
   cooldown_days: number;
   offer: unknown;

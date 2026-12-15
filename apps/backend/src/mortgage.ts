@@ -74,14 +74,14 @@ export function readMortgageFacts(v: unknown, today: Day): MortgageFacts {
   const b = (v ?? {}) as Record<string, unknown>;
   const cents = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 5_000_000_000;
   const rate = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 15;
-  if (!cents(b.balance)) throw new FactsError('Still to repay must be more than €0', 'balance');
-  if (!rate(b.ratePct)) throw new FactsError('The interest rate must be between 0 and 15%', 'ratePct');
+  if (!cents(b.balance)) throw new FactsError(t('Still to repay must be more than €0'), 'balance');
+  if (!rate(b.ratePct)) throw new FactsError(t('The interest rate must be between 0 and 15%'), 'ratePct');
   if (!isDay(b.fixedUntil) || b.fixedUntil > addMonths(today, 360))
-    throw new FactsError('Rate fixed until must be a date within 30 years', 'fixedUntil');
+    throw new FactsError(t('Rate fixed until must be a date within 30 years'), 'fixedUntil');
   if (b.homeValue != null && !cents(b.homeValue))
-    throw new FactsError('The home value must be more than €0', 'homeValue');
+    throw new FactsError(t('The home value must be more than €0'), 'homeValue');
   if (b.newRatePct != null && !rate(b.newRatePct))
-    throw new FactsError('The rate after that must be between 0 and 15%', 'newRatePct');
+    throw new FactsError(t('The rate after that must be between 0 and 15%'), 'newRatePct');
   const base: MortgageFacts = {
     type: 'annuity',
     balance: b.balance as number,
@@ -92,11 +92,11 @@ export function readMortgageFacts(v: unknown, today: Day): MortgageFacts {
   };
   if (b.type === undefined || b.type === 'annuity') return base;
   if (!MORTGAGE_TYPES.includes(b.type as MortgageType))
-    throw new FactsError('How it is repaid must be annuity, linear, interest_only or savings', 'type');
+    throw new FactsError(t('How it is repaid must be annuity, linear, interest_only or savings'), 'type');
   if (b.type === 'linear') return { ...base, type: 'linear' };
   if (b.type === 'interest_only') {
     if (b.endDate != null && (!isDay(b.endDate) || b.endDate <= today || b.endDate > addMonths(today, 480)))
-      throw new FactsError('Repaid at once on must be a date within 40 years from today, or empty', 'endDate');
+      throw new FactsError(t('Repaid at once on must be a date within 40 years from today, or empty'), 'endDate');
     return { ...base, type: 'interest_only', endDate: (b.endDate as Day | null | undefined) ?? null };
   }
   const v2 = (b.savings ?? {}) as Record<string, unknown>;
@@ -106,16 +106,16 @@ export function readMortgageFacts(v: unknown, today: Day): MortgageFacts {
     v2.balance >= 0 &&
     v2.balance <= 5_000_000_000
   ))
-    throw new FactsError('The savings now must be €0 or more', 'savings.balance');
-  if (!rate(v2.ratePct)) throw new FactsError('The savings rate must be between 0 and 15%', 'savings.ratePct');
-  if (!cents(v2.target)) throw new FactsError('The target amount must be more than €0', 'savings.target');
+    throw new FactsError(t('The savings now must be €0 or more'), 'savings.balance');
+  if (!rate(v2.ratePct)) throw new FactsError(t('The savings rate must be between 0 and 15%'), 'savings.ratePct');
+  if (!cents(v2.target)) throw new FactsError(t('The target amount must be more than €0'), 'savings.target');
   if ((v2.balance as number) > (v2.target as number))
     throw new FactsError(
-      'The savings now are more than the target: the loan would be paid off already',
+      t('The savings now are more than the target: the loan would be paid off already'),
       'savings.balance',
     );
   if (!isDay(v2.targetDate) || v2.targetDate <= today || v2.targetDate > addMonths(today, 360))
-    throw new FactsError('The target date must be a date within 30 years from today', 'savings.targetDate');
+    throw new FactsError(t('The target date must be a date within 30 years from today'), 'savings.targetDate');
   let tax: SavingsTax | null;
   try {
     tax = readSavingsTax(v2.tax, today);

@@ -58,7 +58,7 @@ export function Prediction({ id }: { id: string }) {
   if (!s) return <Loading error={error} />;
   const out = s.direction === 'out';
   const next = s.upcoming[0];
-  const used = s.transactions.filter((t: any) => t.usedForAmount);
+  const used = s.transactions.filter((tx: any) => tx.usedForAmount);
   const order = s.bankOrder?.kind === 'payment_order' ? s.bankOrder : null;
   const before = s.dayRule === 'before';
   return (

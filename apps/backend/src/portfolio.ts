@@ -181,16 +181,16 @@ export class FundsError extends Error {
 /** Reads the split: up to six different funds of the list, whole percentages that add up to 100. */
 export function readFunds(v: unknown): FundSplit[] | null {
   if (v == null || (Array.isArray(v) && v.length === 0)) return null;
-  if (!Array.isArray(v) || v.length > 6) throw new FundsError('Choose one to six funds');
+  if (!Array.isArray(v) || v.length > 6) throw new FundsError(t('Choose one to six funds'));
   const out: FundSplit[] = [];
   for (const x of v as Record<string, unknown>[]) {
-    if (typeof x?.fund !== 'string' || !FUND.has(x.fund)) throw new FundsError('Choose funds from the list');
-    if (out.some((o) => o.fund === x.fund)) throw new FundsError('Each fund once');
+    if (typeof x?.fund !== 'string' || !FUND.has(x.fund)) throw new FundsError(t('Choose funds from the list'));
+    if (out.some((o) => o.fund === x.fund)) throw new FundsError(t('Each fund once'));
     if (!(Number.isInteger(x.weight) && (x.weight as number) >= 1 && (x.weight as number) <= 100))
-      throw new FundsError('Each share is a whole percentage from 1 to 100');
+      throw new FundsError(t('Each share is a whole percentage from 1 to 100'));
     out.push({ fund: x.fund, weight: x.weight as number });
   }
-  if (out.reduce((s, o) => s + o.weight, 0) !== 100) throw new FundsError('The shares must add up to 100%');
+  if (out.reduce((s, o) => s + o.weight, 0) !== 100) throw new FundsError(t('The shares must add up to 100%'));
   return out;
 }
 

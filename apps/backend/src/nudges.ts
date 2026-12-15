@@ -259,10 +259,7 @@ export function validateRule(r: RuleInput): string | null {
     if (!['day', 'week', 'month'].includes(when.every)) return 'Choose how often the rule is checked';
     if (when.every === 'week' && !(Number.isInteger(when.weekday) && when.weekday >= 1 && when.weekday <= 7))
       return 'Choose a day of the week';
-    if (
-      when.every === 'month' &&
-      !(Number.isInteger(when.dayOfMonth) && when.dayOfMonth >= 1 && when.dayOfMonth <= 28)
-    )
+    if (when.every === 'month' && !(Number.isInteger(when.dayOfMonth) && when.dayOfMonth >= 1 && when.dayOfMonth <= 28))
       return 'Choose a day of the month (1 to 28)';
   } else return 'Choose when the rule is checked';
   if (r.condition !== null) {
@@ -738,9 +735,9 @@ async function evaluateRulesNow(
           ...s?.vars,
         };
         // Written in the language of the user it is for, and kept like that in the inbox.
-        const text = wording(r.message);
-        const title = render(text.title, vars).trim();
-        const body = render(text.body, vars).trim();
+        const words = wording(r.message);
+        const title = render(words.title, vars).trim();
+        const body = render(words.body, vars).trim();
         const actions = offered(
           r.offer,
           actionsFor({

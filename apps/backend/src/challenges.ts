@@ -6,6 +6,8 @@
  */
 import { addDays, diffDays, toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
+import { msg, plural, t } from './i18n.js';
+import { locale } from './language.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
 import { money0 } from './values.js';
@@ -15,10 +17,11 @@ export const KINDS = ['no_spend_weekend', 'week_under_usual', 'save_more_each_we
 export type Kind = (typeof KINDS)[number];
 export type Status = 'active' | 'won' | 'lost' | 'stopped';
 
+/** In English; `t(TITLES[kind])` where it is answered or written into a nudge. */
 export const TITLES: Record<Kind, string> = {
-  no_spend_weekend: 'A no-spend weekend',
-  week_under_usual: 'A week under your usual',
-  save_more_each_week: 'A euro more each week',
+  no_spend_weekend: msg('A no-spend weekend'),
+  week_under_usual: msg('A week under your usual'),
+  save_more_each_week: msg('A euro more each week'),
 };
 /** The weeks a usual week is taken from, and how many of them there must at least be payments in. */
 const USUAL_WEEKS = 8;
@@ -65,33 +68,48 @@ export const needInWeek = (target: number, week: number) => target + week * SAVE
  * the future: a week still running cannot be lost for what has not been saved yet.
  */
 export function judge(c: ChallengeRow, seen: Seen, today: Day): { status: Status; progress: string } {
-  if (c.status === 'stopped') return { status: 'stopped', progress: 'You stopped it.' };
+  if (c.status === 'stopped') return { status: 'stopped', progress: t('You stopped it.') };
   const over = today > c.endsOn;
   const ahead = today < c.startsOn;
   const left = diffDays(c.endsOn, today) + 1;
-  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  const days = (n: number) => plural(n, '{n} day', '{n} days');
   if (c.kind === 'no_spend_weekend') {
-    if (seen.spent > 0) return { status: 'lost', progress: `You spent ${money0(seen.spent)} this weekend.` };
-    if (over) return { status: 'won', progress: 'A whole weekend without spending.' };
+    if (seen.spent > 0)
+      return { status: 'lost', progress: t('You spent {amount} this weekend.', { amount: money0(seen.spent) }) };
+    if (over) return { status: 'won', progress: t('A whole weekend without spending.') };
     return {
       status: 'active',
       progress: ahead
-        ? `Starts on Saturday, in ${days(diffDays(c.startsOn, today))}.`
-        : `Nothing spent so far. ${days(left)} to go.`,
+        ? t('Starts on Saturday, in {days}.', { days: days(diffDays(c.startsOn, today)) })
+        : t('Nothing spent so far. {days} to go.', { days: days(left) }),
     };
   }
   if (c.kind === 'week_under_usual') {
     const target = c.target ?? 0;
     if (seen.spent > target)
-      return { status: 'lost', progress: `You spent ${money0(seen.spent)}, over your usual ${money0(target)}.` };
+      return {
+        status: 'lost',
+        progress: t('You spent {amount}, over your usual {usual}.', {
+          amount: money0(seen.spent),
+          usual: money0(target),
+        }),
+      };
     if (over)
       return {
         status: 'won',
-        progress: `You spent ${money0(seen.spent)}, ${money0(target - seen.spent)} under your usual.`,
+        progress: t('You spent {amount}, {less} under your usual.', {
+          amount: money0(seen.spent),
+          less: money0(target - seen.spent),
+        }),
       };
     return {
       status: 'active',
-      progress: `${money0(seen.spent)} of ${money0(target)} spent, ${money0(target - seen.spent)} left for ${days(left)}.`,
+      progress: t('{amount} of {usual} spent, {left} left for {days}.', {
+        amount: money0(seen.spent),
+        usual: money0(target),
+        left: money0(target - seen.spent),
+        days: days(left),
+      }),
     };
   }
   const target = c.target ?? SAVE_START;
@@ -100,17 +118,30 @@ export function judge(c: ChallengeRow, seen: Seen, today: Day): { status: Status
     if ((seen.savedPerWeek[w] ?? 0) < needInWeek(target, w))
       return {
         status: 'lost',
-        progress: `Week ${w + 1} asked for ${money0(needInWeek(target, w))} to savings; ${money0(seen.savedPerWeek[w] ?? 0)} went.`,
+        progress: t('Week {week} asked for {asked} to savings; {saved} went.', {
+          week: w + 1,
+          asked: money0(needInWeek(target, w)),
+          saved: money0(seen.savedPerWeek[w] ?? 0),
+        }),
       };
-  if (over) return { status: 'won', progress: `Four weeks, each with a euro more to savings.` };
+  if (over) return { status: 'won', progress: t('Four weeks, each with a euro more to savings.') };
   const need = needInWeek(target, passed);
   const saved = seen.savedPerWeek[passed] ?? 0;
   return {
     status: 'active',
     progress:
       saved >= need
-        ? `Week ${passed + 1} of ${SAVE_WEEKS}: ${money0(saved)} to savings, done for this week.`
-        : `Week ${passed + 1} of ${SAVE_WEEKS}: ${money0(saved)} of ${money0(need)} to savings.`,
+        ? t('Week {week} of {weeks}: {saved} to savings, done for this week.', {
+            week: passed + 1,
+            weeks: SAVE_WEEKS,
+            saved: money0(saved),
+          })
+        : t('Week {week} of {weeks}: {saved} of {asked} to savings.', {
+            week: passed + 1,
+            weeks: SAVE_WEEKS,
+            saved: money0(saved),
+            asked: money0(need),
+          }),
   };
 }
 
@@ -157,7 +188,7 @@ const hasSavings = async (c: Db, userId: string) =>
 
 const COLUMNS = `id, kind, starts_on AS "startsOn", ends_on AS "endsOn", status, target`;
 const dayName = (d: Day) =>
-  toDate(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  toDate(d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 const view = (x: ChallengeRow, s: Seen, today: Day) => {
   const j =
@@ -168,9 +199,9 @@ const view = (x: ChallengeRow, s: Seen, today: Day) => {
   const daysLeft = Math.max(0, Math.min(length, diffDays(x.endsOn, today) + 1));
   return {
     ...x,
-    title: TITLES[x.kind],
+    title: t(TITLES[x.kind]),
     status: x.status === 'stopped' ? ('stopped' as const) : j.status,
-    progress: x.status === 'stopped' ? 'You stopped it.' : j.progress,
+    progress: x.status === 'stopped' ? t('You stopped it.') : j.progress,
     daysLeft,
     donePct: Math.round(((length - daysLeft) / length) * 100),
   };
@@ -182,30 +213,39 @@ async function offer(c: Db, userId: string, kind: Kind, today: Day) {
   if (kind === 'no_spend_weekend')
     return {
       kind,
-      title: TITLES[kind],
+      title: t(TITLES[kind]),
       ...days,
       target: null,
-      what: `Spend nothing on ${dayName(days.startsOn)} and the Sunday after it. Rent, subscriptions and other fixed costs do not count.`,
+      what: t(
+        'Spend nothing on {day} and the Sunday after it. Rent, subscriptions and other fixed costs do not count.',
+        { day: dayName(days.startsOn) },
+      ),
     };
   if (kind === 'week_under_usual') {
     const usual = await usualWeek(c, userId, today);
     return usual && usual > 0
       ? {
           kind,
-          title: TITLES[kind],
+          title: t(TITLES[kind]),
           ...days,
           target: usual,
-          what: `Seven days, from today, in which you spend less than the ${money0(usual)} a week costs you on average. Fixed costs do not count.`,
+          what: t(
+            'Seven days, from today, in which you spend less than the {amount} a week costs you on average. Fixed costs do not count.',
+            { amount: money0(usual) },
+          ),
         }
       : null;
   }
   return (await hasSavings(c, userId))
     ? {
         kind,
-        title: TITLES[kind],
+        title: t(TITLES[kind]),
         ...days,
         target: SAVE_START,
-        what: `Four weeks, from today: ${money0(SAVE_START)} to your savings account in the first week, and each week a euro more than the week before.`,
+        what: t(
+          'Four weeks, from today: {amount} to your savings account in the first week, and each week a euro more than the week before.',
+          { amount: money0(SAVE_START) },
+        ),
       }
     : null;
 }
@@ -246,9 +286,9 @@ export async function startChallenge(c: Db, userId: string, today: Day, kind: Ki
     (await c.query(`SELECT 1 FROM challenge WHERE user_id = $1 AND kind = $2 AND status = 'active'`, [userId, kind]))
       .rowCount
   )
-    throw new ChallengeError('This challenge is already running');
+    throw new ChallengeError(t('This challenge is already running'));
   const o = await offer(c, userId, kind, today);
-  if (!o) throw new ChallengeError('This challenge cannot be started yet');
+  if (!o) throw new ChallengeError(t('This challenge cannot be started yet'));
   await c.query(`INSERT INTO challenge (user_id, kind, starts_on, ends_on, target) VALUES ($1, $2, $3, $4, $5)`, [
     userId,
     kind,
@@ -293,7 +333,7 @@ export async function settleChallenges(c: Db, userId: string, today: Day) {
       x.id,
       j.status,
     ]);
-    ended.push({ ...x, status: j.status, title: TITLES[x.kind], progress: j.progress });
+    ended.push({ ...x, status: j.status, title: t(TITLES[x.kind]), progress: j.progress });
   }
   return ended;
 }
@@ -316,11 +356,13 @@ export async function checkChallenges(c: Client, userId: string, today: Day, his
       key: `challenge-${x.id}`,
       vars: {
         headline_text:
-          x.status === 'won' ? `You made it: ${x.title.toLowerCase()}` : `Not this time: ${x.title.toLowerCase()}`,
+          x.status === 'won'
+            ? t('You made it: {challenge}', { challenge: x.title.toLowerCase() })
+            : t('Not this time: {challenge}', { challenge: x.title.toLowerCase() }),
         why_text:
           x.status === 'won'
-            ? `${x.progress} Ready for the next one?`
-            : `${x.progress} You can start it again whenever you like.`,
+            ? t('{progress} Ready for the next one?', { progress: x.progress })
+            : t('{progress} You can start it again whenever you like.', { progress: x.progress }),
       },
     })),
   );

@@ -10,6 +10,7 @@
  */
 import { addMonths, diffDays, type Day } from './dates.js';
 import { isDay, money0 } from './values.js';
+import { locale } from './language.js';
 
 export const KEW_PRODUCTS = ['kew', 'sew', 'bew'] as const;
 export type KewProduct = (typeof KEW_PRODUCTS)[number];
@@ -47,12 +48,12 @@ export function readSavingsTax(v: unknown, today: Day): SavingsTax | null {
   if (v == null) return null;
   const f = v as Record<string, unknown>;
   if (!KEW_PRODUCTS.includes(f.product as KewProduct))
-    throw new TaxError('Pick KEW, SEW or BEW', 'savings.tax.product');
+    throw new TaxError(t('Pick KEW, SEW or BEW'), 'savings.tax.product');
   if (!isDay(f.startedOn) || f.startedOn > today || f.startedOn < '1970-01-01')
-    throw new TaxError('Fill in the day it started, as on the policy or the account', 'savings.tax.startedOn');
+    throw new TaxError(t('Fill in the day it started, as on the policy or the account'), 'savings.tax.startedOn');
   const paid = f.premiumsPaid == null || f.premiumsPaid === '' ? null : f.premiumsPaid;
   if (paid !== null && (!Number.isInteger(paid) || (paid as number) < 0 || (paid as number) > 5_000_000_000))
-    throw new TaxError('Premiums paid is an amount in whole cents', 'savings.tax.premiumsPaid');
+    throw new TaxError(t('Premiums paid is an amount in whole cents'), 'savings.tax.premiumsPaid');
   const used = f.exemptionUsed == null || f.exemptionUsed === '' ? 0 : f.exemptionUsed;
   const most = exemptionFor(Number(today.slice(0, 4))) * (f.partner ? 2 : 1);
   if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > most)
@@ -169,7 +170,7 @@ export function kewView(
   };
 }
 const long = (d: Day) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

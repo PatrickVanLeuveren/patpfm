@@ -1,10 +1,22 @@
 import type { Client } from './db.js';
 import { addDays, addMonths, diffDays, median, nextBankingDay, previousBankingDay, toDate, type Day } from './dates.js';
+import { msg, t } from './i18n.js';
 import { UNKNOWN_MERCHANT } from './reference.js';
 import { stat } from './runlog.js';
 
 /** SQL for a pattern's name (patterns as s, their merchant as m): a transfer between own accounts, the name the user gave it, or the merchant. */
 export const SERIES_NAME = `CASE WHEN s.type = 'transfer' THEN (CASE WHEN s.direction = 'in' THEN 'Transfer from own account' ELSE 'Transfer to own account' END) WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Unknown') END`;
+
+/** The names the queries give to what has none of its own: texts of the app, so they follow the language. */
+const GIVEN_NAMES = new Set([
+  msg('Transfer from own account'),
+  msg('Transfer to own account'),
+  msg('Unknown'),
+  msg('Planned'),
+  msg('A payment'),
+]);
+/** A name as a query gave it (`SERIES_NAME`, 'Planned'), in the running language; a name of the user or a merchant stays as it is. */
+export const givenName = <T extends string | null>(name: T): T => (name && GIVEN_NAMES.has(name) ? (t(name) as T) : name);
 
 export type Cadence = 'weekly' | 'four_weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
 

@@ -10,6 +10,7 @@
  */
 import { addDays, addMonths, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
+import { msg, t } from './i18n.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import {
   reminderFacts,
@@ -104,23 +105,30 @@ export interface AllowanceCheck {
 }
 
 const NAMES: Record<AllowanceKind, string> = {
-  care: 'Care allowance',
-  rent: 'Rent allowance',
-  childcare: 'Childcare allowance',
+  care: msg('Care allowance'),
+  rent: msg('Rent allowance'),
+  childcare: msg('Childcare allowance'),
 };
 const CONDITIONS: Record<AllowanceKind, string> = {
-  care: 'You are 18 or older and have a Dutch health insurance. Your income before tax and, with a partner, theirs decide the amount.',
-  rent: 'You are 18 or older and rent a home with its own front door, kitchen and toilet (not a room). Your income before tax, the rent and who lives with you decide the amount.',
-  childcare:
+  care: msg(
+    'You are 18 or older and have a Dutch health insurance. Your income before tax and, with a partner, theirs decide the amount.',
+  ),
+  rent: msg(
+    'You are 18 or older and rent a home with its own front door, kitchen and toilet (not a room). Your income before tax, the rent and who lives with you decide the amount.',
+  ),
+  childcare: msg(
     'You and your partner both work, study or follow a course, and the childcare is registered. Your income and the hours decide the amount.',
+  ),
 };
 
 /** Pure: what to say per allowance, from what the bank data shows and the figures of the year. */
 export function allowanceCheck(f: AllowanceFacts, fig: YearFigures, more: CheckItem[] = []): AllowanceCheck {
   const who = f.partner ? 'partner' : 'single';
   const limit = fig.care.income[who];
+  /** Whole sentences, one after the other; an empty one is left out. */
+  const say = (...sentences: string[]) => sentences.filter(Boolean).join(' ');
   const unnamed = f.receivedUnnamed
-    ? ' You do get money from the Tax Office for an allowance; it does not say which.'
+    ? t('You do get money from the Tax Office for an allowance; it does not say which.')
     : '';
   // How the income after tax stands against a limit on the income before tax.
   const income: 'low' | 'between' | 'high' | 'unknown' =
@@ -136,16 +144,16 @@ export function allowanceCheck(f: AllowanceFacts, fig: YearFigures, more: CheckI
     const received = got !== undefined;
     return {
       kind,
-      name: NAMES[kind],
+      name: t(NAMES[kind]),
       status: received ? 'received' : status,
       label: null,
-      why: received ? `You get ${money0(got)} a month.` : why,
+      why: received ? t('You get {amount} a month.', { amount: money0(got) }) : why,
       receivedPerMonth: received ? got : null,
       maxPerMonth: kind === 'care' ? fig.care.maxPerMonth[who] : null,
-      conditions: CONDITIONS[kind],
+      conditions: t(CONDITIONS[kind]),
       url: OFFICIAL_URL,
-      actionLabel: 'Do the test calculation ↗',
-      doneLabel: 'I applied',
+      actionLabel: t('Do the test calculation ↗'),
+      doneLabel: t('I applied'),
       answer: f.answers[kind] ?? null,
     };
   };
@@ -155,70 +163,129 @@ export function allowanceCheck(f: AllowanceFacts, fig: YearFigures, more: CheckI
 
   const care = (): AllowanceItem => {
     if (!f.paysHealthInsurance)
-      return item('care', 'not_applicable', 'The app sees no health insurance premium on your accounts.');
+      return item('care', 'not_applicable', t('The app sees no health insurance premium on your accounts.'));
     if (f.assets > fig.care.assets[who])
       return item(
         'care',
         'unlikely',
-        `There is ${about(f.assets)} on your accounts; above ${money0(fig.care.assets[who])} on 1 January there is no care allowance.`,
+        t('There is {assets} on your accounts; above {limit} on 1 January there is no care allowance.', {
+          assets: about(f.assets),
+          limit: money0(fig.care.assets[who]),
+        }),
       );
-    const max = `up to ${money0(fig.care.maxPerMonth[who])} a month`;
+    const max = money0(fig.care.maxPerMonth[who]);
+    // The limit as it is said: on the income before tax, of the two together with a partner.
+    const before = f.partner
+      ? t('{amount} before tax together', { amount: money0(limit) })
+      : t('{amount} before tax', { amount: money0(limit) });
+    const pays = t('You pay a health insurance and get no care allowance.');
     if (income === 'high')
       return item(
         'care',
         'unlikely',
-        `About ${about(f.incomePerYear!)} a year comes in after tax; the limit is ${money0(limit)} before tax${f.partner ? ' together' : ''}.`,
+        t('About {income} a year comes in after tax; the limit is {limit}.', {
+          income: about(f.incomePerYear!),
+          limit: before,
+        }),
       );
     if (income === 'low')
       return item(
         'care',
         soft('possible'),
-        `You pay a health insurance and get no care allowance. About ${about(f.incomePerYear!)} a year comes in after tax, well below the limit of ${money0(limit)} before tax${f.partner ? ' together' : ''}: it can be ${max}.${unnamed}`,
+        say(
+          pays,
+          t(
+            'About {income} a year comes in after tax, well below the limit of {limit}: it can be up to {max} a month.',
+            {
+              income: about(f.incomePerYear!),
+              limit: before,
+              max,
+            },
+          ),
+          unnamed,
+        ),
       );
     return item(
       'care',
       'check',
-      income === 'unknown'
-        ? `You pay a health insurance and get no care allowance. With an income up to ${money0(limit)} before tax${f.partner ? ' together' : ''} it can be ${max}.${unnamed}`
-        : `You pay a health insurance and get no care allowance. About ${about(f.incomePerYear!)} a year comes in after tax; whether that is below ${money0(limit)} before tax${f.partner ? ' together' : ''} is on your payslip.${unnamed}`,
+      say(
+        pays,
+        income === 'unknown'
+          ? t('With an income up to {limit} it can be up to {max} a month.', { limit: before, max })
+          : t('About {income} a year comes in after tax; whether that is below {limit} is on your payslip.', {
+              income: about(f.incomePerYear!),
+              limit: before,
+            }),
+        unnamed,
+      ),
     );
   };
 
   const rent = (): AllowanceItem => {
-    if (f.paysMortgage && !f.rentPerMonth) return item('rent', 'not_applicable', 'You pay a mortgage, not rent.');
-    if (!f.rentPerMonth) return item('rent', 'not_applicable', 'The app sees no rent on your accounts.');
+    if (f.paysMortgage && !f.rentPerMonth) return item('rent', 'not_applicable', t('You pay a mortgage, not rent.'));
+    if (!f.rentPerMonth) return item('rent', 'not_applicable', t('The app sees no rent on your accounts.'));
     if (f.assets > fig.rent.assets[who])
       return item(
         'rent',
         'unlikely',
-        `There is ${about(f.assets)} on your accounts; above ${money0(fig.rent.assets[who])} on 1 January there is no rent allowance.`,
+        t('There is {assets} on your accounts; above {limit} on 1 January there is no rent allowance.', {
+          assets: about(f.assets),
+          limit: money0(fig.rent.assets[who]),
+        }),
       );
-    const pays = `You pay about ${money0(f.rentPerMonth)} rent a month and get no rent allowance.`;
+    const pays = t('You pay about {rent} rent a month and get no rent allowance.', { rent: money0(f.rentPerMonth) });
     if (income === 'high')
       return item(
         'rent',
         'unlikely',
-        `${pays} With about ${about(f.incomePerYear!)} a year coming in after tax, little or nothing is left of it.`,
+        say(
+          pays,
+          t('With about {income} a year coming in after tax, little or nothing is left of it.', {
+            income: about(f.incomePerYear!),
+          }),
+        ),
       );
     if (f.rentLooksLikeRoom)
       return item(
         'rent',
         'check',
-        `${pays} It looks like the rent of a room, and a room gets no rent allowance; a home with its own front door, kitchen and toilet does.${unnamed}`,
+        say(
+          pays,
+          t(
+            'It looks like the rent of a room, and a room gets no rent allowance; a home with its own front door, kitchen and toilet does.',
+          ),
+          unnamed,
+        ),
       );
     return item(
       'rent',
       soft(income === 'low' ? 'possible' : 'check'),
-      `${pays} It becomes less as your income rises, without a fixed limit${income === 'low' ? `; with about ${about(f.incomePerYear!)} a year after tax it is worth working out` : ''}.${unnamed}`,
+      say(
+        pays,
+        income === 'low'
+          ? t(
+              'It becomes less as your income rises, without a fixed limit; with about {income} a year after tax it is worth working out.',
+              { income: about(f.incomePerYear!) },
+            )
+          : t('It becomes less as your income rises, without a fixed limit.'),
+        unnamed,
+      ),
     );
   };
 
   const childcare = (): AllowanceItem => {
-    if (!f.childcarePerMonth) return item('childcare', 'not_applicable', 'The app sees no childcare on your accounts.');
+    if (!f.childcarePerMonth)
+      return item('childcare', 'not_applicable', t('The app sees no childcare on your accounts.'));
     return item(
       'childcare',
       soft('possible'),
-      `You pay about ${money0(f.childcarePerMonth)} a month for childcare and get no childcare allowance. It pays back part of it at every income, more at a lower one.${unnamed}`,
+      say(
+        t(
+          'You pay about {amount} a month for childcare and get no childcare allowance. It pays back part of it at every income, more at a lower one.',
+          { amount: money0(f.childcarePerMonth) },
+        ),
+        unnamed,
+      ),
     );
   };
 
@@ -358,8 +425,10 @@ export const ALLOWANCE_RULE: RuleInput = {
   firingMode: 'level',
   cooldownDays: 0,
   message: {
-    title: 'You may be missing out on {{name}} 💶',
-    body: '{{why_text}} The app cannot see everything it depends on: the test calculation of the Tax Office tells you in a few minutes.',
+    title: msg('You may be missing out on {{name}} 💶'),
+    body: msg(
+      '{{why_text}} The app cannot see everything it depends on: the test calculation of the Tax Office tells you in a few minutes.',
+    ),
   },
 };
 
@@ -369,7 +438,7 @@ export const STUDENT_TRAVEL_RULE: RuleInput = {
   condition: null,
   firingMode: 'level',
   cooldownDays: 0,
-  message: { title: 'Stopped studying? Stop your student travel product 🚆', body: '{{why_text}}' },
+  message: { title: msg('Stopped studying? Stop your student travel product 🚆'), body: '{{why_text}}' },
 };
 export const TAX_RETURN_RULE: RuleInput = {
   name: 'The tax return can be filed',
@@ -386,9 +455,9 @@ export const TAX_RETURN_RULE: RuleInput = {
  * product gets one nudge when the student finance has stopped; the tax return one when the period
  * opens and one two weeks before it closes, until the user says it is filed.
  */
-export async function nudgeAllowances(c: Client, userId: string, t: Day) {
-  const { check, r } = await allowances(c, userId, t);
-  const year = t.slice(0, 4);
+export async function nudgeAllowances(c: Client, userId: string, today: Day) {
+  const { check, r } = await allowances(c, userId, today);
+  const year = today.slice(0, 4);
   const open = (kind: CheckKind) => check.items.find((i) => i.kind === kind && !i.answer);
   let sent = 0;
   const subjects = check.items
@@ -403,13 +472,13 @@ export async function nudgeAllowances(c: Client, userId: string, t: Day) {
     }));
   if (subjects.length) {
     await ensureRule(c, userId, 'allowance_possible', ALLOWANCE_RULE);
-    sent += await evaluateRules(c, userId, t, 'allowance_possible', subjects);
+    sent += await evaluateRules(c, userId, today, 'allowance_possible', subjects);
   }
   const travel = open('student_travel');
   if (travel?.status === 'possible' && r.financeLast) {
     await ensureRule(c, userId, 'student_travel_stop', STUDENT_TRAVEL_RULE);
     // Once for each time the student finance stops: the month it last came in is the key.
-    sent += await evaluateRules(c, userId, t, 'student_travel_stop', [
+    sent += await evaluateRules(c, userId, today, 'student_travel_stop', [
       {
         id: userId,
         name: travel.name,
@@ -422,9 +491,9 @@ export async function nudgeAllowances(c: Client, userId: string, t: Day) {
   }
   const tax = open('tax_return');
   if (tax && tax.status !== 'not_applicable') {
-    const closing = t >= year + TAX_CLOSING_FROM;
+    const closing = today >= year + TAX_CLOSING_FROM;
     await ensureRule(c, userId, 'tax_return_due', TAX_RETURN_RULE);
-    sent += await evaluateRules(c, userId, t, 'tax_return_due', [
+    sent += await evaluateRules(c, userId, today, 'tax_return_due', [
       {
         id: userId,
         name: tax.name,
@@ -432,7 +501,7 @@ export async function nudgeAllowances(c: Client, userId: string, t: Day) {
         date: (year + (closing ? TAX_CLOSING_FROM : TAX_OPENS)) as Day,
         key: closing ? 'tax-return-closing' : 'tax-return-open',
         vars: {
-          headline_text: closing ? 'two weeks left, until 1 May' : 'you can file it now, until 1 May',
+          headline_text: closing ? t('two weeks left, until 1 May') : t('you can file it now, until 1 May'),
           why_text: tax.why,
         },
       },

@@ -1,5 +1,6 @@
 import type { MerchantOverview } from '@patpfm/api-contract';
 import { day, dayLong, money, money0, month, monthYear } from './api';
+import { plural, t } from './i18n';
 import { Bars } from './charts';
 import { Logo, MapView } from './merchant';
 import { CADENCE } from './pages';
@@ -10,7 +11,7 @@ import { useData } from './usedata';
 export function MerchantPage({ id }: { id: string }) {
   const { data, error } = useData<MerchantOverview>(`/merchants/${id}/overview`);
   if (error) return <p className="error">{error}</p>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <p className="muted">{t('Loading…')}</p>;
   const { merchant: m } = data;
   const place = [m.address, m.city].filter(Boolean).join(', ');
   const paid = data.months.filter((x) => x.count > 0).length;
@@ -27,7 +28,7 @@ export function MerchantPage({ id }: { id: string }) {
             }
           }}
         >
-          ‹ Back
+          {t('‹ Back')}
         </a>
       </p>
       <section className="card">
@@ -49,39 +50,50 @@ export function MerchantPage({ id }: { id: string }) {
           </div>
         </div>
         {data.count === 0 ? (
-          <p className="muted">You have not paid here yet.</p>
+          <p className="muted">{t('You have not paid here yet.')}</p>
         ) : (
           <>
             <div className="stats three">
               <div className="stat">
-                <span>This month</span>
+                <span>{t('This month')}</span>
                 <b>{money(data.thisMonth)}</b>
               </div>
               <div className="stat">
-                <span>{data.year} so far</span>
+                <span>{t('{year} so far', { year: data.year })}</span>
                 <b>{money0(data.thisYear)}</b>
                 {data.lastYear > 0 && (
                   <small className="muted">
-                    {money0(data.lastYear)} in all of {data.year - 1}
+                    {t('{amount} in all of {year}', { amount: money0(data.lastYear), year: data.year - 1 })}
                   </small>
                 )}
               </div>
               {data.average != null && (
                 <div className="stat">
-                  <span>A payment here</span>
+                  <span>{t('A payment here')}</span>
                   <b>{money(data.average)}</b>
                   <small className="muted">
-                    on average · {times}× in the last 12 months
-                    {paid >= 10 && times >= 12 ? `, about ${Math.round(times / 12)}× a month` : ''}
+                    {paid >= 10 && times >= 12
+                      ? t('on average · {n}× in the last 12 months, about {perMonth}× a month', {
+                          n: times,
+                          perMonth: Math.round(times / 12),
+                        })
+                      : t('on average · {n}× in the last 12 months', { n: times })}
                   </small>
                 </div>
               )}
             </div>
             <p className="muted small">
-              {data.count} {data.count === 1 ? 'payment' : 'payments'}
-              {data.first && data.first !== data.last ? ` since ${day(data.first)} ${data.first.slice(0, 4)}` : ''}
-              {data.last ? ` · the latest on ${day(data.last)} ${data.last.slice(0, 4)}` : ''}
-              {data.received > 0 ? ` · ${money(data.received)} came back in the last 12 months` : ''}
+              {[
+                data.first && data.first !== data.last
+                  ? plural(data.count, '{n} payment since {date}', '{n} payments since {date}', {
+                      date: `${day(data.first)} ${data.first.slice(0, 4)}`,
+                    })
+                  : plural(data.count, '{n} payment', '{n} payments'),
+                data.last && t('the latest on {date}', { date: `${day(data.last)} ${data.last.slice(0, 4)}` }),
+                data.received > 0 && t('{amount} came back in the last 12 months', { amount: money(data.received) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           </>
         )}
@@ -89,7 +101,7 @@ export function MerchantPage({ id }: { id: string }) {
       {data.count > 0 && (
         <div className="grid2">
           <section className="card">
-            <h2>Per month</h2>
+            <h2>{t('Per month')}</h2>
             <Bars
               data={data.months.map((x) => ({
                 label: month(`${x.month}-01`),
@@ -102,7 +114,7 @@ export function MerchantPage({ id }: { id: string }) {
             />
             {data.recurring.length > 0 && (
               <>
-                <h2>Recurring here</h2>
+                <h2>{t('Recurring here')}</h2>
                 <ul className="trips">
                   {data.recurring.map((r) => (
                     <li key={r.id}>
@@ -110,8 +122,10 @@ export function MerchantPage({ id }: { id: string }) {
                         <span>
                           {r.name}{' '}
                           <span className="muted small">
-                            · {CADENCE[r.cadence] ?? r.cadence}
-                            {r.next ? ` · next around ${day(r.next)}` : ''}
+                            ·{' '}
+                            {[CADENCE[r.cadence] ?? r.cadence, r.next && t('next around {date}', { date: day(r.next) })]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                         </span>
                         <b>{money(r.amount)}</b>
@@ -123,7 +137,7 @@ export function MerchantPage({ id }: { id: string }) {
             )}
           </section>
           <section className="card">
-            <h2>Latest payments</h2>
+            <h2>{t('Latest payments')}</h2>
             <ul className="trips">
               {data.payments.map((p) => (
                 <li key={p.id}>
@@ -140,7 +154,7 @@ export function MerchantPage({ id }: { id: string }) {
               ))}
             </ul>
             <a className="button" href={`#transactions?merchant=${m.id}`}>
-              All payments at {m.name} ›
+              {t('All payments at {merchant} ›', { merchant: m.name })}
             </a>
           </section>
         </div>

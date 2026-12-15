@@ -5,6 +5,8 @@ import type { Recompute } from './recompute-types.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { EXPECTED_FOR_DAYS, SECOND_REMINDER_DAYS } from './shares.js';
+import { locale } from './language.js';
+import { t } from './i18n.js';
 
 /**
  * Payment requests as a link (option B in docs/designs/payment-requests.md). The asker adds a link to
@@ -16,7 +18,7 @@ import { EXPECTED_FOR_DAYS, SECOND_REMINDER_DAYS } from './shares.js';
 
 export const COOKIE = 'pfm_session';
 export const longDay = (d: Day) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -121,14 +123,19 @@ export async function remindIncoming(c: Client, userId: string, today: Day) {
       key: stage,
       vars: {
         what: r.what,
-        when: late === 0 ? 'is due today' : `was due ${late === 1 ? 'yesterday' : `${late} days ago`}`,
+        when:
+          late === 0
+            ? t('is due today')
+            : late === 1
+              ? t('was due yesterday')
+              : t('was due {n} days ago', { n: late }),
       },
       // The same payment Pay → Asked of you fills in: to the asker, of the amount asked.
       actions: [
         {
-          label: 'Pay it',
+          label: t('Pay it'),
           screen: 'pay' as const,
-          payment: { iban: r.iban, name: r.name, amount: r.amount, description: `Share of ${r.what}` },
+          payment: { iban: r.iban, name: r.name, amount: r.amount, description: t('Share of {what}', { what: r.what }) },
         },
       ],
     });
@@ -178,13 +185,13 @@ export async function followAskers(c: Client, userId: string, today: Day, recomp
 /** Why a request is closed by the asker, in words, or null while it is open. */
 export const closedBy = (r: { fromName: string; linkStatus: string | null; shareStatus: string | null }) =>
   r.linkStatus === null
-    ? `${r.fromName} removed the request`
+    ? t('{name} removed the request', { name: r.fromName })
     : r.linkStatus === 'withdrawn'
-      ? `${r.fromName} withdrew the request`
+      ? t('{name} withdrew the request', { name: r.fromName })
       : r.shareStatus === 'paid'
-        ? `${r.fromName} marked it as paid`
+        ? t('{name} marked it as paid', { name: r.fromName })
         : r.shareStatus === 'forgiven'
-          ? `${r.fromName} let it go`
+          ? t('{name} let it go', { name: r.fromName })
           : null;
 
 // ---------------------------------------------------------------- the signed-in API

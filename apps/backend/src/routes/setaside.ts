@@ -5,6 +5,7 @@ import { periodEnd } from '../finmonth.js';
 import { today as todayIs } from '../dates.js';
 import { pool, tx, txAnswer } from '../db.js';
 import { loadGoals, goalStatus, checkMilestones } from '../goals.js';
+import { t } from '../i18n.js';
 import { changePreferences } from '../preferences.js';
 import { latestPayday, loadBills, paydayPlan, settle, smoothingOn, type PlanLine } from '../setaside.js';
 import { transferAccounts, loadTransfers, requestTransfer } from '../transfers.js';
@@ -85,7 +86,7 @@ export async function setAsideRoutes(base: FastifyInstance) {
             purpose: 'pay_yourself_first',
             paydayId: id,
             amount: total,
-            description: `Savings goals: ${plan.map((l) => l.name).join(', ')}`.slice(0, 140),
+            description: t('Savings goals: {goals}', { goals: plan.map((l) => l.name).join(', ') }).slice(0, 140),
           },
           today,
         );

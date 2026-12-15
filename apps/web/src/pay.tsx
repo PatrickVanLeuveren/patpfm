@@ -92,7 +92,11 @@ function BalanceBar({ label, before, after }: { label: string; before: number; a
   const pct = (v: number) => `${Math.max(0, Math.min(100, ((v - lo) / (top - lo)) * 100))}%`;
   const out = after < before;
   return (
-    <div className="bal" role="img" aria-label={t('{label}: {before} now, {after} after', { label, before: money(before), after: money(after) })}>
+    <div
+      className="bal"
+      role="img"
+      aria-label={t('{label}: {before} now, {after} after', { label, before: money(before), after: money(after) })}
+    >
       <div className="row between small">
         <span className="muted">{label}</span>
         <span>
@@ -350,26 +354,23 @@ function Order({ data, initial, onCheck }: { data: any; initial: any; onCheck: (
                 )}
                 {data.examples.length > 0 && (
                   <p className="small muted examples">
-                    {rich(
-                      'Example data: type a name a little differently to see the name check at work. Try {names}',
-                      {
-                        names: data.examples.map((x: any, i: number) => (
-                          <span key={x.iban}>
-                            {i ? (i === data.examples.length - 1 ? ` ${t('or')} ` : ', ') : ''}
-                            <button
-                              type="button"
-                              className="link"
-                              onClick={() => {
-                                setTo({ kind: 'new', name: x.holder, iban: iban4(x.iban) });
-                                setIbanNote({ ok: true, text: t('Account number is valid') });
-                              }}
-                            >
-                              {x.holder}
-                            </button>
-                          </span>
-                        )),
-                      },
-                    )}
+                    {rich('Example data: type a name a little differently to see the name check at work. Try {names}', {
+                      names: data.examples.map((x: any, i: number) => (
+                        <span key={x.iban}>
+                          {i ? (i === data.examples.length - 1 ? ` ${t('or')} ` : ', ') : ''}
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => {
+                              setTo({ kind: 'new', name: x.holder, iban: iban4(x.iban) });
+                              setIbanNote({ ok: true, text: t('Account number is valid') });
+                            }}
+                          >
+                            {x.holder}
+                          </button>
+                        </span>
+                      )),
+                    })}
                   </p>
                 )}
               </div>
@@ -659,7 +660,11 @@ function Review({
           <BalanceBar label={view.to.name} before={view.to.balance} after={view.to.balanceAfter} />
         )}
         {view.freeToSpend && view.freeToSpend.after !== view.freeToSpend.now && (
-          <BalanceBar label={t('Free to spend until payday')} before={view.freeToSpend.now} after={view.freeToSpend.after} />
+          <BalanceBar
+            label={t('Free to spend until payday')}
+            before={view.freeToSpend.now}
+            after={view.freeToSpend.after}
+          />
         )}
       </div>
       {view.warnings.map((w: string) => (
@@ -869,7 +874,9 @@ function Payees({ data, reload, onPay }: { data: any; reload: () => void; onPay:
                 <div className="muted small mono">{iban4(p.iban)}</div>
                 <div className="small">
                   {p.nameCheck && <NameBadge result={p.nameCheck} holder={p.holderName} />}
-                  {p.lastPaidAt && <span className="muted">{` · ${t('last paid {when}', { when: when(p.lastPaidAt) })}`}</span>}
+                  {p.lastPaidAt && (
+                    <span className="muted">{` · ${t('last paid {when}', { when: when(p.lastPaidAt) })}`}</span>
+                  )}
                 </div>
               </div>
               <div className="payee-actions">
@@ -904,9 +911,7 @@ function Planned({ k, onNew }: { k: any; onNew: () => void }) {
       <div className="sent-mark good" aria-hidden="true">
         🗓️
       </div>
-      <h3>
-        {t('{amount} to {name} is scheduled', { amount: money(k.amount), name: k.toName })}
-      </h3>
+      <h3>{t('{amount} to {name} is scheduled', { amount: money(k.amount), name: k.toName })}</h3>
       <p>
         <b>{whenText(k)}</b>
       </p>
@@ -1132,7 +1137,9 @@ function Scheduled({ data, reload }: { data: any; reload: () => void }) {
     <section className="card" id="pay-scheduled" data-scheduled-list>
       <div className="row between">
         <h2>{t('Scheduled')}</h2>
-        {perMonth > 0 && <span className="muted small">{t('about {amount} a month', { amount: money(Math.round(perMonth)) })}</span>}
+        {perMonth > 0 && (
+          <span className="muted small">{t('about {amount} a month', { amount: money(Math.round(perMonth)) })}</span>
+        )}
       </div>
       {!list.length ? (
         <p className="muted">
@@ -1248,7 +1255,7 @@ export function Pay() {
     return () => removeEventListener('hashchange', h);
   }, []);
   const live = useMemo(
-    () => (data?.transfers ?? []).some((t: any) => t.status === 'requested' || t.status === 'accepted'),
+    () => (data?.transfers ?? []).some((x: any) => x.status === 'requested' || x.status === 'accepted'),
     [data],
   );
   // While the bank is at work, look again every second: the outcome arrives by itself.
@@ -1323,7 +1330,7 @@ export function Pay() {
           )}
           {step.at === 'sent' && (
             <Sent
-              t={data.transfers.find((t: any) => t.id === step.id)}
+              t={data.transfers.find((x: any) => x.id === step.id)}
               onNew={() => {
                 setStep({ at: 'order' });
                 setFormKey((n) => n + 1);

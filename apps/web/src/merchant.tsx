@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, day, money, money0, monthYear, todayIs } from './api';
+import { locale, rich, t } from './i18n';
 import { Band, Bars } from './charts';
 import { useData } from './usedata';
 
@@ -24,34 +25,37 @@ export function MapView({ lat, lon, title }: { lat: number; lon: number; title: 
   return (
     <figure className="map">
       <iframe
-        title={`Map: ${title}`}
+        title={t('Map: {title}', { title })}
         loading="lazy"
         referrerPolicy="no-referrer"
         src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat.toFixed(5)},${lon.toFixed(5)}`}
       />
       <figcaption className="muted small">
-        <a
-          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open a larger map ↗
-        </a>{' '}
-        · © OpenStreetMap contributors
+        {rich('<a>Open a larger map ↗</a> · © OpenStreetMap contributors', {
+          a: (text) => (
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text}
+            </a>
+          ),
+        })}
       </figcaption>
     </figure>
   );
 }
 
 const FIELDS: [string, string, string][] = [
-  ['name', 'Name', 'Bakkerij Zon'],
-  ['logoUrl', 'Logo (https://… image)', 'https://…/logo.png'],
-  ['website', 'Website', 'https://…'],
-  ['address', 'Address', 'Street and number'],
-  ['city', 'City', ''],
-  ['latitude', 'Latitude', '52.3702'],
-  ['longitude', 'Longitude', '4.8952'],
-  ['descriptors', 'Texts on the bank statement (comma separated)', 'BAKKERIJ ZON, BAKK ZON'],
+  ['name', t('Name'), 'Bakkerij Zon'],
+  ['logoUrl', t('Logo (https://… image)'), 'https://…/logo.png'],
+  ['website', t('Website'), 'https://…'],
+  ['address', t('Address'), t('Street and number')],
+  ['city', t('City'), ''],
+  ['latitude', t('Latitude'), '52.3702'],
+  ['longitude', t('Longitude'), '4.8952'],
+  ['descriptors', t('Texts on the bank statement (comma separated)'), 'BAKKERIJ ZON, BAKK ZON'],
 ];
 const toRecord = (f: Record<string, string>) => ({
   name: f.name,
@@ -95,9 +99,9 @@ function MerchantFields({ form, set }: { form: Record<string, string>; set: (f: 
         </label>
       ))}
       <label>
-        Usual category
+        {t('Usual category')}
         <select value={form.categoryCode} onChange={(e) => set({ ...form, categoryCode: e.target.value })}>
-          <option value="">Leave as it is</option>
+          <option value="">{t('Leave as it is')}</option>
           {(cats.data ?? [])
             .filter((c) => c.kind !== 'transfer')
             .map((c) => (
@@ -148,8 +152,8 @@ export function MerchantCard({ tx, canEdit, onChange }: { tx: any; canEdit: bool
   return (
     <section className="card merchant">
       <div className="row between">
-        <h2>Merchant</h2>
-        {canEdit && !form && <button onClick={open}>{known ? 'Edit' : '+ Add this merchant'}</button>}
+        <h2>{t('Merchant')}</h2>
+        {canEdit && !form && <button onClick={open}>{known ? t('Edit') : t('+ Add this merchant')}</button>}
       </div>
       {known ? (
         <div className="row">
@@ -170,20 +174,21 @@ export function MerchantCard({ tx, canEdit, onChange }: { tx: any; canEdit: bool
         </div>
       ) : (
         <p className="muted">
-          Not recognised yet.{' '}
           {canEdit
-            ? 'Add the merchant and every payment with the same text on the statement gets its name, logo and place.'
-            : 'An administrator can add it.'}
+            ? t(
+                'Not recognised yet. Add the merchant and every payment with the same text on the statement gets its name, logo and place.',
+              )
+            : t('Not recognised yet. An administrator can add it.')}
         </p>
       )}
       {form && (
         <>
           <MerchantFields form={form} set={setForm} />
-          {known && <p className="muted small">Leave the statement texts empty to keep the existing ones.</p>}
+          {known && <p className="muted small">{t('Leave the statement texts empty to keep the existing ones.')}</p>}
           {error && <p className="error">{error}</p>}
           <div className="row">
             <button className="primary" disabled={!form.name.trim()} onClick={save}>
-              Save
+              {t('Save')}
             </button>
             <button
               onClick={() => {
@@ -191,7 +196,7 @@ export function MerchantCard({ tx, canEdit, onChange }: { tx: any; canEdit: bool
                 setError('');
               }}
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </>
@@ -199,7 +204,9 @@ export function MerchantCard({ tx, canEdit, onChange }: { tx: any; canEdit: bool
       {known && tx.latitude != null && tx.longitude != null && (
         <MapView lat={tx.latitude} lon={tx.longitude} title={tx.merchant} />
       )}
-      {known && tx.latitude == null && !form && <p className="muted small">No location known for this merchant.</p>}
+      {known && tx.latitude == null && !form && (
+        <p className="muted small">{t('No location known for this merchant.')}</p>
+      )}
     </section>
   );
 }
@@ -218,34 +225,34 @@ const summary = (feed: string, r: any) => {
   const parts =
     feed === 'direct-debits' || feed === 'payment-orders'
       ? [
-          `${r.added} added`,
-          r.updated && `${r.updated} updated`,
-          r.cancelled && `${r.cancelled} cancelled`,
-          r.unknownAccount && `${r.unknownAccount} for an account you do not have`,
-          r.alreadySettled && `${r.alreadySettled} already collected`,
+          t('{n} added', { n: r.added }),
+          r.updated && t('{n} updated', { n: r.updated }),
+          r.cancelled && t('{n} cancelled', { n: r.cancelled }),
+          r.unknownAccount && t('{n} for an account you do not have', { n: r.unknownAccount }),
+          r.alreadySettled && t('{n} already collected', { n: r.alreadySettled }),
         ]
       : feed === 'transactions'
         ? [
-            `${r.inserted} added`,
-            r.booked && `${r.booked} reservations became bookings`,
-            r.duplicates && `${r.duplicates} already known`,
-            r.unknownAccount && `${r.unknownAccount} for an account you do not have`,
-            r.categoriesApplied && `${r.categoriesApplied} categories applied`,
+            t('{n} added', { n: r.inserted }),
+            r.booked && t('{n} reservations became bookings', { n: r.booked }),
+            r.duplicates && t('{n} already known', { n: r.duplicates }),
+            r.unknownAccount && t('{n} for an account you do not have', { n: r.unknownAccount }),
+            r.categoriesApplied && t('{n} categories applied', { n: r.categoriesApplied }),
           ]
         : feed === 'categories'
           ? [
-              `${r.applied} applied`,
-              r.kept && `${r.kept} kept (you chose the category yourself)`,
-              r.waiting && `${r.waiting} waiting for a transaction that has not arrived`,
+              t('{n} applied', { n: r.applied }),
+              r.kept && t('{n} kept (you chose the category yourself)', { n: r.kept }),
+              r.waiting && t('{n} waiting for a transaction that has not arrived', { n: r.waiting }),
             ]
           : [
-              `${r.created} added`,
-              `${r.updated} updated`,
-              r.matched && `${r.matched} earlier payments now carry the merchant`,
+              t('{n} added', { n: r.created }),
+              t('{n} updated', { n: r.updated }),
+              r.matched && t('{n} earlier payments now carry the merchant', { n: r.matched }),
             ];
   return [
     ...parts.filter(Boolean),
-    ...(r.rejected ?? []).map((x: any) => `record ${x.index + 1} refused: ${x.error}`),
+    ...(r.rejected ?? []).map((x: any) => t('record {n} refused: {error}', { n: x.index + 1, error: x.error })),
   ].join(' · ');
 };
 
@@ -282,11 +289,11 @@ export function Feeds() {
   const [out, setOut] = useState<{ ok: boolean; text: string } | null>(null);
   if (!info.data) return null;
   const tabs: [string, string][] = [
-    ['transactions', 'Transaction'],
-    ['direct-debits', 'Direct debit'],
-    ['payment-orders', 'Payment order'],
-    ['categories', 'Category'],
-    ...(info.data.merchantsAllowed ? [['merchants', 'Merchant'] as [string, string]] : []),
+    ['transactions', t('Transaction')],
+    ['direct-debits', t('Direct debit')],
+    ['payment-orders', t('Payment order')],
+    ['categories', t('Category')],
+    ...(info.data.merchantsAllowed ? [['merchants', t('Merchant')] as [string, string]] : []),
   ];
   const leaf = (cats.data ?? []).filter((c) => c.kind !== 'transfer' && !cats.data!.some((x) => x.parentId === c.id));
   const record = () =>
@@ -348,7 +355,7 @@ export function Feeds() {
     try {
       records = json ? JSON.parse(raw) : [record()];
     } catch {
-      return setOut({ ok: false, text: 'This is not valid JSON.' });
+      return setOut({ ok: false, text: t('This is not valid JSON.') });
     }
     if (!Array.isArray(records)) records = [records];
     try {
@@ -364,10 +371,11 @@ export function Feeds() {
   };
   return (
     <section className="card feeds">
-      <h2>Data feeds</h2>
+      <h2>{t('Data feeds')}</h2>
       <p className="muted small">
-        Transactions, announced direct debits, scheduled payment orders, categories and merchant data normally arrive as
-        a stream. Here you enter the same records by hand; they are handled exactly as streamed ones.
+        {t(
+          'Transactions, announced direct debits, scheduled payment orders, categories and merchant data normally arrive as a stream. Here you enter the same records by hand; they are handled exactly as streamed ones.',
+        )}
       </p>
       <div className="row between">
         <div className="seg">
@@ -394,11 +402,15 @@ export function Feeds() {
               setOut(null);
             }}
           />{' '}
-          Paste records as JSON
+          {t('Paste records as JSON')}
         </label>
       </div>
       <p className="muted small">
-        Topic <code>{info.data.topics[feed]}</code> · <code>POST /api/feeds/{feed}</code>
+        {rich('Topic <code>{topic}</code> · <code>POST /api/feeds/{feed}</code>', {
+          code: (text) => <code>{text}</code>,
+          topic: info.data.topics[feed],
+          feed,
+        })}
       </p>
       {json ? (
         <>
@@ -410,16 +422,16 @@ export function Feeds() {
             onChange={(e) => setRaw(e.target.value)}
           />
           <p className="muted small">
-            A list of records, at most 5000.{' '}
+            {t('A list of records, at most 5000.')}{' '}
             <button className="link" onClick={() => setRaw(EXAMPLES[feed])}>
-              Fill in an example
+              {t('Fill in an example')}
             </button>
           </p>
         </>
       ) : feed === 'transactions' ? (
         <div className="fields">
           <label>
-            Account
+            {t('Account')}
             <select value={tx.accountRef} onChange={(e) => setTx({ ...tx, accountRef: e.target.value })}>
               {info.data.accounts.map((a: any) => (
                 <option key={a.ref} value={a.ref}>
@@ -429,18 +441,18 @@ export function Feeds() {
             </select>
           </label>
           <label>
-            Date
+            {t('Date')}
             <input type="date" value={tx.bookingDate} onChange={(e) => setTx({ ...tx, bookingDate: e.target.value })} />
           </label>
           <label>
-            Kind
+            {t('Kind')}
             <select value={tx.sign} onChange={(e) => setTx({ ...tx, sign: e.target.value })}>
-              <option value="-1">Payment (money out)</option>
-              <option value="1">Income (money in)</option>
+              <option value="-1">{t('Payment (money out)')}</option>
+              <option value="1">{t('Income (money in)')}</option>
             </select>
           </label>
           <label>
-            Amount in euros
+            {t('Amount in euros')}
             <input
               inputMode="decimal"
               placeholder="12,50"
@@ -449,21 +461,21 @@ export function Feeds() {
             />
           </label>
           <label className="wide">
-            Description, as on the statement
+            {t('Description, as on the statement')}
             <input
-              placeholder="BEA Bakkerij Zon"
+              placeholder={t('BEA Bakkerij Zon')}
               value={tx.description}
               onChange={(e) => setTx({ ...tx, description: e.target.value })}
             />
           </label>
           <label>
-            Counterparty
+            {t('Counterparty')}
             <input value={tx.counterpartyName} onChange={(e) => setTx({ ...tx, counterpartyName: e.target.value })} />
           </label>
           <label>
-            Category (optional)
+            {t('Category (optional)')}
             <select value={tx.categoryCode} onChange={(e) => setTx({ ...tx, categoryCode: e.target.value })}>
-              <option value="">Let the app decide</option>
+              <option value="">{t('Let the app decide')}</option>
               {leaf.map((c) => (
                 <option key={c.id} value={c.path}>
                   {c.icon} {c.label}
@@ -472,30 +484,30 @@ export function Feeds() {
             </select>
           </label>
           <label>
-            State
+            {t('State')}
             <select value={tx.status} onChange={(e) => setTx({ ...tx, status: e.target.value })}>
-              <option value="BOOKED">Booking (final)</option>
-              <option value="PENDING">Reservation (not final yet)</option>
+              <option value="BOOKED">{t('Booking (final)')}</option>
+              <option value="PENDING">{t('Reservation (not final yet)')}</option>
             </select>
           </label>
           <label>
-            Transaction id (optional)
+            {t('Transaction id (optional)')}
             <input
-              placeholder="made up when left empty"
+              placeholder={t('made up when left empty')}
               value={tx.transactionId}
               onChange={(e) => setTx({ ...tx, transactionId: e.target.value })}
             />
           </label>
           <p className="muted small wide">
-            A reservation becomes a booking when you send the same transaction id again as a booking, with the final
-            date and amount. A booking is final. A booking that matches an announced direct debit or a scheduled order
-            settles it.
+            {t(
+              'A reservation becomes a booking when you send the same transaction id again as a booking, with the final date and amount. A booking is final. A booking that matches an announced direct debit or a scheduled order settles it.',
+            )}
           </p>
         </div>
       ) : feed === 'direct-debits' || feed === 'payment-orders' ? (
         <div className="fields">
           <label>
-            Account
+            {t('Account')}
             <select value={due.accountRef} onChange={(e) => setDue({ ...due, accountRef: e.target.value })}>
               {info.data.accounts.map((a: any) => (
                 <option key={a.ref} value={a.ref}>
@@ -505,15 +517,15 @@ export function Feeds() {
             </select>
           </label>
           <label>
-            {feed === 'direct-debits' ? 'Who collects it' : 'Who you pay'}
+            {feed === 'direct-debits' ? t('Who collects it') : t('Who you pay')}
             <input
-              placeholder={feed === 'direct-debits' ? 'NoordEnergie' : 'Landlord'}
+              placeholder={feed === 'direct-debits' ? t('NoordEnergie') : t('Landlord')}
               value={due.name}
               onChange={(e) => setDue({ ...due, name: e.target.value })}
             />
           </label>
           <label>
-            Amount in euros
+            {t('Amount in euros')}
             <input
               inputMode="decimal"
               placeholder="231,50"
@@ -522,21 +534,21 @@ export function Feeds() {
             />
           </label>
           <label>
-            {feed === 'direct-debits' ? 'Collection date' : 'First or next date'}
+            {feed === 'direct-debits' ? t('Collection date') : t('First or next date')}
             <input type="date" value={due.date} onChange={(e) => setDue({ ...due, date: e.target.value })} />
           </label>
           {feed === 'payment-orders' && (
             <label>
-              How often
+              {t('How often')}
               <select value={due.frequency} onChange={(e) => setDue({ ...due, frequency: e.target.value })}>
                 {[
-                  ['once', 'Once'],
-                  ['weekly', 'Weekly'],
-                  ['four_weekly', 'Every 4 weeks'],
-                  ['monthly', 'Monthly'],
-                  ['quarterly', 'Quarterly'],
-                  ['half_yearly', 'Half-yearly'],
-                  ['yearly', 'Yearly'],
+                  ['once', t('Once')],
+                  ['weekly', t('Weekly')],
+                  ['four_weekly', t('Every 4 weeks')],
+                  ['monthly', t('Monthly')],
+                  ['quarterly', t('Quarterly')],
+                  ['half_yearly', t('Half-yearly')],
+                  ['yearly', t('Yearly')],
                 ].map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
@@ -547,43 +559,47 @@ export function Feeds() {
           )}
           {feed === 'payment-orders' && due.frequency !== 'once' && (
             <label>
-              Until (optional)
+              {t('Until (optional)')}
               <input type="date" value={due.endDate} onChange={(e) => setDue({ ...due, endDate: e.target.value })} />
             </label>
           )}
           <label className="wide">
-            {feed === 'direct-debits' ? 'Invoice or description (optional)' : 'Description (optional)'}
+            {feed === 'direct-debits' ? t('Invoice or description (optional)') : t('Description (optional)')}
             <input value={due.description} onChange={(e) => setDue({ ...due, description: e.target.value })} />
           </label>
           <label>
-            {feed === 'direct-debits' ? 'Direct debit id' : 'Order id'} (optional)
+            {feed === 'direct-debits' ? t('Direct debit id (optional)') : t('Order id (optional)')}
             <input
-              placeholder="made up when left empty"
+              placeholder={t('made up when left empty')}
               value={due.id}
               onChange={(e) => setDue({ ...due, id: e.target.value })}
             />
           </label>
           <p className="muted small wide">
             {feed === 'direct-debits'
-              ? 'An announced direct debit takes the place of the predicted payment to the same party around that date, with the exact amount.'
-              : 'A scheduled order counts in your outlook on each of its dates, and takes the place of predicted payments to the same party.'}{' '}
-            Send the same id again to change it.
+              ? t(
+                  'An announced direct debit takes the place of the predicted payment to the same party around that date, with the exact amount.',
+                )
+              : t(
+                  'A scheduled order counts in your outlook on each of its dates, and takes the place of predicted payments to the same party.',
+                )}{' '}
+            {t('Send the same id again to change it.')}
           </p>
         </div>
       ) : feed === 'categories' ? (
         <div className="fields">
           <label className="wide">
-            Transaction id
+            {t('Transaction id')}
             <input
-              placeholder="The id the transaction came in with; shown as Reference on its page"
+              placeholder={t('The id the transaction came in with; shown as Reference on its page')}
               value={cat.transactionId}
               onChange={(e) => setCat({ ...cat, transactionId: e.target.value })}
             />
           </label>
           <label>
-            Category
+            {t('Category')}
             <select value={cat.code} onChange={(e) => setCat({ ...cat, code: e.target.value })}>
-              <option value="">Choose…</option>
+              <option value="">{t('Choose…')}</option>
               {leaf.map((c) => (
                 <option key={c.id} value={c.path}>
                   {c.icon} {c.label}
@@ -592,7 +608,7 @@ export function Feeds() {
             </select>
           </label>
           <label>
-            Confidence 0–1 (optional)
+            {t('Confidence 0–1 (optional)')}
             <input
               inputMode="decimal"
               placeholder="0.9"
@@ -604,10 +620,12 @@ export function Feeds() {
       ) : (
         <MerchantFields form={mer} set={setMer} />
       )}
-      {!json && feed === 'transactions' && !info.data.accounts.length && <p className="error">Add an account first.</p>}
+      {!json && feed === 'transactions' && !info.data.accounts.length && (
+        <p className="error">{t('Add an account first.')}</p>
+      )}
       <div className="row">
         <button className="primary" disabled={!ready} onClick={send}>
-          Send {json ? 'records' : 'record'}
+          {json ? t('Send records') : t('Send record')}
         </button>
         {out && <span className={out.ok ? 'ok small' : 'error small'}>{out.text}</span>}
       </div>
@@ -618,13 +636,13 @@ export function Feeds() {
 // ───────────── Seasonal forecast ─────────────
 
 const SHAPES: Record<string, string> = {
-  too_short: 'There is too little history to see a pattern yet, so the range is wide.',
-  steady: 'Your months look much alike, so the range is narrow.',
-  seasonal: 'The time of year clearly matters here; the forecast follows your own seasons.',
-  trending: 'Your months are drifting in one direction; the forecast follows that, carefully.',
-  irregular: 'Your months differ a lot without a clear pattern, so the range is wide.',
+  too_short: t('There is too little history to see a pattern yet, so the range is wide.'),
+  steady: t('Your months look much alike, so the range is narrow.'),
+  seasonal: t('The time of year clearly matters here; the forecast follows your own seasons.'),
+  trending: t('Your months are drifting in one direction; the forecast follows that, carefully.'),
+  irregular: t('Your months differ a lot without a clear pattern, so the range is wide.'),
 };
-const certaintyWord = (c: number) => (c >= 0.7 ? 'High' : c >= 0.4 ? 'Medium' : 'Low');
+const certaintyWord = (c: number) => (c >= 0.7 ? t('High') : c >= 0.4 ? t('Medium') : t('Low'));
 
 /** Spending (or income) per month: what happened, what to expect, and how sure that is. */
 export function Seasonal() {
@@ -635,7 +653,7 @@ export function Seasonal() {
   const { data, error } = useData<any>(
     `/seasonal?months=6&direction=${direction}${category ? `&category=${category}` : ''}`,
   );
-  const noun = direction === 'out' ? 'spending' : 'income';
+  const out = direction === 'out';
   const now = data?.forecast[0];
   const next = data?.forecast[1];
   const peak =
@@ -643,22 +661,22 @@ export function Seasonal() {
       ? data.factors.map((f: number, m: number) => ({ f, m })).sort((a: any, b: any) => b.f - a.f)[0]
       : null;
   const monthName = (m: number) =>
-    new Date(Date.UTC(2026, m, 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+    new Date(Date.UTC(2026, m, 1)).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
   return (
     <section className="card seasonal">
       <div className="row between">
-        <h2>Your rhythm and what to expect</h2>
+        <h2>{t('Your rhythm and what to expect')}</h2>
         <div className="row">
           <div className="seg">
             <button className={direction === 'out' ? 'on' : ''} onClick={() => setDirection('out')}>
-              Spending
+              {t('Spending')}
             </button>
             <button className={direction === 'in' ? 'on' : ''} onClick={() => setDirection('in')}>
-              Income
+              {t('Income')}
             </button>
           </div>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
-            <option value="">All categories</option>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t('Category')}>
+            <option value="">{t('All categories')}</option>
             {(cats.data ?? [])
               .filter((c) => c.kind !== 'transfer' && c.level <= 3)
               .map((c) => (
@@ -672,10 +690,10 @@ export function Seasonal() {
       </div>
       <div className="seg views">
         {[
-          ['months', 'Months'],
-          ['weeks', 'Weeks'],
-          ['month', 'Within the month'],
-          ['weekdays', 'Weekdays'],
+          ['months', t('Months')],
+          ['weeks', t('Weeks')],
+          ['month', t('Within the month')],
+          ['weekdays', t('Weekdays')],
         ].map(([k, v]) => (
           <button key={k} className={k === view ? 'on' : ''} onClick={() => setView(k)}>
             {v}
@@ -683,35 +701,39 @@ export function Seasonal() {
         ))}
       </div>
       {view !== 'months' ? (
-        <Rhythm view={view} query={`direction=${direction}${category ? `&category=${category}` : ''}`} noun={noun} />
+        <Rhythm view={view} query={`direction=${direction}${category ? `&category=${category}` : ''}`} out={out} />
       ) : !data ? (
-        <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>
+        <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>
       ) : !data.months ? (
-        <p className="muted">This needs at least one complete month of transactions.</p>
+        <p className="muted">{t('This needs at least one complete month of transactions.')}</p>
       ) : (
         <>
           <div className="stats three">
             <div className="stat">
-              <span>This month, expected</span>
+              <span>{t('This month, expected')}</span>
               <b>{money0(now.expected)}</b>
               <small className="muted">
-                likely {money0(now.low)} to {money0(now.high)} · so far {money0(data.current.amount)}
+                {t('likely {low} to {high} · so far {amount}', {
+                  low: money0(now.low),
+                  high: money0(now.high),
+                  amount: money0(data.current.amount),
+                })}
               </small>
             </div>
             <div className="stat">
               <span>{monthYear(next.month)}</span>
               <b>{money0(next.expected)}</b>
               <small className="muted">
-                likely {money0(next.low)} to {money0(next.high)}
+                {t('likely {low} to {high}', { low: money0(next.low), high: money0(next.high) })}
               </small>
             </div>
             <div className="stat">
-              <span>Certainty</span>
+              <span>{t('Certainty')}</span>
               <b>{certaintyWord(data.certainty)}</b>
-              <span className="meter" role="img" aria-label={`${Math.round(data.certainty * 100)} percent`}>
+              <span className="meter" role="img" aria-label={t('{n} percent', { n: Math.round(data.certainty * 100) })}>
                 <i style={{ width: `${Math.round(data.certainty * 100)}%` }} />
               </span>
-              <small className="muted">from {data.months} months of history</small>
+              <small className="muted">{t('from {n} months of history', { n: data.months })}</small>
             </div>
           </div>
           <Band
@@ -720,7 +742,7 @@ export function Seasonal() {
             now={{ x: data.current.month, y: data.current.amount }}
             format={money0}
             label={(x) =>
-              new Date(x + 'T00:00:00Z').toLocaleDateString('en-GB', {
+              new Date(x + 'T00:00:00Z').toLocaleDateString(locale, {
                 month: 'short',
                 year: '2-digit',
                 timeZone: 'UTC',
@@ -728,15 +750,30 @@ export function Seasonal() {
             }
           />
           <p className="muted small">
-            {SHAPES[data.shape]}
-            {peak && peak.f > 1.1
-              ? ` ${monthName(peak.m)} is usually your heaviest month (about ${Math.round((peak.f - 1) * 100)}% above an average month).`
-              : ''}
-            {data.current.amount > now.high
-              ? ` This month is already above the usual range for ${monthName(new Date(now.month).getUTCMonth())}.`
-              : ''}{' '}
-            The range is wider when your history is short or irregular, and further ahead. Typical distance from the
-            pattern: {money(data.spread)} a month. This is your own {noun} history extended, not a promise.
+            {[
+              SHAPES[data.shape],
+              peak &&
+                peak.f > 1.1 &&
+                t('{month} is usually your heaviest month (about {percent}% above an average month).', {
+                  month: monthName(peak.m),
+                  percent: Math.round((peak.f - 1) * 100),
+                }),
+              data.current.amount > now.high &&
+                t('This month is already above the usual range for {month}.', {
+                  month: monthName(new Date(now.month).getUTCMonth()),
+                }),
+              out
+                ? t(
+                    'The range is wider when your history is short or irregular, and further ahead. Typical distance from the pattern: {amount} a month. This is your own spending history extended, not a promise.',
+                    { amount: money(data.spread) },
+                  )
+                : t(
+                    'The range is wider when your history is short or irregular, and further ahead. Typical distance from the pattern: {amount} a month. This is your own income history extended, not a promise.',
+                    { amount: money(data.spread) },
+                  ),
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </p>
         </>
       )}
@@ -744,60 +781,67 @@ export function Seasonal() {
   );
 }
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/** The name of a weekday, 0 for Monday, in the language of the page. */
+const weekday = (i: number, width: 'long' | 'short' = 'long') =>
+  new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(locale, { weekday: width, timeZone: 'UTC' });
 const SPIKY: Record<string, string> = {
-  spiky: 'Spiky: a few heavy days carry most of it, so single weeks are hard to call and the ranges are wide.',
-  mixed: 'A mix of a few heavy days and steady smaller ones.',
-  even: 'Even: spread over many days, so weeks are quite predictable.',
+  spiky: t('Spiky: a few heavy days carry most of it, so single weeks are hard to call and the ranges are wide.'),
+  mixed: t('A mix of a few heavy days and steady smaller ones.'),
+  even: t('Even: spread over many days, so weeks are quite predictable.'),
 };
 
 /** The pattern inside the months: per week (with the weeks ahead), per day of the month (with your pace), per weekday. */
-function Rhythm({ view, query, noun }: { view: string; query: string; noun: string }) {
+function Rhythm({ view, query, out }: { view: string; query: string; out: boolean }) {
   const { data, error } = useData<any>(`/rhythm?${query}`);
-  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
-  if (data.days < 28) return <p className="muted">This needs at least four weeks of transactions.</p>;
-  const spiky = (
-    <>
-      {SPIKY[data.spikiness.label]} The heaviest tenth of days holds {Math.round(data.spikiness.topDaysShare * 100)}% of
-      your {noun}.
-    </>
-  );
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>;
+  if (data.days < 28) return <p className="muted">{t('This needs at least four weeks of transactions.')}</p>;
+  const share = { percent: Math.round(data.spikiness.topDaysShare * 100) };
+  const spiky = [
+    SPIKY[data.spikiness.label],
+    out
+      ? t('The heaviest tenth of days holds {percent}% of your spending.', share)
+      : t('The heaviest tenth of days holds {percent}% of your income.', share),
+  ]
+    .filter(Boolean)
+    .join(' ');
   if (view === 'weeks') {
     const next = data.weekForecast[0];
     return (
       <>
         <div className="stats three">
           <div className="stat">
-            <span>Next week, from {day(next.start)}</span>
+            <span>{t('Next week, from {date}', { date: day(next.start) })}</span>
             <b>{money0(next.expected)}</b>
             <small className="muted">
-              likely {money0(next.low)} to {money0(next.high)}
+              {t('likely {low} to {high}', { low: money0(next.low), high: money0(next.high) })}
             </small>
           </div>
           <div className="stat">
-            <span>A usual week</span>
+            <span>{t('A usual week')}</span>
             <b>{money0(median(data.weeks.map((w: any) => w.amount)))}</b>
-            <small className="muted">middle of the last {data.weeks.length} weeks</small>
+            <small className="muted">{t('middle of the last {n} weeks', { n: data.weeks.length })}</small>
           </div>
           <div className="stat">
-            <span>Pattern</span>
-            <b>{data.spikiness.label === 'spiky' ? 'Spiky' : data.spikiness.label === 'even' ? 'Even' : 'Mixed'}</b>
-            <small className="muted">
-              {Math.round(data.spikiness.topDaysShare * 100)}% on the heaviest tenth of days
-            </small>
+            <span>{t('Pattern')}</span>
+            <b>
+              {data.spikiness.label === 'spiky' ? t('Spiky') : data.spikiness.label === 'even' ? t('Even') : t('Mixed')}
+            </b>
+            <small className="muted">{t('{percent}% on the heaviest tenth of days', share)}</small>
           </div>
         </div>
         <Band
           history={data.weeks.map((w: any) => ({ x: w.start, y: w.amount }))}
           forecast={data.weekForecast.map((w: any) => ({ x: w.start, y: w.expected, low: w.low, high: w.high }))}
           format={money0}
-          label={(x) => `Week of ${day(x)}`}
+          label={(x) => t('Week of {date}', { date: day(x) })}
           tick={day}
           unit="weeks"
         />
         <p className="muted small">
-          {spiky} The weeks ahead are built from what usually falls on those dates (rent on the 1st, a subscription on
-          the 12th); the range is how far that rule was off in past weeks.
+          {spiky}{' '}
+          {t(
+            'The weeks ahead are built from what usually falls on those dates (rent on the 1st, a subscription on the 12th); the range is how far that rule was off in past weeks.',
+          )}
         </p>
       </>
     );
@@ -810,59 +854,89 @@ function Rhythm({ view, query, noun }: { view: string; query: string; noun: stri
         {p ? (
           <div className="stats three">
             <div className="stat">
-              <span>This month so far</span>
+              <span>{t('This month so far')}</span>
               <b>{money0(p.spent)}</b>
               <small className="muted">
-                day {p.day}; by now you have usually done {Math.round(p.usualShare * 100)}% of a month
+                {t('day {day}; by now you have usually done {percent}% of a month', {
+                  day: p.day,
+                  percent: Math.round(p.usualShare * 100),
+                })}
               </small>
             </div>
             <div className="stat">
-              <span>At this pace, month end</span>
+              <span>{t('At this pace, month end')}</span>
               <b>{money0(p.projected)}</b>
               <small className="muted">
-                likely {money0(p.low)} to {money0(p.high)}
+                {t('likely {low} to {high}', { low: money0(p.low), high: money0(p.high) })}
               </small>
             </div>
             <div className="stat">
-              <span>Half of the month is gone by</span>
-              <b>day {half?.day ?? '–'}</b>
-              <small className="muted">in a usual month</small>
+              <span>{t('Half of the month is gone by')}</span>
+              <b>{t('day {day}', { day: half?.day ?? '–' })}</b>
+              <small className="muted">{t('in a usual month')}</small>
             </div>
           </div>
         ) : (
-          <p className="muted">Too early in the month, or too little history, to say where this month is heading.</p>
+          <p className="muted">
+            {t('Too early in the month, or too little history, to say where this month is heading.')}
+          </p>
         )}
         <Bars
           data={data.monthDays.map((d: any) => ({
             label: d.day % 5 === 0 || d.day === 1 ? String(d.day) : '',
             value: d.average,
-            title: `Day ${d.day}: on average, ${Math.round(d.usualShare * 100)}% of the month done`,
+            title: t('Day {day}: on average, {percent}% of the month done', {
+              day: d.day,
+              percent: Math.round(d.usualShare * 100),
+            }),
           }))}
           format={money0}
         />
         <p className="muted small">
-          Average {noun} on each day of the month, over your complete months of the last year. The pace compares this
-          month with how far along earlier months were on the same day, so a month that starts with rent is not mistaken
-          for overspending.
+          {out
+            ? t(
+                'Average spending on each day of the month, over your complete months of the last year. The pace compares this month with how far along earlier months were on the same day, so a month that starts with rent is not mistaken for overspending.',
+              )
+            : t(
+                'Average income on each day of the month, over your complete months of the last year. The pace compares this month with how far along earlier months were on the same day, so a month that starts with rent is not mistaken for overspending.',
+              )}
         </p>
       </>
     );
   }
   const top = [...data.weekdays].sort((a: any, b: any) => b.average - a.average)[0];
+  const about = {
+    n: Math.round(data.days / 7),
+    weekday: weekday(top.weekday),
+    amount: money0(top.average),
+    percent: Math.round(top.share * 100),
+  };
   return (
     <>
       <Bars
         data={data.weekdays.map((w: any) => ({
-          label: WEEKDAYS[w.weekday].slice(0, 3),
+          label: weekday(w.weekday, 'short'),
           value: w.average,
-          title: `${WEEKDAYS[w.weekday]}: usually ${money0(w.low)} to ${money0(w.high)}, ${Math.round(w.share * 100)}% of the total`,
+          title: t('{weekday}: usually {low} to {high}, {percent}% of the total', {
+            weekday: weekday(w.weekday),
+            low: money0(w.low),
+            high: money0(w.high),
+            percent: Math.round(w.share * 100),
+          }),
         }))}
         format={money0}
       />
       <p className="muted small">
-        Average {noun} per weekday over the last {Math.round(data.days / 7)} weeks. {WEEKDAYS[top.weekday]} is your
-        heaviest day: {money0(top.average)} on average, {Math.round(top.share * 100)}% of everything. Hover a bar for
-        the usual range (the middle half of those days). {spiky}
+        {out
+          ? t(
+              'Average spending per weekday over the last {n} weeks. {weekday} is your heaviest day: {amount} on average, {percent}% of everything. Hover a bar for the usual range (the middle half of those days).',
+              about,
+            )
+          : t(
+              'Average income per weekday over the last {n} weeks. {weekday} is your heaviest day: {amount} on average, {percent}% of everything. Hover a bar for the usual range (the middle half of those days).',
+              about,
+            )}{' '}
+        {spiky}
       </p>
     </>
   );

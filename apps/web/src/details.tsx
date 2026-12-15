@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { api, money } from './api';
+import { locale, rich, t } from './i18n';
 
 const dateYear = (s: string) =>
-  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
   });
-const ORDER: Record<string, string> = { payment_order: 'a payment order', direct_debit: 'a direct debit' };
+const ORDER: Record<string, string> = {
+  payment_order: t('a payment order'),
+  direct_debit: t('a direct debit'),
+};
 
 /**
  * What a recurring pattern is for and when it ends. Bank data shows neither: the user names it
@@ -24,17 +28,14 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
   const out = s.direction === 'out';
   // A payment order (at the bank, or scheduled under Pay) comes before the detection, its last date too.
   const order = bank?.kind === 'payment_order' ? bank : null;
-  const where =
-    order?.origin === 'app' ? (
-      <>
-        under{' '}
-        <a className="link" href="#pay">
-          Pay, Scheduled
-        </a>
-      </>
-    ) : (
-      'at your bank'
-    );
+  const parts = {
+    a: (text: React.ReactNode) => (
+      <a className="link" href="#pay">
+        {text}
+      </a>
+    ),
+    b: (text: React.ReactNode) => <b>{text}</b>,
+  };
   const open = () => {
     setPurpose(s.purpose ?? '');
     setEnd(s.endSource === 'user' ? (s.endDate ?? '') : '');
@@ -56,37 +57,48 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
   const bad = (k: string) => (error?.field === k ? 'bad' : '');
   const bankLine = bank && (
     <p className="muted small" data-pattern-bank>
-      Your bank has {ORDER[bank.kind] ?? 'an order'} for this
-      {bank.toAccount
-        ? out
-          ? ` to your ${bank.toAccount}`
-          : ` from your ${bank.fromAccount}`
-        : bank.counterparty
-          ? ` to ${bank.counterparty}`
-          : ''}
-      {bank.endDate ? (
-        <>
-          , with its last payment on <b>{dateYear(bank.endDate)}</b>
-        </>
-      ) : (
-        ', without an end date'
+      {rich(
+        bank.endDate
+          ? bank.toAccount
+            ? out
+              ? 'Your bank has {order} for this to your {account}, with its last payment on <b>{date}</b>.'
+              : 'Your bank has {order} for this from your {account}, with its last payment on <b>{date}</b>.'
+            : bank.counterparty
+              ? 'Your bank has {order} for this to {account}, with its last payment on <b>{date}</b>.'
+              : 'Your bank has {order} for this, with its last payment on <b>{date}</b>.'
+          : bank.toAccount
+            ? out
+              ? 'Your bank has {order} for this to your {account}, without an end date.'
+              : 'Your bank has {order} for this from your {account}, without an end date.'
+            : bank.counterparty
+              ? 'Your bank has {order} for this to {account}, without an end date.'
+              : 'Your bank has {order} for this, without an end date.',
+        {
+          ...parts,
+          order: ORDER[bank.kind] ?? t('an order'),
+          account: bank.toAccount ? (out ? bank.toAccount : bank.fromAccount) : bank.counterparty,
+          date: bank.endDate ? dateYear(bank.endDate) : '',
+        },
       )}
-      .
     </p>
   );
 
   if (editing)
     return (
       <form className="card pattern-details" data-pattern-details="form" onSubmit={save}>
-        <h2>About this {out ? 'payment' : 'income'}</h2>
-        <p className="muted">Only you see this. The bank shows who is paid, not what it is for or when it stops.</p>
+        <h2>{out ? t('About this payment') : t('About this income')}</h2>
+        <p className="muted">
+          {t('Only you see this. The bank shows who is paid, not what it is for or when it stops.')}
+        </p>
         <div className="mortgage-fields">
           <label>
-            What it is for <span className="muted small">(optional)</span>
+            {rich('What it is for <small>(optional)</small>', {
+              small: (text) => <span className="muted small">{text}</span>,
+            })}
             <input
               className={bad('purpose')}
               maxLength={60}
-              placeholder={out ? 'Solar panels, paying back a loan …' : 'Rent from the attic room …'}
+              placeholder={out ? t('Solar panels, paying back a loan …') : t('Rent from the attic room …')}
               value={purpose}
               onChange={(e) => {
                 setPurpose(e.target.value);
@@ -97,7 +109,9 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
           </label>
           {!order && (
             <label>
-              Last {out ? 'payment' : 'time it comes'} <span className="muted small">(optional)</span>
+              {rich(out ? 'Last payment <small>(optional)</small>' : 'Last time it comes <small>(optional)</small>', {
+                small: (text) => <span className="muted small">{text}</span>,
+              })}
               <input
                 className={bad('endDate')}
                 type="date"
@@ -113,27 +127,30 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
         </div>
         {order && (
           <p className="muted small" data-pattern-order-end>
-            The last payment comes from the {order.origin === 'app' ? 'payment you scheduled' : 'payment order'}
-            {order.endDate ? (
-              <>
-                : <b>{dateYear(order.endDate)}</b>
-              </>
-            ) : (
-              ', which has no end date'
+            {rich(
+              order.origin === 'app'
+                ? order.endDate
+                  ? 'The last payment comes from the payment you scheduled: <b>{date}</b>. Change it under <a>Pay, Scheduled</a>.'
+                  : 'The last payment comes from the payment you scheduled, which has no end date. Change it under <a>Pay, Scheduled</a>.'
+                : order.endDate
+                  ? 'The last payment comes from the payment order: <b>{date}</b>. Change it at your bank.'
+                  : 'The last payment comes from the payment order, which has no end date. Change it at your bank.',
+              { ...parts, date: order.endDate ? dateYear(order.endDate) : '' },
             )}
-            . Change it {where}.
           </p>
         )}
         {!order && bank?.endDate && (
           <p className="muted small">
-            Leave the date empty to use your bank's date, {dateYear(bank.endDate)}. A date of your own comes first.
+            {t("Leave the date empty to use your bank's date, {date}. A date of your own comes first.", {
+              date: dateYear(bank.endDate),
+            })}
           </p>
         )}
         {error && <p className="error">{error.text}</p>}
         <div className="row">
-          <button className="primary">Save</button>
+          <button className="primary">{t('Save')}</button>
           <button type="button" onClick={() => setEditing(false)}>
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       </form>
@@ -144,9 +161,9 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
       <div className="pattern-ask" data-pattern-details="empty">
         {bankLine}
         <p className="muted small">
-          {order ? 'What is it for?' : 'What is it for, and does it stop one day?'}{' '}
+          {order ? t('What is it for?') : t('What is it for, and does it stop one day?')}{' '}
           <button className="link" onClick={open} data-pattern-edit>
-            {order ? 'Add what it is for' : 'Add what it is for or a last payment'}
+            {order ? t('Add what it is for') : t('Add what it is for or a last payment')}
           </button>
         </p>
       </div>
@@ -156,15 +173,15 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
   return (
     <section className="card pattern-details" data-pattern-details="card">
       <div className="row between">
-        <h2>About this {out ? 'payment' : 'income'}</h2>
+        <h2>{out ? t('About this payment') : t('About this income')}</h2>
         <button onClick={open} data-pattern-edit>
-          Change
+          {t('Change')}
         </button>
       </div>
       <dl className="how">
         {s.purpose && (
           <div>
-            <dt>For</dt>
+            <dt>{t('For')}</dt>
             <dd>
               <b data-pattern-purpose-shown>{s.purpose}</b>
             </dd>
@@ -172,24 +189,31 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
         )}
         {s.endDate && (
           <div>
-            <dt>{ended ? 'Ended' : 'Last one'}</dt>
+            <dt>{ended ? t('Ended') : t('Last one')}</dt>
             <dd>
               <b>{dateYear(s.endDate)}</b>{' '}
               <span className="muted small">
                 {order
                   ? order.origin === 'app'
-                    ? '· from the payment you scheduled'
-                    : '· from the payment order at your bank'
+                    ? t('· from the payment you scheduled')
+                    : t('· from the payment order at your bank')
                   : s.endSource === 'bank'
-                    ? '· from your bank'
-                    : '· set by you'}
+                    ? t('· from your bank')
+                    : t('· set by you')}
               </span>
               {!ended && (
                 <div className="muted small">
-                  Until then it counts once in your outlook and free to spend
                   {out
-                    ? `; after that ${money(order?.amount ?? s.amount)} ${(order?.cadence ?? s.cadence) === 'monthly' ? 'a month' : 'each time'} stays with you.`
-                    : ', and not after it.'}
+                    ? (order?.cadence ?? s.cadence) === 'monthly'
+                      ? t(
+                          'Until then it counts once in your outlook and free to spend; after that {amount} a month stays with you.',
+                          { amount: money(order?.amount ?? s.amount) },
+                        )
+                      : t(
+                          'Until then it counts once in your outlook and free to spend; after that {amount} each time stays with you.',
+                          { amount: money(order?.amount ?? s.amount) },
+                        )
+                    : t('Until then it counts once in your outlook and free to spend, and not after it.')}
                 </div>
               )}
             </dd>
@@ -198,8 +222,12 @@ export function PatternDetails({ s, reload }: { s: any; reload: () => void }) {
       </dl>
       {order && !s.endDate && (
         <p className="muted small" data-pattern-bank>
-          It comes from {order.origin === 'app' ? 'a payment you scheduled' : 'a payment order at your bank'}, without
-          an end date. Change it {where}.
+          {rich(
+            order.origin === 'app'
+              ? 'It comes from a payment you scheduled, without an end date. Change it under <a>Pay, Scheduled</a>.'
+              : 'It comes from a payment order at your bank, without an end date. Change it at your bank.',
+            parts,
+          )}
         </p>
       )}
       {!order && s.endSource !== 'bank' && bankLine}

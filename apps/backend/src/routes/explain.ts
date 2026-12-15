@@ -3,7 +3,8 @@ import { loadFinancialMonths, periodEnd } from '../finmonth.js';
 import { today as todayIs, addDays } from '../dates.js';
 import { txAnswer } from '../db.js';
 import { SERIES } from '../explain.js';
-import { SEEN_TWICE_SQL } from '../recurring.js';
+import { SEEN_TWICE_SQL, givenName } from '../recurring.js';
+import { t } from '../i18n.js';
 import { dayToDayMonths } from '../forecast.js';
 import { categoryIcon } from '../reference.js';
 import { latestPayday, loadBills } from '../setaside.js';
@@ -47,7 +48,7 @@ export async function explainRoutes(api: FastifyInstance) {
          WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date < $2 AND f.source <> 'payment_request' ORDER BY f.expected_date, f.amount_expected`,
           [req.userId, end],
         )
-      ).rows.map((r) => ({ ...r, icon: categoryIcon(r.categoryId) }));
+      ).rows.map((r) => ({ ...r, name: givenName(r.name), icon: categoryIcon(r.categoryId) }));
 
       const months = await dayToDayMonths(c, req.userId, today);
       const fin = await loadFinancialMonths(c, req.userId, today, 1);
@@ -88,10 +89,10 @@ export async function explainRoutes(api: FastifyInstance) {
           effectiveMode: fin.effectiveMode,
           why:
             fin.mode === 'income'
-              ? 'Until your next main income arrives.'
+              ? t('Until your next main income arrives.')
               : fin.mode === 'calendar'
-                ? 'Until the end of the calendar month.'
-                : 'Until the end of your financial month.',
+                ? t('Until the end of the calendar month.')
+                : t('Until the end of your financial month.'),
         },
         accounts,
         income: items.filter((i) => i.amount > 0),

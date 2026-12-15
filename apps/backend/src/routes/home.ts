@@ -9,7 +9,7 @@ import { inbox } from '../nudges.js';
 import { outlookEvents } from '../products.js';
 import { moneyDays, projectBalance } from '../projection.js';
 import { storedFreeToSpend } from '../recompute.js';
-import { SEEN_TWICE_SQL, SERIES_NAME } from '../recurring.js';
+import { SEEN_TWICE_SQL, SERIES_NAME, givenName } from '../recurring.js';
 import { allCategories, categoryById, categoryIcon, categoryLabel, categoryName } from '../reference.js';
 import { dailyHistory, monthlyHistory, rhythm, seasonalForecast } from '../seasonal.js';
 import { TREND_WINDOW, balanceHistory, buildTrend } from '../trend.js';
@@ -41,6 +41,7 @@ export async function homeRoutes(api: FastifyInstance) {
       )
     ).rows.map(({ other, ...r }) => ({
       ...r,
+      name: givenName(r.name),
       // A transfer between your own accounts: where it leaves and where it arrives.
       between:
         r.between ?? (other ? (r.amount < 0 ? { from: r.account, to: other } : { from: other, to: r.account }) : null),

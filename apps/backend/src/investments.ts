@@ -11,6 +11,7 @@ import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
 import { isDay, money0 } from './values.js';
+import { locale } from './language.js';
 
 export interface InvestmentFacts {
   /** What it was worth, in cents, as the user read it in the provider's app; null when not given. */
@@ -50,10 +51,10 @@ export function readInvestmentFacts(v: unknown, today: Day, before?: InvestmentF
   const funds = before?.funds ? { funds: before.funds } : {};
   if (f.value == null || f.value === '') return { value: null, valueOn: null, history: keep(history), ...funds };
   if (!Number.isInteger(f.value) || (f.value as number) < 0 || (f.value as number) > MAX)
-    throw new InvestmentError('Fill in what it is worth, in whole cents, from €0', 'value');
-  if (!isDay(f.valueOn)) throw new InvestmentError('Fill in the day you read the value', 'valueOn');
-  if (f.valueOn > today) throw new InvestmentError("The day you read the value can't be in the future", 'valueOn');
-  if (diffDays(today, f.valueOn) > 5 * 366) throw new InvestmentError('Use a value of the last five years', 'valueOn');
+    throw new InvestmentError(t('Fill in what it is worth, in whole cents, from €0'), 'value');
+  if (!isDay(f.valueOn)) throw new InvestmentError(t('Fill in the day you read the value'), 'valueOn');
+  if (f.valueOn > today) throw new InvestmentError(t("The day you read the value can't be in the future"), 'valueOn');
+  if (diffDays(today, f.valueOn) > 5 * 366) throw new InvestmentError(t('Use a value of the last five years'), 'valueOn');
   return {
     value: f.value as number,
     valueOn: f.valueOn,
@@ -191,7 +192,7 @@ export async function warnInvestments(c: Client, userId: string, today: Day) {
         key: `old-${f.valueOn}`,
         vars: {
           value: money0(f.value),
-          value_on: new Date(`${f.valueOn}T00:00:00Z`).toLocaleDateString('en-GB', {
+          value_on: new Date(`${f.valueOn}T00:00:00Z`).toLocaleDateString(locale(), {
             day: 'numeric',
             month: 'long',
             year: 'numeric',

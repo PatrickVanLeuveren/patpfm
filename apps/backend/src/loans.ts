@@ -13,6 +13,8 @@ import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById } from './reference.js';
 import { money } from './values.js';
+import { locale } from './language.js';
+import { t } from './i18n.js';
 
 export const LOAN_KINDS = ['personal', 'revolving', 'energy', 'study', 'family', 'other'] as const;
 export type LoanKind = (typeof LOAN_KINDS)[number];
@@ -38,7 +40,7 @@ export class LoanError extends Error {
 }
 
 const longDate = (d: Day) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -121,17 +123,17 @@ const amount = (v: unknown) => (v == null || v === '' ? null : v);
 export function readLoanFacts(v: unknown, today: Day): LoanFacts {
   const f = (v ?? {}) as Record<string, unknown>;
   if (!LOAN_KINDS.includes(f.kind as LoanKind))
-    throw new LoanError(`Pick what kind of debt it is: ${LOAN_KINDS.join(', ')}`, 'kind');
+    throw new LoanError(t('Pick what kind of debt it is: {list}', { list: LOAN_KINDS.join(', ') }), 'kind');
   const balance = amount(f.balance);
   if (!Number.isInteger(balance) || (balance as number) < 0 || (balance as number) > MAX)
-    throw new LoanError('Fill in what is still to repay, in whole cents, up to €500,000', 'balance');
+    throw new LoanError(t('Fill in what is still to repay, in whole cents, up to €500,000'), 'balance');
   const rate = amount(f.ratePct) ?? 0;
   if (typeof rate !== 'number' || !Number.isFinite(rate) || rate < 0 || rate > 25)
-    throw new LoanError('The interest rate is a percentage from 0 to 25', 'ratePct');
+    throw new LoanError(t('The interest rate is a percentage from 0 to 25'), 'ratePct');
   let limit: number | null = null;
   if (f.kind === 'revolving' && amount(f.limit) !== null) {
     if (!Number.isInteger(f.limit) || (f.limit as number) < (balance as number) || (f.limit as number) > MAX)
-      throw new LoanError('The credit limit is an amount in whole cents, at least what is drawn', 'limit');
+      throw new LoanError(t('The credit limit is an amount in whole cents, at least what is drawn'), 'limit');
     limit = f.limit as number;
   }
   return {
@@ -285,17 +287,29 @@ export async function loanView(
   if (f.kind === 'study')
     note =
       leftAtEnd > 0
-        ? `DUO sets the amount from your income. What is left at the end of the repayment period, about ${money(leftAtEnd)} now, is waived.`
-        : 'DUO sets the amount from your income, and you may pay less in a year your income is low. What is left at the end of the repayment period is waived.';
+        ? t(
+            'DUO sets the amount from your income. What is left at the end of the repayment period, about {amount} now, is waived.',
+            { amount: money(leftAtEnd) },
+          )
+        : t(
+            'DUO sets the amount from your income, and you may pay less in a year your income is low. What is left at the end of the repayment period is waived.',
+          );
   else if (leftAtEnd > 0)
-    note = `About ${money(leftAtEnd)} would still be left after the last payment: check the end date or what is still to repay with ${f.kind === 'family' ? 'who you borrowed from' : 'your lender'}.`;
+    note = t(
+      f.kind === 'family'
+        ? 'About {amount} would still be left after the last payment: check the end date or what is still to repay with who you borrowed from.'
+        : 'About {amount} would still be left after the last payment: check the end date or what is still to repay with your lender.',
+      { amount: money(leftAtEnd) },
+    );
   else if (balance > 0 && paymentsLeft === null && next)
-    note =
-      'This repayment does not cover the interest, so the debt does not get smaller. Your lender can tell you what you need to pay.';
+    note = t(
+      'This repayment does not cover the interest, so the debt does not get smaller. Your lender can tell you what you need to pay.',
+    );
   else if (f.kind === 'revolving')
-    note =
-      'With revolving credit, what you repay can be drawn again. A mortgage lender usually counts 2% of the limit a month as a cost, also when nothing is drawn.';
-  else if (f.kind === 'energy') note = 'An energy-saving loan can usually be repaid early without a fee.';
+    note = t(
+      'With revolving credit, what you repay can be drawn again. A mortgage lender usually counts 2% of the limit a month as a cost, also when nothing is drawn.',
+    );
+  else if (f.kind === 'energy') note = t('An energy-saving loan can usually be repaid early without a fee.');
   return {
     kind: f.kind,
     balance,
@@ -375,7 +389,7 @@ export async function loansOf(c: Pick<Client, 'query'>, userId: string) {
   const rows = (
     await c.query(
       `SELECT p.series_id AS id, p.facts, s.amount_expected::float8 AS amount, s.cadence, s.next_expected AS "nextExpected", s.end_date AS "endDate", s.purpose,
-            coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your loan') AS name
+            coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'loan' AND p.status = 'active' AND s.status = 'active' ORDER BY s.amount_expected DESC`,
       [userId],
@@ -384,7 +398,7 @@ export async function loansOf(c: Pick<Client, 'query'>, userId: string) {
   return Promise.all(
     rows.map(async (r) => ({
       id: r.id as string,
-      name: r.name as string,
+      name: (r.name as string | null) ?? t('Your loan'),
       purpose: r.purpose as string | null,
       facts: r.facts as LoanFacts,
       view: await loanView(c, userId, r, r.facts as LoanFacts),
@@ -394,7 +408,7 @@ export async function loansOf(c: Pick<Client, 'query'>, userId: string) {
 
 /** The forecast stops a loan's payments after its last one, when that is worked out from the balance (an end date already stops them). */
 export async function loanChanges(c: Pick<Client, 'query'>, userId: string) {
-  const out = new Map<string, { from: Day; amount: number; kind: 'payoff' | 'step'; note: string }[]>();
+  const out = new Map<string, { from: Day; amount: number; kind: 'payoff' | 'step'; note: string; paidBy?: 'loan' }[]>();
   for (const l of await loansOf(c, userId)) {
     const v = l.view;
     if (v.lastSource !== 'computed' || !v.lastPayment) continue;
@@ -407,13 +421,13 @@ export async function loanChanges(c: Pick<Client, 'query'>, userId: string) {
               from: addDays(v.lastPayment, -half),
               amount: v.lastAmount,
               kind: 'step' as const,
-              note: 'the last payment, what is left with its interest',
+              note: t('the last payment, what is left with its interest'),
             },
           ]
         : [];
     out.set(l.id, [
       ...last,
-      { from: addDays(v.lastPayment, half), amount: 0, kind: 'payoff', note: 'the loan is paid off' },
+      { from: addDays(v.lastPayment, half), amount: 0, kind: 'payoff', note: t('the loan is paid off'), paidBy: 'loan' },
     ]);
   }
   return out;

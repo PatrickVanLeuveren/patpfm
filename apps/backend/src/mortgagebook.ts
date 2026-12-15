@@ -171,27 +171,27 @@ export function readHome(v: unknown, today: Day): Home {
   const cents = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 5_000_000_000;
   const year = Number(today.slice(0, 4));
   const name = b.name === undefined || b.name === null ? 'Our home' : typeof b.name === 'string' ? b.name.trim() : '';
-  if (name.length < 1 || name.length > 60) throw new HomeError('The name must be 1 to 60 characters', 'name');
-  if (!cents(b.marketValue)) throw new HomeError('The value must be more than €0', 'marketValue');
+  if (name.length < 1 || name.length > 60) throw new HomeError(t('The name must be 1 to 60 characters'), 'name');
+  if (!cents(b.marketValue)) throw new HomeError(t('The value must be more than €0'), 'marketValue');
   if (
     typeof b.valuedOn !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(b.valuedOn) ||
     b.valuedOn > today ||
     b.valuedOn < `${year - 30}-01-01`
   )
-    throw new HomeError('Valued on must be a date in the last 30 years, not after today', 'valuedOn');
+    throw new HomeError(t('Valued on must be a date in the last 30 years, not after today'), 'valuedOn');
   if (b.valuation !== undefined && !VALUATIONS.includes(b.valuation as Home['valuation']))
-    throw new HomeError('How it was valued must be appraisal, woz or own_estimate', 'valuation');
+    throw new HomeError(t('How it was valued must be appraisal, woz or own_estimate'), 'valuation');
   if (b.wozValue != null && !cents(b.wozValue))
-    throw new HomeError('The WOZ value must be more than €0, or empty', 'wozValue');
+    throw new HomeError(t('The WOZ value must be more than €0, or empty'), 'wozValue');
   if (
     b.wozYear != null &&
     !(Number.isInteger(b.wozYear) && (b.wozYear as number) >= 2000 && (b.wozYear as number) <= year + 1)
   )
     throw new HomeError(`The WOZ year must be between 2000 and ${year + 1}`, 'wozYear');
-  if (b.nhg !== undefined && typeof b.nhg !== 'boolean') throw new HomeError('NHG must be true or false', 'nhg');
+  if (b.nhg !== undefined && typeof b.nhg !== 'boolean') throw new HomeError(t('NHG must be true or false'), 'nhg');
   if (b.energyLabel != null && !ENERGY_LABELS.includes(b.energyLabel as string))
-    throw new HomeError('The energy label must be one of A++++ to G, or empty', 'energyLabel');
+    throw new HomeError(t('The energy label must be one of A++++ to G, or empty'), 'energyLabel');
   if (
     b.builtYear != null &&
     !(Number.isInteger(b.builtYear) && (b.builtYear as number) >= 1200 && (b.builtYear as number) <= year + 3)

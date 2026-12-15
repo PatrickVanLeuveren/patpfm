@@ -12,6 +12,8 @@
  */
 import type { Client } from './db.js';
 import { diffDays, type Day } from './dates.js';
+import { t } from './i18n.js';
+import { locale } from './language.js';
 import { loansOf, payoff, PER_YEAR, type LoanKind } from './loans.js';
 import { viewOf, type MortgageFacts, type MortgageType } from './mortgage.js';
 import { effectiveMortgage } from './simulate.js';
@@ -176,14 +178,21 @@ export function extraEffect(
       // A fixed-rate consumer credit may cost at most 1% of what is repaid early, 0.5% in its last year.
       const lastYear = d.paymentsLeft !== null && (d.paymentsLeft * 12) / (PER_YEAR[d.cadence] ?? 12) <= 12;
       maxFee = Math.round(amount * (lastYear ? 0.005 : 0.01));
-      note = `A personal loan may cost at most ${lastYear ? '0.5' : '1'}% of what you repay early (${money0(maxFee)}); many lenders charge nothing. Ask your lender to lower the payment or end the loan sooner.`;
+      note = t(
+        'A personal loan may cost at most {pct}% of what you repay early ({fee}); many lenders charge nothing. Ask your lender to lower the payment or end the loan sooner.',
+        { pct: (lastYear ? 0.5 : 1).toLocaleString(locale()), fee: money0(maxFee) },
+      );
     } else if (kind === 'revolving')
-      note =
-        'Revolving credit can be repaid at any time without a fee. What you repay can be drawn again, so the limit stays.';
-    else if (kind === 'energy') note = 'An energy-saving loan can usually be repaid early without a fee.';
-    else note = 'Check with your lender how an extra repayment is handled.';
+      note = t(
+        'Revolving credit can be repaid at any time without a fee. What you repay can be drawn again, so the limit stays.',
+      );
+    else if (kind === 'energy') note = t('An energy-saving loan can usually be repaid early without a fee.');
+    else note = t('Check with your lender how an extra repayment is handled.');
   } else {
-    note = `Most lenders let you repay ${MORTGAGE_FREE_SHARE * 100}% of the loan a year without a fee; ${money0(d.freeLeft ?? 0)} of that is left this year by the balance you filled in. Mortgage interest is usually deductible, so you gain a little less than shown. Your lender usually lowers the payment afterwards; change the balance here when they confirm it.`;
+    note = t(
+      'Most lenders let you repay {pct}% of the loan a year without a fee; {left} of that is left this year by the balance you filled in. Mortgage interest is usually deductible, so you gain a little less than shown. Your lender usually lowers the payment afterwards; change the balance here when they confirm it.',
+      { pct: MORTGAGE_FREE_SHARE * 100, left: money0(d.freeLeft ?? 0) },
+    );
   }
   return {
     seriesId: d.seriesId,
@@ -206,7 +215,7 @@ export function extraEffect(
 }
 
 /** The debts of a user that an extra repayment can go to: loans and mortgages with their facts filled in. */
-export async function debtsOf(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<Debt[]> {
+export async function debtsOf(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<Debt[]> {
   const loans: Debt[] = (await loansOf(c, userId)).map((l) => ({
     seriesId: l.id,
     name: l.name,
@@ -220,11 +229,11 @@ export async function debtsOf(c: Pick<Client, 'query'>, userId: string, t: Day):
   }));
   const rows = (
     await c.query(
-      `SELECT p.series_id AS id, p.facts, p.simulate, s.amount_expected::float8 AS amount, s.next_expected AS "nextExpected", coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your mortgage') AS name,
+      `SELECT p.series_id AS id, p.facts, p.simulate, s.amount_expected::float8 AS amount, s.next_expected AS "nextExpected", coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), $3) AS name,
             (SELECT coalesce(sum(a.amount), 0)::float8 FROM measure_action a WHERE a.user_id = p.user_id AND a.series_id = p.series_id AND a.action = 'repay' AND a.created_at >= date_trunc('year', $2::date)) AS repaid
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' AND s.status = 'active' AND s.cadence = 'monthly' AND s.next_expected IS NOT NULL`,
-      [userId, t],
+      [userId, today, t('Your mortgage')],
     )
   ).rows;
   const mortgages: Debt[] = [];
@@ -234,7 +243,7 @@ export async function debtsOf(c: Pick<Client, 'query'>, userId: string, t: Day):
     const f = e.facts,
       type = f.type ?? 'annuity';
     if (f.balance <= 0) continue;
-    const v = viewOf(f, e.payment, r.nextExpected, t);
+    const v = viewOf(f, e.payment, r.nextExpected, today);
     mortgages.push({
       seriesId: r.id,
       name: r.name,
@@ -247,7 +256,7 @@ export async function debtsOf(c: Pick<Client, 'query'>, userId: string, t: Day):
       paymentsLeft: v.monthsLeft,
       linearRepayment: type === 'linear' ? v.repayment : undefined,
       monthsToEnd:
-        type === 'interest_only' && f.endDate ? Math.max(0, Math.round(diffDays(f.endDate, t) / 30.44)) : null,
+        type === 'interest_only' && f.endDate ? Math.max(0, Math.round(diffDays(f.endDate, today) / 30.44)) : null,
       freeLeft: Math.max(0, Math.round((r.facts as MortgageFacts).balance * MORTGAGE_FREE_SHARE) - r.repaid),
     });
   }

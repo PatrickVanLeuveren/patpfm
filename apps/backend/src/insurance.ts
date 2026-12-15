@@ -11,6 +11,7 @@ import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
 import { isDay, money } from './values.js';
+import { locale } from './language.js';
 
 export const COVERS = [
   'health',
@@ -47,7 +48,7 @@ export class InsuranceError extends Error {
 }
 
 const longDate = (d: Day) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -104,24 +105,24 @@ export function readInsuranceFacts(v: unknown, today: Day): InsuranceFacts {
     throw new InsuranceError(`Tick what it covers: ${COVERS.join(', ')}`, 'covers');
   const renewsOn = f.renewsOn == null || f.renewsOn === '' ? null : f.renewsOn;
   if (renewsOn !== null && (!isDay(renewsOn) || Math.abs(diffDays(renewsOn, today)) > 10 * 366))
-    throw new InsuranceError('Fill in the day it renews, or leave it empty', 'renewsOn');
+    throw new InsuranceError(t('Fill in the day it renews, or leave it empty'), 'renewsOn');
   const deductible = f.deductible == null || f.deductible === '' ? null : f.deductible;
   if (
     deductible !== null &&
     (!Number.isInteger(deductible) || (deductible as number) < 0 || (deductible as number) > MAX)
   )
-    throw new InsuranceError('The deductible is an amount in whole cents, up to €10,000', 'deductible');
+    throw new InsuranceError(t('The deductible is an amount in whole cents, up to €10,000'), 'deductible');
   const newPremium = f.newPremium == null || f.newPremium === '' ? null : f.newPremium;
   if (
     newPremium !== null &&
     (!Number.isInteger(newPremium) || (newPremium as number) < 1 || (newPremium as number) > MAX)
   )
-    throw new InsuranceError('The new premium is an amount in whole cents, up to €10,000', 'newPremium');
+    throw new InsuranceError(t('The new premium is an amount in whole cents, up to €10,000'), 'newPremium');
   let newFrom: Day | null = null;
   if (newPremium !== null) {
-    if (!isDay(f.newFrom)) throw new InsuranceError('Fill in from when the new premium applies', 'newFrom');
+    if (!isDay(f.newFrom)) throw new InsuranceError(t('Fill in from when the new premium applies'), 'newFrom');
     if (Math.abs(diffDays(f.newFrom, today)) > 366)
-      throw new InsuranceError('The new premium applies within a year from today', 'newFrom');
+      throw new InsuranceError(t('The new premium applies within a year from today'), 'newFrom');
     newFrom = f.newFrom;
   }
   return {

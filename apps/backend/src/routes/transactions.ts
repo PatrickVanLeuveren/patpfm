@@ -16,7 +16,7 @@ import { PartsError, partsOf, readParts, setParts, type Part } from '../parts.js
 import { afterTransactions } from '../queue.js';
 import { keepReceipt, readPicture, ReceiptError, receiptOf, removeReceipt } from '../receipts.js';
 import { recompute } from '../recompute.js';
-import { SEEN_TWICE_SQL, SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
+import { SEEN_TWICE_SQL, SERIES_NAME, givenName, nominalFor, type DayRule } from '../recurring.js';
 import { categoryById, categoryIcon, categoryLabel } from '../reference.js';
 import { isUuid, isDay } from '../values.js';
 
@@ -107,6 +107,7 @@ export async function transactionRoutes(api: FastifyInstance) {
       )
     ).rows.map(({ dismissedKind, ...r }) => ({
       ...r,
+      name: givenName(r.name),
       category: categoryLabel(r.categoryId),
       icon: categoryIcon(r.categoryId),
       // An insurance premium: the user said so, or it looks like one and they did not say it is not.
@@ -288,6 +289,7 @@ export async function transactionRoutes(api: FastifyInstance) {
       ).rows[0] ?? null;
     return {
       ...s,
+      name: givenName(s.name),
       category: categoryLabel(s.categoryId),
       categoryPath: categoryById(s.categoryId)?.path ?? null,
       icon: categoryIcon(s.categoryId),

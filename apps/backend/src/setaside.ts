@@ -11,6 +11,7 @@ import { periodEnd } from './finmonth.js';
 import { addDays, diffDays, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { checkMilestones, goalStatus, loadGoals } from './goals.js';
+import { msg, t } from './i18n.js';
 import { ensureDefaultRules, saveRule, type RuleInput, type Subject } from './nudges.js';
 import { confirmByBooking, type TransferFollower } from './transfers.js';
 import { money } from './values.js';
@@ -63,11 +64,11 @@ export function smoothBills(bills: Bill[], today: Day, periodEnds: Day): Smoothe
 export async function loadBills(c: Db, userId: string, today: Day): Promise<SmoothedBill[]> {
   const rows = (
     await c.query(
-      `SELECT s.id, CASE WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'A bill') END AS name,
+      `SELECT s.id, CASE WHEN s.manual THEN s.label ELSE coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), $3) END AS name,
             abs(s.amount_expected)::float8 AS amount, s.cadence, s.next_expected AS next
      FROM recurring_series s JOIN account a ON a.id = s.account_id AND a.in_free_to_spend LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = 'out' AND s.cadence = ANY($2) ORDER BY s.next_expected NULLS FIRST, 2`,
-      [userId, Object.keys(LONG_CYCLES)],
+      [userId, Object.keys(LONG_CYCLES), t('A bill')],
     )
   ).rows as Bill[];
   return smoothBills(rows, today, await periodEnd(c, userId, today));
@@ -216,7 +217,7 @@ export async function trackPayday(c: Client, userId: string, today: Day): Promis
   const bills = await loadBills(c, userId, today);
   return {
     id,
-    name: 'Payday',
+    name: t('Payday'),
     amount: income.amount,
     date: income.day,
     vars: {
@@ -238,8 +239,10 @@ export const PAYDAY_RULE: RuleInput = {
   firingMode: 'level',
   cooldownDays: 0,
   message: {
-    title: 'Payday 💸 Move {{set_aside}} to your goals first',
-    body: 'Your {{income}} is in. Set aside {{set_aside}} for {{goals}} now, and spend what is left without the guilt. Tick it off under Goals.',
+    title: msg('Payday 💸 Move {{set_aside}} to your goals first'),
+    body: msg(
+      'Your {{income}} is in. Set aside {{set_aside}} for {{goals}} now, and spend what is left without the guilt. Tick it off under Goals.',
+    ),
   },
 };
 export async function ensureSetAsideExample(c: Client, userId: string) {

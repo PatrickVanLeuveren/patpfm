@@ -10,7 +10,7 @@ import type {
   RuleView,
 } from '@patpfm/api-contract';
 import { api } from './api';
-import { locale, plural, rich, t } from './i18n';
+import { locale, rich, t } from './i18n';
 import { noteActed, nudgeHref } from './paylink';
 import { useData } from './usedata';
 import { AdminNote } from './adminmark';
@@ -285,7 +285,9 @@ function RuleForm({ id }: { id: string }) {
               </div>
             </div>
           )}
-          {!checks.length && <p className="muted">{t('No condition: the rule fires every time its "when" happens.')}</p>}
+          {!checks.length && (
+            <p className="muted">{t('No condition: the rule fires every time its "when" happens.')}</p>
+          )}
           {checks.map((k, i) => {
             const c = calcOf(k.calculation),
               unit = c?.type === 'money' ? '€' : c?.type === 'percentage' ? '%' : '';
@@ -568,7 +570,9 @@ function RuleForm({ id }: { id: string }) {
                   )}
                 </p>
               ))}
-              {test.actions && !test.actions.length && <p className="muted small">{t('No button: the nudge only tells.')}</p>}
+              {test.actions && !test.actions.length && (
+                <p className="muted small">{t('No button: the nudge only tells.')}</p>
+              )}
               <p className="muted small">{t('Missed-payment placeholders are filled with an example here.')}</p>
             </>
           )}
@@ -612,7 +616,9 @@ function Rules() {
                   const any = r.condition?.match === 'any';
                   // The operator is the server's text ("is less than"); what it compares with follows it.
                   const test = k.op
-                    ? [opts.operators[k.op], k.compareTo ? (names[k.compareTo] ?? t('a calculation')) : k.value].join(' ')
+                    ? [opts.operators[k.op], k.compareTo ? (names[k.compareTo] ?? t('a calculation')) : k.value].join(
+                        ' ',
+                      )
                     : null;
                   const parts = {
                     b: (text: ReactNode) => <b>{text}</b>,
@@ -757,9 +763,7 @@ function Inbox() {
   if (!data.items.length)
     return (
       <section className="card">
-        <Empty art="nudges">
-          {t('All quiet ✌️ Nudges show up here when one of your rules has something to say.')}
-        </Empty>
+        <Empty art="nudges">{t('All quiet ✌️ Nudges show up here when one of your rules has something to say.')}</Empty>
       </section>
     );
   return (

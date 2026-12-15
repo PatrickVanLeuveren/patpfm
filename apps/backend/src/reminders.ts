@@ -12,8 +12,10 @@
  *
  * Signals from the bank data, as the allowances are: the app does not know whether someone studies.
  */
-import { addDays, type Day } from './dates.js';
+import { addDays, toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
+import { t } from './i18n.js';
+import { locale } from './language.js';
 import { money0 } from './values.js';
 
 export type CheckKind = 'care' | 'rent' | 'childcare' | 'student_travel' | 'tax_return';
@@ -67,8 +69,8 @@ export interface ReminderFacts {
   answers: Partial<Record<CheckKind, CheckAnswer>>;
 }
 
-const MONTHS = 'January February March April May June July August September October November December'.split(' ');
-const monthOf = (d: Day) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+/** "March 2026", or "maart 2026" for a Dutch reader. */
+const monthOf = (d: Day) => toDate(d).toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const base = (kind: CheckKind, f: ReminderFacts) => ({
   kind,
@@ -81,17 +83,17 @@ const base = (kind: CheckKind, f: ReminderFacts) => ({
 export function studentTravel(f: ReminderFacts, today: Day): CheckItem {
   const item = {
     ...base('student_travel', f),
-    name: 'Student travel product',
-    conditions: 'The app sees student finance from DUO on your account; it does not know whether you still study.',
+    name: t('Student travel product'),
+    conditions: t('The app sees student finance from DUO on your account; it does not know whether you still study.'),
   };
   const quiet: CheckItem = {
     ...item,
     status: 'not_applicable',
     label: null,
-    why: 'The app sees no student finance on your accounts.',
+    why: t('The app sees no student finance on your accounts.'),
     url: 'https://duo.nl/particulier/',
-    actionLabel: 'See it at DUO ↗',
-    doneLabel: 'It is in order',
+    actionLabel: t('See it at DUO ↗'),
+    doneLabel: t('It is in order'),
   };
   if (!f.financeLast) return quiet;
   if (f.financeLast < addDays(today, -FINANCE_STOPPED_DAYS))
@@ -101,18 +103,24 @@ export function studentTravel(f: ReminderFacts, today: Day): CheckItem {
       : {
           ...item,
           status: 'possible',
-          label: 'Stop it in time',
-          why: `Your student finance from DUO last came in in ${monthOf(f.financeLast)}. If you stopped studying: the student travel product does not stop by itself. Stop it at a pick-up machine, or DUO fines every half month it stays on your OV-chipkaart.`,
+          label: t('Stop it in time'),
+          why: t(
+            'Your student finance from DUO last came in in {month}. If you stopped studying: the student travel product does not stop by itself. Stop it at a pick-up machine, or DUO fines every half month it stays on your OV-chipkaart.',
+            { month: monthOf(f.financeLast) },
+          ),
           url: 'https://duo.nl/particulier/studentenreisproduct-stopzetten.jsp',
-          actionLabel: 'How to stop it ↗',
-          doneLabel: 'I stopped it',
+          actionLabel: t('How to stop it ↗'),
+          doneLabel: t('I stopped it'),
         };
   if (f.publicTransportPerMonth < TRAVEL_WORTH_A_LOOK)
-    return { ...quiet, why: 'You get student finance and pay little for public transport.' };
+    return { ...quiet, why: t('You get student finance and pay little for public transport.') };
   return {
     ...quiet,
     status: 'check',
-    why: `You get student finance and pay about ${money0(f.publicTransportPerMonth)} a month for public transport. With the student travel product you travel free on weekdays or in the weekend, and at a discount the rest of the time: check that it is on your OV-chipkaart and that week or weekend fits when you travel.`,
+    why: t(
+      'You get student finance and pay about {amount} a month for public transport. With the student travel product you travel free on weekdays or in the weekend, and at a discount the rest of the time: check that it is on your OV-chipkaart and that week or weekend fits when you travel.',
+      { amount: money0(f.publicTransportPerMonth) },
+    ),
   };
 }
 
@@ -122,12 +130,13 @@ export function taxReturn(f: ReminderFacts, today: Day): CheckItem {
   const over = Number(year) - 1;
   const item = {
     ...base('tax_return', f),
-    name: `Tax return ${over}`,
-    conditions:
+    name: t('Tax return {year}', { year: over }),
+    conditions: t(
       'The app sees your salary after tax, not what was withheld. The return at the Tax Office is filled in for you; check it and send it.',
+    ),
     url: 'https://www.belastingdienst.nl/aangifte',
-    actionLabel: 'File at the Tax Office ↗',
-    doneLabel: 'I filed',
+    actionLabel: t('File at the Tax Office ↗'),
+    doneLabel: t('I filed'),
   };
   if (today < year + TAX_OPENS || today > year + TAX_LAST_DAY || f.salaryLastYear <= 0)
     return {
@@ -135,21 +144,33 @@ export function taxReturn(f: ReminderFacts, today: Day): CheckItem {
       status: 'not_applicable',
       label: null,
       why:
-        f.salaryLastYear > 0 ? 'The return is filed from 1 March until 1 May.' : `The app sees no salary in ${over}.`,
+        f.salaryLastYear > 0
+          ? t('The return is filed from 1 March until 1 May.')
+          : t('The app sees no salary in {year}.', { year: over }),
     };
   const partOfYear = f.wholeLastYear && f.salaryMonthsLastYear <= 10;
   if (partOfYear || f.salaryLastYear < SIDE_JOB_YEAR)
     return {
       ...item,
       status: 'possible',
-      label: 'You may get money back',
-      why: `${partOfYear ? `You had salary in ${f.salaryMonthsLastYear} of the 12 months of ${over}` : `About ${money0(f.salaryLastYear)} of salary came in in ${over}`}. With a side job or part of a year at work, more wage tax is often withheld than you owe, and you only get it back by filing. Before 1 May; without a letter from the Tax Office it can also be done later, up to five years back.`,
+      label: t('You may get money back'),
+      why: [
+        partOfYear
+          ? t('You had salary in {months} of the 12 months of {year}.', { months: f.salaryMonthsLastYear, year: over })
+          : t('About {amount} of salary came in in {year}.', { amount: money0(f.salaryLastYear), year: over }),
+        t(
+          'With a side job or part of a year at work, more wage tax is often withheld than you owe, and you only get it back by filing. Before 1 May; without a letter from the Tax Office it can also be done later, up to five years back.',
+        ),
+      ].join(' '),
     };
   return {
     ...item,
     status: 'check',
-    label: 'Open until 1 May',
-    why: `The return over ${over} can be filed from 1 March and has to be in before 1 May when the Tax Office asked you for it. Without a letter you may still file: it can get you money back.`,
+    label: t('Open until 1 May'),
+    why: t(
+      'The return over {year} can be filed from 1 March and has to be in before 1 May when the Tax Office asked you for it. Without a letter you may still file: it can get you money back.',
+      { year: over },
+    ),
   };
 }
 

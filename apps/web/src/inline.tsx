@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, money } from './api';
+import { locale, t } from './i18n';
 
 /**
  * An amount or a percentage from the preferences, changed where it is shown: the value with a
@@ -24,7 +25,7 @@ export function InlineMoney({
   // A rate is a percentage with decimals, such as an interest rate; empty clears it.
   const rate = kind === 'rate',
     pct = kind === 'percentage' || rate;
-  const shown = (v: number) => (pct ? `${v}%` : money(v));
+  const shown = (v: number) => (pct ? `${typeof v === 'number' ? v.toLocaleString(locale) : v}%` : money(v));
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,10 +41,10 @@ export function InlineMoney({
     if (v !== null && Number.isNaN(v))
       return setError(
         rate
-          ? 'Type a percentage, for example 2.25'
+          ? t('Type a percentage, for example 2.25')
           : pct
-            ? 'Type a percentage, for example 10'
-            : 'Type an amount, for example 250',
+            ? t('Type a percentage, for example 10')
+            : t('Type an amount, for example 250'),
       );
     if (v === value) return setEditing(false);
     setBusy(true);
@@ -64,15 +65,19 @@ export function InlineMoney({
             {shown(value)}
           </>
         ) : (
-          <span className="inline-none">not set</span>
+          <span className="inline-none">{t('not set')}</span>
         )}
         <button
           className="inline-edit"
           onClick={open}
-          aria-label={`Change ${label.toLowerCase()}${value || pct ? `, now ${shown(value)}` : ', not set'}`}
-          title={`Change ${label.toLowerCase()}`}
+          aria-label={
+            value || pct
+              ? t('Change {what}, now {value}', { what: label.toLowerCase(), value: shown(value) })
+              : t('Change {what}, not set', { what: label.toLowerCase() })
+          }
+          title={t('Change {what}', { what: label.toLowerCase() })}
         >
-          {value || pct ? '✎' : 'Set one'}
+          {value || pct ? '✎' : t('Set one')}
         </button>
       </span>
     );
@@ -89,7 +94,7 @@ export function InlineMoney({
         {!pct && <span aria-hidden="true">€</span>}
         <input
           autoFocus
-          aria-label={`${label} in ${pct ? 'percent' : 'euros'}`}
+          aria-label={pct ? t('{label} in percent', { label }) : t('{label} in euros', { label })}
           inputMode={pct && !rate ? 'numeric' : 'decimal'}
           value={text}
           disabled={busy}
@@ -99,9 +104,9 @@ export function InlineMoney({
         {pct && <span aria-hidden="true">%</span>}
       </span>
       <button className="inline-save" disabled={busy}>
-        {busy ? '…' : 'Save'}
+        {busy ? '…' : t('Save')}
       </button>
-      <button type="button" className="inline-cancel" onClick={() => setEditing(false)} aria-label="Cancel">
+      <button type="button" className="inline-cancel" onClick={() => setEditing(false)} aria-label={t('Cancel')}>
         ×
       </button>
       {error && (

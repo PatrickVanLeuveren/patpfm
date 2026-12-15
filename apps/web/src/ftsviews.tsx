@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { day, dayLong, iso, money, money0 } from './api';
+import { locale, plural, t } from './i18n';
 
 /**
  * A few views of the same thing side by side: swipe sideways, or use the dots or the arrow keys
@@ -131,7 +132,7 @@ export function Steps({ lines, result }: { lines: [string, number][]; result: nu
   const pos = (v: number) => ((v - lo) / (hi - lo)) * 100;
   const bar = (a: number, b: number) => ({ left: `${pos(a)}%`, width: `${Math.max(0.8, pos(b) - pos(a))}%` });
   return (
-    <div className="fts-steps" role="list" aria-label="Free to spend, step by step">
+    <div className="fts-steps" role="list" aria-label={t('Free to spend, step by step')}>
       {rows.map((r) => (
         <div className="step-row" role="listitem" key={r.name}>
           <div className="step-head">
@@ -149,7 +150,7 @@ export function Steps({ lines, result }: { lines: [string, number][]; result: nu
       ))}
       <div className="step-row total" role="listitem">
         <div className="step-head">
-          <span>Free to spend</span>
+          <span>{t('Free to spend')}</span>
           <b className="num">{money(result)}</b>
         </div>
         <div className="step-track">
@@ -160,15 +161,15 @@ export function Steps({ lines, result }: { lines: [string, number][]; result: nu
       <p className="fts-steps-key small">
         <span>
           <i className="plus" />
-          there or coming in
+          {t('there or coming in')}
         </span>
         <span>
           <i className="minus" />
-          taken off
+          {t('taken off')}
         </span>
         <span>
           <i className={result < 0 ? 'short' : 'left'} />
-          {result < 0 ? 'what you are short' : 'left for you'}
+          {result < 0 ? t('what you are short') : t('left for you')}
         </span>
       </p>
     </div>
@@ -180,8 +181,10 @@ export interface MoneyDay {
   total: number;
   items: { name: string; amount: number }[];
 }
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const onDays = (list: MoneyDay[]) => count(list.length, 'day', 'days');
+/** The first letter of each day of the week, Sunday first. */
+const WEEKDAY = Array.from({ length: 7 }, (_, i) =>
+  new Date(Date.UTC(2023, 0, 1 + i)).toLocaleDateString(locale, { weekday: 'narrow', timeZone: 'UTC' }),
+);
 
 /**
  * Free to spend over the days that are left: per day, per week, and the days until the next income.
@@ -210,9 +213,22 @@ export function PerDay({
   const [picked, setPicked] = useState<string | null>(null);
   const sum = (list: MoneyDay[]) => list.reduce((s, b) => s + b.total, 0);
   const label = [
-    `${f.daysLeft} days from today until your next income on ${day(f.periodEnd)}`,
-    bills.length ? `Bills go out on ${onDays(bills)}: ${bills.map((b) => day(b.date)).join(', ')}` : '',
-    incomes.length ? `Money comes in on ${onDays(incomes)}: ${incomes.map((b) => day(b.date)).join(', ')}` : '',
+    plural(
+      f.daysLeft,
+      '{n} day from today until your next income on {date}',
+      '{n} days from today until your next income on {date}',
+      { date: day(f.periodEnd) },
+    ),
+    bills.length
+      ? plural(bills.length, 'Bills go out on {n} day: {dates}', 'Bills go out on {n} days: {dates}', {
+          dates: bills.map((b) => day(b.date)).join(', '),
+        })
+      : '',
+    incomes.length
+      ? plural(incomes.length, 'Money comes in on {n} day: {dates}', 'Money comes in on {n} days: {dates}', {
+          dates: incomes.map((b) => day(b.date)).join(', '),
+        })
+      : '',
   ]
     .filter(Boolean)
     .join('. ');
@@ -221,9 +237,13 @@ export function PerDay({
       n = inOn.get(date);
     return [
       n &&
-        `${count(n.items.length, 'income', 'incomes')} of ${money(n.total)} ${n.items.length === 1 ? 'comes' : 'come'} in`,
+        plural(n.items.length, '{n} income of {amount} comes in', '{n} incomes of {amount} come in', {
+          amount: money(n.total),
+        }),
       o &&
-        `${count(o.items.length, 'payment', 'payments')} of ${money(o.total)} ${o.items.length === 1 ? 'goes' : 'go'} out`,
+        plural(o.items.length, '{n} payment of {amount} goes out', '{n} payments of {amount} go out', {
+          amount: money(o.total),
+        }),
     ]
       .filter(Boolean)
       .join(', ');
@@ -239,15 +259,15 @@ export function PerDay({
       <div className="perday-figs">
         <div>
           <b className="num">{short ? money0(0) : money(f.perDay)}</b>
-          <span>a day</span>
+          <span>{t('a day')}</span>
         </div>
         <div>
           <b className="num">{short ? money0(0) : money0(Math.min(f.amount, f.perDay * 7))}</b>
-          <span>{f.daysLeft >= 7 ? 'a week' : `for these ${f.daysLeft} days`}</span>
+          <span>{f.daysLeft >= 7 ? t('a week') : plural(f.daysLeft, 'for this day', 'for these {n} days')}</span>
         </div>
         <div>
           <b className="num">{f.daysLeft}</b>
-          <span>{f.daysLeft === 1 ? 'day' : 'days'} to go</span>
+          <span>{plural(f.daysLeft, 'day to go', 'days to go')}</span>
         </div>
       </div>
       <div className="perday-strip" role="group" aria-label={label}>
@@ -255,7 +275,7 @@ export function PerDay({
           const cls = `${i === 0 ? 'today' : ''} ${d.dow === 0 || d.dow === 6 ? 'weekend' : ''}`;
           const inner = (
             <>
-              <small>{'SMTWTFS'[d.dow]}</small>
+              <small>{WEEKDAY[d.dow]}</small>
               {Number(d.date.slice(8))}
             </>
           );
@@ -293,8 +313,8 @@ export function PerDay({
             </button>
           );
         })}
-        <span className="payday" aria-hidden="true" title={`Next income: ${dayLong(f.periodEnd)}`}>
-          <small>in</small>💰
+        <span className="payday" aria-hidden="true" title={t('Next income: {date}', { date: dayLong(f.periodEnd) })}>
+          <small>{t('in')}</small>💰
         </span>
       </div>
       {(bills.length > 0 || incomes.length > 0) && (
@@ -320,15 +340,23 @@ export function PerDay({
                   <b className="m-in" aria-hidden="true">
                     +
                   </b>{' '}
-                  Money comes in on {onDays(incomes)}, {money(sum(incomes))}.{' '}
+                  {plural(
+                    incomes.length,
+                    'Money comes in on {n} day, {amount}.',
+                    'Money comes in on {n} days, {amount}.',
+                    { amount: money(sum(incomes)) },
+                  )}{' '}
                 </span>
               )}
               {bills.length > 0 && (
                 <span className="nowrap-ok">
-                  <b className="m-out" aria-hidden="true" /> Bills go out on {onDays(bills)}, {money(sum(bills))}.{' '}
+                  <b className="m-out" aria-hidden="true" />{' '}
+                  {plural(bills.length, 'Bills go out on {n} day, {amount}.', 'Bills go out on {n} days, {amount}.', {
+                    amount: money(sum(bills)),
+                  })}{' '}
                 </span>
               )}
-              Tap a day to see what.
+              {t('Tap a day to see what.')}
             </>
           )}
         </p>
@@ -336,13 +364,17 @@ export function PerDay({
       <p className="small perday-note">
         {short ? (
           <>
-            You are {money(-f.amount)} short until {day(f.periodEnd)}. Every day you spend less than usual brings that
-            down.
+            {t('You are {amount} short until {date}.', { amount: money(-f.amount), date: day(f.periodEnd) })}{' '}
+            {t('Every day you spend less than usual brings that down.')}
           </>
         ) : (
           <>
-            Bills, your usual everyday spending of {money0(f.breakdown.dayToDayPerDay)} a day and what you set aside are
-            already taken off. Spend less than {money(f.perDay)} extra on a day and the rest moves to the days after.
+            {t('Bills, your usual everyday spending of {amount} a day and what you set aside are already taken off.', {
+              amount: money0(f.breakdown.dayToDayPerDay),
+            })}{' '}
+            {t('Spend less than {amount} extra on a day and the rest moves to the days after.', {
+              amount: money(f.perDay),
+            })}
           </>
         )}
       </p>

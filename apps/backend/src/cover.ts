@@ -6,6 +6,7 @@ import { ensureRule } from './subscriptions.js';
 import { requestTransfer, type TransferFollower } from './transfers.js';
 import { publish } from './runlog.js';
 import { money } from './values.js';
+import { locale } from './language.js';
 
 /**
  * Covering bills. When an expected payment does not fit the balance of the account it is taken
@@ -112,7 +113,7 @@ export const NOT_COVERED_RULE: RuleInput = {
 
 type Db = Pick<Client, 'query'>;
 const longDay = (d: Day) =>
-  toDate(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  toDate(d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export interface CoverSettings {
   enabled: boolean;

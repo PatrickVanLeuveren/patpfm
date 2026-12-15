@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { locale, rich, t } from './i18n';
 
 const BLUE = 'currentColor'; // marks take the theme's single chart hue from CSS
 
@@ -15,8 +16,8 @@ export const axisMoney = (cents: number, compact: boolean) =>
   Math.abs(cents) < 1
     ? '€0'
     : compact
-      ? `€${(cents / 100000).toLocaleString('en-GB', { maximumFractionDigits: 1 })}K`
-      : `${cents < 0 ? '−' : ''}€${Math.round(Math.abs(cents) / 100).toLocaleString('en-GB')}`;
+      ? `€${(cents / 100000).toLocaleString(locale, { maximumFractionDigits: 1 })}K`
+      : `${cents < 0 ? '−' : ''}€${Math.round(Math.abs(cents) / 100).toLocaleString(locale)}`;
 
 /** Round steps for the value axis: about four lines (or `lines`), on 1, 2, 2.5 or 5 times a power of ten. */
 export function ticks(lo: number, hi: number, lines = 4, cover = false): number[] {
@@ -109,7 +110,7 @@ export function Bars({
       <svg
         viewBox={`0 0 ${W} ${height}`}
         role="img"
-        aria-label={`Bar chart, from ${axisMoney(0, compact)} to ${axisMoney(max, compact)}`}
+        aria-label={t('Bar chart, from {low} to {high}', { low: axisMoney(0, compact), high: axisMoney(max, compact) })}
       >
         <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         {data.map((d, i) => {
@@ -184,7 +185,7 @@ export function Bars({
           <span>{data[hover].title ?? data[hover].label}</span>
         </Tip>
       )}
-      {partialLast && <div className="chart-note">The last bar is the month so far.</div>}
+      {partialLast && <div className="chart-note">{t('The last bar is the month so far.')}</div>}
     </div>
   );
 }
@@ -250,7 +251,7 @@ export function Line({
         onMouseMove={move}
         onMouseLeave={() => setHover(null)}
         role="img"
-        aria-label="Line chart"
+        aria-label={t('Line chart')}
       >
         <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         <path d={`${path} L${X(data.length - 1)},${Y(0)} L${X(0)},${Y(0)} Z`} fill={BLUE} opacity={0.08} />
@@ -362,16 +363,16 @@ export function TrendLine({
       <div className="legend">
         <span>
           <i className="k-strong" />
-          Average over a month
+          {t('Average over a month')}
         </span>
         <span>
           <i className="k-thin" />
-          Balance per day
+          {t('Balance per day')}
         </span>
         {split < n - 1 && (
           <span>
             <i className="k-dash" />
-            Expected
+            {t('Expected')}
           </span>
         )}
       </div>
@@ -384,7 +385,9 @@ export function TrendLine({
         onMouseMove={(e) => setHover(at(e.clientX))}
         onMouseLeave={() => setHover(null)}
         role="img"
-        aria-label="Balance per day and its average over a month, past and expected. Use the arrow keys to read a day."
+        aria-label={t(
+          'Balance per day and its average over a month, past and expected. Use the arrow keys to read a day.',
+        )}
       >
         <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         <path d={path(pts((d) => d.y, 0, split))} fill="none" className="thin" strokeWidth={1} strokeLinejoin="round" />
@@ -420,7 +423,7 @@ export function TrendLine({
           <g>
             <line x1={X(split)} x2={X(split)} y1={pad.t - 6} y2={height - pad.b} className="marker" />
             <text x={X(split) - 5} y={pad.t - 6} textAnchor="end" className="tick">
-              Today
+              {t('Today')}
             </text>
           </g>
         )}
@@ -441,14 +444,14 @@ export function TrendLine({
       </svg>
       {h && hover !== null && (
         <Tip x={Math.min(100 - 10000 / W, Math.max(10000 / W, (X(hover) / W) * 100))} y={22}>
-          <span>
-            {label(h.x)}
-            {h.ahead ? ' · expected' : ''}
-          </span>
+          <span>{h.ahead ? t('{date} · expected', { date: label(h.x) }) : label(h.x)}</span>
           <b>
-            {h.avg != null ? format(h.avg) : '—'} <small>average over a month</small>
+            {rich('{amount} <small>average over a month</small>', {
+              amount: h.avg != null ? format(h.avg) : '—',
+              small: (text) => <small>{text}</small>,
+            })}
           </b>
-          <span>{format(h.y)} on the day</span>
+          <span>{t('{amount} on the day', { amount: format(h.y) })}</span>
         </Tip>
       )}
     </div>
@@ -466,7 +469,7 @@ export function Ranked({
   onPick?: (id: string) => void;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
-  if (!rows.length) return <p className="muted">Nothing in this period.</p>;
+  if (!rows.length) return <p className="muted">{t('Nothing in this period.')}</p>;
   return (
     <div className="ranked">
       {rows.map((r) => (
@@ -475,7 +478,7 @@ export function Ranked({
           className="rank"
           disabled={!r.pick}
           onClick={() => r.pick && onPick?.(r.id)}
-          title={r.pick ? 'Show what is behind this' : undefined}
+          title={r.pick ? t('Show what is behind this') : undefined}
         >
           <span className="rank-name">
             {r.name}
@@ -551,6 +554,7 @@ export function Band({
     .filter(({ i }) => i % Math.ceil(n / Math.max(2, Math.floor((W - pad.l) / 80))) === 0);
   const f = hover !== null && hover >= h0 ? forecast[hover - h0] : null;
   const isNow = f && now && f.x === now.x;
+  const weeks = unit === 'weeks';
   return (
     <div className="chart" ref={box}>
       <svg
@@ -559,7 +563,7 @@ export function Band({
         onMouseMove={move}
         onMouseLeave={() => setHover(null)}
         role="img"
-        aria-label="Past months and the forecast with its likely range"
+        aria-label={t('Past months and the forecast with its likely range')}
       >
         <ValueAxis marks={marks} Y={Y} x1={pad.l} x2={W - pad.r} compact={compact} />
         {area && <path d={area} fill={BLUE} opacity={0.18} className="flat" />}
@@ -570,7 +574,7 @@ export function Band({
         {forecast.length > 0 && <line x1={X(h0 - 0.5)} x2={X(h0 - 0.5)} y1={pad.t} y2={Y(0)} className="marker" />}
         {forecast.length > 0 && h0 > 0 && (
           <text x={Math.min(X(h0 - 0.5) + 5, W - 60)} y={pad.t + 2} className="tick">
-            Forecast
+            {t('Forecast')}
           </text>
         )}
         {now && forecast.some((d) => d.x === now.x) && (
@@ -612,10 +616,20 @@ export function Band({
         <Tip x={Math.min(88, Math.max(12, (X(hover) / W) * 100))} y={0}>
           {f ? (
             <>
-              <b>About {format(f.y)}</b>
+              <b>{t('About {amount}', { amount: format(f.y) })}</b>
               <span>
-                {label(f.x)} · likely {format(f.low)} to {format(f.high)}
-                {isNow ? ` · so far ${format(now!.y)}` : ''}
+                {isNow
+                  ? t('{period} · likely {low} to {high} · so far {now}', {
+                      period: label(f.x),
+                      low: format(f.low),
+                      high: format(f.high),
+                      now: format(now!.y),
+                    })
+                  : t('{period} · likely {low} to {high}', {
+                      period: label(f.x),
+                      low: format(f.low),
+                      high: format(f.high),
+                    })}
               </span>
             </>
           ) : (
@@ -629,20 +643,20 @@ export function Band({
       <div className="legend">
         <span>
           <i className="key line" />
-          Past {unit}
+          {weeks ? t('Past weeks') : t('Past months')}
         </span>
         <span>
           <i className="key dash" />
-          Expected
+          {t('Expected')}
         </span>
         <span>
           <i className="key range" />
-          Likely range (about 8 in 10 {unit})
+          {weeks ? t('Likely range (about 8 in 10 weeks)') : t('Likely range (about 8 in 10 months)')}
         </span>
         {now && (
           <span>
             <i className="key dot" />
-            This month so far
+            {t('This month so far')}
           </span>
         )}
       </div>

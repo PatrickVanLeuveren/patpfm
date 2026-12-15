@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PartsAnswer } from '@patpfm/api-contract';
 import { api, categoryChoices, money } from './api';
+import { locale, t } from './i18n';
 import { useAction } from './usedata';
 
 interface Category {
@@ -36,28 +37,28 @@ const euros = (c: number) => (c / 100).toFixed(2);
  * groceries and partly household, or cash from a machine and what it went to. What gets no part
  * stays in the category of the payment itself.
  */
-export function PartsCard({ t, cats, reload }: { t: Payment; cats: Category[] | undefined; reload: () => void }) {
+export function PartsCard({ t: tx, cats, reload }: { t: Payment; cats: Category[] | undefined; reload: () => void }) {
   const [lines, setLines] = useState<Line[] | null>(null);
   const { error, run } = useAction(reload);
-  if (t.amount >= 0 || t.internal) return null;
-  const own = -t.amount - t.sharedOut;
-  const choices = categoryChoices(cats).filter((c) => c.kind === 'expense' && c.id !== t.categoryId);
+  if (tx.amount >= 0 || tx.internal) return null;
+  const own = -tx.amount - tx.sharedOut;
+  const choices = categoryChoices(cats).filter((c) => c.kind === 'expense' && c.id !== tx.categoryId);
   const start = () =>
     setLines(
-      t.parts.length
-        ? t.parts.map((p) => ({ categoryId: p.categoryId, amount: euros(p.amount) }))
+      tx.parts.length
+        ? tx.parts.map((p) => ({ categoryId: p.categoryId, amount: euros(p.amount) }))
         : [{ categoryId: '', amount: '' }],
     );
   if (!lines) {
-    const rest = own - t.parts.reduce((a, p) => a + p.amount, 0);
+    const rest = own - tx.parts.reduce((a, p) => a + p.amount, 0);
     return (
-      <section className="card parts-card" data-parts={t.parts.length}>
-        <h2>Divide over categories</h2>
-        {t.parts.length ? (
+      <section className="card parts-card" data-parts={tx.parts.length}>
+        <h2>{t('Divide over categories')}</h2>
+        {tx.parts.length ? (
           <>
             <table className="tx">
               <tbody>
-                {t.parts.map((p) => (
+                {tx.parts.map((p) => (
                   <tr key={p.categoryId} data-part>
                     <td>
                       {p.icon} {p.category}
@@ -66,25 +67,26 @@ export function PartsCard({ t, cats, reload }: { t: Payment; cats: Category[] | 
                   </tr>
                 ))}
                 <tr className="muted" data-part-rest>
-                  <td>Stays in {t.category}</td>
+                  <td>{t('Stays in {category}', { category: tx.category })}</td>
                   <td className="right">{money(rest)}</td>
                 </tr>
               </tbody>
             </table>
             <div className="row">
-              <button onClick={start}>Change</button>
-              <button className="link" onClick={() => run(api(`/transactions/${t.id}/parts`, { method: 'DELETE' }))}>
-                Make it one payment again
+              <button onClick={start}>{t('Change')}</button>
+              <button className="link" onClick={() => run(api(`/transactions/${tx.id}/parts`, { method: 'DELETE' }))}>
+                {t('Make it one payment again')}
               </button>
             </div>
           </>
         ) : (
           <>
             <p className="muted small">
-              One payment for several things, or cash you spent on different things? Give a part of it a category of its
-              own. Your insights and budgets count each part where it belongs.
+              {t(
+                'One payment for several things, or cash you spent on different things? Give a part of it a category of its own. Your insights and budgets count each part where it belongs.',
+              )}
             </p>
-            <button onClick={start}>Divide this payment</button>
+            <button onClick={start}>{t('Divide this payment')}</button>
           </>
         )}
         {error && <p className="error">{error}</p>}
@@ -97,22 +99,22 @@ export function PartsCard({ t, cats, reload }: { t: Payment; cats: Category[] | 
   const change = (i: number, patch: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const save = () =>
     run(
-      api(`/transactions/${t.id}/parts`, {
+      api(`/transactions/${tx.id}/parts`, {
         method: 'PUT',
         body: { parts: lines.map((l, i) => ({ categoryId: l.categoryId, amount: amounts[i] })) },
       }),
     ).then((ok) => ok && setLines(null));
   return (
     <section className="card parts-card" data-parts="editing">
-      <h2>Divide over categories</h2>
+      <h2>{t('Divide over categories')}</h2>
       {lines.map((l, i) => (
         <div className="row part-line" key={i}>
           <select
             value={l.categoryId}
             onChange={(e) => change(i, { categoryId: e.target.value })}
-            aria-label={`Category of part ${i + 1}`}
+            aria-label={t('Category of part {n}', { n: i + 1 })}
           >
-            <option value="">Choose a category</option>
+            <option value="">{t('Choose a category')}</option>
             {choices
               .filter((c) => c.id === l.categoryId || !lines.some((x) => x.categoryId === c.id))
               .map((c) => (
@@ -123,13 +125,17 @@ export function PartsCard({ t, cats, reload }: { t: Payment; cats: Category[] | 
           </select>
           <input
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={(0).toLocaleString(locale, { minimumFractionDigits: 2 })}
             value={l.amount}
             onChange={(e) => change(i, { amount: e.target.value })}
-            aria-label={`Amount of part ${i + 1}`}
+            aria-label={t('Amount of part {n}', { n: i + 1 })}
           />
           {lines.length > 1 && (
-            <button className="link" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Remove part">
+            <button
+              className="link"
+              onClick={() => setLines(lines.filter((_, j) => j !== i))}
+              aria-label={t('Remove part')}
+            >
               ✕
             </button>
           )}
@@ -137,18 +143,18 @@ export function PartsCard({ t, cats, reload }: { t: Payment; cats: Category[] | 
       ))}
       <p className={total > own ? 'error' : 'muted small'} data-part-left>
         {total > own
-          ? `That is ${money(total - own)} more than the payment.`
-          : `${money(own - total)} stays in ${t.category}.`}
+          ? t('That is {amount} more than the payment.', { amount: money(total - own) })
+          : t('{amount} stays in {category}.', { amount: money(own - total), category: tx.category })}
       </p>
       <div className="row">
         <button className="primary" disabled={!ready} onClick={save}>
-          Save
+          {t('Save')}
         </button>
         {lines.length < 10 && (
-          <button onClick={() => setLines([...lines, { categoryId: '', amount: '' }])}>Add a part</button>
+          <button onClick={() => setLines([...lines, { categoryId: '', amount: '' }])}>{t('Add a part')}</button>
         )}
         <button className="link" onClick={() => setLines(null)}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
       {error && <p className="error">{error}</p>}
