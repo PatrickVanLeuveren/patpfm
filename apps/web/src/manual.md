@@ -5,6 +5,7 @@ This app reads the transactions of your accounts and answers the questions that 
 - **Sign in** with your name and password. The owner of the app can leave the name empty.
 - **Find your way** with the bar at the top (on a phone: the bar at the bottom). The pages are Home, Pay, Insights, Outlook, Picture, Transactions (on a phone: Activity), Recurring, Goals and Nudges.
 - **Preferences** are behind 👤 at the top right. This manual is behind **?** next to it.
+- **Ask** is behind 💬 at the top: a question about your money in your own words. See [Ask](#help/ask).
 - **Light or dark**: the ☀️ / 🌙 button switches. Colour themes are under Preferences → Look.
 - **Amounts** are in euros. A minus sign means money going out or a shortage.
 
@@ -399,6 +400,21 @@ Preferences tell the app how to look at your money. Open them with 👤.
 - **Accounts**: give an account a name of your own, choose whether it counts in free to spend, and which one your main income arrives on. For accounts at other banks you see when they were last refreshed and until when the permission to read them runs; refresh or renew it here.
 - **Start again**: replace everything by the made-up data of an example household, or empty your transactions. Each example is a card with a photo, its age and where it lives; tap one to read what it is like, then load it. The people in the photos are made up. This cannot be undone.
 - **Changes**: every change to a preference is kept in a list at the bottom.
+
+## Ask
+
+Behind 💬 at the top you can ask about your money in your own words. Type a question, or tap one of the examples.
+
+- **What you spent**: *What did I spend on groceries last month?*, *How much at the bakery this year?*, *What was my biggest payment in March?* Name a category or a shop, and the days: today, this week, last month, a month by name, a year, the last 30 days. Without days it answers for this month.
+- **What you can spend**: *How much can I still spend?*, *Can I afford €200?*
+- **What you have and what comes in**: *What is my balance?*, *How much do I have in savings?*, *What came in last month?*
+- **What is coming**: *What is coming up?*, *When do I get paid?*, *When is my phone bill due?*
+- **Fixed costs and goals**: *What are my fixed costs?*, *How are my goals doing?*
+- **What a word means**: *What is a direct debit?*, *Why a buffer?*, *What is the financial month?*
+
+Each answer comes with the figures behind it and a button to the screen that shows them. What the app does not recognise becomes a search in your transactions: type a shop or a word.
+
+The answers come from your own figures, inside the app. No question and no figure goes to another service, and questions are not kept: they are gone when you sign out or close the app.
 
 ## Questions and answers
 

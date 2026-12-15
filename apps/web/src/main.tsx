@@ -19,6 +19,7 @@ import { Pay } from './pay';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
 import { TripPage } from './trips';
+import { AskPage, forgetAsked } from './ask';
 import { ReviewPage } from './review';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
@@ -117,7 +118,10 @@ function App() {
         setSignedIn(true);
       })
       .catch(() => setSignedIn(false));
-    const out = () => setSignedIn(false);
+    const out = () => {
+      forgetAsked();
+      setSignedIn(false);
+    };
     const hash = () => setRoute(route());
     window.addEventListener('signed-out', out);
     window.addEventListener('hashchange', hash);
@@ -263,6 +267,14 @@ function App() {
         <nav>{links}</nav>
         <span className="who muted small">{me?.name}</span>
         <a
+          className={`icon ${page === 'ask' ? 'on' : ''}`}
+          href="#ask"
+          title="Ask: a question about your money, in your own words"
+          aria-label="Ask"
+        >
+          💬
+        </a>
+        <a
           className={`icon ${page === 'preferences' ? 'on' : ''}`}
           href="#preferences"
           title={`${me?.name ? `Signed in as ${me.name}. ` : ''}Preferences: your safety buffer and other settings`}
@@ -286,7 +298,15 @@ function App() {
         >
           {dark ? '☀️' : '🌙'}
         </button>
-        <button className="link" onClick={() => api('/logout', { method: 'POST' }).then(() => setSignedIn(false))}>
+        <button
+          className="link"
+          onClick={() =>
+            api('/logout', { method: 'POST' }).then(() => {
+              forgetAsked();
+              setSignedIn(false);
+            })
+          }
+        >
           Sign out
         </button>
       </header>
@@ -318,6 +338,8 @@ function App() {
             )
           ) : page === 'review' ? (
             <ReviewPage key={sub ?? 'last'} period={sub} />
+          ) : page === 'ask' ? (
+            <AskPage />
           ) : page === 'trips' && sub ? (
             <TripPage key={sub} id={sub} />
           ) : page === 'goals' ? (

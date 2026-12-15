@@ -846,10 +846,10 @@ export function Outlook() {
 }
 
 export function Transactions() {
-  const [q, setQ] = useState('');
-  const [search, setSearch] = useState('');
   // Filters can come in with the link, e.g. #transactions?tag=holiday or from a drill-down in Insights.
   const start = useMemo(() => new URLSearchParams(location.hash.split('?')[1] ?? ''), []);
+  const [q, setQ] = useState(start.get('q') ?? '');
+  const [search, setSearch] = useState(start.get('q') ?? '');
   const [category, setCategory] = useState(start.get('category') ?? '');
   const [account, setAccount] = useState(start.get('account') ?? '');
   const [from, setFrom] = useState(start.get('from') ?? '');

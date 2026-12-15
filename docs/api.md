@@ -1813,6 +1813,28 @@ years there is something to say about. `highlights` says what stood out in sente
 amounts; `share` says it for others, in shares and names without any amount: the web app draws
 the picture to share from it. 400 for what is no month or year, or lies ahead.
 
+**Ask.** `POST /api/ask` with `{ "question": "What did I spend on groceries last month?" }` (at
+most 200 characters) answers a question in plain words from the user's own data. No language
+model and no outside service is involved, and nothing is stored: the words are matched against
+a set of questions the app knows. It answers `text` (sentences), `facts` (label and value, ready
+to show), `links` (places in the web app, such as `#transactions?category=…&from=…&to=…`), `more`
+(other questions to try) and `understood`. `GET /api/ask` gives `examples` to start from.
+
+| It recognises | From |
+|---|---|
+| What was spent, on a category (by its name or another word for it), at a shop (the words in the description or the name), or in all | `spend_slice`, compared with the month, the week or the same days of the year before |
+| What came in; the largest payment | the transactions of the days |
+| Free to spend; whether an amount fits today | the stored free to spend; the same check as `POST /api/afford` |
+| Balances, also savings only | the active own accounts |
+| What is coming, a named bill or the next income | `forecast_item`, three months ahead |
+| Fixed costs; goals | the active recurring patterns, per month; the active goals |
+| What a term means (a direct debit, a buffer, free to spend, the financial month, fixed costs, interest on a debt, setting aside, an overdraft) | a fixed text |
+
+The days are read from the question (`today`, `yesterday`, `this week`, `last month`, `in march`,
+`in 2025`, `the last 30 days`); without them a question about spending is about this month. What
+is not recognised becomes a search in the user's transactions, with `understood: false` when
+that finds nothing either.
+
 **Challenges.** Something short to try: `no_spend_weekend` (the coming Saturday and Sunday, or
 today's when it is Saturday, without spending), `week_under_usual` (seven days from today under
 what a week costs on average over the eight weeks before) and `save_more_each_week` (four weeks

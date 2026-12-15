@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Ask
+- **Ask about your money in your own words**, behind 💬 at the top: *What did I spend on
+  groceries last month?*, *Can I afford €200?*, *When do I get paid?*, *What is a direct debit?*
+- **An answer with the figures behind it** and a button to the screen that shows them. What the
+  app does not recognise becomes a search in your transactions.
+- **It stays with you**: the answers come from your own figures inside the app. No question or
+  figure goes to another service, and questions are not kept.
+
 ### Challenges
 - **Something short to try**, at the bottom of Goals: a weekend without spending, a week under
   what you usually spend, or four weeks with each a euro more to your savings.

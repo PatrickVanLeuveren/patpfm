@@ -6123,6 +6123,62 @@ input.invalid {
 .next-step {
   border-left: 4px solid var(--accent);
 }
+.ask-page {
+  max-width: 760px;
+}
+.ask-q {
+  margin: 18px 0 8px auto;
+  padding: 10px 14px;
+  width: fit-content;
+  max-width: 85%;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.ask-a > p:first-child {
+  margin-top: 0;
+  font-size: 16px;
+}
+.ask-a.unsure {
+  border-style: dashed;
+}
+.ask-a .row {
+  margin-bottom: 0;
+}
+.ask-facts {
+  margin: 12px 0;
+}
+.ask-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.ask-facts dt {
+  color: var(--muted);
+}
+.ask-facts dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ask-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+.ask-form input {
+  flex: 1;
+  min-width: 0;
+}
+.ask-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .challenge-head,
 .challenge-line {
   display: flex;
