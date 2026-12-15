@@ -139,6 +139,89 @@ describe('allowances check', { skip }, () => {
     assert.equal(of(c, 'care').status, 'possible');
   });
 
+  test('student finance that stopped: stop the travel product, with one nudge', async () => {
+    const student = (await addUser(t, owner, 'sam')).client;
+    const ref = 'NL91TEST0000000080';
+    await student.ok('POST', '/api/accounts', { name: 'Current', ref, type: 'current', balance: 40000 }, 201);
+    // Student finance on the 24th of the months five to two months back, then nothing; public transport all along.
+    const thisMonth = d.monthStart(d.today());
+    const tx = (id: string, bookingDate: string, amount: number, description: string, counterpartyName: string) => ({
+      externalId: `sam-${id}`,
+      accountRef: ref,
+      bookingDate,
+      amount,
+      description,
+      counterpartyName,
+    });
+    await student.ok('POST', '/api/transactions/batch', {
+      transactions: [5, 4, 3, 2].map((k) =>
+        tx(`duo-${k}`, d.addDays(d.addMonths(thisMonth, -k), 23), 47500, 'DUO STUDIEFINANCIERING', 'DUO Hoofdrekening'),
+      ),
+    });
+    let c = await check(student);
+    const travel = of(c, 'student_travel');
+    assert.equal(travel.status, 'possible');
+    assert.equal(travel.label, 'Stop it in time');
+    assert.equal(travel.doneLabel, 'I stopped it');
+    assert.match(travel.why, /does not stop by itself/);
+    await day();
+    await day();
+    const stop = ((await student.get('/api/nudges')).items as Nudge[]).filter((n) => /^Stopped studying/.test(n.title));
+    assert.equal(stop.length, 1);
+    assert.deepEqual(stop[0].actions[0], { label: 'See what to do', screen: 'home' });
+    // The owner has no student finance: the line is not for them, and no nudge.
+    assert.equal(of(await check(owner), 'student_travel').status, 'not_applicable');
+    await student.ok('POST', '/api/allowances/answer', { kind: 'student_travel', answer: 'applied' });
+    c = await check(student);
+    assert.equal(of(c, 'student_travel').answer, 'applied');
+  });
+
+  test('the tax return shows from 1 March until 1 May, for someone with salary last year', async () => {
+    const today = d.today();
+    const year = today.slice(0, 4);
+    const tax = of(await check(owner), 'tax_return');
+    assert.equal(tax.name, `Tax return ${Number(year) - 1}`);
+    const open = today >= `${year}-03-01` && today <= `${year}-04-30`;
+    // The owner's salary only runs over the last six months: whether that reaches last year depends on the day.
+    if (!open) assert.equal(tax.status, 'not_applicable');
+    else assert.ok(['possible', 'check', 'not_applicable'].includes(tax.status));
+  });
+
+  test('the tax return on a day in March and in late April: one nudge when it opens, one before it closes', async () => {
+    // The daily step with a day of its own: salary booked in the year before, then the step in March and April.
+    const { nudgeAllowances } = await import('../../src/allowances.js');
+    const { id, client: worker } = await addUser(t, owner, 'bobbie');
+    const ref = 'NL91TEST0000000081';
+    await worker.ok('POST', '/api/accounts', { name: 'Current', ref, type: 'current', balance: 40000 }, 201);
+    const last = Number(d.today().slice(0, 4)) - 1;
+    await worker.ok('POST', '/api/transactions/batch', {
+      transactions: [3, 4, 5].map((m) => ({
+        externalId: `bo-${m}`,
+        accountRef: ref,
+        bookingDate: `${last}-0${m}-24`,
+        amount: 90000,
+        description: 'SALARIS GRAND CAFE DE BRUG',
+        counterpartyName: 'Grand Cafe De Brug',
+      })),
+    });
+    const year = last + 1;
+    const run = (day: string) => t.src.db.tx((c) => nudgeAllowances(c, id, day));
+    await run(`${year}-02-27`);
+    await run(`${year}-03-02`);
+    await run(`${year}-03-20`);
+    const titles = async () =>
+      ((await worker.get('/api/nudges')).items as Nudge[])
+        .filter((n) => /^Tax return/.test(n.title))
+        .map((n) => n.title);
+    assert.deepEqual(await titles(), [`Tax return ${last}: you can file it now, until 1 May`]);
+    await run(`${year}-04-18`);
+    await run(`${year}-04-25`);
+    assert.deepEqual((await titles()).sort(), [
+      `Tax return ${last}: two weeks left, until 1 May`,
+      `Tax return ${last}: you can file it now, until 1 May`,
+    ]);
+  });
+
   test('living together: the limits for two', async () => {
     await owner.ok('POST', '/api/life-events', { kind: 'living_together', on: d.addDays(d.today(), -30) }, 201);
     const c = await check(owner);

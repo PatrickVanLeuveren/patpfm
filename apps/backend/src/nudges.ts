@@ -59,6 +59,10 @@ export const EVENTS: Record<string, string> = {
     'There is room to start investing: savings above a buffer of three months of spending and the goals, money kept each month, no expensive debt and no investment plan yet (at most once every half year)',
   allowance_possible:
     'A health insurance, rent or childcare is paid, no allowance for it comes in, and income and savings look well within the limits (once a year for each allowance)',
+  student_travel_stop:
+    'Student finance from DUO stopped coming in: the student travel product has to be stopped by the student, or DUO fines (once for each time it stops)',
+  tax_return_due:
+    'The tax return over last year can be filed, for someone with salary in that year: when the period opens on 1 March and two weeks before 1 May, until they say it is filed',
   home_bought_seen:
     'The bank data shows signs of a bought home (a payment to a notary, or a new mortgage payment) and there is no mortgage yet (once)',
 };
@@ -131,6 +135,8 @@ const SUBJECT_EVENTS = new Set([
   'home_bought_seen',
   'ready_to_invest',
   'allowance_possible',
+  'student_travel_stop',
+  'tax_return_due',
 ]);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
@@ -166,6 +172,8 @@ export type NudgeEvent =
   | 'loan_last_payment'
   | 'loan_figures_asked'
   | 'allowance_possible'
+  | 'student_travel_stop'
+  | 'tax_return_due'
   | 'payment_request_due'
   | 'payment_request_paid'
   | 'payment_request_asked';
@@ -410,6 +418,8 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   home_bought_seen: at('Answer under Goals', 'goals'),
   ready_to_invest: open('See what it takes', 'investments'),
   allowance_possible: open('See the check', 'home'),
+  student_travel_stop: open('See what to do', 'home'),
+  tax_return_due: open('See the check', 'home'),
 };
 
 /**

@@ -35,7 +35,7 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/insights` | Spending or income per category level and per merchant, with comparison and trend |
 | `GET /api/outlook` | Predicted payments and incomes and the projected balance |
 | `POST /api/afford` | "Can I afford this?": an amount on a day against the predicted balance |
-| `GET /api/allowances` | The allowances check: care, rent and childcare allowance the user gets or may be missing |
+| `GET /api/allowances` | The check on Home: care, rent and childcare allowance the user gets or may be missing, the student travel product and the tax return |
 | `POST /api/allowances/answer` | Body `{"kind": "rent", "answer": "applied"}`: what the user says about one, for this year |
 | `GET /api/transactions` | Search and page through the ledger |
 | `PATCH /api/transactions/{id}` | Body `{"categoryId": "…"}`. Corrects the category |
@@ -278,6 +278,20 @@ a fixed income limit). A year whose figures are not in yet uses the latest year 
 to `FIGURES` when the Tax Office publishes its final figures. Childcare allowance has no income
 limit: paid childcare without the allowance is `possible`.
 
+Two more lines stand in the same list (`apps/backend/src/reminders.ts`). Every line carries `label`
+(what the status means there, or null for the usual words), `url`, `actionLabel` and `doneLabel`.
+
+- **`student_travel`**, the student travel product, from incoming payments that say
+  `STUDIEFINANCIERING` in the last 200 days. Came in at least twice and not in the last 45 days:
+  `possible` with the label *Stop it in time* (the product does not stop by itself and DUO fines
+  every half month it stays on the card; the app names no amount). Still coming in and €40 a month
+  or more paid for public transport (`transport.public`, last three months): `check`. Otherwise
+  `not_applicable`.
+- **`tax_return`**, the return over last year, from 1 March up to and including 30 April, for a user
+  with salary (`income.salary`) in that year; outside those days `not_applicable`. Less than
+  €14,000 of salary in the year, or salary in ten months or fewer while the bank data covers the
+  whole year: `possible`, *You may get money back*. Otherwise `check`, *Open until 1 May*.
+
 `open` counts the items that are `possible` or `check` and not answered. `POST
 /api/allowances/answer` with `{ "kind": "care" | "rent" | "childcare", "answer": "applied" |
 "not_for_me" | null }` keeps what the user said for that year (table `allowance_answer`); null
@@ -285,7 +299,10 @@ takes it back.
 
 The daily refresh (step *Allowances*) adds the rule `allowance_possible` and sends the nudge *You
 may be missing out on …* once a year for each allowance that is `possible` and not answered; it
-opens Home. `check` gives no nudge.
+opens Home. `check` gives no nudge. The same step sends *Stopped studying? Stop your student travel
+product* (rule `student_travel_stop`) once for each time the student finance stops, and for the tax
+return (rule `tax_return_due`) one nudge when the period opens and one from 17 April, unless the
+user answered that line. An answer counts for the calendar year.
 
 ### `GET /api/income/rhythm`
 

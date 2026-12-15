@@ -97,6 +97,8 @@ const UPGRADES = `
       answered_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (user_id, kind, year)
   );
+  ALTER TABLE allowance_answer DROP CONSTRAINT IF EXISTS allowance_answer_kind_check;
+  ALTER TABLE allowance_answer ADD CONSTRAINT allowance_answer_kind_check CHECK (kind IN ('care','rent','childcare','student_travel','tax_return'));
   ALTER TABLE nudge ADD COLUMN IF NOT EXISTS helpful boolean;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS login text;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_hash text;

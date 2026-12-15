@@ -118,8 +118,10 @@ export async function routes(app: FastifyInstance) {
         .rows[0];
     if (!u) return reply.code(401).send({ error: 'Not signed in' });
     // The first request of a user's day: the once-a-day work is done now when the queue did not get to
-    // them yet, so they never look at yesterday's outlook. A failure is the queue's to try again.
-    if (u.refreshed_on && u.refreshed_on < today()) await bringUpToDate(userId!).catch((e) => req.log.error(e));
+    // them yet, so they never look at yesterday's outlook. The same for a user who was never worked
+    // out, right after the app starts or they were added: the request waits for that first time
+    // instead of showing an empty Home. A failure is the queue's to try again.
+    if (!u.refreshed_on || u.refreshed_on < today()) await bringUpToDate(userId!).catch((e) => req.log.error(e));
     req.userId = userId!;
     req.role = u.role;
     // The admin parts are open to everyone unless the installation says administrators only.

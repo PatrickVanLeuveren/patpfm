@@ -16,7 +16,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `lifeevents.tsx` | Life events on Goals: moving in together, buying a home, a wedding or a baby, planned or past, each with its plan (what to save for, made into goals, what changes every month, with your own amounts, and what to arrange, ticked off); the app's question when it sees signs of a bought home, which leads into adding the mortgage |
 | `productstart.tsx` | Adding a mortgage, investments or an insurance: the payment to pick (`StartProduct`) and the buttons on Picture (`AddProducts`) |
 | `nextstep.tsx` | *One step to turn it around* on Outlook and *Your income varies* on Home |
-| `allowances.tsx` | The allowances check on Home: care, rent and childcare allowance, what the app sees, the link to the test calculation and *I applied* / *Not for me* |
+| `allowances.tsx` | The check on Home, *Money you may be missing*: care, rent and childcare allowance, the student travel product and the tax return, with what the app sees, a link to where it is arranged and the buttons that close a line for the year |
 | `afford.tsx` | "Can I afford this?" on Outlook: an amount and a day, the answer with the lowest balance that follows, and planning it as a one-off payment |
 | `yearahead.tsx` | The year ahead on Outlook: per month what a usual month leaves over, with the monthly changes of life events from the month they start, a chart and a table |
 | `investroom.tsx` | Room to invest, on Investments before there is a plan: savings minus goals minus a buffer of three months of spending, why it is not time yet, and how to start |
