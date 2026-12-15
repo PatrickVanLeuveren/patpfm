@@ -247,11 +247,11 @@ export async function allowanceFacts(c: Pick<Client, 'query'>, userId: string, t
   const q = async (sql: string, args: unknown[]) => (await c.query(sql, args)).rows;
   // One after the other: the daily round passes a client that is inside a transaction.
   const paid = await q(
-    `SELECT k.path::text AS path, sum(-t.amount - t.shared_out)::float8 AS total,
+    `SELECT k.path::text AS path, sum(t.spent)::float8 AS total,
               count(DISTINCT date_trunc('month', t.booking_date))::int AS months,
               bool_or(t.description ILIKE '%KAMER%' OR coalesce(t.counterparty_name, '') ILIKE '%KAMER%') AS room
-       FROM transaction t JOIN category k ON k.id = t.category_id
-       WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND t.status = 'booked' AND t.booking_date > $2
+       FROM spend_slice t JOIN category k ON k.id = t.category_id
+       WHERE t.user_id = $1 AND t.spent > 0 AND NOT t.is_internal_transfer AND t.status = 'booked' AND t.booking_date > $2
          AND k.path <@ ARRAY['living.health.insurance','living.housing.rent','living.housing.mortgage','living.children.childcare']::ltree[]
        GROUP BY 1`,
     [userId, since],

@@ -2586,6 +2586,139 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/transactions/{id}/parts:
+    put:
+      tags:
+      - Transactions
+      summary: 'Divides a payment over categories; what gets no part stays in the category of the payment itself'
+      operationId: put_transaction_parts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - parts
+              properties:
+                parts:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - categoryId
+                    - amount
+                    properties:
+                      categoryId:
+                        type: string
+                        format: uuid
+                      amount:
+                        type: integer
+                        minimum: 1
+                        description: In cents
+                      note:
+                        anyOf:
+                        - type: string
+                          maxLength: 80
+                        - type: 'null'
+                  minItems: 1
+                  maxItems: 10
+                  description: Each a category once; together at most the payment minus what others pay back
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - parts
+                - rest
+                properties:
+                  parts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - categoryId
+                      - category
+                      - icon
+                      - amount
+                      - note
+                      properties:
+                        categoryId:
+                          type: string
+                          format: uuid
+                        category:
+                          type: string
+                          description: The category as the app shows it
+                        icon:
+                          type: string
+                        amount:
+                          type: integer
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                  rest:
+                    type: integer
+                    description: What stays in the category of the payment itself
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Transactions
+      summary: 'Makes a divided payment whole again'
+      operationId: delete_transaction_parts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - parts
+                - rest
+                properties:
+                  parts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - categoryId
+                      - category
+                      - icon
+                      - amount
+                      - note
+                      properties:
+                        categoryId:
+                          type: string
+                          format: uuid
+                        category:
+                          type: string
+                          description: The category as the app shows it
+                        icon:
+                          type: string
+                        amount:
+                          type: integer
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                  rest:
+                    type: integer
+                    description: What stays in the category of the payment itself
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/transactions/{id}/split:
     put:
       tags:

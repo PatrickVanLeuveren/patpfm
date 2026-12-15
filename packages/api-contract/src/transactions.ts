@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { Answer, Body, Day, OrNull, Problem, route } from './route.js';
+import { Answer, Body, Cents, Day, Id, IdParams, OrNull, Problem, route } from './route.js';
 
 const Incoming = Type.Object({
   externalId: Type.String({
@@ -46,7 +46,48 @@ export const BatchAnswer = Answer({
 });
 export type BatchAnswer = Static<typeof BatchAnswer>;
 
+export const PartsAnswer = Answer({
+  parts: Type.Array(
+    Answer({
+      categoryId: Id(),
+      category: Type.String({ description: 'The category as the app shows it' }),
+      icon: Type.String(),
+      amount: Cents(),
+      note: OrNull(Type.String()),
+    }),
+  ),
+  rest: Cents({ description: 'What stays in the category of the payment itself' }),
+});
+export type PartsAnswer = Static<typeof PartsAnswer>;
+
 export const Transactions = {
+  /** Divides a payment over categories. What gets no part stays in the payment's own category. */
+  setParts: route('PUT', '/api/transactions/:id/parts', {
+    params: IdParams,
+    body: Body({
+      parts: Type.Array(
+        Type.Object({
+          categoryId: Id({ errorMessage: 'Choose a category for every part' }),
+          amount: Cents({ minimum: 1, description: 'In cents', errorMessage: 'Fill in an amount for every part' }),
+          note: Type.Optional(
+            OrNull(Type.String({ maxLength: 80 }), { errorMessage: 'A note is at most 80 characters' }),
+          ),
+        }),
+        {
+          minItems: 1,
+          maxItems: 10,
+          description: 'Each a category once; together at most the payment minus what others pay back',
+          errorMessage: 'Send one to ten parts, each with a category and an amount',
+        },
+      ),
+    }),
+    response: { 200: PartsAnswer, 400: Problem, 404: Problem, 409: Problem },
+  }),
+  /** Makes a divided payment whole again: everything counts in its own category. */
+  removeParts: route('DELETE', '/api/transactions/:id/parts', {
+    params: IdParams,
+    response: { 200: PartsAnswer, 404: Problem },
+  }),
   batch: route('POST', '/api/transactions/batch', {
     body: Body({
       source: Type.Optional(Type.String({ maxLength: 40, errorMessage: 'source is a short name' })),

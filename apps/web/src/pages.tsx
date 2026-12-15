@@ -979,6 +979,11 @@ export function Transactions() {
                       <span className="tag" data-split-tag>
                         split · yours {money(-t.amount - t.sharedOut)}
                       </span>
+                    )}
+                    {t.splitOut > 0 && (
+                      <span className="tag" data-parts-tag>
+                        divided over categories
+                      </span>
                     )}{' '}
                     <TagChips tags={t.tags} />
                     <div className="muted small">

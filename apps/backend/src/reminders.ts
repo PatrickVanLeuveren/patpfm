@@ -165,9 +165,9 @@ export async function reminderFacts(c: Pick<Client, 'query'>, userId: string, to
     [userId, addDays(today, -200)],
   );
   const travel = await q(
-    `SELECT coalesce(sum(-t.amount - t.shared_out), 0)::float8 AS total, count(DISTINCT date_trunc('month', t.booking_date))::int AS months
-     FROM transaction t JOIN category k ON k.id = t.category_id
-     WHERE t.user_id = $1 AND t.amount < 0 AND NOT t.is_internal_transfer AND t.status = 'booked' AND t.booking_date > $2
+    `SELECT coalesce(sum(t.spent), 0)::float8 AS total, count(DISTINCT date_trunc('month', t.booking_date))::int AS months
+     FROM spend_slice t JOIN category k ON k.id = t.category_id
+     WHERE t.user_id = $1 AND t.spent > 0 AND NOT t.is_internal_transfer AND t.status = 'booked' AND t.booking_date > $2
        AND k.path <@ 'transport.public'`,
     [userId, addDays(today, -92)],
   );

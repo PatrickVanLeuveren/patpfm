@@ -6,6 +6,7 @@ import { cleanDescriptor } from '../enrich.js';
 import { recategorise } from '../ledger.js';
 import { CADENCES, UNKNOWN_MERCHANT, cleanTags } from '../plans.js';
 import { categoryById, categoryLabel, categoryIcon } from '../reference.js';
+import { partsOf } from '../parts.js';
 import { sharesOf } from '../shares.js';
 import { isUuid, isDay } from '../values.js';
 
@@ -151,7 +152,7 @@ export async function planRoutes(api: FastifyInstance) {
               t.is_historical AS historical, t.created_at AS "receivedAt", t.recurring_series_id AS "seriesId",
               (SELECT coalesce(nullif(sm.display_name, 'Unknown'), initcap(s.label)) FROM recurring_series s LEFT JOIN merchant sm ON sm.id = s.merchant_id WHERE s.id = t.recurring_series_id) AS "seriesName",
               (SELECT k.source FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS source,
-              (SELECT k.external_id FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS "externalId", t.shared_out AS "sharedOut",
+              (SELECT k.external_id FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS "externalId", t.shared_out AS "sharedOut", t.split_out AS "splitOut",
               (SELECT p.id FROM payment_share p WHERE p.user_id = t.user_id AND p.settled_transaction_id = t.id) AS "paysBackShare"
        FROM transaction t JOIN merchant m ON m.id = t.merchant_id JOIN account a ON a.id = t.account_id WHERE t.user_id = $1 AND t.id = $2`,
             [req.userId, id],
@@ -173,6 +174,7 @@ export async function planRoutes(api: FastifyInstance) {
       similar,
       descriptor: cleanDescriptor(`${r.counterparty ?? ''} ${r.description}`),
       shares: await sharesOf(pool, req.userId, id),
+      parts: await partsOf(pool, req.userId, id),
     };
   });
 

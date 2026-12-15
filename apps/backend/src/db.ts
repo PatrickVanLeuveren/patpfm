@@ -414,6 +414,26 @@ const UPGRADES = `
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS commitment_id uuid;
   ALTER TABLE forecast_item ADD COLUMN IF NOT EXISTS share_id uuid;
   ALTER TABLE transaction ADD COLUMN IF NOT EXISTS shared_out bigint NOT NULL DEFAULT 0;
+  ALTER TABLE transaction ADD COLUMN IF NOT EXISTS split_out bigint NOT NULL DEFAULT 0;
+  CREATE TABLE IF NOT EXISTS transaction_part (   -- a part of a payment with a category of its own
+      id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      transaction_id uuid NOT NULL,
+      booking_date   date NOT NULL,               -- of the payment, as its key has it
+      category_id    uuid NOT NULL REFERENCES category,
+      amount         bigint NOT NULL CHECK (amount > 0),
+      note           text,
+      created_at     timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, transaction_id, category_id)
+  );
+  CREATE OR REPLACE VIEW spend_slice AS   -- what was spent per category: a payment's own rest, and its parts
+    SELECT t.user_id, t.id AS transaction_id, t.account_id, t.booking_date, t.status, t.is_internal_transfer,
+           t.description, t.counterparty_name, t.category_id, (-t.amount - t.shared_out - t.split_out) AS spent
+      FROM transaction t WHERE t.amount < 0
+    UNION ALL
+    SELECT t.user_id, t.id, t.account_id, t.booking_date, t.status, t.is_internal_transfer,
+           t.description, t.counterparty_name, p.category_id, p.amount
+      FROM transaction_part p JOIN transaction t ON t.user_id = p.user_id AND t.id = p.transaction_id AND t.booking_date = p.booking_date;
   CREATE TABLE IF NOT EXISTS payment_share (
       id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id                 uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
