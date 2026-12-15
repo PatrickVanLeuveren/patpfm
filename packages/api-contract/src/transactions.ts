@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { Answer, Body, Cents, Day, Id, IdParams, OrNull, Problem, route } from './route.js';
+import { Answer, Body, Cents, Day, Id, IdParams, Ok, OrNull, Problem, route } from './route.js';
 
 const Incoming = Type.Object({
   externalId: Type.String({
@@ -60,7 +60,35 @@ export const PartsAnswer = Answer({
 });
 export type PartsAnswer = Static<typeof PartsAnswer>;
 
+export const Receipt = Answer({
+  image: Type.String({ description: 'The photo as a `data:` address (JPEG, PNG or WebP), to show as it is' }),
+  bytes: Type.Integer({ description: 'How large the photo is' }),
+  addedAt: Type.String({ format: 'date-time' }),
+});
+export type Receipt = Static<typeof Receipt>;
+
 export const Transactions = {
+  /** The photo of the receipt with a transaction; 404 without one. */
+  receipt: route('GET', '/api/transactions/:id/receipt', {
+    params: IdParams,
+    response: { 200: Receipt, 404: Problem },
+  }),
+  /** Keeps a photo of the receipt with a transaction, in place of one that was there. */
+  setReceipt: route('PUT', '/api/transactions/:id/receipt', {
+    params: IdParams,
+    body: Body({
+      image: Type.String({
+        maxLength: 1_100_000,
+        description: 'The photo as a `data:` address with base64: JPEG, PNG or WebP, at most 800 KB',
+        errorMessage: 'Send the photo as a picture of at most 800 KB',
+      }),
+    }),
+    response: { 200: Receipt, 400: Problem, 404: Problem },
+  }),
+  removeReceipt: route('DELETE', '/api/transactions/:id/receipt', {
+    params: IdParams,
+    response: { 200: Ok, 404: Problem },
+  }),
   /** Divides a payment over categories. What gets no part stays in the payment's own category. */
   setParts: route('PUT', '/api/transactions/:id/parts', {
     params: IdParams,

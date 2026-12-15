@@ -2719,6 +2719,101 @@ paths:
                 additionalProperties: false
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/transactions/{id}/receipt:
+    get:
+      tags:
+      - Transactions
+      summary: 'The photo of the receipt kept with a transaction'
+      operationId: get_transaction_receipt
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - image
+                - bytes
+                - addedAt
+                properties:
+                  image:
+                    type: string
+                    description: The photo as a `data:` address (JPEG, PNG or WebP), to show as it is
+                  bytes:
+                    type: integer
+                    description: How large the photo is
+                  addedAt:
+                    type: string
+                    format: date-time
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Transactions
+      summary: 'Keeps a photo of the receipt with a transaction, in place of the one there was'
+      operationId: put_transaction_receipt
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - image
+                - bytes
+                - addedAt
+                properties:
+                  image:
+                    type: string
+                    description: The photo as a `data:` address (JPEG, PNG or WebP), to show as it is
+                  bytes:
+                    type: integer
+                    description: How large the photo is
+                  addedAt:
+                    type: string
+                    format: date-time
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - image
+              properties:
+                image:
+                  type: string
+                  maxLength: 1100000
+                  description: 'The photo as a `data:` address with base64: JPEG, PNG or WebP, at most 800 KB'
+    delete:
+      tags:
+      - Transactions
+      summary: 'Removes the photo of the receipt'
+      operationId: delete_transaction_receipt
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/transactions/{id}/split:
     put:
       tags:

@@ -984,6 +984,11 @@ export function Transactions() {
                       <span className="tag" data-parts-tag>
                         divided over categories
                       </span>
+                    )}
+                    {t.hasReceipt && (
+                      <span className="tag" data-receipt-tag title="A photo of the receipt is kept with it">
+                        🧾 receipt
+                      </span>
                     )}{' '}
                     <TagChips tags={t.tags} />
                     <div className="muted small">

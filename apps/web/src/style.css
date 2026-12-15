@@ -6123,6 +6123,29 @@ input.invalid {
 .next-step {
   border-left: 4px solid var(--accent);
 }
+.receipt-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.receipt-photo.large {
+  max-height: none;
+  width: 100%;
+}
+.receipt-open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  box-shadow: none;
+}
+.receipt-open[aria-pressed='true'] {
+  cursor: zoom-out;
+}
 .part-line {
   margin-bottom: 8px;
 }

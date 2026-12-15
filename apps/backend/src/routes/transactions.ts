@@ -14,6 +14,7 @@ import { DetailsError, readDetails, saveDetails, warnEndingPatterns, type Patter
 import { insuranceChanges, looksLikeMortgage, mortgageChangesFor, productFor } from '../products.js';
 import { PartsError, partsOf, readParts, setParts, type Part } from '../parts.js';
 import { afterTransactions } from '../queue.js';
+import { keepReceipt, readPicture, ReceiptError, receiptOf, removeReceipt } from '../receipts.js';
 import { recompute } from '../recompute.js';
 import { SEEN_TWICE_SQL, SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
 import { categoryById, categoryIcon, categoryLabel } from '../reference.js';
@@ -76,6 +77,7 @@ export async function transactionRoutes(api: FastifyInstance) {
         `SELECT t.id, t.booking_date AS date, t.amount, t.description, t.counterparty_name AS counterparty, m.display_name AS merchant,
               t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account, t.tags, t.merchant_id AS "merchantId", m.logo_url AS logo,
               t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal, t.shared_out AS "sharedOut", t.split_out AS "splitOut",
+              EXISTS (SELECT 1 FROM transaction_receipt r WHERE r.user_id = t.user_id AND r.transaction_id = t.id) AS "hasReceipt",
               (SELECT p.kind FROM financial_product p WHERE p.series_id = t.recurring_series_id AND p.status = 'active') AS product,
               (SELECT s.purpose FROM recurring_series s WHERE s.id = t.recurring_series_id) AS purpose
        ${sql} ORDER BY t.booking_date DESC, t.created_at DESC, t.id LIMIT ${limit} OFFSET ${offset}`,
@@ -383,6 +385,30 @@ export async function transactionRoutes(api: FastifyInstance) {
       }
       return reply.send({ parts: [], rest: -x.amount - x.shared });
     }),
+  );
+
+  /** The photo of the receipt with a transaction: read, keep (in place of the one there was) and remove. */
+  web.get('/api/transactions/:id/receipt', { schema: Transactions.receipt.schema }, async (req, reply) => {
+    const r = isUuid(req.params.id) ? await receiptOf(pool, req.userId, req.params.id) : null;
+    return r ?? reply.code(404).send({ error: 'No receipt with this transaction' });
+  });
+  web.put('/api/transactions/:id/receipt', { schema: Transactions.setReceipt.schema }, async (req, reply) => {
+    const { id } = req.params;
+    let picture: ReturnType<typeof readPicture>;
+    try {
+      picture = readPicture(req.body.image);
+    } catch (e) {
+      if (e instanceof ReceiptError) return reply.code(400).send({ error: e.message, field: 'image' });
+      throw e;
+    }
+    if (!isUuid(id) || !(await keepReceipt(pool, req.userId, id, picture)))
+      return reply.code(404).send({ error: 'Not found' });
+    return (await receiptOf(pool, req.userId, id))!;
+  });
+  web.delete('/api/transactions/:id/receipt', { schema: Transactions.removeReceipt.schema }, async (req, reply) =>
+    isUuid(req.params.id) && (await removeReceipt(pool, req.userId, req.params.id))
+      ? { ok: true as const }
+      : reply.code(404).send({ error: 'No receipt with this transaction' }),
   );
 
   /**
