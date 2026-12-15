@@ -6143,6 +6143,18 @@ input.invalid {
 li.trip-line {
   align-items: flex-start;
 }
+.review-picture {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  border-radius: 18px;
+  margin-bottom: 12px;
+}
+.review-lines {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.7;
+}
 .trip-page > * + * {
   margin-top: 16px;
 }

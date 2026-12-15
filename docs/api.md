@@ -1801,6 +1801,18 @@ added. `link` is the page that shows it. `types` lists what a user can add per s
 | `PUT /api/net-worth/items/{id}` with the same fields | Changes it. Another amount is a figure of today (`valuedOn`); the same amount keeps its day |
 | `DELETE /api/net-worth/items/{id}` | Removes it |
 
+**The review of a month or a year.** `GET /api/review?period=2026-11` (a month) or `?period=2026`
+(a year); without `period` the last month that is complete. Calendar months and years; a period
+that still runs counts up to today (`period.complete` is false) and is compared with the same
+stretch of the one before. It gives `income`, `spent`, `kept` and `keptPct`, `previous` (what was
+spent the period before and `changePct`), `payments`, `noSpendDays` (days without a payment apart
+from fixed costs), `fixedPct`, the five largest main `categories` with their share, the five
+`merchants` most was paid to, the `biggest` payment and the `busiestDay` (all three without fixed
+costs), `months` (with a year), the `trips` that started in it, and `periods`: the months and
+years there is something to say about. `highlights` says what stood out in sentences with
+amounts; `share` says it for others, in shares and names without any amount: the web app draws
+the picture to share from it. 400 for what is no month or year, or lies ahead.
+
 
 `GET /api/transactions/{id}` gives `parts` and `splitOut` (their sum); the list gives `splitOut`.
 A split over people comes first: shares can take at most what is not divided over categories.

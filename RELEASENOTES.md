@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Your month and your year in review
+- **Open the review** under Insights: what came in, what went out and what you kept, for a month
+  or a whole year, next to the month or year before.
+- **What stood out**: where most went, the shop you paid most often, your most expensive day,
+  the days you spent nothing, your trips, and for a year the most expensive and the lightest month.
+- **A picture to share**, without amounts and without your name: only shares and names, such as
+  *I kept 21% of what came in*. Share it straight from your phone or save it.
+
 ### What you own and what you owe
 - **Your whole balance in one place**, on Picture: what you own (accounts, investments, your home)
   next to what you owe (mortgage, loans), and the difference.

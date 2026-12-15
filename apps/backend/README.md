@@ -35,6 +35,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `receipts.ts` | The photo of a receipt with a transaction: what is accepted as a picture (by its first bytes, at most 800 KB), keeping, reading and removing it |
 | `trips.ts` | Trips: what is accepted as one, tagging the payments of its days (also as a step of bringing a user up to date), remembering what the user took out, and the summary |
 | `networth.ts` | What someone owns and owes: the accounts, investment plans, home, mortgage and loans as lines, what the user adds, and the totals |
+| `review.ts` | The review of a month or a year: the period and the one before it, the figures, and what stood out, with amounts for the user and without for others |
 | `reminders.ts` | The student travel product (stop it when the student finance stops) and the tax return (1 March until 1 May) as lines of the check on Home |
 | `afford.ts` | "Can I afford this?": an amount on a day against the predicted balance |
 | `care.ts` | The questions users have, how they are answered, and the score per user and group |

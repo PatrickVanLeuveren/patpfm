@@ -3420,6 +3420,257 @@ paths:
                 additionalProperties: false
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/review:
+    get:
+      tags:
+      - Screens
+      summary: 'The review of a month or a year: what came in and went out, where it went and what stood out'
+      operationId: get_review
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - period
+                - periods
+                - income
+                - spent
+                - kept
+                - keptPct
+                - previous
+                - payments
+                - noSpendDays
+                - fixedPct
+                - categories
+                - merchants
+                - biggest
+                - busiestDay
+                - months
+                - trips
+                - highlights
+                - share
+                properties:
+                  period:
+                    type: object
+                    required:
+                    - id
+                    - kind
+                    - label
+                    - from
+                    - to
+                    - complete
+                    properties:
+                      id:
+                        type: string
+                      kind:
+                        enum:
+                        - month
+                        - year
+                      label:
+                        type: string
+                      from:
+                        type: string
+                        format: date
+                      to:
+                        type: string
+                        format: date
+                        description: 'The last day counted: the end of the period, or today when it is still running'
+                      complete:
+                        type: boolean
+                        description: False while the period is still running
+                    additionalProperties: false
+                  periods:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - kind
+                      - label
+                      properties:
+                        id:
+                          type: string
+                          description: A month as 2026-11, a year as 2026
+                        kind:
+                          enum:
+                          - month
+                          - year
+                        label:
+                          type: string
+                          description: November 2026, or 2026
+                      additionalProperties: false
+                    description: The months and years there is something to say about, the latest first
+                  income:
+                    type: integer
+                    description: What came in, without money between own accounts
+                  spent:
+                    type: integer
+                    description: What went out, without money between own accounts and without what others pay back
+                  kept:
+                    type: integer
+                    description: income minus spent; below 0 when more went out
+                  keptPct:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: kept as a percentage of income; null without income
+                  previous:
+                    anyOf:
+                    - type: object
+                      required:
+                      - label
+                      - spent
+                      - changePct
+                      properties:
+                        label:
+                          type: string
+                        spent:
+                          type: integer
+                        changePct:
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                          description: How much more (above 0) or less was spent than then
+                      additionalProperties: false
+                    - type: 'null'
+                    description: The period before, of the same length; null when there are no payments in it
+                  payments:
+                    type: integer
+                    description: How many payments went out
+                  noSpendDays:
+                    type: integer
+                    description: Days in the period on which nothing was paid apart from fixed costs
+                  fixedPct:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: The part of spending that belongs to a recurring pattern, as a percentage; null without spending
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - name
+                      - icon
+                      - amount
+                      - sharePct
+                      properties:
+                        name:
+                          type: string
+                        icon:
+                          type: string
+                        amount:
+                          type: integer
+                        sharePct:
+                          type: integer
+                      additionalProperties: false
+                    description: Spending per main category, the five largest
+                  merchants:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - name
+                      - amount
+                      - count
+                      properties:
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                        count:
+                          type: integer
+                      additionalProperties: false
+                    description: Where most was spent, the five largest; without fixed costs
+                  biggest:
+                    anyOf:
+                    - type: object
+                      required:
+                      - id
+                      - name
+                      - day
+                      - amount
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        day:
+                          type: string
+                          format: date
+                        amount:
+                          type: integer
+                      additionalProperties: false
+                    - type: 'null'
+                    description: The largest payment that is not a fixed cost
+                  busiestDay:
+                    anyOf:
+                    - type: object
+                      required:
+                      - day
+                      - amount
+                      properties:
+                        day:
+                          type: string
+                          format: date
+                        amount:
+                          type: integer
+                      additionalProperties: false
+                    - type: 'null'
+                    description: The day most was spent, without fixed costs
+                  months:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - month
+                      - income
+                      - spent
+                      properties:
+                        month:
+                          type: string
+                          format: date
+                        income:
+                          type: integer
+                        spent:
+                          type: integer
+                      additionalProperties: false
+                    description: 'With a year: per month; empty with a month'
+                  trips:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - total
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        total:
+                          type: integer
+                      additionalProperties: false
+                    description: Trips that started in the period
+                  highlights:
+                    type: array
+                    items:
+                      type: string
+                    description: What stands out, in sentences with amounts
+                  share:
+                    type: array
+                    items:
+                      type: string
+                    description: 'The same, written to show to others: shares and names, no amounts'
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/trips:
     get:
       tags:

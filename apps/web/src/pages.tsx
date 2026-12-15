@@ -27,6 +27,7 @@ import { TagChips, TxTable } from './tx';
 import { Logo, Seasonal } from './merchant';
 import { YearAhead } from './yearahead';
 import { TripsCard } from './trips';
+import { ReviewCard } from './review';
 
 export const CADENCE: Record<string, string> = {
   weekly: 'Weekly',
@@ -657,6 +658,7 @@ export function Insights() {
           );
         })()
       )}
+      <ReviewCard />
       <TripsCard />
     </>
   );
