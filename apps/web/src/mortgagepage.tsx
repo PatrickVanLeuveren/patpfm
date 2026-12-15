@@ -131,7 +131,9 @@ export function MortgagePage() {
                       <td className="right num" data-label={t('Still to repay')}>
                         {money0(p.balance)}
                         {p.savings && (
-                          <div className="muted small">{t('{amount} saved', { amount: money0(p.savings.balance) })}</div>
+                          <div className="muted small">
+                            {t('{amount} saved', { amount: money0(p.savings.balance) })}
+                          </div>
                         )}
                       </td>
                       <td className="nowrap" data-label={t('Interest')}>
@@ -145,7 +147,9 @@ export function MortgagePage() {
                       <td className="right num" data-label={t('Each month')}>
                         {money(p.payment)}
                         {p.view && (
-                          <div className="muted small">{t('{amount} interest', { amount: money0(p.view.interest) })}</div>
+                          <div className="muted small">
+                            {t('{amount} interest', { amount: money0(p.view.interest) })}
+                          </div>
                         )}
                       </td>
                       <td className="nowrap" data-label={t('Repaid')}>

@@ -516,7 +516,7 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
                   <th className="right">{t('Difference')}</th>
                 </>
               )}
-              <th className="right wide">{t('Share')}</th>
+              <th className="right wide">{t('Share of spending')}</th>
             </tr>
           </thead>
           <tbody>

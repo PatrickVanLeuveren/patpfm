@@ -51,8 +51,8 @@ export const outlook: Record<string, string> = {
   'What came in and what went out per month. Money between your own accounts is left out.':
     'Wat er per maand binnenkwam en wat eruit ging. Geld tussen je eigen rekeningen telt niet mee.',
   'Income and spending per month': 'Inkomen en uitgaven per maand',
-  'Came in': 'Kwam binnen',
-  'Went out': 'Ging eruit',
+  'Came in': 'Binnengekomen',
+  'Went out': 'Uitgegeven',
   'The difference, month by month': 'Het verschil, maand voor maand',
   'What came in minus what went out. Above the line more came in, below it more went out.':
     'Wat er binnenkwam min wat eruit ging. Boven de lijn kwam er meer binnen, eronder ging er meer uit.',
@@ -85,7 +85,7 @@ export const outlook: Record<string, string> = {
   'Spending per category: the average per month in the last {n} months next to the {n} months before. The line shows the months of this period.':
     'Uitgaven per categorie: het gemiddelde per maand in de afgelopen {n} maanden naast de {n} maanden ervoor. De lijn laat de maanden van deze periode zien.',
   'This period': 'Deze periode',
-  Share: 'Aandeel',
+  'Share of spending': 'Aandeel van uitgaven',
   'Your goals in this picture': 'Je doelen in dit totaalbeeld',
   'Your goal asks {amount} a month from here.': 'Je doel vraagt vanaf nu {amount} per maand.',
   'Together your {n} goals ask {amount} a month from here.': 'Samen vragen je {n} doelen vanaf nu {amount} per maand.',
