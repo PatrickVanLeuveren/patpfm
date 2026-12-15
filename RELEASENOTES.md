@@ -5,6 +5,22 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### The app proposes the next step
+- **Budgets in one tap.** With no budgets yet, Insights proposes up to four, for the everyday
+  spending where most of your money goes, each at what you usually spend. *Set these budgets*
+  sets them at once; you can change or remove each one.
+- **One step when your balance is sliding.** Under the trend on Outlook the app names one thing to
+  do: the kind of spending that grew most, what going back to your usual saves a month, and a
+  button that puts a budget on it. When nothing grew, it shows what your subscriptions cost.
+- **Two ways back for a goal that is behind.** Set aside what you need each month and keep your
+  date, or keep saving as you do and move the date to the day you would get there.
+- **Your income varies.** When your income is not the same every month (a side job, a zero-hours
+  contract, freelance work), Home shows what came in per month, a careful month, and whether that
+  covers your costs. If not, one tap keeps the difference as your buffer. Free to spend still
+  counts only income the app expects, never money that may not come.
+- **Did this help?** Under every nudge you can answer with 👍 or 👎. It shows which nudges are
+  worth sending.
+
 ### Can I afford this?
 - **Outlook** has a new card, *Can I afford this?*. Fill in what something costs and the day you
   would pay, and the app answers **Yes, it fits**, **It fits, but only just** or **No, not on that

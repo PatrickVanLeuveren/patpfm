@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { BudgetProposal } from '@patpfm/api-contract';
 import { api, day, money0 } from './api';
 import { useData } from './usedata';
 import { Empty } from './art';
@@ -34,14 +35,17 @@ export function BudgetBar({ b }: { b: any }) {
 export function Budgets() {
   const { data, reload } = useData<any>('/budgets');
   const [form, setForm] = useState<{ category: string; amount: string } | null>(null);
+  const proposal = useData<BudgetProposal>('/budgets/proposal');
   const [error, setError] = useState('');
   if (!data) return null;
+  const proposed = proposal.data?.budgets ?? [];
   const run = (p: Promise<unknown>) =>
     p
       .then(() => {
         setError('');
         setForm(null);
         reload();
+        proposal.reload();
       })
       .catch((e) => setError(e.message));
   const save = (category: string, amount: number) =>
@@ -104,7 +108,33 @@ export function Budgets() {
           {error}
         </p>
       )}
-      {!data.budgets.length && !form && (
+      {!data.budgets.length && !form && proposed.length > 0 && (
+        <div className="budget-proposal" data-budget-proposal>
+          <b>Start from what you usually spend</b>
+          <p className="muted small">
+            The categories of everyday spending where most goes out, each at your usual amount per month. You can change
+            or remove every one of them afterwards.
+          </p>
+          <ul>
+            {proposed.map((b) => (
+              <li key={b.categoryId}>
+                <span>
+                  {b.icon} {b.name}
+                </span>
+                <b>{money0(b.amount)}</b>
+              </li>
+            ))}
+          </ul>
+          <button
+            className="primary"
+            onClick={() => run(api('/budgets/proposal', { method: 'POST' }))}
+            data-budget-proposal-set
+          >
+            Set these {proposed.length === 1 ? 'budget' : `${proposed.length} budgets`}
+          </button>
+        </div>
+      )}
+      {!data.budgets.length && !form && !proposed.length && (
         <Empty art="spending-insights">
           No budgets yet. A budget for one or two categories you want to keep an eye on is enough to start.
         </Empty>

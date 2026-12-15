@@ -6093,6 +6093,73 @@ input.invalid {
   white-space: nowrap;
 }
 
+/* What the app proposes: budgets, one step, a careful month, a fix for a goal */
+.budget-proposal,
+.goal-fix {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--card2);
+}
+.budget-proposal ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 12px;
+}
+.budget-proposal li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.goal-fix .row {
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.goal-fix button small {
+  display: block;
+  font-weight: normal;
+  opacity: 0.75;
+}
+.next-step {
+  border-left: 4px solid var(--accent);
+}
+.income-bars,
+.income-months {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.income-bars {
+  height: 100px;
+  margin-top: 12px;
+}
+.income-bars i {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 8px 8px 0 0;
+  background: var(--accent);
+}
+.income-bars i.low {
+  opacity: 0.45;
+}
+.income-bars u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--bad);
+}
+.income-months {
+  margin-bottom: 12px;
+}
+.income-months span {
+  flex: 1;
+  text-align: center;
+}
+.nudge-helpful {
+  margin: 4px 0;
+}
+
 /* Can I afford this? on the Outlook */
 .afford-answer {
   margin-top: 12px;

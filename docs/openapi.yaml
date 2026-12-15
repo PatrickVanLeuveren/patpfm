@@ -889,6 +889,267 @@ paths:
                           type: integer
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/budgets/proposal:
+    get:
+      tags:
+      - Screens
+      summary: 'Budgets the app proposes from the usual spending: at most four categories of everyday spending'
+      operationId: get_budgets_proposal
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - budgets
+                properties:
+                  budgets:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - categoryId
+                      - name
+                      - icon
+                      - usual
+                      - amount
+                      properties:
+                        categoryId:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        icon:
+                          type: string
+                        usual:
+                          type: integer
+                          description: What went out here per month, over the last 90 days
+                        amount:
+                          type: integer
+                          description: 'The budget proposed: the usual amount, rounded up to €10'
+                      additionalProperties: false
+                    description: At most four categories of everyday spending without a budget, most spent first; empty with less than two months of spending
+                additionalProperties: false
+    post:
+      tags:
+      - Screens
+      summary: 'Sets the proposed budgets as they are now'
+      operationId: post_budgets_proposal
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                - set
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  set:
+                    type: integer
+                    description: How many budgets were set
+                additionalProperties: false
+  /api/outlook/step:
+    get:
+      tags:
+      - Screens
+      summary: 'One step when the balance is sliding: a budget on the category that grew most, or a look at the subscriptions'
+      operationId: get_outlook_step
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - perMonth
+                - falling
+                - step
+                properties:
+                  perMonth:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: How the level of the balance changed per month; null without a month of history
+                  falling:
+                    type: boolean
+                    description: The level fell by €20 a month or more
+                  step:
+                    anyOf:
+                    - anyOf:
+                      - type: object
+                        required:
+                        - kind
+                        - categoryId
+                        - name
+                        - icon
+                        - now
+                        - usual
+                        - amount
+                        - saves
+                        properties:
+                          kind:
+                            type: string
+                            const: budget
+                          categoryId:
+                            type: string
+                            format: uuid
+                          name:
+                            type: string
+                          icon:
+                            type: string
+                          now:
+                            type: integer
+                            description: What went out in this category in the last 30 days
+                          usual:
+                            type: integer
+                            description: 'A usual 30 days: the 90 days before, divided by three'
+                          amount:
+                            type: integer
+                            description: 'The budget to set: the usual amount, rounded up to €10'
+                          saves:
+                            type: integer
+                            description: What it saves a month when spending goes back to usual
+                        additionalProperties: false
+                      - type: object
+                        required:
+                        - kind
+                        - count
+                        - perMonth
+                        properties:
+                          kind:
+                            type: string
+                            const: subscriptions
+                          count:
+                            type: integer
+                          perMonth:
+                            type: integer
+                            description: What the subscriptions cost together per month
+                        additionalProperties: false
+                      description: One thing to do about a falling balance
+                    - type: 'null'
+                    description: Null when the balance is not falling, or when nothing stands out
+                additionalProperties: false
+  /api/income/rhythm:
+    get:
+      tags:
+      - Screens
+      summary: 'Income per month, a careful month and whether it covers what a month costs'
+      operationId: get_income_rhythm
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - months
+                - average
+                - lowest
+                - highest
+                - careful
+                - varies
+                - monthlyCosts
+                - carefulLeaves
+                - buffer
+                - suggestedBuffer
+                properties:
+                  months:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - month
+                      - income
+                      properties:
+                        month:
+                          type: string
+                          format: date
+                          description: The first day of the month
+                        income:
+                          type: integer
+                      additionalProperties: false
+                    description: The full months with bank data, oldest first, six at most
+                  average:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                  lowest:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                  highest:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                  careful:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: 'What to count on in a month: the lowest of the months. Null with fewer than three months'
+                  varies:
+                    type: boolean
+                    description: The lowest month is more than a fifth below the average
+                  monthlyCosts:
+                    type: integer
+                    description: Fixed costs and usual day-to-day spending per month
+                  carefulLeaves:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: A careful month minus the monthly costs; negative is short
+                  buffer:
+                    type: integer
+                    description: The safety buffer set now
+                  suggestedBuffer:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: What a careful month is short, rounded up to €50, when that is more than the buffer set now
+                additionalProperties: false
+  /api/nudges/{id}/helpful:
+    post:
+      tags:
+      - Nudges
+      summary: 'The answer to Did this help? under a nudge'
+      operationId: post_nudge_helpful
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - helpful
+              properties:
+                helpful:
+                  type: boolean
   /api/afford:
     post:
       tags:
@@ -5679,6 +5940,7 @@ paths:
                       - state
                       - nextMilestone
                       - lifeEventId
+                      - laterDate
                       properties:
                         id:
                           type: string
@@ -5749,6 +6011,12 @@ paths:
                             format: uuid
                             description: The life event this goal saves for
                           - type: 'null'
+                        laterDate:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: 'For a goal that is behind: the day the target is reached when saving goes on as it did so far. Null when not behind or when there is no pace to go by'
                       additionalProperties: false
                   milestones:
                     type: array
@@ -7498,6 +7766,7 @@ paths:
                       - reason
                       - ruleId
                       - channel
+                      - helpful
                       - actions
                       properties:
                         id:
@@ -7540,6 +7809,11 @@ paths:
                           - push
                           - inbox
                           - digest
+                        helpful:
+                          anyOf:
+                          - type: boolean
+                          - type: 'null'
+                          description: What the user answered to "Did this help?"; null when not answered
                         actions:
                           type: array
                           items:

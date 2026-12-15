@@ -54,6 +54,18 @@ export async function nudgeRoutes(base: FastifyInstance) {
       : { rowCount: 0 };
     return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
   });
+  /** "Did this help?": the user's answer, kept with the nudge for the people improving the app. */
+  api.post('/api/nudges/:id/helpful', { schema: Nudges.helpful.schema }, async (req, reply) => {
+    const { id } = req.params;
+    const r = isUuid(id)
+      ? await pool.query(`UPDATE nudge SET helpful = $3 WHERE user_id = $1 AND id = $2`, [
+          req.userId,
+          id,
+          req.body.helpful,
+        ])
+      : { rowCount: 0 };
+    return r.rowCount ? { ok: true as const } : reply.code(404).send({ error: 'Not found' });
+  });
   api.post('/api/nudges/seen', { schema: Nudges.seen.schema }, async (req) => {
     await pool.query(
       `UPDATE nudge SET state = 'seen', responded_at = now() WHERE user_id = $1 AND state = 'delivered'`,

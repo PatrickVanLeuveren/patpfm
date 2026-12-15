@@ -29,6 +29,10 @@ export const GoalView = Answer({
   state: Type.Enum(GOAL_STATES),
   nextMilestone: OrNull(Type.Integer()),
   lifeEventId: OrNull(Id({ description: 'The life event this goal saves for' })),
+  laterDate: OrNull(Day(), {
+    description:
+      'For a goal that is behind: the day the target is reached when saving goes on as it did so far. Null when not behind or when there is no pace to go by',
+  }),
 });
 export type GoalView = Static<typeof GoalView>;
 

@@ -74,6 +74,30 @@ export function goalStatus(
   return { progress, remaining, expectedByNow, pace, neededPerMonth, daysLeft, milestone, state };
 }
 
+/**
+ * For a goal that is behind: the day the target is reached when saving goes on as it did so far
+ * (what was added since the start, per day), or else with what is set aside each month. Null when
+ * the goal is not behind, or when nothing was saved and nothing is set aside: then there is no pace
+ * to go by.
+ */
+export function laterDate(
+  g: Pick<Goal, 'target' | 'balance' | 'startDate' | 'targetDate'> & {
+    startBalance?: number;
+    monthlyReservation?: number;
+  },
+  today: Day,
+): Day | null {
+  const s = goalStatus(g, today);
+  if (s.state !== 'behind') return null;
+  const saved = g.balance - Math.min(g.startBalance ?? 0, g.target),
+    elapsed = diffDays(today, g.startDate);
+  const perDay = saved > 0 && elapsed > 0 ? saved / elapsed : (g.monthlyReservation ?? 0) / 30.44;
+  if (perDay <= 0) return null;
+  const days = Math.ceil(s.remaining / perDay);
+  // Later than the date it has, and not further than thirty years: beyond that it is no plan.
+  return days > 30 * 365 || days <= s.daysLeft ? null : addDays(today, days);
+}
+
 export const COLS = `id, name, category_id AS "categoryId", target_amount::float8 AS target, balance::float8 AS balance, start_balance::float8 AS "startBalance", start_date AS "startDate", target_date AS "targetDate",
               monthly_reservation::float8 AS "monthlyReservation", last_milestone AS "lastMilestone", life_event_id AS "lifeEventId"`;
 

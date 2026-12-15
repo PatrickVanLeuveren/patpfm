@@ -4,6 +4,7 @@ import { recompute } from '../recompute.js';
 import { type Day, today as todayIs } from '../dates.js';
 import { pool, txAnswer } from '../db.js';
 import {
+  laterDate,
   checkMilestones,
   COLS,
   ensureGoalExamples,
@@ -33,6 +34,7 @@ export async function goalRoutes(base: FastifyInstance) {
       progress: Math.round(s.progress * 10) / 10,
       pace: s.pace === null ? null : Math.round(s.pace),
       nextMilestone: MILESTONES.find((m) => m > s.progress) ?? null,
+      laterDate: laterDate(g, today),
     };
   };
 

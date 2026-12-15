@@ -622,6 +622,33 @@ function Rules() {
   );
 }
 
+/** "Did this help?" under a nudge: one tap, and it can be changed. */
+function Helpful({ n }: { n: NudgeView }) {
+  const [answer, setAnswer] = useState<boolean | null>(n.helpful);
+  const say = (helpful: boolean) =>
+    api(`/nudges/${n.id}/helpful`, { method: 'POST', body: { helpful } }).then(() => setAnswer(helpful));
+  if (answer !== null)
+    return (
+      <div className="nudge-helpful muted small" data-nudge-helpful>
+        Thanks: you said {answer ? 'it helped 👍' : 'it did not help 👎'}.{' '}
+        <button className="link" onClick={() => say(!answer)}>
+          Change
+        </button>
+      </div>
+    );
+  return (
+    <div className="nudge-helpful muted small" data-nudge-helpful>
+      Did this help?{' '}
+      <button className="link" onClick={() => say(true)}>
+        👍 Yes
+      </button>{' '}
+      <button className="link" onClick={() => say(false)}>
+        👎 No
+      </button>
+    </div>
+  );
+}
+
 export function NudgeList({ items, onDismiss }: { items: NudgeView[]; onDismiss?: (id: string) => void }) {
   return (
     <div className="nudges">
@@ -646,6 +673,7 @@ export function NudgeList({ items, onDismiss }: { items: NudgeView[]; onDismiss?
                 ))}
               </div>
             )}
+            <Helpful n={n} />
             <span className="muted small">
               {ago(n.createdAt)} ·{' '}
               {n.channel === 'push' && (

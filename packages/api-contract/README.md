@@ -29,6 +29,8 @@ only gets shorter.
 | `src/lifeevents.ts` | Life events with a plan each: goals, points to arrange, monthly changes |
 | `src/outlook.ts` | The year ahead per month, with the monthly changes of life events |
 | `src/nudges.ts` | The nudge inbox, what a nudge offers to do about it (its actions), and the nudge rules |
+| `src/budgets.ts` | The budgets the app proposes, and setting them |
+| `src/income.ts` | Income per month and a careful month |
 | `src/afford.ts` | "Can I afford this?": an amount on a day against the predicted balance |
 | `src/care.ts` | Care: the questions users have, with a score per user, question and group |
 | `src/index.ts` | `CONTRACT`, `contractRoutes()`, the Fastify type provider `ContractTypes`, `AnswerOf` and `BodyOf` |

@@ -1,6 +1,7 @@
 import { pool, tx, type Client } from './db.js';
 import { addDays, addMonths, diffDays, monthStart, today, type Day } from './dates.js';
 import { incomePattern, loadIncomeSeries } from './finmonth.js';
+import { incomeMonths } from './income.js';
 import { goalStatus, loadGoals } from './goals.js';
 import { loadBudgets } from './budgets.js';
 import { dayToDayPerDay } from './forecast.js';
@@ -218,6 +219,11 @@ export interface Facts {
   /** Nudges of the last 90 days the user followed or put away, and the rules the user silenced. */
   nudgesFollowed90: number;
   nudgesDismissed90: number;
+  /** Answers to "Did this help?" under a nudge, in the last 90 days. */
+  nudgesHelpful90: number;
+  nudgesUnhelpful90: number;
+  /** Full months in which income came in, six at most: from three the app can name a careful month. */
+  incomeMonths: number;
   rulesMuted: number;
   /** Loans: how many, for how many the user filled in their own figures, and what they cost a month. */
   loans: number;
@@ -322,7 +328,8 @@ export function scoreFacts(f: Facts): Care {
           not_monthly: 'income that is not monthly',
           none: 'none found',
         }[f.incomeReason],
-        { one_monthly: 100, several: 60, not_monthly: 60, none: 0 }[f.incomeReason],
+        // Without one payday the app still has an answer once it can name a careful month from three months of income.
+        f.incomeReason === 'one_monthly' ? 100 : f.incomeMonths >= 3 ? 85 : f.incomeReason === 'none' ? 0 : 60,
       ),
       ind(
         'answer',
@@ -498,6 +505,14 @@ export function scoreFacts(f: Facts): Care {
         'Nudge rules the user silenced',
         String(f.rulesMuted),
         f.rulesMuted === 0 ? 100 : f.rulesMuted <= 2 ? 70 : 40,
+      ),
+      ind(
+        'outcome',
+        'Nudges the user said helped',
+        f.nudgesHelpful90 + f.nudgesUnhelpful90
+          ? `${f.nudgesHelpful90} of ${f.nudgesHelpful90 + f.nudgesUnhelpful90} answers in 90 days`
+          : 'not asked or not answered yet',
+        share(f.nudgesHelpful90, f.nudgesHelpful90 + f.nudgesUnhelpful90),
       ),
       ind(
         'outcome',
@@ -724,7 +739,8 @@ export async function loadFacts(c: Db, userId: string, day: Day): Promise<Facts>
   );
   const answered = await one(
     c,
-    `SELECT count(*) FILTER (WHERE state = 'acted')::int AS followed, count(*) FILTER (WHERE state = 'dismissed')::int AS dismissed
+    `SELECT count(*) FILTER (WHERE state = 'acted')::int AS followed, count(*) FILTER (WHERE state = 'dismissed')::int AS dismissed,
+            count(*) FILTER (WHERE helpful)::int AS helpful, count(*) FILTER (WHERE NOT helpful)::int AS unhelpful
      FROM nudge WHERE user_id = $1 AND created_at > now() - interval '90 days'`,
     [userId],
   );
@@ -792,6 +808,9 @@ export async function loadFacts(c: Db, userId: string, day: Day): Promise<Facts>
     usualThisMonth: first && diffDays(m0, first) >= 30 ? pace.before / months : null,
     nudgesFollowed90: answered.followed,
     nudgesDismissed90: answered.dismissed,
+    nudgesHelpful90: answered.helpful,
+    nudgesUnhelpful90: answered.unhelpful,
+    incomeMonths: (await incomeMonths(c, userId, day)).filter((m) => m.income > 0).length,
     rulesMuted: muted.n,
     loans: loans.n,
     loansOwnFigures: loans.own,

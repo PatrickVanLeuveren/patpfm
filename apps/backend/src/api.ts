@@ -25,6 +25,7 @@ import { subscriptionRoutes } from './routes/subscriptions.js';
 import { prototypeRoutes } from './routes/prototypes.js';
 import { careRoutes } from './routes/care.js';
 import { affordRoutes } from './routes/afford.js';
+import { stepRoutes } from './routes/steps.js';
 import { coverRoutes } from './routes/cover.js';
 import { camundaRoutes } from './routes/camunda.js';
 import { pictureRoutes } from './routes/picture.js';
@@ -147,6 +148,7 @@ export async function routes(app: FastifyInstance) {
     await pictureRoutes(api);
     await careRoutes(api);
     await affordRoutes(api);
+    await stepRoutes(api);
     await coverRoutes(api);
     await camundaRoutes(api);
     await connectionRoutes(api);

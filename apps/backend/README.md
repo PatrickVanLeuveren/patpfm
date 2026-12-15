@@ -28,6 +28,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `picture.ts` | The financial picture over time |
 | `connections.ts` | Accounts at other banks: last refresh, permission, refresh and renew |
 | `runlog.ts`, `reporting.ts` | The run log, the outbox and the Reporting endpoints |
+| `nextstep.ts`, `income.ts` | What the app proposes: one step when the balance is sliding, and a careful month when income varies |
 | `afford.ts` | "Can I afford this?": an amount on a day against the predicted balance |
 | `care.ts` | The questions users have, how they are answered, and the score per user and group |
 | `trend.ts` | The balance without its payday spike: the average over a month and its change |

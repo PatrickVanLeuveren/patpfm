@@ -11,11 +11,13 @@
 import type { Static, TSchema } from 'typebox';
 import { Calculations } from './calculations.js';
 import { Afford } from './afford.js';
+import { Budgets } from './budgets.js';
+import { Income } from './income.js';
 import { Care } from './care.js';
 import { Goals, SetAside } from './goals.js';
 import { LifeEvents } from './lifeevents.js';
 import { NudgeRules, Nudges } from './nudges.js';
-import { Outlook } from './outlook.js';
+import { Outlook, OutlookStep } from './outlook.js';
 import { Products } from './products.js';
 import { Reference } from './reference.js';
 import type { Route } from './route.js';
@@ -31,6 +33,8 @@ export * from './nudges.js';
 export * from './outlook.js';
 export * from './calculations.js';
 export * from './afford.js';
+export * from './budgets.js';
+export * from './income.js';
 export * from './care.js';
 
 /** Every route in the contract, by area. */
@@ -46,6 +50,9 @@ export const CONTRACT = {
   NudgeRules,
   Calculations,
   Afford,
+  Budgets,
+  Income,
+  OutlookStep,
   Care,
 } as const;
 

@@ -1,5 +1,5 @@
 import { Type, type Static } from 'typebox';
-import { Answer, Cents, Day, Id, route } from './route.js';
+import { Answer, Cents, Day, Id, OrNull, route } from './route.js';
 
 export const PlanInMonth = Answer({
   eventId: Id(),
@@ -47,4 +47,40 @@ export type YearAhead = Static<typeof YearAhead>;
 export const Outlook = {
   /** The year ahead per month: what a usual month leaves over, and what your life events change from their day on. */
   year: route('GET', '/api/outlook/year', { response: { 200: YearAhead } }),
+};
+
+export const NextStep = Type.Union(
+  [
+    Answer({
+      kind: Type.Literal('budget'),
+      categoryId: Id(),
+      name: Type.String(),
+      icon: Type.String(),
+      now: Cents({ description: 'What went out in this category in the last 30 days' }),
+      usual: Cents({ description: 'A usual 30 days: the 90 days before, divided by three' }),
+      amount: Cents({ description: 'The budget to set: the usual amount, rounded up to €10' }),
+      saves: Cents({ description: 'What it saves a month when spending goes back to usual' }),
+    }),
+    Answer({
+      kind: Type.Literal('subscriptions'),
+      count: Type.Integer(),
+      perMonth: Cents({ description: 'What the subscriptions cost together per month' }),
+    }),
+  ],
+  { description: 'One thing to do about a falling balance' },
+);
+export type NextStep = Static<typeof NextStep>;
+
+export const StepAhead = Answer({
+  perMonth: OrNull(Cents(), {
+    description: 'How the level of the balance changed per month; null without a month of history',
+  }),
+  falling: Type.Boolean({ description: 'The level fell by €20 a month or more' }),
+  step: OrNull(NextStep, { description: 'Null when the balance is not falling, or when nothing stands out' }),
+});
+export type StepAhead = Static<typeof StepAhead>;
+
+export const OutlookStep = {
+  /** One step when the balance is sliding: a budget on the category that grew most, or a look at the subscriptions. */
+  get: route('GET', '/api/outlook/step', { response: { 200: StepAhead } }),
 };

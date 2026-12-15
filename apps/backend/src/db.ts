@@ -64,6 +64,7 @@ export async function txAnswer<R extends Answer, T>(reply: R, fn: (c: Client, re
 
 /** Changes since the first schema. Every statement can run again safely; they run at each start. */
 const UPGRADES = `
+  ALTER TABLE nudge ADD COLUMN IF NOT EXISTS helpful boolean;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS login text;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_hash text;
   ALTER TABLE recurring_series ADD COLUMN IF NOT EXISTS manual boolean NOT NULL DEFAULT false;
