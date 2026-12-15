@@ -35,6 +35,8 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/insights` | Spending or income per category level and per merchant, with comparison and trend |
 | `GET /api/outlook` | Predicted payments and incomes and the projected balance |
 | `POST /api/afford` | "Can I afford this?": an amount on a day against the predicted balance |
+| `GET /api/allowances` | The allowances check: care, rent and childcare allowance the user gets or may be missing |
+| `POST /api/allowances/answer` | Body `{"kind": "rent", "answer": "applied"}`: what the user says about one, for this year |
 | `GET /api/transactions` | Search and page through the ledger |
 | `PATCH /api/transactions/{id}` | Body `{"categoryId": "…"}`. Corrects the category |
 | `GET /api/recurring` | Detected recurring payments and incomes |
@@ -235,6 +237,55 @@ One step when the balance is sliding. `perMonth` is how the level of the balance
 where the last 30 days were furthest above a usual 30 days (the 90 days before, divided by three),
 by €20 or more; `amount` is the budget the web app sets with `PUT /api/budgets/:categoryId`.
 Without such a category the step points at the subscriptions; without those `step` is null.
+
+### `GET /api/allowances`
+
+The allowances check: for care allowance (`care`), rent allowance (`rent`) and childcare allowance
+(`childcare`), whether the user gets it or may be missing it. A signal from the bank data, not a
+calculation of what someone is entitled to.
+
+```json
+{ "year": 2026, "partner": false, "incomePerYear": 2280000, "assets": 717000, "open": 2,
+  "url": "https://www.belastingdienst.nl/toeslagen",
+  "items": [{ "kind": "care", "name": "Care allowance", "status": "possible",
+              "why": "You pay a health insurance and get no care allowance. About €22,800 a year comes in after tax, well below the limit of €40,857 before tax: it can be up to €129 a month.",
+              "receivedPerMonth": null, "maxPerMonth": 12900, "conditions": "You are 18 or older …", "answer": null }] }
+```
+
+What the app looks at, over the last three months unless said otherwise:
+
+- **What is paid**: a health insurance (category `living.health.insurance`), rent
+  (`living.housing.rent`; with a mortgage and no rent, rent allowance is `not_applicable`) and
+  childcare (`living.children.childcare`). Without the cost the allowance is `not_applicable`.
+- **What comes in**: an incoming payment whose description names `ZORGTOESLAG`, `HUURTOESLAG` or
+  `KINDEROPVANGTOESLAG` makes that allowance `received`, with the last amount. Money from the
+  allowances office that names none of them means no allowance is called `possible` (it may be that
+  one): `check` instead.
+- **Income** (`incomePerYear`): what came in on the accounts in free to spend in the last six full
+  months with bank data, in categories of income, without the allowances themselves, per month
+  times twelve. This is income after tax; the limits are on income before tax. At or above the
+  limit: `unlikely`. Below 65% of the limit: `possible` (close to the limit the allowance is a few
+  euros). In between, or without a full month of data: `check`. Rent under €450 a month, or rent
+  whose description says *kamer* (room), is `check` at most: a room gets no rent allowance.
+- **Savings** (`assets`): the balances of all accounts together; above the limit of an allowance it
+  is `unlikely`.
+- **Partner**: a confirmed life event *living together* or *wedding* means the limits for two.
+
+The limits are the final figures of `year` (`FIGURES` in `apps/backend/src/allowances.ts`; 2026:
+care allowance up to €40,857 income alone and €51,142 together, savings up to €146,011 and
+€184,633, at most €129 and €246 a month; rent allowance savings up to €38,479 and €76,958, without
+a fixed income limit). A year whose figures are not in yet uses the latest year known: add a year
+to `FIGURES` when the Tax Office publishes its final figures. Childcare allowance has no income
+limit: paid childcare without the allowance is `possible`.
+
+`open` counts the items that are `possible` or `check` and not answered. `POST
+/api/allowances/answer` with `{ "kind": "care" | "rent" | "childcare", "answer": "applied" |
+"not_for_me" | null }` keeps what the user said for that year (table `allowance_answer`); null
+takes it back.
+
+The daily refresh (step *Allowances*) adds the rule `allowance_possible` and sends the nudge *You
+may be missing out on …* once a year for each allowance that is `possible` and not answered; it
+opens Home. `check` gives no nudge.
 
 ### `GET /api/income/rhythm`
 

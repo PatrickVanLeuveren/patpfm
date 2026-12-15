@@ -11,6 +11,7 @@
 import type { Static, TSchema } from 'typebox';
 import { Calculations } from './calculations.js';
 import { Afford } from './afford.js';
+import { Allowances } from './allowances.js';
 import { Transactions } from './transactions.js';
 import { Budgets } from './budgets.js';
 import { Income } from './income.js';
@@ -34,6 +35,7 @@ export * from './nudges.js';
 export * from './outlook.js';
 export * from './calculations.js';
 export * from './afford.js';
+export * from './allowances.js';
 export * from './transactions.js';
 export * from './budgets.js';
 export * from './income.js';
@@ -52,6 +54,7 @@ export const CONTRACT = {
   NudgeRules,
   Calculations,
   Afford,
+  Allowances,
   Transactions,
   Budgets,
   Income,

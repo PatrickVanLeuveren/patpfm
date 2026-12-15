@@ -29,7 +29,7 @@ notes marked **Since** say where each gap stands on 10 December 2026.
 | **"Can I afford this?"** as a question: an amount and a date in, a yes or no with the effect on the outlook out | The engine can answer it; there is no place to ask |
 | **Irregular income**: side jobs, zero-hours contracts, student finance, freelancers; smoothing income over months and setting tax aside | Many in this group have no fixed salary day; the period logic assumes one main income |
 | **Debts and pay-later**: student debt, pay-later purchases, overdraft, credit card; what is due when, and the cost | Pay-later is where this group gets into trouble first |
-| **Allowances and benefits check**: rent and care allowance, student travel, tax return reminders | Money left on the table; high value, easy to explain |
+| **Allowances and benefits check**: rent and care allowance, student travel, tax return reminders | Money left on the table; high value, easy to explain. **Since:** the check for care, rent and childcare allowance is on Home, with a nudge once a year; student travel and tax return reminders are not built |
 | **Split a transaction, add a receipt photo, cash spending** | Everyday completeness; the `is_split` column exists without a screen |
 | **Travel mode**: other currencies, a trip tag that starts and ends itself, a trip summary | Trips are the peak spending events at this age (the seasonal model already sees them) |
 | **Net worth**: savings, investments and crypto next to debts | The first time people in this group see their own balance sheet. **Since:** the Picture screen shows all accounts over time; investments, crypto and debts outside the accounts are not in it |

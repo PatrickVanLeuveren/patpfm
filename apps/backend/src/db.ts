@@ -89,6 +89,14 @@ const UPGRADES = `
       label       text NOT NULL DEFAULT '',     -- without a known merchant: the counterparty's name (see WHO_SQL)
       PRIMARY KEY (user_id, account_id, merchant_id, label)
   );
+  CREATE TABLE IF NOT EXISTS allowance_answer (   -- what the user said about an allowance the check showed, per year
+      user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      kind        text NOT NULL CHECK (kind IN ('care','rent','childcare')),
+      year        int NOT NULL,
+      answer      text NOT NULL CHECK (answer IN ('applied','not_for_me')),
+      answered_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, kind, year)
+  );
   ALTER TABLE nudge ADD COLUMN IF NOT EXISTS helpful boolean;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS login text;
   ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_hash text;

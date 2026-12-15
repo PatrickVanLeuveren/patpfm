@@ -38,6 +38,7 @@ import { trackPrices, trackWindfall } from './subscriptions.js';
 import { detectLifeEvents } from './lifeevents.js';
 import { nudgeRoomToInvest } from './investroom.js';
 import { expireTransfers } from './transfers.js';
+import { nudgeAllowances } from './allowances.js';
 
 // ---- Refreshing all users ----
 export type { Cause, FreeToSpend } from './recompute-types.js';
@@ -175,6 +176,7 @@ export const STEPS: Step[] = [
   },
   { name: 'Mortgages', report: RULES, when: dailyLive, run: (r) => warnMortgages(r.c, r.userId, r.today) },
   { name: 'Room to invest', report: RULES, when: dailyLive, run: (r) => nudgeRoomToInvest(r.c, r.userId, r.today) },
+  { name: 'Allowances', report: RULES, when: dailyLive, run: (r) => nudgeAllowances(r.c, r.userId, r.today) },
   { name: 'Shares not paid back', report: RULES, when: dailyLive, run: (r) => remindShares(r.c, r.userId, r.today) },
   {
     name: 'Patterns that end',

@@ -1,6 +1,7 @@
 import { Budgets } from './budgets';
 import { InsuranceSummary } from './insurance';
 import { AffordCheck } from './afford';
+import { AllowancesCard } from './allowances';
 import { IncomeRhythmCard, NextStepCard } from './nextstep';
 import { LoanSummary } from './loan';
 import { useEffect, useMemo, useState } from 'react';
@@ -291,6 +292,7 @@ export function Home() {
           </p>
         </section>
       </div>
+      <AllowancesCard />
       <div className="grid2">
         <section className="card">
           <h2>Your spending</h2>

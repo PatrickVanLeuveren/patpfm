@@ -400,6 +400,16 @@ CREATE TABLE life_event (
     UNIQUE (user_id, kind, happened_on)
 );
 
+-- The allowances check (care, rent, childcare): what the user said about one, per year.
+CREATE TABLE allowance_answer (
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    kind        text NOT NULL CHECK (kind IN ('care','rent','childcare')),
+    year        int NOT NULL,
+    answer      text NOT NULL CHECK (answer IN ('applied','not_for_me')),
+    answered_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, kind, year)
+);
+
 -- A payment split over people: each share is money someone is expected to pay back.
 CREATE TABLE payment_share (
     id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
