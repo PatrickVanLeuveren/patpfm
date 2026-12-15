@@ -34,6 +34,7 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/home` | Everything the Home screen shows, in one call |
 | `GET /api/insights` | Spending or income per category level and per merchant, with comparison and trend |
 | `GET /api/outlook` | Predicted payments and incomes and the projected balance |
+| `POST /api/afford` | "Can I afford this?": an amount on a day against the predicted balance |
 | `GET /api/transactions` | Search and page through the ledger |
 | `PATCH /api/transactions/{id}` | Body `{"categoryId": "…"}`. Corrects the category |
 | `GET /api/recurring` | Detected recurring payments and incomes |
@@ -195,6 +196,29 @@ are while the categories, merchants and tags are those of the chosen month.
 ```
 
 `events` are days a payment changes, such as the end of a fixed mortgage rate ([mortgages](#mortgages-and-other-products-behind-a-pattern)).
+
+### `POST /api/afford`
+
+"Can I afford this?": checks `{ "amount": 25000, "on": "2026-12-24" }` (a positive amount in cents, a
+day from today up to 85 days ahead) against the predicted balance. Nothing is stored.
+
+```json
+{ "amount": 25000, "on": "2026-12-24", "verdict": "tight",
+  "lowest": { "date": "2027-01-23", "balance": 31200 }, "lowestWithout": { "date": "2027-01-23", "balance": 56200 },
+  "buffer": 50000, "room": 6200, "until": "2027-02-13",
+  "freeToSpend": 18400, "withinFreeToSpend": false, "dayToDayPerDay": 2300 }
+```
+
+The amount is put into the same balance line as `GET /api/outlook` draws (the accounts in free to
+spend, what is expected on them, the usual day-to-day spending every day), until 31 days after the
+day and at least 60 days ahead. `lowest` is the lowest balance from the day on with the payment,
+`lowestWithout` the same without it. `verdict` is `yes` when `lowest` stays at or above the safety
+buffer, `tight` when it stays at or above zero, `no` below zero. `room` is the most that fits on
+that day with the buffer kept. When the day is before the next income, `freeToSpend` is free to
+spend now and `withinFreeToSpend` whether the amount fits it (free to spend also keeps apart what
+is set aside for goals and bills, the balance line does not); after the next income both are null.
+A day in the past or further ahead gives 400 with `field: "on"`. To keep the payment, the web app
+posts it to `POST /api/expected`.
 
 ### `GET /api/transactions?q=&category=&merchant=&series=&from=&to=&limit=50&offset=0`
 
@@ -1607,6 +1631,13 @@ their pattern, so the list can tag a repayment *loan · car*.
 The nudge rule `loan_last_payment` is added the first time it applies and is checked once a day. It
 fires within 31 days of a computed last payment, once for each date. A last payment from an end date
 gets `pattern_ending` instead.
+
+The nudge rule `loan_figures_asked` asks *What do you still owe …?* once for each repayment: for an
+active recurring payment that the app would ask *Is this a debt you are paying off?* about (it looks
+like a loan, not like a mortgage, an insurance or an investment plan, and the user has not answered),
+and for a loan whose figures are still an example. It is checked once a day and opens the payment
+under Recurring (`Fill in what is left`), where the form has the payment and its rhythm from the bank
+data.
 
 ### Payment requests: split a payment
 

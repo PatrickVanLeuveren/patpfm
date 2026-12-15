@@ -6093,6 +6093,30 @@ input.invalid {
   white-space: nowrap;
 }
 
+/* Can I afford this? on the Outlook */
+.afford-answer {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--card2);
+  border-left: 4px solid var(--accent);
+}
+.afford-answer > b {
+  font-size: 1.15rem;
+}
+.afford-answer p {
+  margin: 6px 0;
+}
+.afford-yes {
+  border-left-color: var(--good);
+}
+.afford-tight {
+  border-left-color: #e0a100;
+}
+.afford-no {
+  border-left-color: var(--bad);
+}
+
 /* Mortgage behind a recurring payment */
 .mortgage-ask {
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);

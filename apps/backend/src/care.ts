@@ -121,8 +121,14 @@ export const QUESTIONS: Question[] = [
     weight: 4,
     question: 'Can I afford this step?',
     answer:
-      'A planned one-off payment or a life event (moving, a child, buying a home) is put into the outlook, which then shows the lowest point with it. A payment is checked against free to spend before it is sent. There is no single place yet to ask "this amount on that date: yes or no?".',
-    where: ['Recurring: plan a one-off', 'Life events', 'Outlook: the year ahead', 'Pay: check'],
+      'One question on the Outlook: an amount and a day give yes, only just or no, with the lowest balance that follows and what would fit. It can be kept as a planned payment. A life event (moving, a child, buying a home) is put into the outlook the same way, and a payment is checked against free to spend before it is sent.',
+    where: [
+      'Outlook: can I afford this?',
+      'Recurring: plan a one-off',
+      'Life events',
+      'Outlook: the year ahead',
+      'Pay: check',
+    ],
     stress: 'A big decision is tried on paper first, with the months after it in view.',
   },
 ];

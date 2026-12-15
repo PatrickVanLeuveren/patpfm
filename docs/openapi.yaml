@@ -889,6 +889,111 @@ paths:
                           type: integer
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/afford:
+    post:
+      tags:
+      - Screens
+      summary: 'Can I afford this? An amount on a day against the predicted balance; nothing is stored'
+      operationId: post_afford
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - amount
+                - on
+                - verdict
+                - lowest
+                - lowestWithout
+                - buffer
+                - room
+                - until
+                - freeToSpend
+                - withinFreeToSpend
+                - dayToDayPerDay
+                properties:
+                  amount:
+                    type: integer
+                  on:
+                    type: string
+                    format: date
+                  verdict:
+                    enum:
+                    - yes
+                    - tight
+                    - no
+                    description: 'yes: the lowest balance from that day on stays at or above the safety buffer; tight: above zero but below the buffer; no: below zero'
+                  lowest:
+                    type: object
+                    required:
+                    - date
+                    - balance
+                    properties:
+                      date:
+                        type: string
+                        format: date
+                      balance:
+                        type: integer
+                    additionalProperties: false
+                  lowestWithout:
+                    type: object
+                    required:
+                    - date
+                    - balance
+                    properties:
+                      date:
+                        type: string
+                        format: date
+                      balance:
+                        type: integer
+                    additionalProperties: false
+                  buffer:
+                    type: integer
+                  room:
+                    type: integer
+                    description: The most that could be paid on that day with the balance staying at or above the buffer
+                  until:
+                    type: string
+                    format: date
+                    description: The last day looked at
+                  freeToSpend:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: Free to spend now, when the day is before the next income
+                  withinFreeToSpend:
+                    anyOf:
+                    - type: boolean
+                    - type: 'null'
+                    description: Whether the amount fits free to spend; null when the day is after the next income
+                  dayToDayPerDay:
+                    type: integer
+                    description: The usual day-to-day spending counted for every day
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - amount
+              - on
+              properties:
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 9999999999
+                  description: What it costs, in cents
+                on:
+                  type: string
+                  format: date
+                  description: The day you would pay, today or later
   /api/outlook:
     get:
       tags:
