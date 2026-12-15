@@ -492,7 +492,8 @@ flowchart LR
 - **Rounds.** When the date changes (checked every minute) all users are queued for the once-a-day
   work, spread over `DAY_ROLL_SPREAD_MINUTES` (default 60); at start only those who did not have
   their day (`app_user.refreshed_on`). A user's first request of the day does it at once when their
-  turn has not come. A round is a row in `refresh_batch`.
+  turn has not come, and so does the first request of a user who was never worked out (just added,
+  or right after the app started). A round is a row in `refresh_batch`.
 - **Kept outcomes.** What a widget's calculation gave is kept in `calculation_result` with the
   user's `data_version`, which goes up with every change the user makes and every run; a screen
   reads it back until then, for at most an hour and never across a day.
