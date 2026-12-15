@@ -191,14 +191,24 @@ export async function dayToDayPerDay(
   );
 }
 
-/** Rebuilds the open forecast items from the active recurring series. Returns newly missed items. */
+/**
+ * Brings the predicted items in line with the active recurring series. Returns newly missed items.
+ *
+ * What the outlook should hold is worked out from the patterns (a few dozen items, in memory) and
+ * compared with what it holds: only items that are new, gone or different are written. A run in
+ * which no pattern moved and no date passed writes nothing here.
+ */
 export async function refreshForecast(c: Client, userId: string, today: Day, graceDays: number) {
-  const before = await c.query(
-    `SELECT recurring_series_id, expected_date FROM forecast_item WHERE user_id = $1 AND status = 'missed'`,
-    [userId],
-  );
-  const known = new Set(before.rows.map((r) => `${r.recurring_series_id}|${r.expected_date}`));
-  await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring'`, [userId]);
+  const held = (
+    await c.query(
+      `SELECT id, recurring_series_id AS series, expected_date AS date, account_id AS account, amount_expected::float8 AS amount,
+              amount_min::float8 AS min, amount_max::float8 AS max, currency, category_id AS category, certainty, status,
+              nominal_date AS nominal, note
+       FROM forecast_item WHERE user_id = $1 AND source = 'recurring'`,
+      [userId],
+    )
+  ).rows;
+  const known = new Set(held.filter((h) => h.status === 'missed').map((h) => `${h.series}|${h.date}`));
   // One-off items the user planned drop out once their date is more than the grace period ago.
   await c.query(
     `DELETE FROM forecast_item WHERE user_id = $1 AND source = 'one_off' AND expected_date < $2::date - $3::int`,
@@ -213,6 +223,40 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
   stat('activePatterns', rows.length);
   const changes = await amountChanges(c, userId, today);
   const newlyMissed: { seriesId: string; date: Day; amount: number }[] = [];
+  /** What an item is compared by: everything that is stored of it. */
+  const same = (h: (typeof held)[number], w: Wanted) =>
+    h.account === w.account &&
+    Number(h.amount) === w.amount &&
+    Number(h.min) === w.min &&
+    Number(h.max) === w.max &&
+    h.currency === w.currency &&
+    h.category === w.category &&
+    Math.fround(h.certainty) === Math.fround(w.certainty) &&
+    h.status === w.status &&
+    (h.nominal ?? null) === w.nominal &&
+    (h.note ?? null) === w.note;
+  interface Wanted {
+    series: string;
+    date: Day;
+    account: string;
+    amount: number;
+    min: number;
+    max: number;
+    currency: string;
+    category: string | null;
+    certainty: number;
+    status: string;
+    nominal: Day | null;
+    note: string | null;
+  }
+  // Items held per pattern and date; one that is wanted unchanged is taken out, what is left goes.
+  const left = new Map<string, (typeof held)[number][]>();
+  for (const h of held) {
+    const key = `${h.series}|${h.date}`;
+    (left.get(key) ?? left.set(key, []).get(key)!).push(h);
+  }
+  const add: Wanted[] = [];
+  let wanted = 0;
   for (const r of rows) {
     const items = untilEnd(
       applyChange(
@@ -237,33 +281,59 @@ export async function refreshForecast(c: Client, userId: string, today: Day, gra
       ),
       r.end_date,
     );
-    stat('predictionsWritten', items.length);
     for (const it of items) {
       // Seen twice: a third payment that does not come is no missed payment; the pattern just stops.
       if (r.seen_twice && it.status === 'missed') continue;
-      await c.query(
-        `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source,
-                                    recurring_series_id, category_id, certainty, status, nominal_date, note)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'recurring',$8,$9,$10,$11,$12,$13)`,
-        [
-          userId,
-          it.accountId,
-          it.date,
-          it.amount,
-          it.min,
-          it.max,
-          r.currency,
-          it.seriesId,
-          r.category_id,
-          it.certainty,
-          it.status,
-          it.nominal ?? null,
-          it.note ?? null,
-        ],
-      );
+      wanted++;
+      const w: Wanted = {
+        series: it.seriesId,
+        date: it.date,
+        account: it.accountId,
+        amount: Number(it.amount),
+        min: Number(it.min),
+        max: Number(it.max),
+        currency: r.currency,
+        category: r.category_id,
+        certainty: it.certainty,
+        status: it.status,
+        nominal: it.nominal ?? null,
+        note: it.note ?? null,
+      };
+      const there = left.get(`${w.series}|${w.date}`);
+      const at = there?.findIndex((h) => same(h, w)) ?? -1;
+      if (at >= 0) there!.splice(at, 1);
+      else add.push(w);
       if (it.status === 'missed' && !known.has(`${it.seriesId}|${it.date}`))
         newlyMissed.push({ seriesId: it.seriesId, date: it.date, amount: it.amount });
     }
   }
+  const gone = [...left.values()].flat().map((h) => h.id as string);
+  stat('predictionsWritten', wanted);
+  stat('predictionsChanged', add.length + gone.length);
+  if (gone.length)
+    await c.query(`DELETE FROM forecast_item WHERE user_id = $1 AND id = ANY($2::uuid[])`, [userId, gone]);
+  if (add.length)
+    await c.query(
+      `INSERT INTO forecast_item (user_id, account_id, expected_date, amount_expected, amount_min, amount_max, currency, source,
+                                  recurring_series_id, category_id, certainty, status, nominal_date, note)
+       SELECT $1, x.account, x.date, x.amount, x.min, x.max, x.currency, 'recurring', x.series, x.category, x.certainty, x.status, x.nominal, x.note
+       FROM unnest($2::uuid[], $3::date[], $4::bigint[], $5::bigint[], $6::bigint[], $7::text[], $8::uuid[], $9::uuid[], $10::real[], $11::text[], $12::date[], $13::text[])
+            AS x(account, date, amount, min, max, currency, series, category, certainty, status, nominal, note)`,
+      [
+        userId,
+        add.map((w) => w.account),
+        add.map((w) => w.date),
+        add.map((w) => w.amount),
+        add.map((w) => w.min),
+        add.map((w) => w.max),
+        add.map((w) => w.currency),
+        add.map((w) => w.series),
+        add.map((w) => w.category),
+        add.map((w) => w.certainty),
+        add.map((w) => w.status),
+        add.map((w) => w.nominal),
+        add.map((w) => w.note),
+      ],
+    );
   return newlyMissed;
 }

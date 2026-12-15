@@ -60,8 +60,8 @@ expensive because of what follows it.
 ## What to change, in order of effect
 
 > **Built since this was written** (December 2026): change 2 (a queue per user, `queue.ts`), the
-> pattern part of change 3 (only the counterparties with new transactions are re-detected; the
-> outlook is still rebuilt in each run), change 4 (the day is rolled from the queue, spread out, or
+> change 3 (only the counterparties with new transactions are re-detected, and only the outlook
+> items that changed are written), change 4 (the day is rolled from the queue, spread out, or
 > at a user's first request), tile results kept until the user's data changes (from change 8), and
 > a limit on how much data a published calculation may read. PostgreSQL's JIT compiler is switched
 > off for the app's sessions: it took about 185 ms per run to compile one query. The workers still

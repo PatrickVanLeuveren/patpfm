@@ -26,7 +26,8 @@ const COUNTERS: [string, string][] = [
   ['groupsExamined', 'payers and payees looked at'],
   ['patternsFound', 'patterns found'],
   ['activePatterns', 'active patterns'],
-  ['predictionsWritten', 'predictions written'],
+  ['predictionsWritten', 'predictions in the outlook'],
+  ['predictionsChanged', 'predictions added or removed'],
 ];
 
 const at = (iso: string) =>
@@ -313,8 +314,8 @@ function Predictions({ d }: { d: any }) {
         </table>
         <p className="muted small">
           A run groups transactions by payer or payee and looks for a rhythm in each group, then writes the predictions
-          afresh. After a feed it reads only the groups that got transactions; once a day, and after a change the user
-          makes, it reads the user's whole booked history. The times above show what that costs today.
+          that changed. After a feed it reads only the groups that got transactions; once a day, and after a change the
+          user makes, it reads the user's whole booked history. The times above show what that costs today.
         </p>
       </section>
       <section className="card">
