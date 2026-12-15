@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Savings pots
+- **Goals** has a new card, **Savings pots**: see what the money in your savings account is for.
+  Keep a goal in the account, and add pots for money without a target, like a buffer or your
+  taxes. What is left shows as *Not in a pot*.
+- **Put in**, **Take out** and **Move between pots** shift money between them, never more than
+  there is. Nothing moves at your bank: the pots are your own division.
+- When the account holds less than its pots together, the app tells you by how much.
+
 ### The films and brochures, on the site
 - **/promo** shows the two films and the two brochures about the app, for customers and for
   the bank. It opens without signing in, so the link can be passed on.

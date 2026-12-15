@@ -1840,6 +1840,20 @@ The days are read from the question (`today`, `yesterday`, `this week`, `last mo
 is not recognised becomes a search in the user's transactions, with `understood: false` when
 that finds nothing either.
 
+**Savings pots.** The money in a savings account, divided over what it is for: a goal can be
+kept in a savings account, and a pot sets money apart there without a target. What is in no pot
+is `free`. Nothing moves at the bank, and the balance of the account does not change. Amounts are
+in cents.
+
+| Route | What it does |
+|---|---|
+| `GET /api/pots` | `accounts`: every active savings account with `balance`, `inPots`, `free` (never below 0), `short` (how much more the pots hold than the account has) and its `pots` (`kind` `goal` or `pot`, `name`, `balance`, `target` for a goal); `loose`: the goals kept in no account |
+| `POST /api/pots` with `{ "accountId": "…", "name": "Buffer", "amount": 30000 }` | Adds a pot (201, answers the whole list). `amount` comes from what is free and is 0 when left out; 400 when it is more than that, 404 when the account is not a savings account of the user |
+| `POST /api/pots/move` with `{ "accountId": "…", "from": null, "to": { "kind": "goal", "id": "…" }, "amount": 5000 }` | Moves an amount inside one account. `from` and `to` are a pot or a goal in that account, or `null` for what is in no pot. 400 when it is more than the source holds (or than what is free), or when both are the same; 404 when one of them is not in the account. A goal's balance changes with it; `nudges` counts the messages that gave, such as a milestone |
+| `PUT /api/pots/goals/{id}` with `{ "accountId": "…" }` | Keeps a goal in a savings account; `null` keeps it in none. Its balance stays |
+| `PATCH /api/pots/{id}` with `{ "name": "Taxes" }` | Renames a pot |
+| `DELETE /api/pots/{id}` | Removes a pot; what was in it is free again |
+
 **Challenges.** Something short to try: `no_spend_weekend` (the coming Saturday and Sunday, or
 today's when it is Saturday, without spending), `week_under_usual` (seven days from today under
 what a week costs on average over the eight weeks before) and `save_more_each_week` (four weeks
