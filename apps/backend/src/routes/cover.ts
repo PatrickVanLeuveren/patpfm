@@ -4,6 +4,7 @@ import { overview, coverSettings, LEAD_DAYS } from '../cover.js';
 import { today as todayNow } from '../dates.js';
 import { pool, txAnswer } from '../db.js';
 import { isUuid } from '../values.js';
+import { t } from '../i18n.js';
 
 export async function coverRoutes(api: FastifyInstance) {
   api.get('/api/bill-cover', async (req) => overview(pool, req.userId, todayNow()));
@@ -37,7 +38,7 @@ export async function coverRoutes(api: FastifyInstance) {
       if (b.leadDays !== undefined) {
         const n = Number(b.leadDays);
         if (!Number.isInteger(n) || n < LEAD_DAYS.min || n > LEAD_DAYS.max)
-          return reply.code(400).send({ error: `Choose ${LEAD_DAYS.min} to ${LEAD_DAYS.max} days` });
+          return reply.code(400).send({ error: t('Choose {min} to {max} days', { min: LEAD_DAYS.min, max: LEAD_DAYS.max }) });
         next.leadDays = n;
       }
       if (next.enabled && !next.accountId)

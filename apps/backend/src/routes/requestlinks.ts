@@ -194,14 +194,16 @@ async function addRequestIn(req: FastifyRequest, reply: FastifyReply) {
   const { token } = req.params as { token: string };
   // A form from this site only: the session cookie is SameSite=Lax, and the origin must be ours.
   const origin = req.headers.origin;
-  if (origin && origin !== baseOf(req)) return send(reply, 403, page(t('Payment request'), `<h1>${t('Not allowed')}</h1>`));
+  if (origin && origin !== baseOf(req))
+    return send(reply, 403, page(t('Payment request'), `<h1>${t('Not allowed')}</h1>`));
   const id = readLinkToken(token);
   const r = id ? await requestOf(pool, id) : undefined;
   if (!r) return send(reply, 404, NOT_WORKING());
   if (!isOpen(r)) return send(reply, 410, CLOSED());
   const me = await visitor(req);
   if (!me) return reply.redirect(`/?r=${token}`, 303);
-  if (me === r.fromUser) return requestPageIn(req, reply, msg('This is your own request: it is not added to your app.'));
+  if (me === r.fromUser)
+    return requestPageIn(req, reply, msg('This is your own request: it is not added to your app.'));
   if ((await pool.query(`SELECT 1 FROM request_mute WHERE user_id = $1 AND from_user = $2`, [me, r.fromUser])).rowCount)
     return requestPageIn(req, reply);
   const tell = ((req.body ?? {}) as Record<string, string>).tell === '1';

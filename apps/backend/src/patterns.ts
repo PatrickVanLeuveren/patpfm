@@ -35,10 +35,7 @@ export function readDetails(b: Record<string, unknown>, today: Day): PatternDeta
   }
   if (b.endDate !== undefined) {
     if (b.endDate !== null && (!isDay(b.endDate) || b.endDate < today || b.endDate > addMonths(today, 480)))
-      throw new DetailsError(
-        t('The last payment must be a date from today up to 40 years ahead, or empty'),
-        'endDate',
-      );
+      throw new DetailsError(t('The last payment must be a date from today up to 40 years ahead, or empty'), 'endDate');
     out.endDate = (b.endDate as Day | null) ?? null;
   }
   return out;

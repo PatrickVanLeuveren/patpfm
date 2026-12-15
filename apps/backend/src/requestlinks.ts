@@ -124,18 +124,19 @@ export async function remindIncoming(c: Client, userId: string, today: Day) {
       vars: {
         what: r.what,
         when:
-          late === 0
-            ? t('is due today')
-            : late === 1
-              ? t('was due yesterday')
-              : t('was due {n} days ago', { n: late }),
+          late === 0 ? t('is due today') : late === 1 ? t('was due yesterday') : t('was due {n} days ago', { n: late }),
       },
       // The same payment Pay → Asked of you fills in: to the asker, of the amount asked.
       actions: [
         {
           label: t('Pay it'),
           screen: 'pay' as const,
-          payment: { iban: r.iban, name: r.name, amount: r.amount, description: t('Share of {what}', { what: r.what }) },
+          payment: {
+            iban: r.iban,
+            name: r.name,
+            amount: r.amount,
+            description: t('Share of {what}', { what: r.what }),
+          },
         },
       ],
     });
@@ -146,7 +147,13 @@ export async function remindIncoming(c: Client, userId: string, today: Day) {
 }
 
 /** The recompute step for requests to you: recognise the payment, then put what is still open in the outlook. */
-export async function refreshIncoming(c: Client, userId: string, today: Day, historical: boolean, recompute: Recompute) {
+export async function refreshIncoming(
+  c: Client,
+  userId: string,
+  today: Day,
+  historical: boolean,
+  recompute: Recompute,
+) {
   await matchIncoming(c, userId);
   await applyIncoming(c, userId, today);
   if (!historical) {

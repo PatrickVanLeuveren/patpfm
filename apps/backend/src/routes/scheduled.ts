@@ -61,7 +61,9 @@ export async function scheduledRoutes(api: FastifyInstance) {
     }
     const cadence = b.cadence === undefined ? k.cadence : b.cadence === null || b.cadence === 'once' ? null : b.cadence;
     if (cadence !== null && !(CADENCES as unknown[]).includes(cadence))
-      return reply.code(400).send({ error: t('How often is one of: once, {list}', { list: CADENCES.join(', ') }), field: 'cadence' });
+      return reply
+        .code(400)
+        .send({ error: t('How often is one of: once, {list}', { list: CADENCES.join(', ') }), field: 'cadence' });
     if (b.cadence !== undefined) set.cadence = cadence;
     let next: Day = k.due_date;
     if (b.nextDate !== undefined) {

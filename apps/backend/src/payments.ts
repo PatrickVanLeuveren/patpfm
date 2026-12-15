@@ -24,7 +24,7 @@ import { applyResult, EXPIRES_AFTER_DAYS, TRANSFER_TOPICS } from './transfers.js
 import { dueDates, settleByReference, type Schedule } from './commitments.js';
 import { isUuid, money } from './values.js';
 import { msg, t } from './i18n.js';
-import { locale } from './language.js';
+import { inLanguage, isLanguage, locale } from './language.js';
 
 /** The most one transfer may be, in cents: a guard against a typing error, not a bank limit. */
 export const MAX_AMOUNT = 99_999_999;
@@ -58,10 +58,15 @@ export function checkIban(input: string): { ok: true; iban: string } | { ok: fal
   const iban = normaliseIban(input);
   if (!iban) return { ok: false, error: t('Fill in the account number (IBAN)') };
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{8,30}$/.test(iban))
-    return { ok: false, error: t('An IBAN starts with two letters and two digits, for example NL91 ABNA 0417 1643 00') };
+    return {
+      ok: false,
+      error: t('An IBAN starts with two letters and two digits, for example NL91 ABNA 0417 1643 00'),
+    };
   const want = IBAN_LENGTH[iban.slice(0, 2)];
   if (want && iban.length !== want)
-    return { ok: false, error: t('An IBAN from {country} has {want} characters; this one has {has}', {
+    return {
+      ok: false,
+      error: t('An IBAN from {country} has {want} characters; this one has {has}', {
         country: iban.slice(0, 2),
         want,
         has: iban.length,
@@ -217,7 +222,8 @@ export async function readOrder(
   if ((b.amount as number) > MAX_AMOUNT)
     return { error: t('One transfer can be at most {amount}', { amount: money(MAX_AMOUNT) }), field: 'amount' };
   const description = typeof b.description === 'string' ? b.description.trim().replace(/\s+/g, ' ') : '';
-  if (description.length > 140) return { error: t('The description can be 140 characters at most'), field: 'description' };
+  if (description.length > 140)
+    return { error: t('The description can be 140 characters at most'), field: 'description' };
   let to: Order['to'];
   if (b.toAccountId !== undefined && b.toAccountId !== null) {
     const account = accounts.find((a) => a.id === b.toAccountId);
@@ -249,7 +255,8 @@ export async function readOrder(
   }
   // A savings account only pays out to your own accounts, as with most banks.
   if (from.type === 'savings' && to.kind === 'other')
-    return { error: t('{account} is a savings account: it can only transfer to your own accounts', { account: from.name }),
+    return {
+      error: t('{account} is a savings account: it can only transfer to your own accounts', { account: from.name }),
       field: 'from',
     };
   return { from, to, amount: b.amount as number, description };
@@ -463,6 +470,15 @@ export async function emulatePaymentService(
   recompute: Recompute,
   steps = EMULATED_STEPS_MS,
 ) {
+  // It runs on after the request (or the daily run) that started it: what it writes for the user
+  // (why the bank refused, the nudge that follows) is in that user's language.
+  const lang = await pool
+    .query(`SELECT language FROM app_user WHERE id = $1`, [userId])
+    .then((r) => r.rows[0]?.language)
+    .catch(() => null);
+  return inLanguage(isLanguage(lang) ? lang : 'en', () => emulate(userId, requestId, recompute, steps));
+}
+async function emulate(userId: string, requestId: string, recompute: Recompute, steps: typeof EMULATED_STEPS_MS) {
   const load = (c: Client) =>
     c.query(
       `SELECT r.status, r.amount::float8 AS amount, r.description, r.creditor_name AS "creditorName", r.creditor_ref AS "creditorRef", r.currency,

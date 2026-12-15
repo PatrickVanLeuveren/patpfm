@@ -408,7 +408,10 @@ export async function loansOf(c: Pick<Client, 'query'>, userId: string) {
 
 /** The forecast stops a loan's payments after its last one, when that is worked out from the balance (an end date already stops them). */
 export async function loanChanges(c: Pick<Client, 'query'>, userId: string) {
-  const out = new Map<string, { from: Day; amount: number; kind: 'payoff' | 'step'; note: string; paidBy?: 'loan' }[]>();
+  const out = new Map<
+    string,
+    { from: Day; amount: number; kind: 'payoff' | 'step'; note: string; paidBy?: 'loan' }[]
+  >();
   for (const l of await loansOf(c, userId)) {
     const v = l.view;
     if (v.lastSource !== 'computed' || !v.lastPayment) continue;
@@ -427,7 +430,13 @@ export async function loanChanges(c: Pick<Client, 'query'>, userId: string) {
         : [];
     out.set(l.id, [
       ...last,
-      { from: addDays(v.lastPayment, half), amount: 0, kind: 'payoff', note: t('the loan is paid off'), paidBy: 'loan' },
+      {
+        from: addDays(v.lastPayment, half),
+        amount: 0,
+        kind: 'payoff',
+        note: t('the loan is paid off'),
+        paidBy: 'loan',
+      },
     ]);
   }
   return out;

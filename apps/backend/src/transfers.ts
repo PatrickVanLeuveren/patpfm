@@ -17,6 +17,7 @@ import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './n
 import { publish } from './runlog.js';
 import { isUuid, money } from './values.js';
 import { t } from './i18n.js';
+import { inLanguage, isLanguage } from './language.js';
 
 export const TRANSFER_TOPICS = { requests: 'pfm.transfer-requests.v1', results: 'pfm.transfer-results.v1' };
 /** Days a request may stay without a final outcome before it is given up on. */
@@ -156,27 +157,31 @@ export async function tellTransferDelayed(c: Client, requestId: string): Promise
   if (!r) return { nudged: false, why: 'no such transfer' };
   if (r.status !== 'requested' && r.status !== 'accepted')
     return { nudged: false, why: `the bank answered meanwhile (${r.status})` };
-  const has = (
-    await c.query(
-      `SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_delayed' LIMIT 1`,
-      [r.userId],
-    )
-  ).rowCount;
-  if (!has) {
-    await ensureDefaultRules(c, r.userId);
-    await saveRule(c, r.userId, null, TRANSFER_DELAYED_RULE);
-  }
-  const day = todayIs();
-  const sent = await evaluateRules(c, r.userId, day, 'transfer_delayed', [
-    {
-      id: requestId,
-      name: t('Transfer'),
-      amount: r.amount,
-      date: day,
-      key: 'delayed',
-      vars: { amount: money(r.amount) },
-    },
-  ]);
+  // The process asks outside any request: the message is written in the language of the user it is for.
+  const lang = (await c.query(`SELECT language FROM app_user WHERE id = $1`, [r.userId])).rows[0]?.language;
+  const sent = await inLanguage(isLanguage(lang) ? lang : 'en', async () => {
+    const has = (
+      await c.query(
+        `SELECT 1 FROM nudge_rule r JOIN nudge_rule_version v ON v.rule_id = r.id WHERE r.owner_user_id = $1 AND v.trigger_event = 'transfer_delayed' LIMIT 1`,
+        [r.userId],
+      )
+    ).rowCount;
+    if (!has) {
+      await ensureDefaultRules(c, r.userId);
+      await saveRule(c, r.userId, null, TRANSFER_DELAYED_RULE);
+    }
+    const day = todayIs();
+    return evaluateRules(c, r.userId, day, 'transfer_delayed', [
+      {
+        id: requestId,
+        name: t('Transfer'),
+        amount: r.amount,
+        date: day,
+        key: 'delayed',
+        vars: { amount: money(r.amount) },
+      },
+    ]);
+  });
   return { nudged: sent > 0, why: sent ? 'sent' : 'sent before, or the rule is off or muted' };
 }
 

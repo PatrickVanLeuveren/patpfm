@@ -136,9 +136,7 @@ function InvestmentCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; o
                 <td>{t('Worth')}</td>
                 <td className="right">
                   <b>{money0(v.value)}</b>
-                  <div className="muted small">
-                    {t('on {date}, by your own figure', { date: dateYear(v.valueOn) })}
-                  </div>
+                  <div className="muted small">{t('on {date}, by your own figure', { date: dateYear(v.valueOn) })}</div>
                 </td>
               </tr>
               <tr data-investment-difference>
@@ -214,7 +212,9 @@ function InvestmentCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; o
         <button onClick={onEdit}>{v.value == null ? t('Fill in the value') : t('Update the value')}</button>
         <button
           className="link"
-          onClick={() => confirm(t('Forget this investment plan? It stays an ordinary recurring payment.')) && onForget()}
+          onClick={() =>
+            confirm(t('Forget this investment plan? It stays an ordinary recurring payment.')) && onForget()
+          }
         >
           {t('Not an investment plan')}
         </button>

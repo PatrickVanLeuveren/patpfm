@@ -83,7 +83,8 @@ export function readSchedule(v: unknown, today: Day): Schedule | null | { error:
     return { error: t('You can schedule at most a year ahead'), field: 'when' };
   const cadence = b.cadence === undefined || b.cadence === null || b.cadence === 'once' ? null : b.cadence;
   if (cadence !== null && !(CADENCES as unknown[]).includes(cadence))
-    return { error: t('How often is one of: once, {list}', { list: CADENCES.join(', ').replace(/_/g, ' ') }),
+    return {
+      error: t('How often is one of: once, {list}', { list: CADENCES.join(', ').replace(/_/g, ' ') }),
       field: 'when',
     };
   let end: Day | null = null;
@@ -278,7 +279,11 @@ export async function warnScheduled(c: Client, userId: string, today: Day) {
           {
             label: t('Add {amount}', { amount: money(missing) }),
             screen: 'pay' as const,
-            payment: { iban: k.account_ref, amount: missing, description: t('For {name} tomorrow', { name: k.to_name ?? k.name }) },
+            payment: {
+              iban: k.account_ref,
+              amount: missing,
+              description: t('For {name} tomorrow', { name: k.to_name ?? k.name }),
+            },
           },
           { label: t('Pause or move it'), screen: 'pay' as const, item: 'scheduled' },
         ],
@@ -344,7 +349,11 @@ export async function scheduledOutcome(
     name: r.name,
     account: r.account,
     reason: reason ? (/[.!?]$/.test(reason) ? reason : `${reason}.`) : '',
-    next: next ? t('The next one is on {date}.', { date: longDay(next) }) : r.cadence ? t('That was the last one.') : '',
+    next: next
+      ? t('The next one is on {date}.', { date: longDay(next) })
+      : r.cadence
+        ? t('That was the last one.')
+        : '',
   };
   const rule = outcome === 'done' ? SCHEDULED_DONE_RULE : SCHEDULED_FAILED_RULE,
     event = outcome === 'done' ? 'scheduled_payment_done' : 'scheduled_payment_failed';

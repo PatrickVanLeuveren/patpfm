@@ -146,9 +146,7 @@ export function CoverHome() {
   return (
     <section className="card" data-bill-cover>
       <div className="row between">
-        <h2>
-          {open ? plural(open, '{n} bill will not fit', '{n} bills will not fit') : t('Your bills are covered')}
-        </h2>
+        <h2>{open ? plural(open, '{n} bill will not fit', '{n} bills will not fit') : t('Your bills are covered')}</h2>
         <a href="#preferences">{t('More settings ›')}</a>
       </div>
       <p className="muted">
@@ -410,7 +408,12 @@ export function PushToasts({ items }: { items: NudgeView[] }) {
               <p>{n.body}</p>
             </a>
           </div>
-          <button className="block-x" title={t('Close')} aria-label={t('Close this message')} onClick={() => close(n.id)}>
+          <button
+            className="block-x"
+            title={t('Close')}
+            aria-label={t('Close this message')}
+            onClick={() => close(n.id)}
+          >
             ×
           </button>
         </div>

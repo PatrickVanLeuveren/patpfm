@@ -171,7 +171,8 @@ export function readHome(v: unknown, today: Day): Home {
   const b = (v ?? {}) as Record<string, unknown>;
   const cents = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 5_000_000_000;
   const year = Number(today.slice(0, 4));
-  const name = b.name === undefined || b.name === null ? t('Our home') : typeof b.name === 'string' ? b.name.trim() : '';
+  const name =
+    b.name === undefined || b.name === null ? t('Our home') : typeof b.name === 'string' ? b.name.trim() : '';
   if (name.length < 1 || name.length > 60) throw new HomeError(t('The name must be 1 to 60 characters'), 'name');
   if (!cents(b.marketValue)) throw new HomeError(t('The value must be more than €0'), 'marketValue');
   if (
@@ -242,7 +243,7 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, tod
   const rows = (
     await c.query(
       `SELECT p.series_id AS id, p.facts, p.simulate, p.example, p.updated_at AS "updatedAt", s.amount_expected::float8 AS payment, s.next_expected AS next,
-            coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Mortgage') AS name
+            coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'mortgage' AND p.status = 'active' ORDER BY (p.facts->>'balance')::bigint DESC, p.series_id`,
       [userId],
@@ -252,6 +253,7 @@ export async function mortgageBook(c: Pick<Client, 'query'>, userId: string, tod
   for (const r of rows) {
     const f = r.facts as MortgageFacts,
       payment = basePayment(f, Math.abs(r.payment));
+    r.name ??= t('Mortgage');
     if (!r.next) {
       parts.push({
         id: r.id,
@@ -405,9 +407,9 @@ export function extraEffect(
  */
 /** One loan part with its pattern: the facts, the payment, the next due date, the lender's name and account. */
 export async function loadPart(c: Pick<Client, 'query'>, userId: string, partId: string) {
-  return (
+  const part = (
     await c.query(
-      `SELECT p.facts, p.simulate, s.amount_expected::float8 AS payment, s.next_expected AS next, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Mortgage') AS name,
+      `SELECT p.facts, p.simulate, s.amount_expected::float8 AS payment, s.next_expected AS next, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name,
             (SELECT counterparty_account FROM transaction WHERE user_id = p.user_id AND recurring_series_id = s.id AND counterparty_account IS NOT NULL ORDER BY booking_date DESC LIMIT 1) AS iban
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.series_id = $2 AND p.kind = 'mortgage' AND p.status = 'active'`,
@@ -416,6 +418,8 @@ export async function loadPart(c: Pick<Client, 'query'>, userId: string, partId:
   ).rows[0] as
     | { facts: MortgageFacts; simulate: unknown; payment: number; next: Day | null; name: string; iban: string | null }
     | undefined;
+  if (part) part.name ??= t('Mortgage');
+  return part;
 }
 
 /** Paid extra this calendar year: booked payments to the lender's account outside the monthly pattern. */
@@ -433,14 +437,21 @@ export async function paidExtraThisYear(c: Pick<Client, 'query'>, userId: string
     : 0;
 }
 
-export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, partId: string, amount: number, today: Day) {
+export async function extraRepayment(
+  c: Pick<Client, 'query'>,
+  userId: string,
+  partId: string,
+  amount: number,
+  today: Day,
+) {
   const r = await loadPart(c, userId, partId);
   if (!r) return { error: t('No mortgage on this part'), status: 404 } as const;
   const f0 = r.facts as MortgageFacts;
   if (f0.type === 'savings')
     return {
-      error:
+      error: t(
         'With a savings mortgage your lender puts extra money in the blocked savings, by its own rules: ask your lender.',
+      ),
       status: 409,
     } as const;
   if (!r.next) return { error: t('This part has no next payment to work from'), status: 409 } as const;

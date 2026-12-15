@@ -311,9 +311,7 @@ function InsuranceForm({
   return (
     <form className="card mortgage-form" data-insurance="form" onSubmit={save}>
       <h2>{t('What does it cover?')}</h2>
-      <p className="muted">
-        {t("Your policy or the insurer's app has it. Only you see this; the rest is optional.")}
-      </p>
+      <p className="muted">{t("Your policy or the insurer's app has it. Only you see this; the rest is optional.")}</p>
       <fieldset className={`insurance-covers ${bad('covers')}`} data-insurance-covers>
         <legend>{t('Covers')}</legend>
         {COVERS.map(([k, name]) => (

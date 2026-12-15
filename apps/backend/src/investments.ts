@@ -55,7 +55,8 @@ export function readInvestmentFacts(v: unknown, today: Day, before?: InvestmentF
     throw new InvestmentError(t('Fill in what it is worth, in whole cents, from €0'), 'value');
   if (!isDay(f.valueOn)) throw new InvestmentError(t('Fill in the day you read the value'), 'valueOn');
   if (f.valueOn > today) throw new InvestmentError(t("The day you read the value can't be in the future"), 'valueOn');
-  if (diffDays(today, f.valueOn) > 5 * 366) throw new InvestmentError(t('Use a value of the last five years'), 'valueOn');
+  if (diffDays(today, f.valueOn) > 5 * 366)
+    throw new InvestmentError(t('Use a value of the last five years'), 'valueOn');
   return {
     value: f.value as number,
     valueOn: f.valueOn,

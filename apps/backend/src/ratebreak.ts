@@ -143,10 +143,12 @@ export function breakRate(
     // The surcharge whose interest over the new fixed period, discounted at the new rate, pays the penalty.
     const r = o.newRatePct / 1200,
       np = paymentAt(f, payment, nextDue, today, o.newRatePct);
-    const path = schedule({ ...f, ratePct: o.newRatePct, fixedUntil, newRatePct: o.newRatePct }, np, nextDue, today).slice(
-      0,
-      o.years * 12,
-    );
+    const path = schedule(
+      { ...f, ratePct: o.newRatePct, fixedUntil, newRatePct: o.newRatePct },
+      np,
+      nextDue,
+      today,
+    ).slice(0, o.years * 12);
     const base = path.reduce((x, row, k) => x + (k ? path[k - 1].balance : f.balance) / (1 + r) ** (k + 1), 0);
     // Lenders quote to two decimals and round up.
     const surchargePct = base > 0 ? Math.ceil(((penalty * 1200) / base) * 100) / 100 : 0;
@@ -195,8 +197,9 @@ export async function breakablePart(
   if (!r) return { error: t('No mortgage on this part'), status: 404 };
   if (r.facts.type === 'savings')
     return {
-      error:
+      error: t(
         'With a savings mortgage the savings rate changes with the loan rate: ask your lender what breaking the fixed rate does.',
+      ),
       status: 409,
     };
   if (!r.next) return { error: t('This part has no next payment to work from'), status: 409 };

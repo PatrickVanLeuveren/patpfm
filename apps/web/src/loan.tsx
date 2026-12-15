@@ -127,9 +127,7 @@ function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForge
                     <div className="deductible-bar" aria-hidden>
                       <i style={{ width: `${Math.min(100, (v.paid.count / total) * 100)}%` }} />
                     </div>
-                    <div className="muted small">
-                      {t('payment {n} of {total} paid', { n: v.paid.count, total })}
-                    </div>
+                    <div className="muted small">{t('payment {n} of {total} paid', { n: v.paid.count, total })}</div>
                   </>
                 )
               )}

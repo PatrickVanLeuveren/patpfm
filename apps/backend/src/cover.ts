@@ -7,6 +7,7 @@ import { requestTransfer, type TransferFollower } from './transfers.js';
 import { publish } from './runlog.js';
 import { money } from './values.js';
 import { locale } from './language.js';
+import { msg, t } from './i18n.js';
 
 /**
  * Covering bills. When an expected payment does not fit the balance of the account it is taken
@@ -23,14 +24,19 @@ export const PREVIEW_DAYS = 30;
 
 export type WhyNot = 'off' | 'no_account' | 'insufficient' | 'same_account' | 'failed';
 const WHY: Record<WhyNot, string> = {
-  off: 'Covering bills from another account is switched off. Switch it on, on Home or under Preferences, or move the money yourself.',
-  no_account:
+  off: msg(
+    'Covering bills from another account is switched off. Switch it on, on Home or under Preferences, or move the money yourself.',
+  ),
+  no_account: msg(
     'No account is chosen to cover bills from. Choose one, on Home or under Preferences, or move the money yourself.',
-  insufficient:
+  ),
+  insufficient: msg(
     'The account that covers your bills does not hold enough either. Move money in, or ask to shift the payment.',
-  same_account:
+  ),
+  same_account: msg(
     'The account that covers your bills is the one this payment is taken from. Choose another, on Home or under Preferences.',
-  failed: 'The bank did not carry out the transfer that was asked for. Move the money yourself to be on time.',
+  ),
+  failed: msg('The bank did not carry out the transfer that was asked for. Move the money yourself to be on time.'),
 };
 
 export interface CoverItem {
@@ -145,13 +151,13 @@ async function expectedItems(c: Db, userId: string, until: Day, today: Day): Pro
     await c.query(
       `SELECT coalesce(f.recurring_series_id::text, f.commitment_id::text, f.label, 'item') AS key, f.account_id AS "accountId",
             greatest(f.expected_date, $3::date) AS date, f.amount_expected::float8 AS amount,
-            coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), f.label, 'A payment') AS name
+            coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), f.label) AS name
      FROM forecast_item f JOIN account a ON a.id = f.account_id AND a.in_free_to_spend AND a.status = 'active'
      LEFT JOIN recurring_series s ON s.id = f.recurring_series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE f.user_id = $1 AND f.status = 'expected' AND f.expected_date <= $2 AND f.source <> 'payment_request'`,
       [userId, until, today],
     )
-  ).rows;
+  ).rows.map((r) => ({ ...r, name: r.name ?? t('A payment') }));
 }
 
 /** The payments that do not fit, up to a day; with what would happen to each. Transfers already under way count as arrived. */
@@ -220,7 +226,7 @@ export async function checkBillCover(
           purpose: COVER_PURPOSE,
           paydayId: null,
           amount: s.short,
-          description: `Cover for ${s.name}`,
+          description: t('Cover for {name}', { name: s.name }),
           fromId: source!.id,
           toId: s.accountId,
         },
@@ -267,7 +273,7 @@ export async function checkBillCover(
       date: longDay(s.date),
       account: account.name,
       from_account: source?.name ?? '',
-      why: why ? WHY[why] : '',
+      why: why ? t(WHY[why]) : '',
     };
     if (transferId) {
       await ensureRule(c, userId, 'bill_covered', COVERED_RULE);
@@ -290,7 +296,7 @@ export async function checkBillCover(
           // When the setting is the reason, choosing the account solves it for the next bills too.
           actions:
             why === 'off' || why === 'no_account' || why === 'same_account'
-              ? [{ label: 'Choose an account', screen: 'preferences', item: 'cover' }, move]
+              ? [{ label: t('Choose an account'), screen: 'preferences', item: 'cover' }, move]
               : [move],
         },
       ]);
@@ -302,9 +308,14 @@ export async function checkBillCover(
 
 /** Moving what is short by hand: a payment into the account of the bill, filled in on Pay. */
 const moveAction = (accountRef: string, short: number, name: string, fromId?: string | null): NudgeAction => ({
-  label: `Move ${money(short)}`,
+  label: t('Move {amount}', { amount: money(short) }),
   screen: 'pay',
-  payment: { ...(fromId ? { from: fromId } : {}), iban: accountRef, amount: short, description: `Cover for ${name}` },
+  payment: {
+    ...(fromId ? { from: fromId } : {}),
+    iban: accountRef,
+    amount: short,
+    description: t('Cover for {name}', { name }),
+  },
 });
 
 /** Follows transfers (see transfers.ts): a transfer to cover a bill that did not go through opens the bill again. */
@@ -340,7 +351,7 @@ export async function coverFailed(c: Client, userId: string, transferId: string,
         date: longDay(r.date),
         account: r.account,
         from_account: '',
-        why: WHY.failed,
+        why: t(WHY.failed),
       },
       actions: [moveAction(r.account_ref, r.short, r.name, r.from_account_id)],
     },
@@ -357,7 +368,7 @@ export async function overview(c: Db, userId: string, today: Day) {
      WHERE b.user_id = $1 ORDER BY b.created_at DESC LIMIT 12`,
       [userId],
     )
-  ).rows.map((r) => ({ ...r, why: r.reason ? (WHY[r.reason as WhyNot] ?? null) : null }));
+  ).rows.map((r) => ({ ...r, why: r.reason && WHY[r.reason as WhyNot] ? t(WHY[r.reason as WhyNot]) : null }));
   const counts = (
     await c.query(
       `SELECT count(*) FILTER (WHERE outcome = 'covered')::int AS covered, count(*) FILTER (WHERE outcome = 'not_possible')::int AS "notCovered",
@@ -390,7 +401,7 @@ export async function overview(c: Db, userId: string, today: Day) {
       ...s,
       account: name(s.accountId),
       actsOn: addDays(s.date, -settings.leadDays) <= today ? today : addDays(s.date, -settings.leadDays),
-      whyText: s.why ? WHY[s.why] : null,
+      whyText: s.why ? t(WHY[s.why]) : null,
     })),
     recent,
     counts,

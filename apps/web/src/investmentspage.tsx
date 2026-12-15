@@ -64,11 +64,7 @@ export function InvestmentsPage() {
                 value={money0(totals.value)}
                 note={t('at the prices of {date}', { date: day(data.pricesOn) })}
               />
-              <Tile
-                label={t('Paid in')}
-                value={money0(totals.putIn)}
-                note={t('your deposits, minus what came back')}
-              />
+              <Tile label={t('Paid in')} value={money0(totals.putIn)} note={t('your deposits, minus what came back')} />
               <Tile
                 label={t('Result')}
                 value={signed(totals.result)}
@@ -107,7 +103,11 @@ export function InvestmentsPage() {
                 rows={data.composition.byAsset}
                 color={(k) => colorFor(k, ASSET_ORDER)}
               />
-              <Spread title={t('By region')} rows={data.composition.byRegion} color={(k) => colorFor(k, REGION_ORDER)} />
+              <Spread
+                title={t('By region')}
+                rows={data.composition.byRegion}
+                color={(k) => colorFor(k, REGION_ORDER)}
+              />
               <p className="muted small">
                 {t(
                   "A fund's region spread is the fund house's own, for the whole fund. Shares go up and down more than bonds.",
@@ -638,10 +638,10 @@ function ValueChart({ data, height = 240 }: { data: Point[]; height?: number }) 
       {h && hover !== null && (
         <Tip x={Math.min(100 - 10000 / W, Math.max(10000 / W, (X(hover) / W) * 100))} y={22}>
           <span>{t('Week of {date}', { date: dayYear(h.date) })}</span>
-          <b>{rich('{amount} <small>worth</small>', { amount: money0(h.value), small: (text) => <small>{text}</small> })}</b>
-          <span>
-            {t('{amount} put in · {result}', { amount: money0(h.putIn), result: signed(h.value - h.putIn) })}
-          </span>
+          <b>
+            {rich('{amount} <small>worth</small>', { amount: money0(h.value), small: (text) => <small>{text}</small> })}
+          </b>
+          <span>{t('{amount} put in · {result}', { amount: money0(h.putIn), result: signed(h.value - h.putIn) })}</span>
         </Tip>
       )}
     </div>

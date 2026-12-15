@@ -16,7 +16,8 @@ const GIVEN_NAMES = new Set([
   msg('A payment'),
 ]);
 /** A name as a query gave it (`SERIES_NAME`, 'Planned'), in the running language; a name of the user or a merchant stays as it is. */
-export const givenName = <T extends string | null>(name: T): T => (name && GIVEN_NAMES.has(name) ? (t(name) as T) : name);
+export const givenName = <T extends string | null>(name: T): T =>
+  name && GIVEN_NAMES.has(name) ? (t(name) as T) : name;
 
 export type Cadence = 'weekly' | 'four_weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
 

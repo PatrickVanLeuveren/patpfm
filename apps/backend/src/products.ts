@@ -28,7 +28,11 @@ import { language } from './language.js';
  */
 
 /** A rate as it is written: 3.5%, or 3,5% for a Dutch reader. */
-const pct = (p: number) => `${p.toFixed(2).replace(/0$/, '').replace('.', language() === 'nl' ? ',' : '.')}%`;
+const pct = (p: number) =>
+  `${p
+    .toFixed(2)
+    .replace(/0$/, '')
+    .replace('.', language() === 'nl' ? ',' : '.')}%`;
 
 /** A payment that looks like a mortgage: in the Mortgage category, or to a lender with mortgage in its name. */
 export const looksLikeMortgage = (s: { direction: string; categoryId?: string | null; name?: string | null }) =>
