@@ -2,10 +2,32 @@
  * The Dutch texts of the web app: the English text as the code has it, and what it is in Dutch.
  * One file per part of the app; add a file to `PARTS` when a part gets one.
  */
+import { activity } from './activity';
 import { app } from './app';
 import { common } from './common';
+import { goals } from './goals';
+import { more } from './more';
+import { mortgage } from './mortgage';
+import { nudges } from './nudges';
+import { outlook } from './outlook';
+import { pages } from './pages';
+import { pay } from './pay';
 import { pots } from './pots';
+import { products } from './products';
 
 /** The texts per part. The same English text in two parts has the same Dutch one. */
-export const PARTS: Record<string, Record<string, string>> = { app, common, pots };
+export const PARTS: Record<string, Record<string, string>> = {
+  activity,
+  app,
+  common,
+  goals,
+  more,
+  mortgage,
+  nudges,
+  outlook,
+  pages,
+  pay,
+  pots,
+  products,
+};
 export const NL: Record<string, string> = Object.assign({}, ...Object.values(PARTS));

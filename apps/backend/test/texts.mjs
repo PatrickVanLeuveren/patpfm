@@ -5,8 +5,9 @@
  * needs:
  *
  *   node apps/backend/test/texts.mjs apps/web/src/goals.tsx apps/web/src/pots.tsx
+ *   node apps/backend/test/texts.mjs --nl apps/web/src/nl/common.ts --nl apps/web/src/nl/pots.ts apps/web/src/pots.tsx
  *
- * It lists `bare` (text on the screen outside `t`: has to be solved), `dynamic` (a text built with
+ * It lists `missing` (with `--nl`: a text without a Dutch one in those files), `bare` (text on the screen outside `t`: has to be solved), `dynamic` (a text built with
  * `${…}` inside `t`, which can never be found in Dutch: use `{name}`) and `suspect` (a string that
  * reads like a sentence somewhere else in the code: look whether a user sees it).
  */
@@ -18,7 +19,7 @@ import { createRequire } from 'node:module';
 const ts = createRequire(new URL('../../../package.json', import.meta.url))('typescript');
 
 /** The functions whose arguments are texts, and which arguments. */
-const TEXT_ARGS = { t: [0], rich: [0], plural: [1, 2], translate: [1] };
+const TEXT_ARGS = { t: [0], msg: [0], rich: [0], plural: [1, 2], translate: [1] };
 /** Attributes whose value a user reads. */
 const READ = new Set(['title', 'placeholder', 'aria-label', 'alt', 'label', 'hint', 'legend', 'caption', 'summary']);
 const WORD = /\p{L}{2,}/u;
@@ -94,14 +95,32 @@ export function scan(file, source = readFileSync(file, 'utf8')) {
 export const marks = (text) => [...text.matchAll(/\{(\w+)\}|<(\w+)>/g)].map((m) => m[0]).sort();
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // `--nl <file>` (may be given more than once): also check the texts against these Dutch ones.
+  const args = process.argv.slice(2);
+  /** @type {Record<string, string> | null} */
+  let nl = null;
+  const list = [];
+  for (let i = 0; i < args.length; i++)
+    if (args[i] === '--nl') {
+      const part = await import(new URL(args[++i], `file://${process.cwd()}/`).href);
+      nl = Object.assign(nl ?? {}, ...Object.values(part));
+    } else list.push(args[i]);
   let problems = 0;
-  for (const file of process.argv.slice(2)) {
+  if (nl)
+    for (const [en, dutch] of Object.entries(nl))
+      if (marks(en).join() !== marks(dutch).join()) {
+        console.log(`marks  the Dutch text has other {names} or <tags>: ${en} → ${dutch}`);
+        problems++;
+      }
+  for (const file of list) {
     const r = scan(file);
+    const missing = nl ? r.keys.filter((k) => !Object.hasOwn(nl, k.text)) : [];
+    for (const x of missing) console.log(`${file}:${x.line}  missing  no Dutch text: ${x.text.slice(0, 110)}`);
     for (const kind of ['bare', 'dynamic', 'suspect'])
       for (const x of r[kind]) console.log(`${file}:${x.line}  ${kind}  ${x.text.slice(0, 110)}`);
-    problems += r.bare.length + r.dynamic.length;
+    problems += r.bare.length + r.dynamic.length + missing.length;
     console.log(
-      `${file}: ${r.keys.length} texts through t, ${r.bare.length} bare, ${r.dynamic.length} dynamic, ${r.suspect.length} suspect`,
+      `${file}: ${r.keys.length} texts through t, ${missing.length} missing, ${r.bare.length} bare, ${r.dynamic.length} dynamic, ${r.suspect.length} suspect`,
     );
   }
   process.exit(problems ? 1 : 0);

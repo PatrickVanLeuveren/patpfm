@@ -24,3 +24,10 @@ export const t = (text: string, vars?: Record<string, string | number>) => trans
 /** One of two texts by a count: `plural(n, '{n} payment', '{n} payments')`; `{n}` is the count. */
 export const plural = (n: number, one: string, many: string, vars?: Record<string, string | number>) =>
   t(n === 1 ? one : many, { n, ...vars });
+
+/**
+ * Marks a text that is translated later, where it is used: `t` at the top of a module would run
+ * once, in English, before any user is known. Write `msg('Rent')` in the table and `t(row.label)`
+ * where it is answered; the check finds the text by the mark.
+ */
+export const msg = (text: string) => text;
