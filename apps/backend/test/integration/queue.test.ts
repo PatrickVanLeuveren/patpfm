@@ -142,7 +142,7 @@ describe('keeping up from a queue', { skip }, () => {
     assert.equal((await one(`SELECT count(*)::int AS n FROM recompute_queue`)).n, 0);
   });
 
-  test('after a feed only the counterparties with new transactions are looked at, and the patterns are those of a full look', async () => {
+  test('after a feed only the counterparties with new transactions are looked at and only the outlook items that changed are written, with the outcome of a full look', async () => {
     const { id, client: ann } = await addUser(t, owner, 'ann');
     const ref = 'NL91TEST0000000089';
     await ann.ok('POST', '/api/accounts', { name: 'Current', ref, type: 'current', balance: 300000 }, 201);
@@ -192,6 +192,50 @@ describe('keeping up from a queue', { skip }, () => {
       `the full look reads the whole ledger: ${JSON.stringify([last.stats, full.stats])}`,
     );
     assert.deepEqual(await patterns(id), incremental);
+
+    // The outlook: only what changed is written. Groceries move no pattern, so its items stay as they are.
+    const outlook = async (withIds: boolean) =>
+      (
+        await t.pool.query(
+          `SELECT ${withIds ? 'id,' : ''} recurring_series_id, expected_date::text AS date, amount_expected::float8 AS amount, status, certainty
+           FROM forecast_item WHERE user_id = $1 AND source = 'recurring' ORDER BY recurring_series_id, expected_date`,
+          [id],
+        )
+      ).rows;
+    const lastStats = async () =>
+      (
+        await one(
+          `SELECT stats FROM recompute_run WHERE user_id = $1 AND cause_type = 'transaction' ORDER BY id DESC LIMIT 1`,
+          [id],
+        )
+      ).stats as Record<string, number>;
+    const held = await outlook(true);
+    assert.ok(held.length >= 6, 'the patterns are in the outlook');
+    await ann.ok('POST', '/api/transactions/batch', {
+      transactions: [at(ref)(tx(d.today(), -2350, 'SUPERMARKT PLEIN'))],
+    });
+    await drain();
+    assert.equal((await lastStats()).predictionsChanged, 0);
+    assert.deepEqual(await outlook(true), held, 'the same rows, not written again');
+    // A payment of a pattern moves that pattern on: its items change, the others stay.
+    const rent = incremental.find((p) => p.direction === 'out' && p.amount === 95000)!;
+    await ann.ok('POST', '/api/transactions/batch', {
+      transactions: [at(ref)(tx(rent.next, -95000, 'WOONSTAD HUUR'))],
+    });
+    await drain();
+    const stats = await lastStats();
+    assert.ok(
+      stats.predictionsChanged > 0 && stats.predictionsChanged < stats.predictionsWritten,
+      JSON.stringify(stats),
+    );
+    const after = await outlook(true);
+    const keptIds = new Set(held.map((h) => h.id));
+    assert.ok(after.filter((a) => keptIds.has(a.id)).length >= held.length - 4, 'the other patterns keep their rows');
+    // It is what building it from nothing gives.
+    const incrementalOutlook = await outlook(false);
+    await t.pool.query(`DELETE FROM forecast_item WHERE user_id = $1 AND source = 'recurring'`, [id]);
+    await t.src.db.tx((c) => recompute.recompute(c, id, d.today(), { type: 'settings' }));
+    assert.deepEqual(await outlook(false), incrementalOutlook);
   });
 
   test('the once-a-day work is queued per user, spread over a while, and done once', async () => {

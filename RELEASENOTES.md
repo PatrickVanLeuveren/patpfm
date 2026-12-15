@@ -12,6 +12,8 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - **A new day without a queue at midnight.** The app no longer brings everyone up to date at the
   same moment. Each person gets a moment of their own in the first hour of the day, and when you
   open the app before your turn, you are done first.
+- **The outlook is only touched where it changes.** A transaction that moves none of your patterns
+  no longer rewrites your outlook.
 - **Tiles open faster.** What a tile of your own calculation shows is kept until something of yours
   changes.
 - **For administrators:** a calculation that reads data in more than 40 places is not saved, so one

@@ -677,6 +677,7 @@ Transactions from a feed queue their user (`recompute_queue`), and `REFRESH_CONC
 After the day changes every active user is put in that queue at a moment of their own within
 `DAY_ROLL_SPREAD_MINUTES` (default 60); at start only the users who did not have their day yet. A
 user whose first request of the day comes before their turn is brought up to date in that request.
+Of the predictions only those that changed are written (`predictionsChanged` in a run's counters).
 After a feed, pattern detection reads only the counterparties that got transactions; once a day
 and after other changes it reads the user's whole booked history. `queue` in the answer says how
 many users wait now, how long the longest is past their moment, and how many jobs were given up

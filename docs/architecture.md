@@ -503,8 +503,11 @@ flowchart LR
   and the rules that were checked with their outcome. The Reporting page reads it, together with
   the stored results that changed, the nudges and the outbox.
 
-There is no sliding window or prepared data in the prediction itself: the outlook is rebuilt in
-each run. Reporting shows what that costs per step, and how many users wait in the queue.
+The outlook is worked out from the patterns in each run (a few dozen items, in memory) and
+compared with what is stored: only items that are new, gone or different are written
+(`refreshForecast`). Announced direct debits and payment orders, shares and requests are still
+put in afresh each run; most users have none. Reporting shows what a run costs per step, how many
+predictions it changed, and how many users wait in the queue.
 
 ### 11.4 Events
 
