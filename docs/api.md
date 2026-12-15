@@ -2202,3 +2202,14 @@ and nudge rules. Placeholders for rules on the two events: `{{name}}`, `{{amount
 `light` or `dark`. Stored on `app_user` (`color_theme`, `color_mode`). The colours are in the web
 app's style sheet: a theme sets four colours on `[data-accent="…"]` and the rest is derived. The
 web app keeps a copy on the device to paint in the right colours before the answer is in.
+
+### Language: English or Dutch
+
+`GET /api/me` returns `language` (`en` or `nl`); `PUT /api/language` with `{ "language": "nl" }`
+changes it. Stored on `app_user.language`. From then on what the app writes for this user is in that
+language: refusals (`error`), sentences and labels in answers, the answers of Ask, and the nudges
+written from that moment (a nudge already in the inbox stays as it was written). Amounts inside
+such texts follow it too (`€ 1.234,50`). Before signing in, a refusal follows the request's
+`Accept-Language` header (Dutch when it starts with `nl`). Field names, enum values and amounts in
+cents are the same in both languages. How texts get their Dutch one is in
+[language.md](language.md).

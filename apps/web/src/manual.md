@@ -9,6 +9,7 @@ This app reads the transactions of your accounts and answers the questions that 
 - **Ask** is behind 💬 at the top: the assistant that answers questions about your money in your own words. See [Ask](#help/ask).
 - **Looking for something?** See [Where do I find](#help/where-do-i-find).
 - **Light or dark**: the ☀️ / 🌙 button switches. Colour themes are under Preferences → Look.
+- **English or Dutch**: the **NL** / **EN** button next to it switches the language of the app and of what it writes to you, such as nudges and the answers of Ask. It is also under Preferences → Language. Nudges you already had keep the language they were written in; this manual and the admin pages are in English.
 - **Amounts** are in euros. A minus sign means money going out or a shortage.
 
 > New and want to look around first? Under Preferences → Start again you can load the made-up data of an example household.
