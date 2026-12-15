@@ -16,7 +16,7 @@ export const pages: Record<string, string> = {
   announced: 'aangekondigd',
   scheduled: 'gepland',
   planned: 'ingepland',
-  'owed to you': 'krijg je nog',
+  'owed to you': 'nog te krijgen',
   'asked of you': 'van jou gevraagd',
   new: 'nieuw',
 
@@ -25,7 +25,7 @@ export const pages: Record<string, string> = {
   'Scheduled by you: pause, change or cancel it under Pay':
     'Door jou gepland: pauzeren, wijzigen of annuleren doe je onder Betalen',
   'Your share of a split payment: remind or settle it under Pay → Owed to you':
-    'Jouw deel van een gedeelde betaling: stuur een herinnering of rond het af onder Betalen → Krijg je nog',
+    'Jouw deel van een gedeelde betaling: stuur een herinnering of rond het af onder Betalen → Nog te krijgen',
   'Someone asked you to pay this back: pay or settle it under Pay → Asked of you':
     'Iemand vroeg je dit terug te betalen: betaal het of rond het af onder Betalen → Van jou gevraagd',
   'scheduled by you': 'door jou gepland',
@@ -41,7 +41,7 @@ export const pages: Record<string, string> = {
   '{account} no longer counts in free to spend.': '{account} telt niet meer mee in vrij te besteden.',
   'In your account': 'Op je rekening',
   'Still coming in': 'Komt nog binnen',
-  'Bills on the way': 'Rekeningen die eraan komen',
+  'Bills on the way': 'Betalingen onderweg',
   'Everyday spending ({perDay} × {days} days)': 'Dagelijkse uitgaven ({perDay} × {days} dagen)',
   'Set aside for goals': 'Opzijgezet voor doelen',
   'Set aside for yearly bills': 'Opzijgezet voor jaarlijkse rekeningen',
@@ -65,7 +65,7 @@ export const pages: Record<string, string> = {
   'Full outlook · Can I afford this? ›': 'Hele vooruitblik · Kan ik dit betalen? ›',
   'Your spending': 'Je uitgaven',
   '{amount} so far this month · {before} by this day last month':
-    '{amount} tot nu toe deze maand · {before} op deze dag vorige maand',
+    '{amount} tot nu toe deze maand · {before} op deze dag in de vorige maand',
   Accounts: 'Rekeningen',
   'Switch an account on to count its balance in free to spend, or off to leave it out, for example for savings.':
     'Zet een rekening aan om het saldo mee te tellen in vrij te besteden, of uit om het erbuiten te laten, bijvoorbeeld bij spaargeld.',
@@ -74,10 +74,10 @@ export const pages: Record<string, string> = {
   // Insights
   'This financial month': 'Deze financiële maand',
   'Last financial month': 'Vorige financiële maand',
-  'Last 3 months': 'Laatste 3 maanden',
+  'Last 3 months': 'Afgelopen 3 maanden',
   'This year': 'Dit jaar',
   'This month': 'Deze maand',
-  'Last month': 'Vorige maand',
+  'Last month': 'Afgelopen maand',
   Spending: 'Uitgaven',
   Income: 'Inkomen',
   'Choose which accounts count; without a choice all of them do':
@@ -112,7 +112,7 @@ export const pages: Record<string, string> = {
     'Je saldo springt omhoog op je betaaldag en zakt daarna tot de volgende. De dikke lijn is het gemiddelde over de {days} dagen tot en met elke dag: de sprong is weg en de richting blijft over.',
   'Average balance now': 'Gemiddeld saldo nu',
   'over the last {days} days': 'over de laatste {days} dagen',
-  'Last {n} months': 'Laatste {n} maanden',
+  'Last {n} months': 'Afgelopen {n} maanden',
   'from {amount}': 'vanaf {amount}',
   'Expected ahead': 'Verwacht voor straks',
   'from what is predicted': 'op basis van wat is voorspeld',
@@ -196,8 +196,8 @@ export const pages: Record<string, string> = {
   insurance: 'verzekering',
   'Added by you': 'Door jou toegevoegd',
   '{category} · seen {n}× · last on {date}': '{category} · {n}× gezien · laatst op {date}',
-  'until {date} (bank order)': 'tot {date} (opdracht bij de bank)',
-  'until {date}': 'tot {date}',
+  'until {date} (bank order)': 'tot en met {date} (opdracht bij de bank)',
+  'until {date}': 'tot en met {date}',
   'your own': 'van jezelf',
   'confirmed by you': 'door jou bevestigd',
   'seen twice, waiting for the third': 'twee keer gezien, wacht op de derde',
@@ -212,7 +212,7 @@ export const pages: Record<string, string> = {
     'Patronen die we in je transacties hebben gevonden, en de patronen die je zelf toevoegt. Patronen bepalen je vooruitblik en vrij te besteden.',
   '+ Plan a one-off': '+ Eenmalige betaling plannen',
   '+ Add pattern': '+ Patroon toevoegen',
-  'Add an account first, under Admin.': 'Voeg eerst een rekening toe, onder Admin.',
+  'Add an account first, under Admin.': 'Voeg eerst een rekening toe, onder Beheer.',
   'Not sure: is this a pattern?': 'Niet zeker: is dit een patroon?',
   'Found with less certainty. Accept to use it in your outlook, or reject it.':
     'Met minder zekerheid gevonden. Accepteer het om het in je vooruitblik te gebruiken, of wijs het af.',

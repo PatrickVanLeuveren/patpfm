@@ -1,6 +1,7 @@
 import { Term } from './term';
 import { useState } from 'react';
 import { api } from './api';
+import { t } from './i18n';
 import { useData } from './usedata';
 
 /**
@@ -34,23 +35,25 @@ export function MonthStart({ onSaved }: { onSaved?: () => void }) {
   const text =
     f.fallback ??
     (f.effectiveMode === 'income'
-      ? 'Your financial month runs from income to income.'
+      ? t('Your financial month runs from income to income.')
       : f.effectiveMode === 'calendar'
-        ? 'Your month is the calendar month.'
-        : `Your financial month starts on day ${f.day}${f.shift ? ', or the banking day before it' : ''}.`);
+        ? t('Your month is the calendar month.')
+        : f.shift
+          ? t('Your financial month starts on day {day}, or the banking day before it.', { day: f.day })
+          : t('Your financial month starts on day {day}.', { day: f.day }));
   const withDay = mode && ['fixed_day', 'income'].includes(mode.value);
   return (
     <div className="month-start" data-month-start>
       <p className="small fin-note">
         <span className="month-start-text">{text}</span> <Term id="financial-month" />{' '}
         <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Done' : 'Change'}
+          {open ? t('Done') : t('Change')}
         </button>
       </p>
       {open && mode && (
         <div className="month-start-panel">
           <label>
-            <span>My month starts</span>
+            <span>{t('My month starts')}</span>
             <select value={mode.value} onChange={(e) => save('financialMonth', e.target.value)}>
               {Object.entries(mode.options).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -61,7 +64,7 @@ export function MonthStart({ onSaved }: { onSaved?: () => void }) {
           </label>
           {withDay && dayF && (
             <label>
-              <span>{mode.value === 'income' ? 'Day, when it cannot follow my income' : 'Day of the month'}</span>
+              <span>{mode.value === 'income' ? t('Day, when it cannot follow my income') : t('Day of the month')}</span>
               <input
                 key={`${dayF.value}:${rev}`}
                 inputMode="numeric"
@@ -74,19 +77,19 @@ export function MonthStart({ onSaved }: { onSaved?: () => void }) {
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
               />
               <span id="month-start-day" className="hint">
-                1 to 28
+                {t('1 to 28')}
               </span>
             </label>
           )}
           {withDay && shift && (
             <label className="month-start-shift">
-              <span>Start on the banking day before a weekend or bank holiday</span>
+              <span>{t('Start on the banking day before a weekend or bank holiday')}</span>
               <button
                 className={`switch mini ${shift.value ? 'on' : ''}`}
                 role="switch"
                 aria-checked={shift.value}
                 aria-label="Follow banking days"
-                onClick={() => save('financialMonthShift', !shift.value)}
+                aria-label={t('Follow banking days')}
               >
                 <i />
               </button>

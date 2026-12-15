@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { IncomeRhythm, StepAhead } from '@patpfm/api-contract';
 import { api, money0, monthYear } from './api';
+import { plural, rich, t } from './i18n';
 import { useData } from './usedata';
 
 /**
@@ -17,48 +18,68 @@ export function NextStepCard({ onDone }: { onDone: () => void }) {
     s?.kind === 'budget' &&
     api(`/budgets/${s.categoryId}`, { method: 'PUT', body: { amount: s.amount } })
       .then(() => {
-        setDone(`Budget set: ${money0(s.amount)} a month for ${s.name}. You follow it under Insights.`);
+        setDone(
+          t('Budget set: {amount} a month for {name}. You follow it under Insights.', {
+            amount: money0(s.amount),
+            name: s.name,
+          }),
+        );
         reload();
         onDone();
       })
       .catch((e: Error) => setError(e.message));
   return (
     <section className="card next-step" data-next-step={s?.kind ?? 'none'}>
-      <h2>One step to turn it around</h2>
+      <h2>{t('One step to turn it around')}</h2>
       <p>
-        The level of your balance went down by about <b>{money0(-data.perMonth)} a month</b>.
+        {rich('The level of your balance went down by about <b>{amount} a month</b>.', {
+          b: (text) => <b>{text}</b>,
+          amount: money0(-data.perMonth),
+        })}
       </p>
       {done ? (
         <p data-next-step-done>{done}</p>
       ) : s?.kind === 'budget' ? (
         <>
           <p>
-            {s.icon} In the last 30 days {money0(s.now)} went to <b>{s.name}</b>, {money0(s.saves)} more than the{' '}
-            {money0(s.usual)} you usually spend there. Back at your usual, that is {money0(s.saves)} a month that stays
-            with you.
+            {rich(
+              '{icon} In the last 30 days {now} went to <b>{name}</b>, {saves} more than the {usual} you usually spend there. Back at your usual, that is {saves} a month that stays with you.',
+              {
+                b: (text) => <b>{text}</b>,
+                icon: s.icon,
+                now: money0(s.now),
+                name: s.name,
+                saves: money0(s.saves),
+                usual: money0(s.usual),
+              },
+            )}
           </p>
           <div className="row">
             <button className="primary" onClick={set}>
-              Set a budget of {money0(s.amount)} a month
+              {t('Set a budget of {amount} a month', { amount: money0(s.amount) })}
             </button>
-            <a href="#insights">See where it goes</a>
+            <a href="#insights">{t('See where it goes')}</a>
           </div>
         </>
       ) : s?.kind === 'subscriptions' ? (
         <>
           <p>
-            No category of everyday spending grew much. Your {s.count} subscription{s.count === 1 ? '' : 's'} cost{' '}
-            {s.count === 1 ? 's' : ''} {money0(s.perMonth)} a month together: one you no longer use is the quickest
-            saving.
+            {plural(
+              s.count,
+              'No category of everyday spending grew much. Your {n} subscription costs {amount} a month: one you no longer use is the quickest saving.',
+              'No category of everyday spending grew much. Your {n} subscriptions cost {amount} a month together: one you no longer use is the quickest saving.',
+              { amount: money0(s.perMonth) },
+            )}
           </p>
           <a className="button" href="#recurring">
-            Look through your subscriptions
+            {t('Look through your subscriptions')}
           </a>
         </>
       ) : (
         <p className="muted">
-          Nothing stands out in your everyday spending or subscriptions. Look at the expected payments below for one
-          that changed.
+          {t(
+            'Nothing stands out in your everyday spending or subscriptions. Look at the expected payments below for one that changed.',
+          )}
         </p>
       )}
       {error && <p className="conn-flag">{error}</p>}
@@ -86,15 +107,26 @@ export function IncomeRhythmCard({ onSaved }: { onSaved: () => void }) {
       .catch((e: Error) => setError(e.message));
   return (
     <section className="card income-rhythm" data-income-rhythm>
-      <h2>Your income varies</h2>
+      <h2>{t('Your income varies')}</h2>
       <p>
-        Over the last {data.months.length} months between <b>{money0(data.lowest)}</b> and <b>{money0(data.highest)}</b>{' '}
-        came in per month. A careful month is <b>{money0(data.careful)}</b>: the lowest of them.
+        {rich(
+          'Over the last {n} months between <b>{lowest}</b> and <b>{highest}</b> came in per month. A careful month is <b>{careful}</b>: the lowest of them.',
+          {
+            b: (text) => <b>{text}</b>,
+            n: data.months.length,
+            lowest: money0(data.lowest),
+            highest: money0(data.highest),
+            careful: money0(data.careful),
+          },
+        )}
       </p>
       <div
         className="income-bars"
         role="img"
-        aria-label={`Income per month: ${data.months.map((m) => `${monthYear(m.month)} ${money0(m.income)}`).join(', ')}. A month costs about ${money0(data.monthlyCosts)}.`}
+        aria-label={t('Income per month: {months}. A month costs about {costs}.', {
+          months: data.months.map((m) => `${monthYear(m.month)} ${money0(m.income)}`).join(', '),
+          costs: money0(data.monthlyCosts),
+        })}
       >
         {data.months.map((m) => (
           <i
@@ -112,25 +144,30 @@ export function IncomeRhythmCard({ onSaved }: { onSaved: () => void }) {
         ))}
       </div>
       <p>
-        Your fixed costs and usual day-to-day spending come to about {money0(data.monthlyCosts)} a month (the line).{' '}
+        {t('Your fixed costs and usual day-to-day spending come to about {costs} a month (the line).', {
+          costs: money0(data.monthlyCosts),
+        })}{' '}
         {leaves >= 0
-          ? `A careful month covers that, with ${money0(leaves)} left.`
-          : `A careful month is ${money0(-leaves)} short of that, so a low month leans on a good one.`}
+          ? t('A careful month covers that, with {amount} left.', { amount: money0(leaves) })
+          : t('A careful month is {amount} short of that, so a low month leans on a good one.', {
+              amount: money0(-leaves),
+            })}
       </p>
       {data.suggestedBuffer !== null && (
         <div className="row">
           <button className="primary" data-income-buffer onClick={setBuffer}>
-            Keep {money0(data.suggestedBuffer)} as a buffer
+            {t('Keep {amount} as a buffer', { amount: money0(data.suggestedBuffer) })}
           </button>
           <span className="muted small">
-            {data.buffer > 0 ? `Your buffer is ${money0(data.buffer)} now. ` : ''}Free to spend then leaves that amount
-            alone.
+            {data.buffer > 0 ? `${t('Your buffer is {amount} now.', { amount: money0(data.buffer) })} ` : ''}
+            {t('Free to spend then leaves that amount alone.')}
           </span>
         </div>
       )}
       <p className="muted small">
-        Free to spend counts only income the app expects from a pattern. Money that may or may not come is added the day
-        it arrives, never before.
+        {t(
+          'Free to spend counts only income the app expects from a pattern. Money that may or may not come is added the day it arrives, never before.',
+        )}
       </p>
       {error && <p className="conn-flag">{error}</p>}
     </section>
