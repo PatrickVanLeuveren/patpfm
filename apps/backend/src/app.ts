@@ -60,7 +60,8 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   await app.register(cookie);
   await app.register(routes);
   if (existsSync(config.webDir)) {
-    await app.register(fastifyStatic, { root: config.webDir });
+    // `redirect` sends a folder without its slash (/promo) on to the folder (/promo/), which serves its index.html.
+    await app.register(fastifyStatic, { root: config.webDir, redirect: true });
     app.setNotFoundHandler((req, reply) =>
       req.url.startsWith('/api/') ? reply.code(404).send({ error: 'Not found' }) : reply.sendFile('index.html'),
     );

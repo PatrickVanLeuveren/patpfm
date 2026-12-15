@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pfm. Know what you can spend.</title>
+    <link rel="icon" href="/favicon.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+        color: #fff;
+        background: radial-gradient(1200px 800px at 20% 0%, #6d3fe0 0%, #2a1560 45%, #140a30 100%) no-repeat #140a30;
+        min-height: 100vh;
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 48px 20px 64px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 28px;
+        font-weight: 800;
+      }
+      .brand img {
+        width: 40px;
+        height: 40px;
+      }
+      h1 {
+        font-size: clamp(34px, 6vw, 56px);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        margin: 28px 0 12px;
+      }
+      p.lead {
+        font-size: 18px;
+        line-height: 1.5;
+        color: #e3d9ff;
+        max-width: 720px;
+        margin: 0 0 36px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 24px;
+      }
+      section {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 20px;
+        padding: 20px;
+      }
+      h2 {
+        font-size: 22px;
+        margin: 0 0 6px;
+      }
+      section p {
+        color: #d5c9ff;
+        line-height: 1.5;
+        margin: 0 0 16px;
+      }
+      video {
+        display: block;
+        width: 100%;
+        border-radius: 12px;
+        background: #0c0718;
+      }
+      a.doc {
+        display: inline-block;
+        margin-top: 16px;
+        padding: 12px 18px;
+        border-radius: 999px;
+        background: #fff;
+        color: #2a1560;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      a.doc:hover,
+      a.doc:focus-visible {
+        background: #e3d9ff;
+      }
+      footer {
+        margin-top: 36px;
+        color: #b9a9ee;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand"><img src="/favicon.svg" alt="" />pfm.</div>
+      <h1>Know what you can spend.</h1>
+      <p class="lead">
+        Personal finance management for a bank's customers: one number they can trust, a look ahead they can correct,
+        and an app that acts. Two films of about four minutes and two brochures, one for what customers get and one
+        for the bank's own teams.
+      </p>
+      <div class="grid">
+        <section>
+          <h2>For your customers</h2>
+          <p>Free to spend, the outlook, insights, goals, and the answers to the questions people have about money.</p>
+          <video controls preload="none" poster="customers.jpg" src="PFM-customers-v4.mp4"></video>
+          <a class="doc" href="PFM-brochure-customers.pdf">The brochure for customers (PDF)</a>
+        </section>
+        <section>
+          <h2>For the bank</h2>
+          <p>Build your own calculations and nudges, try them before anyone sees them, and measure whether they help.</p>
+          <video controls preload="none" poster="bank.jpg" src="PFM-bank-v3.mp4"></video>
+          <a class="doc" href="PFM-brochure-bank.pdf">The brochure for the bank (PDF)</a>
+        </section>
+      </div>
+      <footer>
+        Status, December 2026: a working web app with example households. The bank connection and payments are
+        emulated.
+      </footer>
+    </main>
+  </body>
+</html>

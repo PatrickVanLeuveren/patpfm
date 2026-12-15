@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### The films and brochures, on the site
+- **/promo** shows the two films and the two brochures about the app, for customers and for
+  the bank. It opens without signing in, so the link can be passed on.
+
 ### A page for every merchant
 - **Tap a merchant** under *Top merchants* on Insights, or the name of the merchant on a
   payment, and you get its own page: what you paid there this month and this year, a bar per
