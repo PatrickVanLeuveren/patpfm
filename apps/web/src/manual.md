@@ -116,6 +116,7 @@ Outlook looks ahead.
 
 - **Projected balance** draws the balance of your spending accounts day by day for the period you choose: known payments and incomes, plus your usual everyday spending. The lowest point is marked.
 - **Safety buffer**: the tile shows your buffer and whether the lowest point stays above it; the pencil changes it. The dashed line in the chart is your buffer.
+- **Can I afford this?** answers one question: fill in what something costs and the day you would pay, and choose **Check**. The app puts the amount into your outlook and says **Yes, it fits** (your lowest balance from that day on stays above your buffer), **It fits, but only just** (above zero, below your buffer) or **No, not on that day** (below zero), with the lowest balance and its day. When it does not fit, it says how much would. Before your next income it also tells you when the amount is more than your free to spend, because then part of it comes out of what you keep apart for goals and bills. You can check any day in the next twelve weeks. Asking keeps nothing; **Plan it** adds the amount as a planned payment, which then counts in your outlook and in free to spend (remove it under Recurring). It is a prediction from your usual payments and spending, not a promise.
 - **Where your balance is heading** leaves out the jump on every payday. Next to the balance per day it draws the average over a month, six months back and three months ahead, and says in euros per month whether the level goes up or down.
 - **The year ahead** shows per month, for twelve months, what a usual month leaves over: your regular income minus your fixed costs and your usual day-to-day spending. When you plan a life event under Goals, its monthly changes count from the month they start, and a dash shows a usual month for comparison; a month that comes up short goes below the line. Point at a month to see how it adds up, or open **As a table**. These are plans, not payments: they are not in the projected balance or in free to spend, and once a change has started your own payments show it.
 - **Expected payments and incomes** lists what the projection counts on. Click one to see **how it is predicted**: the pattern that was found and the transactions behind it.
@@ -256,7 +257,9 @@ What it costs and what changed are facts; whether you need a cover is not for th
 Your bank shows the repayments you make, not the debt behind them. This is about debts you pay off
 to someone outside the app: a loan or revolving credit from another lender, an energy-saving loan
 such as the Warmtefonds, study debt at DUO, or money you borrowed from family. Open the pattern of a
-repayment and the app asks **Is this a debt you are paying off?**
+repayment and the app asks **Is this a debt you are paying off?** You also get a nudge, once for
+each repayment, *What do you still owe …?*, that opens it: for a repayment that looks like a debt
+and for a loan that still shows example figures.
 
 - **Yes, fill in what is left**: pick the kind of debt and fill in what is still to repay and the
   interest rate from your lender's statement or app. For revolving credit, fill in what is drawn and

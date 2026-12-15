@@ -5,6 +5,24 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Can I afford this?
+- **Outlook** has a new card, *Can I afford this?*. Fill in what something costs and the day you
+  would pay, and the app answers **Yes, it fits**, **It fits, but only just** or **No, not on that
+  day**, with the lowest balance that follows and, when it does not fit, how much would.
+- Before your next income it also says when the amount is more than your free to spend, so you know
+  it would come out of what you keep apart for goals and bills.
+- Asking keeps nothing. **Plan it** adds the amount to your outlook as a planned payment.
+- You can check any day in the next twelve weeks; Home links to it under *Coming up*.
+
+### The app asks what you still owe
+- When a regular payment looks like a debt you are paying off (a loan, study debt at DUO, an
+  energy-saving loan), you get one nudge asking what is still to repay. It opens the payment, where
+  you fill in the amount and the interest rate from your statement; the payment itself is already
+  there from your bank data.
+- You get the same nudge once for a loan that still shows example figures.
+- With your own figures the app shows what is left after each payment and when you make the last
+  one.
+
 ### Care measures more, and asks three new questions
 - Every question on the admin page **Care** now has two scores: *The app's answer* (the app found
   your income, has a prediction, put payments in the right category) and *How users fare* (no

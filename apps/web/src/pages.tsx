@@ -1,5 +1,6 @@
 import { Budgets } from './budgets';
 import { InsuranceSummary } from './insurance';
+import { AffordCheck } from './afford';
 import { LoanSummary } from './loan';
 import { useEffect, useMemo, useState } from 'react';
 import { api, categoryChoices, change, day, dayLong, iso, money, money0, month, monthYear, todayIs } from './api';
@@ -284,7 +285,7 @@ export function Home() {
           <h2>Coming up</h2>
           <Items items={data.upcoming} empty="Nothing on the radar for the next 30 days ✌️" />
           <p>
-            <a href="#outlook">Full outlook ›</a>
+            <a href="#outlook">Full outlook · Can I afford this? ›</a>
           </p>
         </section>
       </div>
@@ -813,6 +814,7 @@ export function Outlook() {
           reference={data.buffer ? { y: data.buffer, text: `Your buffer ${money0(data.buffer)}` } : undefined}
         />
       </section>
+      <AffordCheck onPlanned={reload} />
       <BalanceTrend trend={data.trend} />
       <YearAhead />
       <section className="card">

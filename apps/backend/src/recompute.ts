@@ -25,7 +25,7 @@ import { warnLoans } from './loans.js';
 import { ensureMeasures } from './measures.js';
 import { ensureDefaultRules, evaluateRules } from './nudges.js';
 import { warnEndingPatterns } from './patterns.js';
-import { warnMortgages } from './products.js';
+import { askLoanFigures, warnMortgages } from './products.js';
 import type { Cause, FreeToSpend } from './recompute-types.js';
 import { refreshRecurring } from './recurring.js';
 import { refreshIncoming } from './requestlinks.js';
@@ -193,7 +193,7 @@ export const STEPS: Step[] = [
     name: 'Loans',
     report: RULES,
     when: (r) => r.cause.type === 'day_passed' && !r.historical,
-    run: (r) => warnLoans(r.c, r.userId, r.today),
+    run: async (r) => (await warnLoans(r.c, r.userId, r.today)) + (await askLoanFigures(r.c, r.userId, r.today)),
   },
 ];
 

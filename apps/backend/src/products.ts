@@ -585,3 +585,77 @@ export async function outlookEvents(c: Pick<Client, 'query'>, userId: string, t:
   }
   return out;
 }
+
+export const LOAN_FIGURES_RULE: RuleInput = {
+  name: 'What is still to repay on a debt',
+  trigger: { type: 'event', event: 'loan_figures_asked' },
+  condition: null,
+  firingMode: 'level',
+  cooldownDays: 0,
+  message: {
+    title: 'What do you still owe {{name}}? 🧾',
+    body: '{{amount}} goes to {{name}} {{rhythm_text}}. {{ask_text}} The app then shows what is left after each payment, how much of it is interest, and when you make the last one.',
+  },
+};
+const RHYTHM: Record<string, string> = {
+  weekly: 'every week',
+  four_weekly: 'every four weeks',
+  monthly: 'every month',
+  quarterly: 'every quarter',
+  half_yearly: 'every half year',
+  yearly: 'every year',
+};
+
+/**
+ * Asks once per repayment what is still to repay: for a recurring payment that looks like a debt
+ * being paid off and has no figures yet, and for a loan that still shows example figures. The nudge
+ * opens the payment, where the form has the payment and its rhythm filled in from the bank data.
+ * Not for a payment the user said is no debt, nor for one that looks like a mortgage, an insurance
+ * or an investment plan (those are asked about as such).
+ */
+export async function askLoanFigures(c: Client, userId: string, t: Day) {
+  const rows = (
+    await c.query(
+      `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'your lender') AS name, s.direction, s.category_id AS "categoryId", s.purpose, s.cadence,
+              abs(s.amount_expected)::float8 AS amount, p.kind, p.example
+       FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id
+       LEFT JOIN financial_product p ON p.series_id = s.id AND p.user_id = s.user_id
+       WHERE s.user_id = $1 AND s.status = 'active' AND s.direction = 'out' AND s.type <> 'transfer' AND s.next_expected IS NOT NULL
+         AND (p.id IS NULL OR (p.kind = 'loan' AND p.status = 'active' AND p.example))`,
+      [userId],
+    )
+  ).rows as {
+    id: string;
+    name: string;
+    direction: string;
+    categoryId: string | null;
+    purpose: string | null;
+    cadence: string;
+    amount: number;
+    kind: string | null;
+    example: boolean | null;
+  }[];
+  const subjects = rows
+    .filter(
+      (s) =>
+        s.kind === 'loan' ||
+        (looksLikeLoan(s) && !looksLikeMortgage(s) && !looksLikeInvestment(s) && !looksLikeInsurance(s)),
+    )
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      amount: s.amount,
+      date: t,
+      key: `figures-${s.id}`,
+      vars: {
+        rhythm_text: RHYTHM[s.cadence] ?? 'regularly',
+        ask_text:
+          s.kind === 'loan'
+            ? 'The figures shown for it are an example: fill in what is still to repay and the interest rate from your statement.'
+            : 'If it is a debt you are paying off, fill in what is still to repay and the interest rate from your statement.',
+      },
+    }));
+  if (!subjects.length) return 0;
+  await ensureRule(c, userId, 'loan_figures_asked', LOAN_FIGURES_RULE);
+  return evaluateRules(c, userId, t, 'loan_figures_asked', subjects);
+}

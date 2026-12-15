@@ -44,6 +44,8 @@ export const EVENTS: Record<string, string> = {
     "From 15 November: next year's premium of a health insurance, and that you can switch until 31 December (once a year)",
   insurance_renewal: 'An insurance renews within 30 days (once for each renewal day)',
   loan_last_payment: 'The last payment of a loan, worked out from what is still to repay, is within a month (once)',
+  loan_figures_asked:
+    'A recurring payment looks like a debt being paid off, or a loan still shows example figures: what is still to repay? (once for each payment)',
   pattern_ending:
     'A recurring payment or income comes for the last time within a month (an end date from you or from the bank)',
   mortgage_end_date:
@@ -120,6 +122,7 @@ const SUBJECT_EVENTS = new Set([
   'insurance_health_switch',
   'insurance_renewal',
   'loan_last_payment',
+  'loan_figures_asked',
   'payment_request_due',
   'payment_request_paid',
   'payment_request_asked',
@@ -158,6 +161,7 @@ export type NudgeEvent =
   | 'insurance_health_switch'
   | 'insurance_renewal'
   | 'loan_last_payment'
+  | 'loan_figures_asked'
   | 'payment_request_due'
   | 'payment_request_paid'
   | 'payment_request_asked';
@@ -395,6 +399,7 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   insurance_health_switch: series('See the policy'),
   insurance_renewal: series('See the policy'),
   loan_last_payment: series('See the loan'),
+  loan_figures_asked: series('Fill in what is left'),
   pattern_ending: series('See it'),
   payment_request_due: open('Send a reminder', 'pay', 'owed'),
   payment_request_asked: open('Pay it', 'pay', 'asked'),

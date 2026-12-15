@@ -439,7 +439,7 @@ rules for what goes where are in [apps/backend/README.md](../apps/backend/README
 | `enrichment` | `enrich.ts`, `merchants.ts`, `reference.ts` | Merchant recognition, categorisation, the category tree and merchant register that are seeded and extended at start |
 | `ledger` | `ledger.ts`, `db.ts` | Transaction store and the `spend_daily` / `spend_monthly` rollups, updated in the same database transaction |
 | `recurring` | `recurring.ts`, `subscriptions.ts` | Pattern detection with a status the user can change, price rises, the subscriptions list, extra money |
-| `forecast` | `forecast.ts`, `trend.ts`, `seasonal.ts`, `dates.ts`, `plans.ts` | Predicted payments and incomes on banking days, the projected balance, seasonal and weekly rhythm, one-off planned items |
+| `forecast` | `forecast.ts`, `trend.ts`, `seasonal.ts`, `dates.ts`, `plans.ts`, `afford.ts` | Predicted payments and incomes on banking days, the projected balance, seasonal and weekly rhythm, one-off planned items |
 | `budget` | `recompute.ts`, `explain.ts`, `finmonth.ts`, `goals.ts`, `budgets.ts`, `setaside.ts`, `transfers.ts`, `preferences.ts` | Free to spend and its explanation, the financial month, goals, budgets per category, pay yourself first and bill smoothing, transfer requests, tracked preferences |
 | `insights` | `routes/home.ts`, `picture.ts` | Spending per category level and merchant; the financial picture over time |
 | `calculations` | `calc.ts`, `calcdata.ts`, `customwidgets.ts` | Block catalogue, validation and evaluation; the data behind the blocks; named outputs and widgets built on them |
