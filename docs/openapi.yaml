@@ -167,6 +167,7 @@ paths:
                 - adminParts
                 - adminAccess
                 - look
+                - language
                 - products
                 properties:
                   name:
@@ -214,6 +215,11 @@ paths:
                         - light
                         - dark
                     additionalProperties: false
+                  language:
+                    enum:
+                    - en
+                    - nl
+                    description: 'en: English; nl: Dutch'
                   products:
                     type: object
                     required:
@@ -230,6 +236,44 @@ paths:
                 additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/language:
+    put:
+      tags:
+      - Session
+      summary: Sets the language the app speaks to this user, English or Dutch
+      operationId: put_language
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - language
+              properties:
+                language:
+                  enum:
+                  - en
+                  - nl
+                  description: 'en: English; nl: Dutch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - language
+                properties:
+                  language:
+                    enum:
+                    - en
+                    - nl
+                    description: 'en: English; nl: Dutch'
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/look:
     put:
       tags:

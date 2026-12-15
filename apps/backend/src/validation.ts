@@ -5,6 +5,7 @@
  * A body is taken as it is sent: "12" is not a number. The path and the query string are text,
  * so numbers and booleans are read from them.
  */
+import { t } from './i18n.js';
 import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
 import addFormatsModule from 'ajv-formats';
 
@@ -53,5 +54,5 @@ export function problemOf(errors: ErrorObject[]): { error: string; field?: strin
     if (message) return { error: message, field: fieldOf(e) };
   }
   const field = errors[0] ? fieldOf(errors[0]) : undefined;
-  return field ? { error: `${field} is not valid`, field } : { error: 'Send the fields as a JSON object' };
+  return field ? { error: t('{field} is not valid', { field }), field } : { error: 'Send the fields as a JSON object' };
 }

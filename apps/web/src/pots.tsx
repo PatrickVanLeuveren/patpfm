@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AnswerOf, PotAccount, Pots, PotsAnswer, PotView } from '@patpfm/api-contract';
 import { api, money } from './api';
+import { t } from './i18n';
 import { useAction, useData } from './usedata';
 
 const euros = (v: string) => Math.round(Number(String(v).replace(',', '.')) * 100);
@@ -36,7 +37,7 @@ function Account({ a, changed }: { a: PotAccount; changed: (note?: string) => vo
       api<AnswerOf<typeof Pots.move, 200>>('/pots/move', {
         method: 'POST',
         body: { accountId: a.id, from: ref(a, from), to: ref(a, to), amount: euros(amount) },
-      }).then((r) => done(r.nudges ? 'Milestone reached: see your nudges 🔔' : '')),
+      }).then((r) => done(r.nudges ? t('Milestone reached: see your nudges 🔔') : '')),
     );
   const add = () =>
     run(
@@ -45,19 +46,25 @@ function Account({ a, changed }: { a: PotAccount; changed: (note?: string) => vo
       ),
     );
   const rename = (p: PotView) => {
-    const next = prompt('Name of the pot', p.name)?.trim();
+    const next = prompt(t('Name of the pot'), p.name)?.trim();
     if (next && next !== p.name)
       run(api(`/pots/${p.id}`, { method: 'PATCH', body: { name: next } }).then(() => changed()));
   };
   const remove = (p: PotView) =>
     confirm(
-      `Remove the pot "${p.name}"? ${p.balance ? `The ${money(p.balance)} in it stays in ${a.name}, in no pot.` : ''}`,
+      p.balance
+        ? t('Remove the pot "{pot}"? The {amount} in it stays in {account}, in no pot.', {
+            pot: p.name,
+            amount: money(p.balance),
+            account: a.name,
+          })
+        : t('Remove the pot "{pot}"?', { pot: p.name }),
     ) && run(api(`/pots/${p.id}`, { method: 'DELETE' }).then(() => changed()));
   const release = (p: PotView) =>
     run(api(`/pots/goals/${p.id}`, { method: 'PUT', body: { accountId: null } }).then(() => changed()));
   const places = (
     <>
-      <option value={FREE}>Not in a pot ({money(a.free)})</option>
+      <option value={FREE}>{t('Not in a pot ({amount})', { amount: money(a.free) })}</option>
       {a.pots.map((p) => (
         <option key={key(p)} value={key(p)}>
           {p.name} ({money(p.balance)})
@@ -75,7 +82,7 @@ function Account({ a, changed }: { a: PotAccount; changed: (note?: string) => vo
       <span
         className="pot-bar"
         role="img"
-        aria-label={`${money(a.inPots)} in pots, ${money(a.free)} not in a pot`}
+        aria-label={t('{inPots} in pots, {free} not in a pot', { inPots: money(a.inPots), free: money(a.free) })}
         data-pot-bar
       >
         {a.pots
@@ -86,8 +93,10 @@ function Account({ a, changed }: { a: PotAccount; changed: (note?: string) => vo
       </span>
       {a.short > 0 && (
         <p className="error small" data-pot-short>
-          The pots hold {money(a.short)} more than there is in {a.name}. Take that out of a pot, or it is money you do
-          not have.
+          {t(
+            'The pots hold {amount} more than there is in {account}. Take that out of a pot, or it is money you do not have.',
+            { amount: money(a.short), account: a.name },
+          )}
         </p>
       )}
       <ul className="pot-list">
@@ -96,48 +105,50 @@ function Account({ a, changed }: { a: PotAccount; changed: (note?: string) => vo
             <span>
               <i className={`pot-dot s${a.pots.filter((x) => x.balance > 0).indexOf(p) % 5}`} />
               {p.kind === 'goal' ? '🎯' : '🫙'} {p.name}
-              {p.kind === 'goal' && <span className="muted small"> · goal</span>}
+              {p.kind === 'goal' && <span className="muted small"> · {t('goal')}</span>}
               <br />
               <span className="pot-actions small">
                 <button className="link" onClick={() => open(FREE, key(p))}>
-                  Put in
+                  {t('Put in')}
                 </button>
                 {p.balance > 0 && (
                   <button className="link" onClick={() => open(key(p), FREE)}>
-                    Take out
+                    {t('Take out')}
                   </button>
                 )}
                 {p.kind === 'pot' ? (
                   <>
                     <button className="link" onClick={() => rename(p)}>
-                      Rename
+                      {t('Rename')}
                     </button>
                     <button className="link" onClick={() => remove(p)}>
-                      Remove
+                      {t('Remove')}
                     </button>
                   </>
                 ) : (
                   <button className="link" onClick={() => release(p)}>
-                    Not in this account
+                    {t('Not in this account')}
                   </button>
                 )}
               </span>
             </span>
             <span className="pot-amount">
               <b>{money(p.balance)}</b>
-              {p.target !== null && <span className="muted small"> of {money(p.target)}</span>}
+              {p.target !== null && (
+                <span className="muted small"> {t('of {target}', { target: money(p.target) })}</span>
+              )}
             </span>
           </li>
         ))}
         <li className="pot-free" data-pot-free>
-          <span>Not in a pot</span>
+          <span>{t('Not in a pot')}</span>
           <b>{money(a.free)}</b>
         </li>
       </ul>
       {form === 'move' && (
         <div className="pot-form" data-pot-move>
           <label>
-            Amount
+            {t('Amount')}
             <input
               inputMode="decimal"
               placeholder="0.00"
@@ -147,31 +158,31 @@ function Account({ a, changed }: { a: PotAccount; changed: (note?: string) => vo
             />
           </label>
           <label>
-            From
+            {t('From')}
             <select value={from} onChange={(e) => setFrom(e.target.value)}>
               {places}
             </select>
           </label>
           <label>
-            To
+            {t('To')}
             <select value={to} onChange={(e) => setTo(e.target.value)}>
               {places}
             </select>
           </label>
           <div className="row">
             <button className="primary" onClick={move}>
-              Move
+              {t('Move')}
             </button>
-            <button onClick={() => setForm(null)}>Cancel</button>
+            <button onClick={() => setForm(null)}>{t('Cancel')}</button>
           </div>
         </div>
       )}
       {form === 'new' && (
         <div className="pot-form" data-pot-new>
           <label>
-            Name
+            {t('Name')}
             <input
-              placeholder="Buffer"
+              placeholder={t('Buffer')}
               value={name}
               maxLength={40}
               onChange={(e) => setName(e.target.value)}
@@ -179,23 +190,23 @@ function Account({ a, changed }: { a: PotAccount; changed: (note?: string) => vo
             />
           </label>
           <label>
-            Put in now
+            {t('Put in now')}
             <input inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <div className="row">
             <button className="primary" onClick={add}>
-              Add pot
+              {t('Add pot')}
             </button>
-            <button onClick={() => setForm(null)}>Cancel</button>
+            <button onClick={() => setForm(null)}>{t('Cancel')}</button>
           </div>
         </div>
       )}
       {error && <p className="error">{error}</p>}
       {!form && (
         <div className="row">
-          <button onClick={() => setForm('new')}>+ Add a pot</button>
+          <button onClick={() => setForm('new')}>{t('+ Add a pot')}</button>
           {a.pots.length > 1 && (
-            <button onClick={() => open(key(a.pots[0]!), key(a.pots[1]!))}>Move between pots</button>
+            <button onClick={() => open(key(a.pots[0]!), key(a.pots[1]!))}>{t('Move between pots')}</button>
           )}
         </div>
       )}
@@ -224,17 +235,18 @@ export function PotsCard({ tick, onGoalsChanged }: { tick: number; onGoalsChange
     run(api(`/pots/goals/${g.id}`, { method: 'PUT', body: { accountId } }).then(() => changed()));
   return (
     <section className="card pots" id="goals-pots" data-pots>
-      <h2>Savings pots</h2>
+      <h2>{t('Savings pots')}</h2>
       <p className="muted small">
-        See what the money in your savings account is for. Keep a goal in the account, or add a pot for something
-        without a target, like a buffer. Nothing moves at your bank: the pots are your own division.
+        {t(
+          'See what the money in your savings account is for. Keep a goal in the account, or add a pot for something without a target, like a buffer. Nothing moves at your bank: the pots are your own division.',
+        )}
       </p>
       {data.accounts.map((a) => (
         <Account key={a.id} a={a} changed={changed} />
       ))}
       {data.loose.length > 0 && (
         <div className="pot-loose" data-pot-loose>
-          <p className="muted small">Goals that are not kept in a savings account yet:</p>
+          <p className="muted small">{t('Goals that are not kept in a savings account yet:')}</p>
           <ul className="pot-list">
             {data.loose.map((g) => (
               <li key={g.id} data-loose={g.name}>
@@ -243,15 +255,15 @@ export function PotsCard({ tick, onGoalsChanged }: { tick: number; onGoalsChange
                 </span>
                 {data.accounts.length === 1 ? (
                   <button className="link" onClick={() => keep(g, data.accounts[0]!.id)}>
-                    Keep in {data.accounts[0]!.name}
+                    {t('Keep in {account}', { account: data.accounts[0]!.name })}
                   </button>
                 ) : (
                   <select
                     value=""
-                    aria-label={`Keep ${g.name} in`}
+                    aria-label={t('Keep {goal} in', { goal: g.name })}
                     onChange={(e) => e.target.value && keep(g, e.target.value)}
                   >
-                    <option value="">Keep in…</option>
+                    <option value="">{t('Keep in…')}</option>
                     {data.accounts.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}

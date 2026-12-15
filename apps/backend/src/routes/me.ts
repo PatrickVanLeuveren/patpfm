@@ -12,7 +12,7 @@ export async function meRoutes(base: FastifyInstance) {
   api.get('/api/me', { schema: Session.me.schema }, async (req) => {
     const u = (
       await pool.query(
-        `SELECT display_name, base_currency, role, login, color_theme, color_mode FROM app_user WHERE id = $1`,
+        `SELECT display_name, base_currency, role, login, color_theme, color_mode, language FROM app_user WHERE id = $1`,
         [req.userId],
       )
     ).rows[0];
@@ -35,6 +35,7 @@ export async function meRoutes(base: FastifyInstance) {
       adminParts: req.adminParts,
       adminAccess: await adminAccess(),
       look: { theme: u.color_theme, mode: u.color_mode },
+      language: u.language,
       products: { mortgage: kinds.has('mortgage'), investment: kinds.has('investment') },
     };
   });
@@ -43,6 +44,13 @@ export async function meRoutes(base: FastifyInstance) {
     const { theme, mode } = req.body;
     await pool.query(`UPDATE app_user SET color_theme = $2, color_mode = $3 WHERE id = $1`, [req.userId, theme, mode]);
     return { theme, mode };
+  });
+
+  /** The language the app speaks to this user. What was written before (a nudge in the inbox) stays as it is. */
+  api.put('/api/language', { schema: Session.language.schema }, async (req) => {
+    const { language } = req.body;
+    await pool.query(`UPDATE app_user SET language = $2 WHERE id = $1`, [req.userId, language]);
+    return { language };
   });
 
   api.get('/api/categories', { schema: Reference.categories.schema }, async () =>

@@ -5,6 +5,7 @@
  */
 import type { PotAccount, PotsAnswer, PotView } from '@patpfm/api-contract';
 import type { Client } from './db.js';
+import { t } from './i18n.js';
 import { money } from './values.js';
 
 export interface PotRow extends PotView {
@@ -76,7 +77,7 @@ export const pots = async (c: Pick<Client, 'query'>, userId: string): Promise<Po
 /** The savings account of this user, locked so two changes to its pots go one after the other. */
 async function account(c: Client, userId: string, accountId: string): Promise<PotAccount> {
   const [a] = await savingsAccounts(c, userId, accountId, true);
-  if (!a) throw new PotError('Choose one of your savings accounts', 404, 'accountId');
+  if (!a) throw new PotError(t('Choose one of your savings accounts'), 404, 'accountId');
   return arrange([a], await rows(c, userId)).accounts[0]!;
 }
 
@@ -85,8 +86,11 @@ export async function createPot(c: Client, userId: string, accountId: string, na
   if (amount > a.free)
     throw new PotError(
       a.free
-        ? `${money(a.free)} in ${a.name} is not in a pot yet: that is the most you can put in`
-        : `All the money in ${a.name} is in a pot already`,
+        ? t('{amount} in {account} is not in a pot yet: that is the most you can put in', {
+            amount: money(a.free),
+            account: a.name,
+          })
+        : t('All the money in {account} is in a pot already', { account: a.name }),
       400,
       'amount',
     );
@@ -133,20 +137,26 @@ export async function move(
   const find = (r: Ref | null, field: string) => {
     if (!r) return null;
     const p = a.pots.find((p) => p.kind === r.kind && p.id === r.id);
-    if (!p) throw new PotError(`That is not in ${a.name}`, 404, field);
+    if (!p) throw new PotError(t('That is not in {account}', { account: a.name }), 404, field);
     return p;
   };
   const source = find(from, 'from');
   const target = find(to, 'to');
-  if (source === target) throw new PotError('Choose two different places', 400, 'to');
+  if (source === target) throw new PotError(t('Choose two different places'), 400, 'to');
   const available = source ? source.balance : a.free;
   if (amount > available)
     throw new PotError(
       source
-        ? `There is ${money(available)} in ${source.name}: that is the most you can take out`
+        ? t('There is {amount} in {pot}: that is the most you can take out', {
+            amount: money(available),
+            pot: source.name,
+          })
         : available
-          ? `${money(available)} in ${a.name} is not in a pot: that is the most you can put in`
-          : `All the money in ${a.name} is in a pot already`,
+          ? t('{amount} in {account} is not in a pot: that is the most you can put in', {
+              amount: money(available),
+              account: a.name,
+            })
+          : t('All the money in {account} is in a pot already', { account: a.name }),
       400,
       'amount',
     );

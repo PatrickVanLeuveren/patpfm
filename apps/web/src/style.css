@@ -7764,3 +7764,14 @@ tr.arrived > td {
   border-top: 1px solid var(--line);
   padding-top: 10px;
 }
+
+/* The language switch in the header and on the sign-in screen */
+.icon.lang {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.login .icon.lang {
+  align-self: center;
+  margin-top: 4px;
+}
