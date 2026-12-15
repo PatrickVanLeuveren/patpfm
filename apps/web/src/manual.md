@@ -6,11 +6,51 @@ This app reads the transactions of your accounts and answers the questions that 
 - **Find your way** with the bar at the top (on a phone: the bar at the bottom). The pages are Home, Pay, Insights, Outlook, Picture, Transactions (on a phone: Activity), Recurring, Goals and Nudges.
 - **Preferences** are behind 👤 at the top right. This manual is behind **?** next to it.
 - **A small ?** next to a word, such as *Free to spend*, *Safety buffer* or *Lowest point*, tells in a few sentences what it means. Tap it; **Close** or a tap elsewhere puts it away.
-- **Ask** is behind 💬 at the top: a question about your money in your own words. See [Ask](#help/ask).
+- **Ask** is behind 💬 at the top: the assistant that answers questions about your money in your own words. See [Ask](#help/ask).
+- **Looking for something?** See [Where do I find](#help/where-do-i-find).
 - **Light or dark**: the ☀️ / 🌙 button switches. Colour themes are under Preferences → Look.
 - **Amounts** are in euros. A minus sign means money going out or a shortage.
 
 > New and want to look around first? Under Preferences → Start again you can load the made-up data of an example household.
+
+## Where do I find
+
+What people look for most, and where it is. The name in bold is the page in the bar; the link opens its chapter here.
+
+- **Ask a question, chat with the assistant**: 💬 at the top of the screen. See [Ask](#help/ask).
+- **A holiday or trip: a period whose payments get a tag by themselves, and what it cost**: **Insights**, the card *Trips* at the bottom. See [Trips and holidays](#help/trips-and-holidays).
+- **Add or upload a photo of a receipt**: **Transactions**, open the payment, *Receipt*. See [Transactions](#help/transactions).
+- **Give a payment a tag, or search by one**: **Transactions**, open the payment, *Tags*. See [Transactions](#help/transactions).
+- **One payment for several things, or cash**: **Transactions**, open the payment, *Divide this payment*. See [Transactions](#help/transactions).
+- **Split a bill with friends and see who paid you back**: **Transactions**, open the payment, *Split this payment*; then **Pay**, *Owed to you*. See [Pay](#help/pay).
+- **What can I spend, and can I afford this?**: **Home**. See [Home](#help/home) and [Free to spend](#help/free-to-spend).
+- **A budget for a category**: **Insights**. See [Budgets](#help/budgets).
+- **A look back on my month or year, with a picture to share**: **Insights**, *Open the review*. See [Insights](#help/insights).
+- **What is coming, and will my balance hold?**: **Outlook**. See [Outlook](#help/outlook).
+- **What I own and what I owe (crypto, a car, study debt)**: **Picture**. See [Picture](#help/picture).
+- **Subscriptions, insurance, loans and other fixed costs**: **Recurring**. See [Recurring](#help/recurring).
+- **Save for something, a challenge such as a no-spend weekend, moving in together or a baby**: **Goals**. See [Goals](#help/goals).
+- **An allowance I may be missing, the student travel product, the tax return**: **Home**, *Money you may be missing*. See [Home](#help/home).
+- **Messages from the app, and rules of my own**: **Nudges**. See [Nudges](#help/nudges).
+- **My buffer, when my month starts, my accounts, the look of the app**: 👤 at the top. See [Preferences](#help/preferences).
+- **What a word means**: the small ? next to it, or ask 💬 *What is a direct debit?*
+
+> Can't find it? Type a word in **Search the manual**, at the top of the list of chapters.
+
+## Ask
+
+Ask is the assistant of the app: a conversation about your money, in your own words. Tap 💬 in the bar at the top of the screen, next to 👤. Type a question and press **Ask**, or tap one of the examples under the box. Each question and its answer stay on the page while you go on asking; **Clear** empties it.
+
+- **What you spent**: *What did I spend on groceries last month?*, *How much at the bakery this year?*, *What was my biggest payment in March?* Name a category or a shop, and the days: today, this week, last month, a month by name, a year, the last 30 days. Without days it answers for this month.
+- **What you can spend**: *How much can I still spend?*, *Can I afford €200?*
+- **What you have and what comes in**: *What is my balance?*, *How much do I have in savings?*, *What came in last month?*
+- **What is coming**: *What is coming up?*, *When do I get paid?*, *When is my phone bill due?*
+- **Fixed costs and goals**: *What are my fixed costs?*, *How are my goals doing?*
+- **What a word means**: *What is a direct debit?*, *Why a buffer?*, *What is the financial month?*
+
+Each answer comes with the figures behind it and a button to the screen that shows them. What the app does not recognise becomes a search in your transactions: type a shop or a word.
+
+The answers come from your own figures, inside the app. No question and no figure goes to another service, and questions are not kept: they are gone when you sign out or close the app.
 
 ## Home
 
@@ -103,6 +143,7 @@ Insights shows where your money went.
 - **Pick a month**: click a bar in the chart of months to see the categories and merchants of that month only. A chip shows which month is chosen; click *Back to …* to return to the whole period. With the keyboard: tab to a bar and press Enter.
 - **Budgets** (when looking at spending): give a category an amount per month and see how fast it goes. See [Budgets](#help/budgets).
 - **Your tags** shows the spending per tag you gave to transactions, such as #holiday.
+- **Trips**, at the bottom, is where you set a holiday or another trip with its days. See [Trips and holidays](#help/trips-and-holidays).
 - **Your rhythm and what to expect** shows which months are usually heavier or lighter, and what to expect in the coming months.
 
 Every chart has a value axis with round steps. Hover over a bar or a line (or tap it) for the exact amount.
@@ -118,9 +159,14 @@ Every chart has a value axis with round steps. Hover over a bar or a line (or ta
 
 The review follows calendar months, also when your financial month starts on another day.
 
-### Trips
+## Trips and holidays
 
-Going away? Under **Trips**, at the bottom of Insights, choose **Add a trip** and give it a name, the first day and the last day. The app does the rest:
+Going on holiday or away for a weekend? Tell the app the days, and it tags what you pay on them and adds up what the trip cost.
+
+1. Open **Insights** and scroll to the card **Trips**, at the bottom.
+2. Choose **Add a trip**. Give it a name, such as *Lisbon*, the first day and the last day, and **Add the trip**. The days may be ahead, running or past.
+3. The name becomes a tag, such as *#lisbon*. The app does the rest:
+
 
 - What you pay on those days gets the trip's tag by itself, also what comes in while you are away. Fixed costs such as rent and subscriptions stay out, and so does money between your own accounts.
 - Open the trip to see **what it cost**: the total, per day next to what a day at home costs you, where it went per category, per day, and the largest payments. **See the payments** lists them.
@@ -128,7 +174,7 @@ Going away? Under **Trips**, at the bottom of Insights, choose **Add a trip** an
 - **Something that is not part of it?** Take the tag off on the page of that payment. It stays off.
 - **Change the days or the name** moves the tag along. **Remove** takes the trip and its tag away; the payments themselves stay as they are.
 
-A trip is at most 92 days.
+A trip is at most 92 days. You find the tag back wherever tags show: in the filter of Transactions and under **Your tags** on Insights.
 
 ## Budgets
 
@@ -169,20 +215,46 @@ Choose the period at the top.
 
 ## Transactions
 
-All your transactions, newest first.
+All your transactions, newest first. On a phone the page is called **Activity**.
 
 - **Search** by merchant or description, and filter by category, account or tag.
-- **Open a transaction** to see its details. There you can:
-    - **split** a payment over people who pay you back (see *Owed to you* under Pay); the list then shows *split · yours €…*;
-    - **divide** a payment over categories: one payment for several things, or cash from a machine that you spent on different things. Choose **Divide this payment**, give each part a category and an amount, and **Save**; what you give no part stays in the category of the payment itself. Insights and budgets then count each part where it belongs, and the list shows *divided over categories*. The payment itself stays as the bank booked it. **Make it one payment again** undoes it;
-    - keep a **photo of the receipt** with it: **Add a photo** under *Receipt* takes one with your phone's camera or lets you choose a picture. Handy for a warranty, for bringing something back, or to know later what it was. Tap the photo to see it large; **Replace the photo** or **Remove** changes it. One photo per payment, and the list shows *🧾 receipt*;
+- **Open a transaction**, by tapping it, to see its details. There you can:
     - change the **category**; your insights follow straight away, and the page says how the category was chosen (by you, by the bank, or recognised automatically);
-    - add **tags** (words of your own, such as holiday or work) to follow spending across categories;
+    - add a **photo of the receipt**, give it **tags**, or **divide** it over categories: see below;
+    - **split** a payment over people who pay you back (see *Owed to you* under [Pay](#help/pay)); the list then shows *split · yours €…*;
     - see whether it belongs to a **recurring** pattern;
     - see the **merchant** with its logo and where it is, and your earlier payments there; tap its name for the page of that merchant, with what you paid there per month;
     - **Pay again**: for a payment to an account number, opens Pay with the same account, amount and description filled in, to check before you send. For money you received it says *Send money to …* and fills in their account number.
 
 You can also change the category straight from the list.
+
+### A photo of the receipt
+
+Keep the receipt with the payment it belongs to: handy for a warranty, for bringing something back, or to know later what it was.
+
+1. Open the payment under **Transactions**.
+2. In the card **Receipt**, choose **Add a photo**. On a phone you take one with the camera or pick one from your photos; on a computer you choose a picture to upload.
+3. The photo shows in the card. Tap it to see it large.
+
+**Replace the photo** or **Remove** changes it. There is one photo per payment, and the list of transactions shows *🧾 receipt* with it. The app makes a large photo smaller before it keeps it. It takes pictures only, not a PDF.
+
+### Tags
+
+A tag is a word of your own, such as *holiday*, *work* or *gift*, to follow spending across categories.
+
+- **Give a tag**: open the payment and type the word under **Tags**; tags you used before are suggested. The × takes one off.
+- **Find by tag**: choose the tag in the filter of Transactions, or tap a tag wherever you see it.
+- **What a tag cost**: **Your tags** on Insights shows the spending per tag.
+- **A tag for a period**, such as a holiday: add a trip with its days and the payments of those days get its tag by themselves. See [Trips and holidays](#help/trips-and-holidays).
+
+### One payment for several things
+
+One payment at a department store for clothes and a present, or cash from a machine that you spent on different things: **divide** it over categories.
+
+1. Open the payment and choose **Divide this payment**.
+2. Give each part a category and an amount, and **Save**. What you give no part stays in the category of the payment itself.
+
+Insights and budgets then count each part where it belongs, and the list shows *divided over categories*. The payment itself stays as the bank booked it. **Make it one payment again** undoes it.
 
 ## Recurring
 
@@ -402,21 +474,6 @@ Preferences tell the app how to look at your money. Open them with 👤.
 - **Accounts**: give an account a name of your own, choose whether it counts in free to spend, and which one your main income arrives on. For accounts at other banks you see when they were last refreshed and until when the permission to read them runs; refresh or renew it here.
 - **Start again**: replace everything by the made-up data of an example household, or empty your transactions. Each example is a card with a photo, its age and where it lives; tap one to read what it is like, then load it. The people in the photos are made up. This cannot be undone.
 - **Changes**: every change to a preference is kept in a list at the bottom.
-
-## Ask
-
-Behind 💬 at the top you can ask about your money in your own words. Type a question, or tap one of the examples.
-
-- **What you spent**: *What did I spend on groceries last month?*, *How much at the bakery this year?*, *What was my biggest payment in March?* Name a category or a shop, and the days: today, this week, last month, a month by name, a year, the last 30 days. Without days it answers for this month.
-- **What you can spend**: *How much can I still spend?*, *Can I afford €200?*
-- **What you have and what comes in**: *What is my balance?*, *How much do I have in savings?*, *What came in last month?*
-- **What is coming**: *What is coming up?*, *When do I get paid?*, *When is my phone bill due?*
-- **Fixed costs and goals**: *What are my fixed costs?*, *How are my goals doing?*
-- **What a word means**: *What is a direct debit?*, *Why a buffer?*, *What is the financial month?*
-
-Each answer comes with the figures behind it and a button to the screen that shows them. What the app does not recognise becomes a search in your transactions: type a shop or a word.
-
-The answers come from your own figures, inside the app. No question and no figure goes to another service, and questions are not kept: they are gone when you sign out or close the app.
 
 ## Questions and answers
 
