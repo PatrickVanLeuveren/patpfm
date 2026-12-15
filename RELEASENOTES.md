@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Allowances you may be missing
+- **A check on care, rent and childcare allowance.** When you pay a health insurance, rent or
+  childcare and no allowance for it comes in, Home shows whether you may be missing out, with what
+  the app sees: what comes in, what is on your accounts and the limits of this year.
+- **One nudge a year** for each allowance that looks well within reach, and a link to the Tax
+  Office's test calculation. *I applied* or *Not for me* stops the question for this year.
+- It is a signal, not a decision: the app sees your income after tax and cannot see your age or
+  your rent contract. The Tax Office decides.
+
 ### Ready for many more people
 - **Transactions come in faster.** A transaction is in your lists and totals at once. Your patterns,
   outlook, free to spend and nudges follow a few seconds later, worked out once when several

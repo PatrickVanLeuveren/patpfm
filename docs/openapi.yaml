@@ -1150,6 +1150,148 @@ paths:
               properties:
                 helpful:
                   type: boolean
+  /api/allowances:
+    get:
+      tags:
+      - Screens
+      summary: 'The allowances check: care, rent and childcare allowance as received, possibly missed, worth checking or unlikely'
+      operationId: get_allowances
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - year
+                - partner
+                - incomePerYear
+                - assets
+                - items
+                - open
+                - url
+                properties:
+                  year:
+                    type: integer
+                    description: 'The year of the limits used: the latest year the app has final figures for'
+                  partner:
+                    type: boolean
+                    description: The user told the app they live together or are married
+                  incomePerYear:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: What came in per year after tax, without allowances, from the last six full months; null without a full month
+                  assets:
+                    type: integer
+                    description: What is on the accounts together
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      - name
+                      - status
+                      - why
+                      - receivedPerMonth
+                      - maxPerMonth
+                      - conditions
+                      - answer
+                      properties:
+                        kind:
+                          enum:
+                          - care
+                          - rent
+                          - childcare
+                          description: 'care: care allowance (zorgtoeslag); rent: rent allowance (huurtoeslag); childcare: childcare allowance'
+                        name:
+                          type: string
+                        status:
+                          enum:
+                          - received
+                          - possible
+                          - check
+                          - unlikely
+                          - not_applicable
+                          description: 'received: it came in during the last three months; possible: the cost is paid, no allowance comes in and income and savings look well within the limits; check: it depends on the income before tax; unlikely: income or savings look too high; not_applicable: the cost it is for is not seen'
+                        why:
+                          type: string
+                          description: What the app sees and what follows from it
+                        receivedPerMonth:
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                          description: 'With received: the last amount'
+                        maxPerMonth:
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                          description: The most it can be per month, where that is one figure
+                        conditions:
+                          type: string
+                          description: What it depends on that the app cannot see
+                        answer:
+                          anyOf:
+                          - enum:
+                            - applied
+                            - not_for_me
+                          - type: 'null'
+                          description: What the user said about it for this year
+                      additionalProperties: false
+                  open:
+                    type: integer
+                    description: How many are possible or to check and not answered
+                  url:
+                    type: string
+                    description: Where the official test calculation is
+                additionalProperties: false
+  /api/allowances/answer:
+    post:
+      tags:
+      - Screens
+      summary: 'What the user says about an allowance for this year: applied, not for me, or null to be asked again'
+      operationId: post_allowances_answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - kind
+              - answer
+              properties:
+                kind:
+                  enum:
+                  - care
+                  - rent
+                  - childcare
+                  description: 'care: care allowance (zorgtoeslag); rent: rent allowance (huurtoeslag); childcare: childcare allowance'
+                answer:
+                  anyOf:
+                  - enum:
+                    - applied
+                    - not_for_me
+                  - type: 'null'
+                  description: applied or not_for_me; null takes the answer back
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/afford:
     post:
       tags:

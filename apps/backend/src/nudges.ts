@@ -57,6 +57,8 @@ export const EVENTS: Record<string, string> = {
     'A request someone sent you as a link, and you added to your app, is due (on the day and a week later)',
   ready_to_invest:
     'There is room to start investing: savings above a buffer of three months of spending and the goals, money kept each month, no expensive debt and no investment plan yet (at most once every half year)',
+  allowance_possible:
+    'A health insurance, rent or childcare is paid, no allowance for it comes in, and income and savings look well within the limits (once a year for each allowance)',
   home_bought_seen:
     'The bank data shows signs of a bought home (a payment to a notary, or a new mortgage payment) and there is no mortgage yet (once)',
 };
@@ -128,6 +130,7 @@ const SUBJECT_EVENTS = new Set([
   'payment_request_asked',
   'home_bought_seen',
   'ready_to_invest',
+  'allowance_possible',
 ]);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
@@ -162,6 +165,7 @@ export type NudgeEvent =
   | 'insurance_renewal'
   | 'loan_last_payment'
   | 'loan_figures_asked'
+  | 'allowance_possible'
   | 'payment_request_due'
   | 'payment_request_paid'
   | 'payment_request_asked';
@@ -405,6 +409,7 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   payment_request_asked: open('Pay it', 'pay', 'asked'),
   home_bought_seen: at('Answer under Goals', 'goals'),
   ready_to_invest: open('See what it takes', 'investments'),
+  allowance_possible: open('See the check', 'home'),
 };
 
 /**
