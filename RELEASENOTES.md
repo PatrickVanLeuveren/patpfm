@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### A manual that is easier to search
+- **Where do I find**: a new chapter at the start of the manual (behind **?**) that lists what
+  people look for most, such as a holiday with a tag of its own, the assistant, or a photo of a
+  receipt, with where it is in the app.
+- **Ask** and **Trips and holidays** are chapters of their own now, and receipts, tags and
+  dividing a payment each have a part under Transactions with the steps one by one.
+
 ### What a word means, where you meet it
 - **A small ?** next to words such as *Free to spend*, *Safety buffer*, *Lowest point* and
   *Recurring*: tap it for what it means, in a few sentences, without leaving the screen.
