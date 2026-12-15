@@ -181,6 +181,15 @@ function GoalCard({
         reload();
       })
       .catch((e) => setNote(e.message));
+  const fix = (body: { monthlyReservation: number } | { targetDate: string }) =>
+    api(`/goals/${g.id}`, { method: 'PATCH', body })
+      .then(() => {
+        setNote(
+          'monthlyReservation' in body ? 'Set aside: it is part of your payday plan from now on.' : 'Date moved.',
+        );
+        reload();
+      })
+      .catch((e) => setNote(e.message));
   const pct = Math.min(100, g.progress);
   const expected = g.target > 0 ? Math.min(100, (g.expectedByNow / g.target) * 100) : 0;
   return (
@@ -261,6 +270,29 @@ function GoalCard({
           </div>
         )}
       </dl>
+      {g.state === 'behind' && (
+        <div className="goal-fix" data-goal-fix>
+          <b>Behind schedule: two ways to get back on it</b>
+          <div className="row">
+            {g.monthlyReservation < g.neededPerMonth ? (
+              <button onClick={() => fix({ monthlyReservation: g.neededPerMonth })} data-goal-fix-monthly>
+                Set aside {money0(g.neededPerMonth)} a month
+                <small>and keep {dayYear(g.targetDate)}</small>
+              </button>
+            ) : (
+              <span className="muted small">
+                You set aside {money0(g.monthlyReservation)} a month, enough to make it by {dayYear(g.targetDate)}.
+              </span>
+            )}
+            {g.laterDate && (
+              <button onClick={() => fix({ targetDate: g.laterDate! })} data-goal-fix-date>
+                Move the date to {dayYear(g.laterDate)}
+                <small>and keep saving as you do</small>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="row goal-actions">
         <label className="inline">
           €<input inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />

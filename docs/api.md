@@ -50,6 +50,7 @@ target surface (calculations, nudges, screen placements) is in
 | `POST /api/calculations`, `PUT /api/calculations/{id}` | Create; save a new version |
 | `DELETE /api/calculations/{id}` | Archive (refused with 409 while another calculation uses it) |
 | `GET /api/nudges`, `POST /api/nudges/seen`, `DELETE /api/nudges/{id}` | The inbox with the unread count, each nudge with its [actions](#nudge-actions); mark all as seen; dismiss one |
+| `POST /api/nudges/{id}/helpful` with `{ "helpful": true }` | The answer to *Did this help?* under a nudge; it can be changed. The inbox gives each nudge its `helpful` (true, false or null) |
 | `POST /api/nudges/{id}/acted` | The user followed one of the nudge's actions: its state becomes `acted` (404 for someone else's or a dismissed one) |
 | `GET /api/nudge-rules`, `GET /api/nudge-rules/{id}` | Your rules, with how often each has fired |
 | `GET /api/nudge-rules/options` | What the rule form offers: events, comparison operators, message placeholders |
@@ -219,6 +220,39 @@ spend now and `withinFreeToSpend` whether the amount fits it (free to spend also
 is set aside for goals and bills, the balance line does not); after the next income both are null.
 A day in the past or further ahead gives 400 with `field: "on"`. To keep the payment, the web app
 posts it to `POST /api/expected`.
+
+### `GET /api/outlook/step`
+
+One step when the balance is sliding. `perMonth` is how the level of the balance (its average over
+30 days) changed per month, `falling` whether that is a fall of €20 or more. Then `step` is one of:
+
+```json
+{ "kind": "budget", "categoryId": "…", "name": "Eating out", "icon": "🍽️", "now": 36000, "usual": 9000, "amount": 9000, "saves": 27000 }
+{ "kind": "subscriptions", "count": 4, "perMonth": 5300 }
+```
+
+`budget` is the category of everyday spending (as in the budget proposal, without a budget yet)
+where the last 30 days were furthest above a usual 30 days (the 90 days before, divided by three),
+by €20 or more; `amount` is the budget the web app sets with `PUT /api/budgets/:categoryId`.
+Without such a category the step points at the subscriptions; without those `step` is null.
+
+### `GET /api/income/rhythm`
+
+For income that is not the same every month.
+
+```json
+{ "months": [{ "month": "2026-08-01", "income": 220000 }, { "month": "2026-09-01", "income": 80000 }, { "month": "2026-10-01", "income": 85000 }],
+  "average": 128333, "lowest": 80000, "highest": 220000, "careful": 80000, "varies": true,
+  "monthlyCosts": 95000, "carefulLeaves": -15000, "buffer": 0, "suggestedBuffer": 15000 }
+```
+
+`months` are the full calendar months with bank data, six at most, with what came in on the
+accounts in free to spend (categories of income, not money between own accounts). `careful` is the
+lowest month, from three months on. `varies` is true when the lowest is more than a fifth below
+the average; the web app shows the card on Home only then. `monthlyCosts` is the fixed costs and
+usual day-to-day spending of the year ahead's usual month. `suggestedBuffer` is what a careful
+month is short, rounded up to €50, when that is more than the buffer set now. Free to spend itself
+is not changed: it counts only income expected from a pattern.
 
 ### `GET /api/transactions?q=&category=&merchant=&series=&from=&to=&limit=50&offset=0`
 
@@ -691,14 +725,14 @@ their total; `users` in a question's entry says for how many users it counts.
 
 | Question (weight) | The app's answer, each 0 to 100 | How users fare, each 0 to 100 |
 |---|---|---|
-| Can I spend this? (18) | A regular income is recognised (one monthly 100, several or not monthly 60, none 0); free to spend is worked out | Free to spend is not negative (negative 30) |
+| Can I spend this? (18) | A regular income is recognised (one monthly 100; otherwise 85 once income came in during three full months, so the app can name a careful month; else several or not monthly 60, none 0); free to spend is worked out | Free to spend is not negative (negative 30) |
 | Will I make it to payday? (18) | The balance is predicted for the next 60 days; a buffer is set | Lowest predicted balance in 60 days (at or above the buffer 100, above zero 60, below 0); days below zero in the last 90 (none 100, up to 3: 60, up to 10: 30) |
 | Where does my money go? (12) | Share of spending in the last 90 days with a category; share at a recognised merchant (100% gives 100, 50% or less gives 0); categories the user did not have to correct (none corrected 100, 10% of payments corrected 0) | |
 | What is coming up? (12) | Recurring patterns found (3 or more 100, some 50); their average certainty; recurring payments of the last six months that came within a few days of the usual gap and within 10% of the amount (100% gives 100, 70% or less gives 0; from three payments) | Expected payments that did not come (none 100, one 50) |
 | Am I getting ahead or falling behind? (8) | Enough history to show a trend | Trend of the balance per month (not falling 100, down to 0 at a fall of 10% of income); savings rate against the rate aimed for |
 | Will I reach what I am saving for? (8) | Has a goal | Share of goals on pace |
 | Do I keep my spending in hand? (5) | Has a budget (100), or two months of history so the app can propose one (60) | Spending this month against the usual by this day of the month (up to 100% of usual 100, 150% gives 0), which needs no budget; share of budgets not exceeded |
-| Can I stop thinking about it? (7) | Nudges in 30 days (up to 3 a week 100, up to 6: 60, more 20); nudges followed, of those the user followed or put away in 90 days; nudge rules the user silenced (none 100, up to 2: 70, more 40) | Nothing left open (missed payments, ended bank permissions) |
+| Can I stop thinking about it? (7) | Nudges in 30 days (up to 3 a week 100, up to 6: 60, more 20); nudges followed, of those the user followed or put away in 90 days; nudge rules the user silenced (none 100, up to 2: 70, more 40) | Nudges the user said helped, of the answers to *Did this help?* in 90 days; nothing left open (missed payments, ended bank permissions) |
 | What do I owe, and when am I rid of it? (5) | Loans shown with the user's own figures instead of an example | Loan payments as a share of income (up to 10% gives 100, to 20%: 70, to 30%: 40, more 10) |
 | Are we square? (3) | Repayments of a split payment the app recognised by itself | Shares paid back or still within their expected day; requests to the user that are past their date (none 100, one 50) |
 | Can I afford this step? (4) | A year of history to predict from (100, six months 60, less 30); has planned a one-off payment or a life event | What is planned fits: the lowest predicted balance stays above the buffer (above zero 60, below 0) |
@@ -903,7 +937,7 @@ A goal has a name, an optional category, a target amount, a start date, a target
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/goals` | Your goals with their progress: `progress` (% of target), `remaining`, `expectedByNow`, `pace` (% of `expectedByNow`), `neededPerMonth`, `daysLeft`, `milestone`, `nextMilestone`, `state` (`reached`, `ahead`, `on_track`, `behind`, `overdue`, `not_started`) |
+| `GET /api/goals` | Your goals with their progress: `progress` (% of target), `remaining`, `expectedByNow`, `pace` (% of `expectedByNow`), `neededPerMonth`, `daysLeft`, `milestone`, `nextMilestone`, `state` (`reached`, `ahead`, `on_track`, `behind`, `overdue`, `not_started`) and, for a goal that is behind, `laterDate`: the day the target is reached at the pace so far (what was added since the start, per day; else what is set aside each month), null when there is no pace to go by |
 | `POST /api/goals` | Add: `name`, `targetAmount` (cents), `targetDate`; optional `categoryId`, `startDate` (default today), `balance` (cents saved so far), `monthlyReservation` (cents kept out of free to spend each month) |
 | `PATCH /api/goals/{id}` | Change any of those fields; `balance` sets what is saved, `deposit` adds to it (negative takes out; not together with `balance`). Returns how many nudges it caused |
 | `DELETE /api/goals/{id}` | Remove |
@@ -1798,6 +1832,8 @@ everything below it. Budgets are on Insights.
 | Call | What it does |
 |---|---|
 | `GET /api/budgets` | `period` (start, end, days, day number, days left), `budgets`, their `total`, and `options`: categories of the first two levels you spent on in the last 90 days and have no budget for yet, with what you usually spend per month |
+| `GET /api/budgets/proposal` | `budgets`: at most four categories of everyday spending (second level, none with a fixed cost such as an insurance or a subscription below it, at least €25 a month, none that has a budget itself or above or below it) with `usual` per month over the last 90 days and `amount`, the usual rounded up to €10. Empty with less than two months of spending |
+| `POST /api/budgets/proposal` | Sets the proposed budgets as they are now; answers `{ "ok": true, "set": 2 }` |
 | `PUT /api/budgets/:categoryId` with `{ "amount": cents }` | Sets or changes the budget of that category |
 | `DELETE /api/budgets/:categoryId` | Removes it |
 

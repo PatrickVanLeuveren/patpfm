@@ -918,7 +918,7 @@ export async function ensureDefaultRules(c: Client, userId: string) {
 export async function inbox(c: Pick<Client, 'query'>, userId: string, limit: number): Promise<NudgeView[]> {
   const rows = (
     await c.query(
-      `SELECT n.id, n.title, n.body, n.state, n.created_at, n.rule_id, n.channel, n.action, n.subject_ref,
+      `SELECT n.id, n.title, n.body, n.state, n.created_at, n.rule_id, n.channel, n.action, n.subject_ref, n.helpful,
             coalesce(n.reason->>'rule', '') AS rule, coalesce(n.reason->>'event', '') AS event,
             r.widget, ${CALCULATION_REF('n.rule_id', 'n.rule_version')} AS calculation_ref
      FROM nudge n JOIN nudge_rule r ON r.id = n.rule_id
@@ -935,6 +935,7 @@ export async function inbox(c: Pick<Client, 'query'>, userId: string, limit: num
     reason: { rule: n.rule, event: n.event },
     ruleId: n.rule_id,
     channel: n.channel,
+    helpful: n.helpful,
     actions: Array.isArray(n.action)
       ? cleanActions(n.action)
       : actionsFor({

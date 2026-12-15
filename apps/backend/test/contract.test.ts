@@ -115,6 +115,7 @@ test('an answer is checked as it goes out: as JSON, with exactly the fields the 
     state: 'behind',
     nextMilestone: 50,
     lifeEventId: null,
+    laterDate: null,
   };
   assert.equal(answerProblem(GoalView, goal), null);
   assert.match(

@@ -14,6 +14,7 @@ This app reads the transactions of your accounts and answers the questions that 
 
 Home is the page to open when you want to know where you stand today.
 
+- **Your income varies** shows when the lowest of your last months is more than a fifth below the average, as with a side job, a zero-hours contract or freelance work. It shows what came in per month, a **careful month** (the lowest of them) and whether that covers your fixed costs and usual day-to-day spending. When a careful month comes up short, **Keep … as a buffer** sets your safety buffer to that amount, so a low month can lean on a good one. Free to spend counts only income the app expects from a pattern: money that may or may not come is added the day it arrives.
 - **New for you** shows nudges you have not seen yet. When there are none and an expected payment did not arrive, a heads-up about that payment is shown instead.
 - **Suggestions** (cards with a title such as "This month is running expensive") appear when the app sees something you can act on. Each one says what it saw and offers one or two things to do. You can dismiss a suggestion.
 - **Bills that will not fit** appears when a payment ahead is larger than what will be in the account it is taken from. See [Bills that don't fit](#help/bills-that-dont-fit).
@@ -106,6 +107,7 @@ Every chart has a value axis with round steps. Hover over a bar or a line (or ta
 
 A budget is an amount per financial month for a category and everything below it.
 
+- **Start from what you usually spend**: with no budgets yet and two months of bank data, the app proposes up to four budgets, for the categories of everyday spending where most goes out, each at your usual amount per month. **Set these budgets** sets them at once; change or remove each one afterwards. A category with a fixed cost in it, such as rent, an insurance or a subscription, is not proposed.
 - Add a budget on Insights, under Budgets: choose the category and the amount.
 - The bar shows what is spent against the budget, and a marker shows how far the month is. Spent further than the month: the budget is going faster than the month.
 - A suggestion on Home warns you when a budget is going too fast.
@@ -118,6 +120,7 @@ Outlook looks ahead.
 - **Safety buffer**: the tile shows your buffer and whether the lowest point stays above it; the pencil changes it. The dashed line in the chart is your buffer.
 - **Can I afford this?** answers one question: fill in what something costs and the day you would pay, and choose **Check**. The app puts the amount into your outlook and says **Yes, it fits** (your lowest balance from that day on stays above your buffer), **It fits, but only just** (above zero, below your buffer) or **No, not on that day** (below zero), with the lowest balance and its day. When it does not fit, it says how much would. Before your next income it also tells you when the amount is more than your free to spend, because then part of it comes out of what you keep apart for goals and bills. You can check any day in the next twelve weeks. Asking keeps nothing; **Plan it** adds the amount as a planned payment, which then counts in your outlook and in free to spend (remove it under Recurring). It is a prediction from your usual payments and spending, not a promise.
 - **Where your balance is heading** leaves out the jump on every payday. Next to the balance per day it draws the average over a month, six months back and three months ahead, and says in euros per month whether the level goes up or down.
+- **One step to turn it around** shows under the trend when the level of your balance went down by €20 a month or more. It names one thing: the category of everyday spending that grew most in the last 30 days, what you spent there against your usual, and what going back to your usual saves a month. **Set a budget** puts a budget on it at your usual amount. When no category grew, it shows what your subscriptions cost together and takes you to them. The app proposes; you decide.
 - **The year ahead** shows per month, for twelve months, what a usual month leaves over: your regular income minus your fixed costs and your usual day-to-day spending. When you plan a life event under Goals, its monthly changes count from the month they start, and a dash shows a usual month for comparison; a month that comes up short goes below the line. Point at a month to see how it adds up, or open **As a table**. These are plans, not payments: they are not in the projected balance or in free to spend, and once a change has started your own payments show it.
 - **Expected payments and incomes** lists what the projection counts on. Click one to see **how it is predicted**: the pattern that was found and the transactions behind it.
 
@@ -286,6 +289,7 @@ car loan and revolving credit.
 Goals helps you save towards something.
 
 - **A goal** has a name, a target amount and a date. The app shows what is saved, what you need to set aside per month, and whether you are on pace.
+- **Behind schedule** on a goal comes with two ways back: **Set aside … a month** keeps your date and puts the amount you need in your payday plan, and **Move the date** keeps your saving as it is and moves the date to the day you would get there at the pace so far. Choose either; you can change it again under **Change**.
 - **Life events**: what is coming or happened in your life: **Moving in together**, **Buying a home**, **Getting married** or **A baby on the way**. **+ Add a life event**, choose one and the day (planned, or when it happened). Each comes with **the plan**:
   - **What you can borrow** (buying a home): fill in the price, your gross income a year (and your partner's when you buy together), the interest rate, how long it is fixed and the energy label, tick whether you are all from 18 to 35 and buy a first home, and **Work it out**. You see what you can borrow and whether your income or the price sets the limit, the own money needed (the costs of buying, such as transfer tax, the National Mortgage Guarantee, the notary and advice, plus the part of the price above the mortgage), and what it costs a month after the interest back from the tax office, with a term life insurance for the mortgage (fill in the premium of a quote, or it counts with an example). **How it adds up** shows each figure. The goal for the costs of buying and the mortgage and life insurance under **Every month** then use these figures. **Change the figures** or **Clear** to go back to the examples. It is an indication by the lending norms of 2026, simplified, not advice: a mortgage adviser works out what you can really borrow.
   - **Save for**: what it usually costs, such as the costs of buying a home or baby things, with an example amount. Change the amount and **Save for it** makes it a goal, to be ready by the day itself (or within a year when that is close or past). The plan then shows how far you are.
@@ -326,6 +330,7 @@ The section *The next 30 days* under the setting shows which bills ahead would n
 Nudges are short messages from the app. The number on the bell shows how many are new.
 
 - **The inbox** lists them, newest first. Opening the inbox marks them as seen. Dismiss one with ×.
+- **Did this help?** under each nudge takes one tap, 👍 or 👎, and you can change it. The answers show the people improving the app which nudges are worth sending; nothing else changes for you.
 - Each nudge says which rule sent it.
 - **Do something about it.** Most nudges have a button under their text that takes you where you
   can act: **Try again** after a transfer that did not go through, **Move €…** when a bill does not

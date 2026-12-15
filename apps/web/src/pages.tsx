@@ -1,6 +1,7 @@
 import { Budgets } from './budgets';
 import { InsuranceSummary } from './insurance';
 import { AffordCheck } from './afford';
+import { IncomeRhythmCard, NextStepCard } from './nextstep';
 import { LoanSummary } from './loan';
 import { useEffect, useMemo, useState } from 'react';
 import { api, categoryChoices, change, day, dayLong, iso, money, money0, month, monthYear, todayIs } from './api';
@@ -281,6 +282,7 @@ export function Home() {
           </details>
           <MonthStart onSaved={again} />
         </section>
+        <IncomeRhythmCard onSaved={again} />
         <section className="card">
           <h2>Coming up</h2>
           <Items items={data.upcoming} empty="Nothing on the radar for the next 30 days ✌️" />
@@ -816,6 +818,7 @@ export function Outlook() {
       </section>
       <AffordCheck onPlanned={reload} />
       <BalanceTrend trend={data.trend} />
+      <NextStepCard onDone={() => setRev((n) => n + 1)} />
       <YearAhead />
       <section className="card">
         <h2>Expected payments and incomes</h2>

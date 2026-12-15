@@ -61,6 +61,9 @@ export const NudgeView = Answer({
   }),
   ruleId: Id(),
   channel: Type.Enum(['push', 'inbox', 'digest']),
+  helpful: OrNull(Type.Boolean(), {
+    description: 'What the user answered to "Did this help?"; null when not answered',
+  }),
   actions: Type.Array(NudgeAction, { maxItems: 2, description: 'What the user can do about it, the main one first' }),
 });
 export type NudgeView = Static<typeof NudgeView>;
@@ -76,6 +79,12 @@ export const Nudges = {
   /** Everything delivered counts as seen: the badge clears. */
   seen: route('POST', '/api/nudges/seen', { response: { 200: Ok } }),
   acted: route('POST', '/api/nudges/:id/acted', { params: IdParams, response: { 200: Ok, 404: Problem } }),
+  /** The answer to "Did this help?" under a nudge; it can be changed. */
+  helpful: route('POST', '/api/nudges/:id/helpful', {
+    params: IdParams,
+    body: Body({ helpful: Type.Boolean({ errorMessage: 'Say whether it helped: true or false' }) }),
+    response: { 200: Ok, 400: Problem, 404: Problem },
+  }),
   dismiss: route('DELETE', '/api/nudges/:id', { params: IdParams, response: { 200: Ok, 404: Problem } }),
 };
 
