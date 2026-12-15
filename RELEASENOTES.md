@@ -5,6 +5,19 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Ready for many more people
+- **Transactions come in faster.** A transaction is in your lists and totals at once. Your patterns,
+  outlook, free to spend and nudges follow a few seconds later, worked out once when several
+  transactions arrive together.
+- **A new day without a queue at midnight.** The app no longer brings everyone up to date at the
+  same moment. Each person gets a moment of their own in the first hour of the day, and when you
+  open the app before your turn, you are done first.
+- **Tiles open faster.** What a tile of your own calculation shows is kept until something of yours
+  changes.
+- **For administrators:** a calculation that reads data in more than 40 places is not saved, so one
+  heavy calculation cannot slow the app down for everyone. *Reporting* shows how many people are
+  waiting to be brought up to date.
+
 ### Faster after a new transaction
 - The app is up to date sooner after a transaction comes in: working out your free to spend, your
   outlook and your nudges takes about half as long.

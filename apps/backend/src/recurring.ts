@@ -250,15 +250,56 @@ const TYPE_BY_ROOT: Record<string, string> = {
   investing: 'investment',
 };
 
-/** Re-runs detection over the whole ledger of a user and stores the outcome. Returns what changed. */
-export async function refreshRecurring(c: Client, userId: string, today: Day) {
+/**
+ * SQL (transactions as `t`): the name payments without a known merchant are told apart by, as the
+ * grouping in `refreshRecurring` works it out (upper case, without numbers); '' with a known merchant.
+ * It only narrows what is read. Where the database and the code disagree on a name (upper case of a
+ * rare letter), a pattern may wait for the full look of the next day.
+ */
+const WHO_SQL = `CASE WHEN t.merchant_id = '${UNKNOWN_MERCHANT}' THEN btrim(regexp_replace(upper(coalesce(t.counterparty_name, t.description)), '[0-9]+', '', 'g'), E' \\t\\n\\r\\f\\v') ELSE '' END`;
+
+/**
+ * Notes that transactions came in or changed for these counterparties, so the next detection with
+ * `onlyNew` looks at them. Called by whatever stores transactions, in the same database transaction.
+ */
+export async function markForDetection(c: Pick<Client, 'query'>, userId: string, transactionIds: string[]) {
+  if (!transactionIds.length) return;
+  await c.query(
+    `INSERT INTO recurring_dirty (user_id, account_id, merchant_id, label)
+     SELECT DISTINCT t.user_id, t.account_id, t.merchant_id, ${WHO_SQL} FROM transaction t WHERE t.user_id = $1 AND t.id = ANY($2::uuid[])
+     ON CONFLICT DO NOTHING`,
+    [userId, transactionIds],
+  );
+}
+
+/**
+ * Runs detection and stores the outcome. Returns what changed.
+ *
+ * A pattern is found in the payments of one counterparty on one account, so new transactions can
+ * only change the patterns of their own counterparties. With `onlyNew` only those are read and
+ * looked at again (see `markForDetection`): the work no longer grows with the user's history.
+ * Without it the whole ledger is looked at: when the day changed (a pattern can end because its
+ * payment did not come) and after anything else that moves transactions between counterparties.
+ */
+export async function refreshRecurring(c: Client, userId: string, today: Day, opts: { onlyNew?: boolean } = {}) {
+  const marked = (
+    await c.query(`DELETE FROM recurring_dirty WHERE user_id = $1 RETURNING account_id, merchant_id, label`, [userId])
+  ).rows;
+  const only = !!opts.onlyNew;
   const { rows } = await c.query(
     `SELECT t.id, t.account_id, t.merchant_id, t.category_id, t.booking_date, t.amount, t.currency,
             t.counterparty_name, t.description, t.is_internal_transfer, split_part(k.path::text, '.', 1) AS root,
             ${TWO_ARE_ENOUGH_SQL} AS two_are_enough
      FROM transaction t JOIN category k ON k.id = t.category_id LEFT JOIN merchant m ON m.id = t.merchant_id
-     WHERE t.user_id = $1 AND t.status = 'booked' ORDER BY t.booking_date`,
-    [userId],
+     WHERE t.user_id = $1 AND t.status = 'booked'
+       AND ($2::uuid[] IS NULL OR (t.account_id, t.merchant_id, ${WHO_SQL}) IN (SELECT * FROM unnest($2::uuid[], $3::uuid[], $4::text[])))
+     ORDER BY t.booking_date`,
+    [
+      userId,
+      only ? marked.map((d) => d.account_id) : null,
+      only ? marked.map((d) => d.merchant_id) : null,
+      only ? marked.map((d) => d.label) : null,
+    ],
   );
   stat('transactionsRead', rows.length);
   const groups = new Map<string, typeof rows>();
@@ -289,11 +330,17 @@ export async function refreshRecurring(c: Client, userId: string, today: Day) {
       m.next_expected,
     ]);
   }
+  // With `onlyNew`, only the patterns of the counterparties that were read are looked at.
   const byKey = new Map(
-    existing.rows.map((r) => [
-      `${r.account_id}|${r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${r.label}`}|${r.direction}`,
-      r,
-    ]),
+    existing.rows
+      .map(
+        (r) =>
+          [
+            `${r.account_id}|${r.merchant_id !== UNKNOWN_MERCHANT ? r.merchant_id : `d:${r.label}`}|${r.direction}`,
+            r,
+          ] as [string, (typeof existing.rows)[number]],
+      )
+      .filter(([key]) => !only || groups.has(key)),
   );
   const changes = { detected: 0, ended: 0 };
   stat('groupsExamined', groups.size);

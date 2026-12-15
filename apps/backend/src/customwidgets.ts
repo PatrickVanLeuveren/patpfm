@@ -104,17 +104,36 @@ export async function outputsOf(
   return (await runOf(c, userId, calculationId, today))?.outputs ?? null;
 }
 
-/** All outputs of a calculation by name, and its guard as worked out today. */
-async function runOf(
-  c: Client,
-  userId: string,
-  calculationId: string,
-  today: Day,
-): Promise<{ outputs: Record<string, NodeResult>; guard?: GuardResult; sentence?: string } | null> {
+type Outcome = { outputs: Record<string, NodeResult>; guard?: GuardResult; sentence?: string };
+
+/**
+ * All outputs of a calculation by name, and its guard as worked out today.
+ *
+ * A screen asks for this every time it is opened, so the outcome is kept with the user's data
+ * version and read back while nothing changed: the data version goes up with every change the user
+ * makes and every time they are brought up to date. A kept outcome is not used after the day it was
+ * worked out on, after an hour (for what changes without the user: reference data, an administrator),
+ * or for another version of the calculation.
+ */
+async function runOf(c: Client, userId: string, calculationId: string, today: Day): Promise<Outcome | null> {
+  const k = (
+    await c.query(
+      `SELECT k.active_version AS version, u.data_version AS data, r.value
+       FROM calculation k JOIN app_user u ON u.id = $2
+       LEFT JOIN calculation_result r ON r.user_id = u.id AND r.calculation_id = k.id AND r.version = k.active_version
+         AND r.params_hash = '${OUTPUTS}' AND r.data_version = u.data_version AND NOT r.is_stale
+         AND r.valid_until > now() AND r.computed_at > now() - interval '1 hour' AND (r.value->>'day') = $3
+       WHERE k.id = $1 AND k.status = 'active' AND (k.owner_user_id IS NULL OR k.owner_user_id = $2)`,
+      [calculationId, userId, today],
+    )
+  ).rows[0];
+  if (!k) return null;
+  if (k.value) return k.value.outcome as Outcome;
   const g = await loadGraph(c, userId, calculationId);
   if (!g) return null;
+  const t = performance.now();
   const run = await evaluateGraph(g, dataResolver(c, userId, today, [calculationId]));
-  return {
+  const outcome: Outcome = {
     outputs: { ...run.fields, [RESULT]: run.result },
     guard: run.guard,
     // The sentence the calculation shows instead of its outcome, when its guard is not met.
@@ -123,7 +142,26 @@ async function runOf(
         ? (run.result.value?.why ?? run.guard.why ?? undefined)
         : undefined,
   };
+  await c.query(
+    `INSERT INTO calculation_result (user_id, calculation_id, version, params_hash, value, data_version, valid_until, compute_ms)
+     VALUES ($1, $2, $3, '${OUTPUTS}', $4, $5, ($6::date + 1)::timestamptz, $7)
+     ON CONFLICT (user_id, calculation_id, version, params_hash) DO UPDATE
+       SET value = EXCLUDED.value, data_version = EXCLUDED.data_version, valid_until = EXCLUDED.valid_until,
+           is_stale = false, computed_at = now(), compute_ms = EXCLUDED.compute_ms`,
+    [
+      userId,
+      calculationId,
+      k.version,
+      JSON.stringify({ day: today, outcome }),
+      k.data,
+      today,
+      Math.round(performance.now() - t),
+    ],
+  );
+  return outcome;
 }
+/** Under which the outputs for the screens are kept in calculation_result ('outputs' in bytes), next to a calculation's plain result. */
+const OUTPUTS = '\\x6f757470757473';
 
 /** Problems a widget has with the calculation as it is now, or null. */
 export function checkAgainst(w: WidgetInput, outputs: Record<string, NodeResult>): string | null {

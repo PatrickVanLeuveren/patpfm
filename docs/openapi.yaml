@@ -12718,49 +12718,58 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - transactions
               properties:
                 source:
                   type: string
+                  maxLength: 40
                 historical:
                   type: boolean
-                  description: No nudges are sent
+                  description: 'A load of past transactions: no nudges'
                 transactions:
                   type: array
                   items:
                     type: object
-                    properties:
-                      externalId:
-                        type: string
-                        description: Id at the source; the same id twice is stored once
-                      accountRef:
-                        type: string
-                      bookingDate:
-                        type: string
-                        format: date
-                      amount:
-                        type: integer
-                        description: 'Signed: negative is outgoing. In cents.'
-                      currency:
-                        type: string
-                      description:
-                        type: string
-                      counterpartyName:
-                        type: string
-                      counterpartyAccount:
-                        type: string
-                      status:
-                        type: string
-                        enum:
-                        - pending
-                        - booked
                     required:
                     - externalId
                     - accountRef
                     - bookingDate
                     - amount
                     - description
-              required:
-              - transactions
+                    properties:
+                      externalId:
+                        type: string
+                        minLength: 1
+                        description: Id at the source; the same id twice is stored once
+                      accountRef:
+                        type: string
+                        minLength: 1
+                        description: The account number; an unknown one creates a current account
+                      bookingDate:
+                        type: string
+                        format: date
+                      amount:
+                        type: integer
+                        description: In cents; negative for a payment
+                      description:
+                        type: string
+                      currency:
+                        type: string
+                      counterpartyName:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                      counterpartyAccount:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: One of your own accounts makes it a transfer between your accounts
+                      status:
+                        enum:
+                        - pending
+                        - booked
+                  maxItems: 50000
       responses:
         '200':
           description: OK
@@ -12768,6 +12777,35 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - received
+                - inserted
+                - duplicates
+                - unknownAccount
+                - booked
+                - freeToSpend
+                - pending
+                properties:
+                  received:
+                    type: integer
+                  inserted:
+                    type: integer
+                  duplicates:
+                    type: integer
+                  unknownAccount:
+                    type: integer
+                  booked:
+                    type: integer
+                    description: Reservations that became final bookings
+                  freeToSpend:
+                    anyOf:
+                    - type: number
+                    - type: 'null'
+                    description: 'Free to spend in cents: worked out with these transactions, or (with `pending`) as it was before them; null before it was ever worked out'
+                  pending:
+                    type: boolean
+                    description: 'True when the user is queued to be brought up to date: patterns, the outlook, free to spend and nudges follow within a few seconds'
+                additionalProperties: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

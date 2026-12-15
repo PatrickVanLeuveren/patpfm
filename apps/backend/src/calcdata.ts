@@ -174,7 +174,22 @@ export interface CalcContext {
   goalId?: string;
   /** Whose calculations a calculation block may use, when that is not the user whose data is read (an example person). */
   calculationsOf?: string;
+  /** Counts the data blocks that are read, also those of the calculations it uses. */
+  meter?: { reads: number };
 }
+
+/**
+ * The most data blocks a calculation may read, counting those of the calculations it uses. Every
+ * data block is a question to the database for one user, and a published calculation is worked out
+ * for every user it is shown to or a rule checks it for: this keeps one calculation from becoming
+ * expensive for everyone. Free to spend, the largest system calculation, reads about a dozen.
+ */
+export const MAX_DATA_READS = 40;
+/** The sentence for a calculation that reads more than `MAX_DATA_READS`, or null. */
+export const tooCostly = (reads: number) =>
+  reads > MAX_DATA_READS
+    ? `This calculation reads data in ${reads} places, counting the calculations it uses; ${MAX_DATA_READS} is the most. Use fewer data blocks, or a longer period in one block instead of several.`
+    : null;
 
 export function dataResolver(
   c: Client,
@@ -288,6 +303,7 @@ export function dataResolver(
     return money(r.rows[0].v);
   };
   return async (n) => {
+    if (ctx.meter && n.type !== 'calculation') ctx.meter.reads++;
     // A block over a period gives no value when the bank data does not cover the period.
     if (n.type in PERIOD_BLOCKS) {
       const p = String(n.params?.period ?? '');

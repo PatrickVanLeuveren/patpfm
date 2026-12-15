@@ -47,6 +47,9 @@ export async function startApp(): Promise<TestApp> {
   process.env.SESSION_SECRET = 'integration-secret';
   process.env.SEED_DEMO = 'false';
   process.env.CAMUNDA_URL = '';
+  // A user is brought up to date in the request that brings their transactions, so a test finds the
+  // outcome in its next request. A test of the queue sets a delay before it starts the app.
+  process.env.RECOMPUTE_DELAY_MS ??= '0';
   const { buildApp, prepareDatabase } = await import('../../src/app.js');
   const src = {
     dates: await import('../../src/dates.js'),

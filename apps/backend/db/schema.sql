@@ -26,6 +26,7 @@ CREATE TABLE app_user (
     color_theme    text NOT NULL DEFAULT 'violet',     -- how the app looks for this user; the themes are in the web app
     color_mode     text NOT NULL DEFAULT 'system' CHECK (color_mode IN ('system','light','dark')),
     data_version   bigint NOT NULL DEFAULT 0,          -- bumped on every data change; drives ETags and caches
+    refreshed_on   date,                               -- the day the once-a-day work last ran for this user
     created_at     timestamptz NOT NULL DEFAULT now(),
     updated_at     timestamptz NOT NULL DEFAULT now()
 );
@@ -977,6 +978,28 @@ CREATE TABLE custom_widget (
 CREATE INDEX custom_widget_user_idx ON custom_widget (user_id, screen);
 
 -- The run log behind the reporting screen, and installation-wide settings.
+CREATE TABLE recompute_queue (   -- users waiting to be brought up to date, at most one row per user and kind
+    user_id      uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    kind         text NOT NULL CHECK (kind IN ('transaction','daily')),
+    transactions int NOT NULL DEFAULT 0,           -- transactions that came in since it was queued
+    batch_id     bigint,                           -- the round over all users it belongs to
+    due_at       timestamptz NOT NULL,
+    version      int NOT NULL DEFAULT 1,           -- goes up when more comes in while it waits or runs
+    claimed_at   timestamptz,                      -- a worker is on it
+    attempts     int NOT NULL DEFAULT 0,
+    failed       boolean NOT NULL DEFAULT false,   -- gave up after several attempts; kept to look at
+    last_error   text,
+    requested_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, kind)
+);
+CREATE INDEX recompute_queue_due_idx ON recompute_queue (due_at) WHERE NOT failed;
+CREATE TABLE recurring_dirty (   -- counterparties with new transactions: pattern detection looks at these only
+    user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    account_id  uuid NOT NULL,
+    merchant_id uuid NOT NULL,
+    label       text NOT NULL DEFAULT '',     -- without a known merchant: the counterparty's name (see WHO_SQL)
+    PRIMARY KEY (user_id, account_id, merchant_id, label)
+);
 CREATE TABLE refresh_batch (            -- one round over all users: at start and when the day changes
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     cause       text NOT NULL,

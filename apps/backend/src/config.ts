@@ -16,6 +16,12 @@ export const config = {
   secureCookie: (process.env.COOKIE_SECURE ?? 'false') === 'true',
   // How many users are brought up to date at the same time, at start and when the day changes.
   refreshConcurrency: Math.max(1, Math.min(8, Number(process.env.REFRESH_CONCURRENCY ?? 4) || 4)),
+  // How long a user waits after a transaction came in before they are brought up to date, so a burst
+  // of transactions costs one recalculation. 0 = at once, in the request that brings the transactions.
+  recomputeDelayMs: Math.max(0, Number(process.env.RECOMPUTE_DELAY_MS ?? 2000) || 0),
+  // The minutes the once-a-day work is spread over after the day changed. A user who opens the app
+  // before their turn is brought up to date at that moment.
+  dayRollSpreadMinutes: Math.max(0, Number(process.env.DAY_ROLL_SPREAD_MINUTES ?? 60) || 0),
   seedDemo: (process.env.SEED_DEMO ?? 'true') === 'true',
   webDir: process.env.WEB_DIR ?? new URL('../../web/dist', import.meta.url).pathname,
   schemaFile: process.env.SCHEMA_FILE ?? new URL('../db/schema.sql', import.meta.url).pathname,

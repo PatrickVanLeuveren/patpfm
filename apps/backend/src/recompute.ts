@@ -27,6 +27,7 @@ import { ensureDefaultRules, evaluateRules } from './nudges.js';
 import { warnEndingPatterns } from './patterns.js';
 import { askLoanFigures, warnMortgages } from './products.js';
 import type { Cause, FreeToSpend } from './recompute-types.js';
+import { enqueueDaily, startWorkers, type Job } from './queue.js';
 import { refreshRecurring } from './recurring.js';
 import { refreshIncoming } from './requestlinks.js';
 import { batches, logged, noteValue, publish, step } from './runlog.js';
@@ -81,8 +82,12 @@ export const STEPS: Step[] = [
   {
     name: 'Recurring patterns',
     report: FIND,
+    // Transactions from a feed only touch their own counterparties: those are looked at again. Anything
+    // else that can change a pattern (the day, a setting, a correction, a load of history) looks at all.
     run: async (r) => {
-      r.changes = await refreshRecurring(r.c, r.userId, r.today);
+      r.changes = await refreshRecurring(r.c, r.userId, r.today, {
+        onlyNew: r.cause.type === 'transaction' && typeof r.cause.detail?.batch === 'number' && !r.historical,
+      });
     },
   },
   // Scheduled payments due today are asked for once a day, before the outlook is built on them.
@@ -202,7 +207,9 @@ export function recompute(c: Client, userId: string, today: Day, cause: Cause): 
 }
 
 /**
- * Brings every active user up to date: at start and when the day changes. Users are independent,
+ * Brings every active user up to date, now and in this process. The running app queues the users
+ * instead (see `startKeepingUp`), so a start or a new day never has to finish everyone first; this
+ * is for the tests and for tools of a small installation. Users are independent,
  * so several are done at the same time, each in a transaction of its own. One user failing does
  * not stop the others; the round records how many failed.
  */
@@ -243,10 +250,77 @@ export async function refreshAll(cause: 'day_passed' | 'initial', onError: (e: u
     Math.round((performance.now() - t) * 10) / 10,
     failed,
   ]);
-  // The run log is for looking back a while, not for keeping.
+  await tidyUp();
+}
+
+/** The run log is for looking back a while, not for keeping. */
+export async function tidyUp() {
   await pool.query(`DELETE FROM recompute_run WHERE started_at < now() - interval '30 days'`);
   await pool.query(`DELETE FROM refresh_batch WHERE started_at < now() - interval '30 days'`);
   await pool.query(`DELETE FROM care_score WHERE day < current_date - 400`);
+}
+
+/**
+ * Keeps every user up to date while the app runs, without ever doing everyone at once:
+ * - users behind on the once-a-day work are queued at start, and all of them when the day changes,
+ *   each at a moment of their own within `dayRollSpreadMinutes`;
+ * - workers do what is due in the queue: that work, and the users whose transactions came in.
+ * Returns a function that stops the workers.
+ */
+export async function startKeepingUp(onError: (e: unknown) => void) {
+  const concurrency = config.refreshConcurrency;
+  await enqueueDaily('initial', today(), 0, concurrency);
+  const stop = startWorkers(runJob, onError, { concurrency });
+  let last = today();
+  const timer = setInterval(() => {
+    if (today() === last) return;
+    last = today();
+    enqueueDaily('day_passed', last, config.dayRollSpreadMinutes * 60_000, concurrency)
+      .then(tidyUp)
+      .catch(onError);
+  }, 60_000);
+  timer.unref();
+  return async () => {
+    clearInterval(timer);
+    await stop();
+  };
+}
+
+/** One user at a time: a recalculation from the queue never runs next to the once-a-day work of the same user. */
+const lockUser = (c: Client, userId: string) =>
+  c.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [userId]);
+
+/**
+ * Does the once-a-day work for a user who did not have it today, and keeps their score of the day.
+ * Returns whether there was anything to do. It is asked for by the queue (each user at a moment of
+ * their own after the day changed) and by a user's first request of the day, whichever comes first.
+ */
+export async function bringUpToDate(userId: string, batch: number | null = null): Promise<boolean> {
+  const day = today();
+  const work = () =>
+    tx(async (c) => {
+      await lockUser(c, userId);
+      const u = (await c.query(`SELECT refreshed_on FROM app_user WHERE id = $1 AND status = 'active'`, [userId]))
+        .rows[0];
+      if (!u || u.refreshed_on === day) return false;
+      await recompute(c, userId, day, { type: u.refreshed_on ? 'day_passed' : 'initial' });
+      return true;
+    });
+  if (!(await (batch === null ? work() : batches.run(batch, work)))) return false;
+  await tx((c) => storeCare(c, userId, day));
+  return true;
+}
+
+/** What a worker does for a job from the queue. */
+export async function runJob(job: Job) {
+  if (job.kind === 'daily') {
+    await bringUpToDate(job.userId, job.batch);
+    return;
+  }
+  await tx(async (c) => {
+    await lockUser(c, job.userId);
+    await recompute(c, job.userId, today(), { type: 'transaction', detail: { batch: job.transactions, queued: true } });
+  });
 }
 
 async function runSteps(c: Client, userId: string, today: Day, cause: Cause): Promise<FreeToSpend> {
@@ -281,6 +355,12 @@ async function runSteps(c: Client, userId: string, today: Day, cause: Cause): Pr
     if (report) await step(report, go);
     else await go();
   }
+  // With the once-a-day work done for this day, the user is not queued or brought up to date for it again.
+  // What was kept of calculations for the screens is from before this run: the data version says so.
+  await c.query(
+    `UPDATE app_user SET data_version = data_version + 1, refreshed_on = CASE WHEN $3 THEN $2::date ELSE refreshed_on END WHERE id = $1`,
+    [userId, today, r.daily],
+  );
   return r.fts!;
 }
 

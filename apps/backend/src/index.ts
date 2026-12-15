@@ -5,7 +5,7 @@ import { today } from './dates.js';
 import { pool, tx } from './db.js';
 import { seedDemo } from './seed.js';
 import { seedDemoGoals } from './goals.js';
-import { refreshAll } from './recompute.js';
+import { startKeepingUp } from './recompute.js';
 import { startCamunda } from './camunda/index.js';
 
 const { app } = await buildApp();
@@ -23,14 +23,9 @@ async function main() {
   await pool.query(
     `INSERT INTO app_user (external_ref, display_name, role) SELECT 'owner', 'My household', 'administrator' WHERE NOT EXISTS (SELECT 1 FROM app_user)`,
   );
-  await refreshAll('initial', (e) => app.log.error(e));
-  // The outlook moves with the calendar even when no transaction arrives.
-  let last = today();
-  setInterval(() => {
-    if (today() === last) return;
-    last = today();
-    refreshAll('day_passed', (e) => app.log.error(e)).catch((e) => app.log.error(e));
-  }, 10 * 60_000).unref();
+  // Users are brought up to date from a queue: those behind now, everyone after the day changes
+  // (the outlook moves with the calendar even when no transaction arrives), and whoever gets transactions.
+  await startKeepingUp((e) => app.log.error(e));
 
   if (passwordWasGenerated) app.log.warn(`APP_PASSWORD is not set; generated one for this run: ${password}`);
   await app.listen({ port: config.port, host: '0.0.0.0' });

@@ -234,21 +234,49 @@ function Predictions({ d }: { d: any }) {
       <section className="card">
         <h2>How the predictions are made</h2>
         <p>
-          Predictions are made again, for one user at a time, whenever that user's data changes (a transaction, a plan,
-          a setting), and for everyone when the app starts and when the day changes.
+          Predictions are made again, for one user at a time, whenever that user's data changes. A change the user makes
+          (a plan, a setting) is worked out in the request. Transactions from a feed are stored at once and their user
+          waits in a queue for a moment, so a burst is worked out once. After the day changes every user gets a moment
+          of their own in that queue; someone who opens the app before their turn is done first.
         </p>
         <table className="plain kv">
           <tbody>
             <tr>
-              <td>Users handled at the same time in a round</td>
+              <td>Users brought up to date at the same time</td>
               <td className="num">
                 <b>up to {d.method.refreshConcurrency}</b>
               </td>
             </tr>
             <tr>
-              <td>After a single change</td>
+              <td>After a change the user makes</td>
               <td className="num">
                 <b>that one user, within the request</b>
+              </td>
+            </tr>
+            <tr>
+              <td>After transactions from a feed</td>
+              <td className="num">
+                <b>
+                  {d.method.recomputeDelayMs
+                    ? `from the queue, ${d.method.recomputeDelayMs / 1000} s after the first of a burst`
+                    : 'within the request'}
+                </b>
+              </td>
+            </tr>
+            <tr>
+              <td>After the day changes</td>
+              <td className="num">
+                <b>everyone, spread over {d.method.dayRollSpreadMinutes} minutes</b>
+              </td>
+            </tr>
+            <tr>
+              <td>Waiting in the queue now</td>
+              <td className="num">
+                <b>
+                  {d.queue.waiting} {d.queue.waiting === 1 ? 'user' : 'users'}
+                  {d.queue.overdueSeconds > 0 && `, the longest ${d.queue.overdueSeconds} s past their moment`}
+                  {d.queue.failed > 0 && `; ${d.queue.failed} given up after five attempts`}
+                </b>
               </td>
             </tr>
             <tr>
@@ -284,10 +312,9 @@ function Predictions({ d }: { d: any }) {
           </tbody>
         </table>
         <p className="muted small">
-          No shortcut is taken: each run reads the user's whole booked history, groups it by payer or payee and looks
-          for a rhythm in each group, then writes the predictions afresh. The times above show what that costs today. A
-          sliding window with prepared totals would be the next step once the history per user makes these runs slow; it
-          is not built.
+          A run groups transactions by payer or payee and looks for a rhythm in each group, then writes the predictions
+          afresh. After a feed it reads only the groups that got transactions; once a day, and after a change the user
+          makes, it reads the user's whole booked history. The times above show what that costs today.
         </p>
       </section>
       <section className="card">

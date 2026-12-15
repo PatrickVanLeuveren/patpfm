@@ -479,15 +479,32 @@ flowchart LR
   permission of a bank connection ending, a preference changed) and evaluates the rules that
   listen to them, plus the scheduled rules when the cause is the day changing. A key per rule and
   subject makes a nudge appear once. Historical loads raise no events.
-- **Rounds.** At start and when the date changes (checked every ten minutes) all users are
-  brought up to date, `REFRESH_CONCURRENCY` (default 4, at most 8) at the same time; a round is a
-  row in `refresh_batch`.
+- **The queue.** Storing transactions from a feed does not recalculate: it puts the user in
+  `recompute_queue` (one row per user, `queue.ts`), due `RECOMPUTE_DELAY_MS` (default 2 s) after the
+  first transaction of a burst. Workers in the backend (`REFRESH_CONCURRENCY`, default 4, at most 8)
+  take what is due, one user per transaction. More coming in while a user waits or is being worked
+  on raises the row's version, so it is done again and nothing is lost. A job that fails waits
+  longer each time and is kept as failed after five attempts. A change the user makes themselves is
+  still worked out in the request.
+- **Patterns after a feed.** Ingestion notes the counterparties that got transactions
+  (`recurring_dirty`); the run from the queue reads and re-detects only those. Once a day, and
+  after anything else that can move transactions between counterparties, everything is read.
+- **Rounds.** When the date changes (checked every minute) all users are queued for the once-a-day
+  work, spread over `DAY_ROLL_SPREAD_MINUTES` (default 60); at start only those who did not have
+  their day (`app_user.refreshed_on`). A user's first request of the day does it at once when their
+  turn has not come. A round is a row in `refresh_batch`.
+- **Kept outcomes.** What a widget's calculation gave is kept in `calculation_result` with the
+  user's `data_version`, which goes up with every change the user makes and every run; a screen
+  reads it back until then, for at most an hour and never across a day.
+- **A limit on calculations.** A calculation is not saved when it reads data in more than 40
+  places, counting the calculations it uses: each is a query per user, for every user it is shown
+  to or checked for.
 - **Run log.** Every run is a row in `recompute_run` with its cause, the time per step, counters
   and the rules that were checked with their outcome. The Reporting page reads it, together with
   the stored results that changed, the nudges and the outbox.
 
-There is no sliding window or prepared data in the prediction: each run reads the user's history
-again. Reporting shows what that costs per step.
+There is no sliding window or prepared data in the prediction itself: the outlook is rebuilt in
+each run. Reporting shows what that costs per step, and how many users wait in the queue.
 
 ### 11.4 Events
 
