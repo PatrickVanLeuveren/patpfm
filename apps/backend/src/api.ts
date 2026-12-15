@@ -30,6 +30,7 @@ import { tripRoutes } from './routes/trips.js';
 import { netWorthRoutes } from './routes/networth.js';
 import { reviewRoutes } from './routes/review.js';
 import { challengeRoutes } from './routes/challenges.js';
+import { askRoutes } from './routes/ask.js';
 import { stepRoutes } from './routes/steps.js';
 import { coverRoutes } from './routes/cover.js';
 import { camundaRoutes } from './routes/camunda.js';
@@ -173,6 +174,7 @@ export async function routes(app: FastifyInstance) {
     await netWorthRoutes(api);
     await reviewRoutes(api);
     await challengeRoutes(api);
+    await askRoutes(api);
     await stepRoutes(api);
     await coverRoutes(api);
     await camundaRoutes(api);
