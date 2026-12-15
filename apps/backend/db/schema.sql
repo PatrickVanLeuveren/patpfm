@@ -460,6 +460,19 @@ CREATE TABLE trip_left_out (   -- a payment on a trip's days that the user took 
     PRIMARY KEY (user_id, trip_id, transaction_id)
 );
 
+-- What you own and owe: what the user adds to what the app sees itself.
+CREATE TABLE worth_item (   -- something a user owns or owes that the app cannot see: crypto, a car, study debt
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    side       text NOT NULL CHECK (side IN ('asset','debt')),
+    type       text NOT NULL,
+    name       text NOT NULL,
+    amount     bigint NOT NULL CHECK (amount > 0),
+    valued_on  date NOT NULL,                 -- the day of the figure: the user's own
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON worth_item (user_id);
+
 -- A payment split over people: each share is money someone is expected to pay back.
 CREATE TABLE payment_share (
     id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),

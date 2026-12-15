@@ -2816,6 +2816,610 @@ paths:
                 additionalProperties: false
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/net-worth:
+    get:
+      tags:
+      - Screens
+      summary: 'What you own and what you owe: the accounts, investments, home, mortgage and loans, with what the user added'
+      operationId: get_net_worth
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - assets
+                - debts
+                - totalAssets
+                - totalDebts
+                - net
+                - types
+                properties:
+                  assets:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - source
+                      - type
+                      - name
+                      - amount
+                      - note
+                      - valuedOn
+                      - link
+                      properties:
+                        id:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                          description: 'Of something the user added: its id, to change or remove it. Null for what the app sees itself'
+                        source:
+                          enum:
+                          - accounts
+                          - investments
+                          - home
+                          - mortgage
+                          - loans
+                          - own
+                          description: "Where the figure comes from: the accounts, an investment plan, the home, the mortgage, a loan, or the user's own entry"
+                        type:
+                          type: string
+                          description: What kind of thing it is, such as savings, crypto, home, mortgage or study
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                          description: 'What it is worth, or what is owed: always above 0'
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: How the figure was arrived at, where that is not obvious
+                        valuedOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day of the figure, where it is not today
+                        link:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: 'The page of the app that shows it, as the part of the address after #'
+                      additionalProperties: false
+                    description: What you own, largest first
+                  debts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - source
+                      - type
+                      - name
+                      - amount
+                      - note
+                      - valuedOn
+                      - link
+                      properties:
+                        id:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                          description: 'Of something the user added: its id, to change or remove it. Null for what the app sees itself'
+                        source:
+                          enum:
+                          - accounts
+                          - investments
+                          - home
+                          - mortgage
+                          - loans
+                          - own
+                          description: "Where the figure comes from: the accounts, an investment plan, the home, the mortgage, a loan, or the user's own entry"
+                        type:
+                          type: string
+                          description: What kind of thing it is, such as savings, crypto, home, mortgage or study
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                          description: 'What it is worth, or what is owed: always above 0'
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: How the figure was arrived at, where that is not obvious
+                        valuedOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day of the figure, where it is not today
+                        link:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: 'The page of the app that shows it, as the part of the address after #'
+                      additionalProperties: false
+                    description: What you owe, largest first
+                  totalAssets:
+                    type: integer
+                  totalDebts:
+                    type: integer
+                  net:
+                    type: integer
+                    description: What you own minus what you owe; below 0 when you owe more
+                  types:
+                    type: object
+                    required:
+                    - asset
+                    - debt
+                    properties:
+                      asset:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - type
+                          - label
+                          properties:
+                            type:
+                              type: string
+                            label:
+                              type: string
+                          additionalProperties: false
+                      debt:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - type
+                          - label
+                          properties:
+                            type:
+                              type: string
+                            label:
+                              type: string
+                          additionalProperties: false
+                    additionalProperties: false
+                    description: The kinds of things a user can add
+                additionalProperties: false
+  /api/net-worth/items:
+    post:
+      tags:
+      - Screens
+      summary: 'Adds something the app cannot see to what you own or owe'
+      operationId: post_net_worth_item
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - assets
+                - debts
+                - totalAssets
+                - totalDebts
+                - net
+                - types
+                properties:
+                  assets:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - source
+                      - type
+                      - name
+                      - amount
+                      - note
+                      - valuedOn
+                      - link
+                      properties:
+                        id:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                          description: 'Of something the user added: its id, to change or remove it. Null for what the app sees itself'
+                        source:
+                          enum:
+                          - accounts
+                          - investments
+                          - home
+                          - mortgage
+                          - loans
+                          - own
+                          description: "Where the figure comes from: the accounts, an investment plan, the home, the mortgage, a loan, or the user's own entry"
+                        type:
+                          type: string
+                          description: What kind of thing it is, such as savings, crypto, home, mortgage or study
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                          description: 'What it is worth, or what is owed: always above 0'
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: How the figure was arrived at, where that is not obvious
+                        valuedOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day of the figure, where it is not today
+                        link:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: 'The page of the app that shows it, as the part of the address after #'
+                      additionalProperties: false
+                    description: What you own, largest first
+                  debts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - source
+                      - type
+                      - name
+                      - amount
+                      - note
+                      - valuedOn
+                      - link
+                      properties:
+                        id:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                          description: 'Of something the user added: its id, to change or remove it. Null for what the app sees itself'
+                        source:
+                          enum:
+                          - accounts
+                          - investments
+                          - home
+                          - mortgage
+                          - loans
+                          - own
+                          description: "Where the figure comes from: the accounts, an investment plan, the home, the mortgage, a loan, or the user's own entry"
+                        type:
+                          type: string
+                          description: What kind of thing it is, such as savings, crypto, home, mortgage or study
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                          description: 'What it is worth, or what is owed: always above 0'
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: How the figure was arrived at, where that is not obvious
+                        valuedOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day of the figure, where it is not today
+                        link:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: 'The page of the app that shows it, as the part of the address after #'
+                      additionalProperties: false
+                    description: What you owe, largest first
+                  totalAssets:
+                    type: integer
+                  totalDebts:
+                    type: integer
+                  net:
+                    type: integer
+                    description: What you own minus what you owe; below 0 when you owe more
+                  types:
+                    type: object
+                    required:
+                    - asset
+                    - debt
+                    properties:
+                      asset:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - type
+                          - label
+                          properties:
+                            type:
+                              type: string
+                            label:
+                              type: string
+                          additionalProperties: false
+                      debt:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - type
+                          - label
+                          properties:
+                            type:
+                              type: string
+                            label:
+                              type: string
+                          additionalProperties: false
+                    additionalProperties: false
+                    description: The kinds of things a user can add
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - side
+              - type
+              - name
+              - amount
+              properties:
+                side:
+                  enum:
+                  - asset
+                  - debt
+                  description: 'asset: something you own; debt: something you owe'
+                type:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000000000
+  /api/net-worth/items/{id}:
+    put:
+      tags:
+      - Screens
+      summary: 'Changes something the user added; another amount is a figure of today'
+      operationId: put_net_worth_item
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - assets
+                - debts
+                - totalAssets
+                - totalDebts
+                - net
+                - types
+                properties:
+                  assets:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - source
+                      - type
+                      - name
+                      - amount
+                      - note
+                      - valuedOn
+                      - link
+                      properties:
+                        id:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                          description: 'Of something the user added: its id, to change or remove it. Null for what the app sees itself'
+                        source:
+                          enum:
+                          - accounts
+                          - investments
+                          - home
+                          - mortgage
+                          - loans
+                          - own
+                          description: "Where the figure comes from: the accounts, an investment plan, the home, the mortgage, a loan, or the user's own entry"
+                        type:
+                          type: string
+                          description: What kind of thing it is, such as savings, crypto, home, mortgage or study
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                          description: 'What it is worth, or what is owed: always above 0'
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: How the figure was arrived at, where that is not obvious
+                        valuedOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day of the figure, where it is not today
+                        link:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: 'The page of the app that shows it, as the part of the address after #'
+                      additionalProperties: false
+                    description: What you own, largest first
+                  debts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - source
+                      - type
+                      - name
+                      - amount
+                      - note
+                      - valuedOn
+                      - link
+                      properties:
+                        id:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                          description: 'Of something the user added: its id, to change or remove it. Null for what the app sees itself'
+                        source:
+                          enum:
+                          - accounts
+                          - investments
+                          - home
+                          - mortgage
+                          - loans
+                          - own
+                          description: "Where the figure comes from: the accounts, an investment plan, the home, the mortgage, a loan, or the user's own entry"
+                        type:
+                          type: string
+                          description: What kind of thing it is, such as savings, crypto, home, mortgage or study
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                          description: 'What it is worth, or what is owed: always above 0'
+                        note:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: How the figure was arrived at, where that is not obvious
+                        valuedOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day of the figure, where it is not today
+                        link:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: 'The page of the app that shows it, as the part of the address after #'
+                      additionalProperties: false
+                    description: What you owe, largest first
+                  totalAssets:
+                    type: integer
+                  totalDebts:
+                    type: integer
+                  net:
+                    type: integer
+                    description: What you own minus what you owe; below 0 when you owe more
+                  types:
+                    type: object
+                    required:
+                    - asset
+                    - debt
+                    properties:
+                      asset:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - type
+                          - label
+                          properties:
+                            type:
+                              type: string
+                            label:
+                              type: string
+                          additionalProperties: false
+                      debt:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - type
+                          - label
+                          properties:
+                            type:
+                              type: string
+                            label:
+                              type: string
+                          additionalProperties: false
+                    additionalProperties: false
+                    description: The kinds of things a user can add
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - side
+              - type
+              - name
+              - amount
+              properties:
+                side:
+                  enum:
+                  - asset
+                  - debt
+                  description: 'asset: something you own; debt: something you owe'
+                type:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000000000
+    delete:
+      tags:
+      - Screens
+      summary: 'Removes something the user added'
+      operationId: delete_net_worth_item
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/trips:
     get:
       tags:
