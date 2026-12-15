@@ -10,6 +10,7 @@
  */
 import type { Static, TSchema } from 'typebox';
 import { Calculations } from './calculations.js';
+import { Care } from './care.js';
 import { Goals, SetAside } from './goals.js';
 import { LifeEvents } from './lifeevents.js';
 import { NudgeRules, Nudges } from './nudges.js';
@@ -28,6 +29,7 @@ export * from './lifeevents.js';
 export * from './nudges.js';
 export * from './outlook.js';
 export * from './calculations.js';
+export * from './care.js';
 
 /** Every route in the contract, by area. */
 export const CONTRACT = {
@@ -41,6 +43,7 @@ export const CONTRACT = {
   Nudges,
   NudgeRules,
   Calculations,
+  Care,
 } as const;
 
 /** The routes of the contract as a list. */

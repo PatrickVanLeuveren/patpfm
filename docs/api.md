@@ -636,33 +636,48 @@ app is for and measures it. It follows the setting for who sees the admin side.
 active user first.
 
 ```json
-{ "today": "2026-12-10", "average": 78, "label": "Well arranged",
+{ "today": "2026-12-10", "average": 78, "answer": 84, "outcome": 73, "label": "Well arranged",
   "bands": [{ "label": "Well arranged", "users": 7, "share": 88 }],
   "questions": [{ "key": "spend", "question": "Can I spend this?", "answer": "…", "where": ["Home"], "stress": "…",
-                  "weight": 20, "score": 94, "users": 8, "low": 0 }],
+                  "weight": 18, "score": 94, "scoreAnswer": 98, "scoreOutcome": 88, "users": 8, "low": 0 }],
   "calm": [{ "title": "One honest number", "how": "…", "where": "Home" }],
-  "users": [{ "id": "…", "name": "…", "total": 80, "label": "Well arranged",
-              "parts": [{ "key": "spend", "score": 100, "indicators": [{ "label": "A regular income is recognised", "value": "one monthly income", "points": 100 }] }],
+  "users": [{ "id": "…", "name": "…", "total": 80, "answer": 86, "outcome": 75, "label": "Well arranged",
+              "parts": [{ "key": "spend", "score": 100, "answer": 100, "outcome": 100,
+                          "indicators": [{ "label": "A regular income is recognised", "value": "one monthly income", "points": 100, "side": "answer" }] }],
               "traits": { "income": "One monthly income", "housing": "Pays rent" } }],
   "well": [{ "trait": "fixed", "traitName": "Fixed costs", "value": "40 to 60% of income", "users": 3, "share": 38,
              "score": 90, "difference": 12, "strongest": "Do I keep my spending in hand?", "weakest": null }],
   "improve": [], "buckets": [], "history": [{ "day": "2026-12-10", "score": 78, "users": 8 }] }
 ```
 
+**Two sides.** Every indicator belongs to one of two sides. *The app's answer* (`answer`) is what
+the app does: it found the income, it has a prediction, its categories were right. *How users
+fare* (`outcome`) is what happens to the user: no days below zero, goals on pace, spending within
+the usual. A question, a user and the whole page each get a score per side next to the score of
+both together, so a question can read "the app answers it well, yet users are not better off".
+In a question's entry the two are called `scoreAnswer` and `scoreOutcome`, because `answer` there
+is the text of the answer.
+
 **The questions and what is measured.** A question's score is the average of its indicators that
 apply; the total is the average of the questions weighted as below. An indicator that cannot be
 judged yet (no spending, too little history) is left out instead of counting as zero or as full.
+A question without any indicator that applies (*What do I owe* for a user without a loan,
+*Are we square* for a user who shares no costs) has no score for that user and does not count in
+their total; `users` in a question's entry says for how many users it counts.
 
-| Question (weight) | Indicators, each 0 to 100 |
-|---|---|
-| Can I spend this? (20) | A regular income is recognised (one monthly 100, several or not monthly 60, none 0); free to spend is worked out and not negative (100, negative 30, none 0) |
-| Will I make it to payday? (20) | Lowest predicted balance in 60 days (at or above the buffer 100, above zero 60, below 0); days below zero in the last 90 (none 100, up to 3: 60, up to 10: 30); a buffer is set |
-| Where does my money go? (15) | Share of spending in the last 90 days with a category; share at a recognised merchant (100% gives 100, 50% or less gives 0) |
-| What is coming up? (15) | Recurring patterns found (3 or more 100, some 50); their average certainty; expected payments that did not come (none 100, one 50) |
-| Am I getting ahead or falling behind? (10) | Trend of the balance per month (not falling 100, down to 0 at a fall of 10% of income); savings rate against the rate aimed for |
-| Will I reach what I am saving for? (10) | Has a goal; share of goals on pace |
-| Do I keep my spending in hand? (10) | Has a budget; share of budgets not exceeded |
-| Can I stop thinking about it? (10) | Nudges in 30 days (up to 3 a week 100, up to 6: 60, more 20); nothing left open (missed payments, ended bank permissions) |
+| Question (weight) | The app's answer, each 0 to 100 | How users fare, each 0 to 100 |
+|---|---|---|
+| Can I spend this? (18) | A regular income is recognised (one monthly 100, several or not monthly 60, none 0); free to spend is worked out | Free to spend is not negative (negative 30) |
+| Will I make it to payday? (18) | The balance is predicted for the next 60 days; a buffer is set | Lowest predicted balance in 60 days (at or above the buffer 100, above zero 60, below 0); days below zero in the last 90 (none 100, up to 3: 60, up to 10: 30) |
+| Where does my money go? (12) | Share of spending in the last 90 days with a category; share at a recognised merchant (100% gives 100, 50% or less gives 0); categories the user did not have to correct (none corrected 100, 10% of payments corrected 0) | |
+| What is coming up? (12) | Recurring patterns found (3 or more 100, some 50); their average certainty; recurring payments of the last six months that came within a few days of the usual gap and within 10% of the amount (100% gives 100, 70% or less gives 0; from three payments) | Expected payments that did not come (none 100, one 50) |
+| Am I getting ahead or falling behind? (8) | Enough history to show a trend | Trend of the balance per month (not falling 100, down to 0 at a fall of 10% of income); savings rate against the rate aimed for |
+| Will I reach what I am saving for? (8) | Has a goal | Share of goals on pace |
+| Do I keep my spending in hand? (5) | Has a budget (100), or two months of history so the app can propose one (60) | Spending this month against the usual by this day of the month (up to 100% of usual 100, 150% gives 0), which needs no budget; share of budgets not exceeded |
+| Can I stop thinking about it? (7) | Nudges in 30 days (up to 3 a week 100, up to 6: 60, more 20); nudges followed, of those the user followed or put away in 90 days; nudge rules the user silenced (none 100, up to 2: 70, more 40) | Nothing left open (missed payments, ended bank permissions) |
+| What do I owe, and when am I rid of it? (5) | Loans shown with the user's own figures instead of an example | Loan payments as a share of income (up to 10% gives 100, to 20%: 70, to 30%: 40, more 10) |
+| Are we square? (3) | Repayments of a split payment the app recognised by itself | Shares paid back or still within their expected day; requests to the user that are past their date (none 100, one 50) |
+| Can I afford this step? (4) | A year of history to predict from (100, six months 60, less 30); has planned a one-off payment or a life event | What is planned fits: the lowest predicted balance stays above the buffer (above zero 60, below 0) |
 
 75 and up reads *Well arranged*, 50 to 74 *Partly arranged*, below that *Needs attention*.
 
@@ -677,8 +692,9 @@ and the page says so under 20 users.
 
 **Kept per day.** The daily round stores the score of every user in `care_score`
 (`user_id`, `day`, `total`, `parts`, `traits`), 400 days back, so scores and the make-up of the
-groups can be analysed later. The score reads only what the screens already show and is not
-shown to the user.
+groups can be analysed later. A score stored before the questions changed is worked out again
+when the page is opened. The score reads only what the app already keeps (no screen views are
+recorded for it) and is not shown to the user.
 
 ![Questions and answers](app/care-questions.png)
 

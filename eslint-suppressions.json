@@ -57,11 +57,6 @@
       "count": 3
     }
   },
-  "apps/web/src/care.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 20
-    }
-  },
   "apps/web/src/cover.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 10

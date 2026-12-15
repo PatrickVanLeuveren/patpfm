@@ -4218,6 +4218,16 @@ i.dot {
   align-items: flex-end;
   gap: 2px;
 }
+.care-sides {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 6px 0 0;
+}
+.care-detail .tag {
+  margin-left: 8px;
+}
 .care-dl {
   display: grid;
   grid-template-columns: 150px 1fr;

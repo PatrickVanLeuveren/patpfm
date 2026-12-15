@@ -46,10 +46,12 @@ Reporting shows what the app worked out, what set it off, and what it told the o
 
 Care explains what users want to know about their money, how the app answers it, and how well that works out.
 
-- **Questions and answers**: the eight questions, the screen that answers each, and a score over all users.
+- **Questions and answers**: the eleven questions, the screen that answers each, and a score over all users. Each question has two scores: *The app's answer* (the app found the income, has a prediction, put payments in the right category) and *How users fare* (no days below zero, goals on pace, spending within the usual). A question can score high on the first and low on the second: then the app answers it, yet users are not better off.
+- Three questions are only scored for the users they apply to: *What do I owe, and when am I rid of it?* (users with a loan), *Are we square?* (users who split a payment or were asked to pay) and *Can I afford this step?*. The line under a question says for how many users it counts.
+- The scores also read how the app is used: categories the user had to correct, recurring payments that came on the day and for the amount the app expected, nudges followed or put away, and nudge rules that were silenced. *Do I keep my spending in hand?* works without a budget: it compares this month's spending with the usual by this day.
 - **Financial stress**: how the app is built to take money stress away, and how that is measured.
 - **Who we do well for**: groups of users by characteristics, their share of all users, and their score against the average.
-- **Score per user**: 0 to 100 per question and in total, with the indicators behind it.
+- **Score per user**: 0 to 100 per question and in total, with the indicators behind it and the side each belongs to.
 
 ## Admin
 

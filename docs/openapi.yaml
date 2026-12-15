@@ -10753,6 +10753,21 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - today
+                - users
+                - questions
+                - calm
+                - average
+                - answer
+                - outcome
+                - label
+                - bands
+                - well
+                - improve
+                - buckets
+                - history
+                - traits
                 properties:
                   today:
                     type: string
@@ -10761,6 +10776,15 @@ paths:
                     type: array
                     items:
                       type: object
+                      required:
+                      - id
+                      - name
+                      - total
+                      - answer
+                      - outcome
+                      - label
+                      - parts
+                      - traits
                       properties:
                         id:
                           type: string
@@ -10769,67 +10793,169 @@ paths:
                           type: string
                         total:
                           type: integer
+                          minimum: 0
+                          maximum: 100
+                          description: The questions weighted together
+                        answer:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The total of the answer side alone
+                        outcome:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The total of the outcome side alone
                         label:
                           type: string
+                          description: Well arranged, Partly arranged or Needs attention
                         parts:
                           type: array
                           items:
                             type: object
+                            required:
+                            - key
+                            - score
+                            - answer
+                            - outcome
+                            - indicators
                             properties:
                               key:
                                 type: string
+                                description: The question, by its key
                               score:
-                                type: integer
+                                anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 100
+                                - type: 'null'
+                                description: All indicators of the question together; null when nothing of it can be judged for this user
+                              answer:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 100
+                                - type: 'null'
+                                description: The indicators about the app's answer; null when nothing of it can be judged for this user
+                              outcome:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 100
+                                - type: 'null'
+                                description: The indicators about how the user fares; null when nothing of it can be judged for this user
                               indicators:
                                 type: array
+                                items:
+                                  type: object
+                                  required:
+                                  - label
+                                  - value
+                                  - points
+                                  - side
+                                  properties:
+                                    label:
+                                      type: string
+                                    value:
+                                      type: string
+                                      description: What was found, in words
+                                    points:
+                                      anyOf:
+                                      - type: integer
+                                        minimum: 0
+                                        maximum: 100
+                                      - type: 'null'
+                                      description: 0 to 100; null when nothing of it can be judged for this user
+                                    side:
+                                      enum:
+                                      - answer
+                                      - outcome
+                                      description: 'answer: the app has an answer and it reaches the user; outcome: the user is better off'
+                                  additionalProperties: false
+                            additionalProperties: false
+                          description: One per question, in the order of the questions
                         traits:
                           type: object
-                          properties:
-                            banks:
+                          patternProperties:
+                            ^.*$:
                               type: string
-                            fixed:
-                              type: string
-                            level:
-                              type: string
-                            income:
-                              type: string
-                            history:
-                              type: string
-                            housing:
-                              type: string
-                            savings:
-                              type: string
-                            children:
-                              type: string
+                          description: 'Characteristics read from the data, by key: kind of income, housing, fixed costs and so on'
+                      additionalProperties: false
                   questions:
                     type: array
                     items:
                       type: object
+                      required:
+                      - key
+                      - question
+                      - answer
+                      - where
+                      - weight
+                      - stress
+                      - score
+                      - scoreAnswer
+                      - scoreOutcome
+                      - users
+                      - low
                       properties:
                         key:
                           type: string
-                        weight:
-                          type: integer
                         question:
                           type: string
                         answer:
                           type: string
+                          description: How the app answers the question
                         where:
                           type: array
                           items:
                             type: string
+                          description: The screens and parts that answer it
+                        weight:
+                          type: integer
+                          description: Its share of the total, in percent; all questions add up to 100
                         stress:
                           type: string
+                          description: What the answer does for peace of mind
                         score:
-                          type: integer
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The average over the users it counts for
+                        scoreAnswer:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The average of the answer side
+                        scoreOutcome:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The average of the outcome side
                         users:
                           type: integer
+                          description: For how many users the question has a score
                         low:
                           type: integer
+                          description: How many of them score under 50
+                      additionalProperties: false
                   calm:
                     type: array
                     items:
                       type: object
+                      required:
+                      - title
+                      - how
+                      - where
                       properties:
                         title:
                           type: string
@@ -10837,14 +10963,35 @@ paths:
                           type: string
                         where:
                           type: string
+                      additionalProperties: false
+                    description: How the app is built to take financial stress away
                   average:
                     type: integer
+                    description: The average total of all users
+                  answer:
+                    anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 100
+                    - type: 'null'
+                    description: The average of the answer side
+                  outcome:
+                    anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 100
+                    - type: 'null'
+                    description: The average of the outcome side
                   label:
                     type: string
                   bands:
                     type: array
                     items:
                       type: object
+                      required:
+                      - label
+                      - users
+                      - share
                       properties:
                         label:
                           type: string
@@ -10852,14 +10999,21 @@ paths:
                           type: integer
                         share:
                           type: integer
+                      additionalProperties: false
                   well:
-                    type: array
-                  improve:
-                    type: array
-                  buckets:
                     type: array
                     items:
                       type: object
+                      required:
+                      - trait
+                      - traitName
+                      - value
+                      - users
+                      - share
+                      - score
+                      - difference
+                      - weakest
+                      - strongest
                       properties:
                         trait:
                           type: string
@@ -10871,18 +11025,114 @@ paths:
                           type: integer
                         share:
                           type: integer
+                          description: Percent of all users
                         score:
                           type: integer
                         difference:
                           type: integer
+                          description: Against the average of all users
                         weakest:
-                          type: 'null'
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: The question on which the group trails all users most
                         strongest:
-                          type: 'null'
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                    description: Groups three points or more above the average
+                  improve:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - trait
+                      - traitName
+                      - value
+                      - users
+                      - share
+                      - score
+                      - difference
+                      - weakest
+                      - strongest
+                      properties:
+                        trait:
+                          type: string
+                        traitName:
+                          type: string
+                        value:
+                          type: string
+                        users:
+                          type: integer
+                        share:
+                          type: integer
+                          description: Percent of all users
+                        score:
+                          type: integer
+                        difference:
+                          type: integer
+                          description: Against the average of all users
+                        weakest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: The question on which the group trails all users most
+                        strongest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                    description: Groups three points or more below the average
+                  buckets:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - trait
+                      - traitName
+                      - value
+                      - users
+                      - share
+                      - score
+                      - difference
+                      - weakest
+                      - strongest
+                      properties:
+                        trait:
+                          type: string
+                        traitName:
+                          type: string
+                        value:
+                          type: string
+                        users:
+                          type: integer
+                        share:
+                          type: integer
+                          description: Percent of all users
+                        score:
+                          type: integer
+                        difference:
+                          type: integer
+                          description: Against the average of all users
+                        weakest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: The question on which the group trails all users most
+                        strongest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
                   history:
                     type: array
                     items:
                       type: object
+                      required:
+                      - day
+                      - score
+                      - users
                       properties:
                         day:
                           type: string
@@ -10891,25 +11141,15 @@ paths:
                           type: integer
                         users:
                           type: integer
+                      additionalProperties: false
+                    description: The average per day over the last 90 days
                   traits:
                     type: object
-                    properties:
-                      income:
+                    patternProperties:
+                      ^.*$:
                         type: string
-                      level:
-                        type: string
-                      housing:
-                        type: string
-                      children:
-                        type: string
-                      savings:
-                        type: string
-                      fixed:
-                        type: string
-                      history:
-                        type: string
-                      banks:
-                        type: string
+                    description: The name of each characteristic, by key
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10928,6 +11168,403 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - today
+                - users
+                - questions
+                - calm
+                - average
+                - answer
+                - outcome
+                - label
+                - bands
+                - well
+                - improve
+                - buckets
+                - history
+                - traits
+                properties:
+                  today:
+                    type: string
+                    format: date
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - total
+                      - answer
+                      - outcome
+                      - label
+                      - parts
+                      - traits
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        total:
+                          type: integer
+                          minimum: 0
+                          maximum: 100
+                          description: The questions weighted together
+                        answer:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The total of the answer side alone
+                        outcome:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The total of the outcome side alone
+                        label:
+                          type: string
+                          description: Well arranged, Partly arranged or Needs attention
+                        parts:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - key
+                            - score
+                            - answer
+                            - outcome
+                            - indicators
+                            properties:
+                              key:
+                                type: string
+                                description: The question, by its key
+                              score:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 100
+                                - type: 'null'
+                                description: All indicators of the question together; null when nothing of it can be judged for this user
+                              answer:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 100
+                                - type: 'null'
+                                description: The indicators about the app's answer; null when nothing of it can be judged for this user
+                              outcome:
+                                anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 100
+                                - type: 'null'
+                                description: The indicators about how the user fares; null when nothing of it can be judged for this user
+                              indicators:
+                                type: array
+                                items:
+                                  type: object
+                                  required:
+                                  - label
+                                  - value
+                                  - points
+                                  - side
+                                  properties:
+                                    label:
+                                      type: string
+                                    value:
+                                      type: string
+                                      description: What was found, in words
+                                    points:
+                                      anyOf:
+                                      - type: integer
+                                        minimum: 0
+                                        maximum: 100
+                                      - type: 'null'
+                                      description: 0 to 100; null when nothing of it can be judged for this user
+                                    side:
+                                      enum:
+                                      - answer
+                                      - outcome
+                                      description: 'answer: the app has an answer and it reaches the user; outcome: the user is better off'
+                                  additionalProperties: false
+                            additionalProperties: false
+                          description: One per question, in the order of the questions
+                        traits:
+                          type: object
+                          patternProperties:
+                            ^.*$:
+                              type: string
+                          description: 'Characteristics read from the data, by key: kind of income, housing, fixed costs and so on'
+                      additionalProperties: false
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - key
+                      - question
+                      - answer
+                      - where
+                      - weight
+                      - stress
+                      - score
+                      - scoreAnswer
+                      - scoreOutcome
+                      - users
+                      - low
+                      properties:
+                        key:
+                          type: string
+                        question:
+                          type: string
+                        answer:
+                          type: string
+                          description: How the app answers the question
+                        where:
+                          type: array
+                          items:
+                            type: string
+                          description: The screens and parts that answer it
+                        weight:
+                          type: integer
+                          description: Its share of the total, in percent; all questions add up to 100
+                        stress:
+                          type: string
+                          description: What the answer does for peace of mind
+                        score:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The average over the users it counts for
+                        scoreAnswer:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The average of the answer side
+                        scoreOutcome:
+                          anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 100
+                          - type: 'null'
+                          description: The average of the outcome side
+                        users:
+                          type: integer
+                          description: For how many users the question has a score
+                        low:
+                          type: integer
+                          description: How many of them score under 50
+                      additionalProperties: false
+                  calm:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - title
+                      - how
+                      - where
+                      properties:
+                        title:
+                          type: string
+                        how:
+                          type: string
+                        where:
+                          type: string
+                      additionalProperties: false
+                    description: How the app is built to take financial stress away
+                  average:
+                    type: integer
+                    description: The average total of all users
+                  answer:
+                    anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 100
+                    - type: 'null'
+                    description: The average of the answer side
+                  outcome:
+                    anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 100
+                    - type: 'null'
+                    description: The average of the outcome side
+                  label:
+                    type: string
+                  bands:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - label
+                      - users
+                      - share
+                      properties:
+                        label:
+                          type: string
+                        users:
+                          type: integer
+                        share:
+                          type: integer
+                      additionalProperties: false
+                  well:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - trait
+                      - traitName
+                      - value
+                      - users
+                      - share
+                      - score
+                      - difference
+                      - weakest
+                      - strongest
+                      properties:
+                        trait:
+                          type: string
+                        traitName:
+                          type: string
+                        value:
+                          type: string
+                        users:
+                          type: integer
+                        share:
+                          type: integer
+                          description: Percent of all users
+                        score:
+                          type: integer
+                        difference:
+                          type: integer
+                          description: Against the average of all users
+                        weakest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: The question on which the group trails all users most
+                        strongest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                    description: Groups three points or more above the average
+                  improve:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - trait
+                      - traitName
+                      - value
+                      - users
+                      - share
+                      - score
+                      - difference
+                      - weakest
+                      - strongest
+                      properties:
+                        trait:
+                          type: string
+                        traitName:
+                          type: string
+                        value:
+                          type: string
+                        users:
+                          type: integer
+                        share:
+                          type: integer
+                          description: Percent of all users
+                        score:
+                          type: integer
+                        difference:
+                          type: integer
+                          description: Against the average of all users
+                        weakest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: The question on which the group trails all users most
+                        strongest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                    description: Groups three points or more below the average
+                  buckets:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - trait
+                      - traitName
+                      - value
+                      - users
+                      - share
+                      - score
+                      - difference
+                      - weakest
+                      - strongest
+                      properties:
+                        trait:
+                          type: string
+                        traitName:
+                          type: string
+                        value:
+                          type: string
+                        users:
+                          type: integer
+                        share:
+                          type: integer
+                          description: Percent of all users
+                        score:
+                          type: integer
+                        difference:
+                          type: integer
+                          description: Against the average of all users
+                        weakest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: The question on which the group trails all users most
+                        strongest:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                      additionalProperties: false
+                  history:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - day
+                      - score
+                      - users
+                      properties:
+                        day:
+                          type: string
+                          format: date
+                        score:
+                          type: integer
+                        users:
+                          type: integer
+                      additionalProperties: false
+                    description: The average per day over the last 90 days
+                  traits:
+                    type: object
+                    patternProperties:
+                      ^.*$:
+                        type: string
+                    description: The name of each characteristic, by key
+                additionalProperties: false
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

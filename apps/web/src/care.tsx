@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { api, day } from './api';
 import { useData } from './usedata';
+import type { CareBucket, CareOverview } from '@patpfm/api-contract';
 import { AdminNote } from './adminmark';
 
 /**
@@ -30,14 +31,16 @@ function Score({ value, wide }: { value: number | null; wide?: boolean }) {
 }
 const band = (v: number) => (v >= 75 ? 'Well arranged' : v >= 50 ? 'Partly arranged' : 'Needs attention');
 
-function Questions({ d }: { d: any }) {
+function Questions({ d }: { d: CareOverview }) {
   return (
     <>
       <p className="muted">
-        The eight questions a user brings to a money app, in order of weight. For each: how the app answers it, where,
-        what that does for peace of mind, and how well it works out over all users today.
+        The {d.questions.length} questions a user brings to a money app. For each: how the app answers it, where, what
+        that does for peace of mind, and how well it works out over all users today. The score has two sides.{' '}
+        <b>The app’s answer</b>: the app has an answer and it reaches the user. <b>How users fare</b>: the user is
+        better off. A question that does not apply to a user (no loan, nothing shared) is left out of that user’s score.
       </p>
-      {d.questions.map((q: any, i: number) => (
+      {d.questions.map((q, i) => (
         <section className="card care-q" key={q.key} data-care-question={q.key}>
           <div className="row between">
             <h2>
@@ -52,6 +55,10 @@ function Questions({ d }: { d: any }) {
               </span>
             </div>
           </div>
+          <p className="care-sides muted small" data-care-sides>
+            The app’s answer <Score value={q.scoreAnswer} /> How users fare <Score value={q.scoreOutcome} />
+            {q.users < d.users.length ? ` · counts for ${q.users} of ${d.users.length} users` : ''}
+          </p>
           <dl className="care-dl">
             <dt>How it is answered</dt>
             <dd>{q.answer}</dd>
@@ -66,9 +73,9 @@ function Questions({ d }: { d: any }) {
   );
 }
 
-function Stress({ d }: { d: any }) {
-  const calm = d.questions.find((q: any) => q.key === 'calm'),
-    short = d.questions.find((q: any) => q.key === 'short');
+function Stress({ d }: { d: CareOverview }) {
+  const calm = d.questions.find((q) => q.key === 'calm'),
+    short = d.questions.find((q) => q.key === 'short');
   return (
     <>
       <section className="card">
@@ -78,7 +85,7 @@ function Stress({ d }: { d: any }) {
           powerless. The app is built against each of them. This is how.
         </p>
         <div className="care-calm">
-          {d.calm.map((c: any) => (
+          {d.calm.map((c) => (
             <div key={c.title} className="care-calm-item">
               <b>{c.title}</b>
               <p>{c.how}</p>
@@ -90,7 +97,7 @@ function Stress({ d }: { d: any }) {
       <section className="card">
         <h2>How it is measured</h2>
         <p className="muted">
-          Two of the eight scores are about stress directly. They are read from what happened, not from what users say.
+          Two of the scores are about stress directly. They are read from what happened, not from what users say.
         </p>
         <table className="plain">
           <tbody>
@@ -139,7 +146,7 @@ function BucketList({
 }: {
   title: string;
   intro: string;
-  rows: any[];
+  rows: CareBucket[];
   empty: string;
   sign: string;
 }) {
@@ -161,7 +168,7 @@ function BucketList({
               </tr>
             </thead>
             <tbody>
-              {rows.map((b: any) => (
+              {rows.map((b) => (
                 <tr key={b.trait + b.value}>
                   <td>
                     <b>{b.value}</b>
@@ -200,7 +207,7 @@ function BucketList({
   );
 }
 
-function Groups({ d }: { d: any }) {
+function Groups({ d }: { d: CareOverview }) {
   const [all, setAll] = useState(false);
   const small = d.users.length < 20;
   return (
@@ -253,7 +260,7 @@ function Groups({ d }: { d: any }) {
                 </tr>
               </thead>
               <tbody>
-                {d.buckets.map((b: any) => (
+                {d.buckets.map((b) => (
                   <tr key={b.trait + b.value}>
                     <td className="muted">{b.traitName}</td>
                     <td>
@@ -283,14 +290,14 @@ function Groups({ d }: { d: any }) {
   );
 }
 
-function Users({ d }: { d: any }) {
+function Users({ d }: { d: CareOverview }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="card">
       <h2>Score per user</h2>
       <p className="muted">
-        How well each question is arranged for each user, from 0 to 100. Open a user to see what the score is made of.
-        No amounts of a user are shown beyond what the indicators need.
+        How well each question is arranged for each user, from 0 to 100. Open a user to see what the score is made of,
+        and which side each indicator belongs to. No amounts of a user are shown beyond what the indicators need.
       </p>
       <div className="scroll-x">
         <table className="plain care-users">
@@ -298,7 +305,7 @@ function Users({ d }: { d: any }) {
             <tr>
               <th>User</th>
               <th className="num">Score</th>
-              {d.questions.map((q: any, i: number) => (
+              {d.questions.map((q, i) => (
                 <th key={q.key} className="num" title={q.question}>
                   {i + 1}
                 </th>
@@ -306,7 +313,7 @@ function Users({ d }: { d: any }) {
             </tr>
           </thead>
           <tbody>
-            {d.users.map((u: any) => (
+            {d.users.map((u) => (
               <Fragment key={u.id}>
                 <tr className="pickable" onClick={() => setOpen(open === u.id ? null : u.id)} data-care-user>
                   <td>
@@ -319,7 +326,7 @@ function Users({ d }: { d: any }) {
                   <td className="num">
                     <b>{u.total}</b>
                   </td>
-                  {u.parts.map((p: any) => (
+                  {u.parts.map((p) => (
                     <td key={p.key} className="num">
                       {p.score ?? '—'}
                     </td>
@@ -335,7 +342,7 @@ function Users({ d }: { d: any }) {
                       </p>
                       <table className="plain">
                         <tbody>
-                          {u.parts.map((p: any, i: number) => (
+                          {u.parts.map((p, i) => (
                             <Fragment key={p.key}>
                               <tr>
                                 <td colSpan={2}>
@@ -347,9 +354,14 @@ function Users({ d }: { d: any }) {
                                   <Score value={p.score} />
                                 </td>
                               </tr>
-                              {p.indicators.map((x: any) => (
+                              {p.indicators.map((x) => (
                                 <tr key={x.label}>
-                                  <td className="muted">{x.label}</td>
+                                  <td className="muted">
+                                    {x.label}
+                                    <span className="tag">
+                                      {x.side === 'answer' ? 'the app’s answer' : 'how the user fares'}
+                                    </span>
+                                  </td>
                                   <td>{x.value}</td>
                                   <td className="num muted">{x.points === null ? 'not counted' : x.points}</td>
                                 </tr>
@@ -366,15 +378,13 @@ function Users({ d }: { d: any }) {
           </tbody>
         </table>
       </div>
-      <p className="muted small">
-        Columns: {d.questions.map((q: any, i: number) => `${i + 1} ${q.question}`).join(' · ')}
-      </p>
+      <p className="muted small">Columns: {d.questions.map((q, i) => `${i + 1} ${q.question}`).join(' · ')}</p>
     </section>
   );
 }
 
 export function Care({ sub }: { sub?: string }) {
-  const { data, error, reload } = useData<any>('/care');
+  const { data, error, reload } = useData<CareOverview>('/care');
   const [busy, setBusy] = useState(false);
   const tab = TABS.some(([id]) => id === sub) ? sub! : 'questions';
   const again = () => {
@@ -408,9 +418,11 @@ export function Care({ sub }: { sub?: string }) {
                 {data.average}
                 <small> / 100</small>
               </b>
-              <span className="muted small">{data.label}</span>
+              <span className="muted small">
+                {data.label} · the app’s answer {data.answer ?? '—'} · how users fare {data.outcome ?? '—'}
+              </span>
             </div>
-            {data.bands.map((b: any) => (
+            {data.bands.map((b) => (
               <div className="card tile" key={b.label}>
                 <span className="muted small">{b.label}</span>
                 <b>{b.share}%</b>
@@ -425,7 +437,7 @@ export function Care({ sub }: { sub?: string }) {
               Average over time:{' '}
               {data.history
                 .slice(-8)
-                .map((h: any) => `${day(h.day)} ${h.score}`)
+                .map((h) => `${day(h.day)} ${h.score}`)
                 .join(' · ')}
             </p>
           )}

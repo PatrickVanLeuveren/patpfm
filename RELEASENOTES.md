@@ -3,6 +3,24 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
+## 15 December 2026
+
+### Care measures more, and asks three new questions
+- Every question on the admin page **Care** now has two scores: *The app's answer* (the app found
+  your income, has a prediction, put payments in the right category) and *How users fare* (no
+  days below zero, goals on pace, spending within the usual). This shows where the app answers a
+  question well and users are still not better off.
+- Three questions are added, for what matters to people between 18 and 30: *What do I owe, and
+  when am I rid of it?*, *Are we square?* (split payments and requests) and *Can I afford this
+  step?* (a planned payment or a life event). They are scored only for the users they apply to.
+- The scores read how the app is used and how right it was: categories a user had to correct,
+  recurring payments that came on the day and for the amount expected, nudges followed or put
+  away, and nudge rules that were silenced.
+- *Do I keep my spending in hand?* no longer needs a budget: it compares this month's spending
+  with what is usual by this day. Without budgets this question used to score 0 for everyone.
+- The scores of earlier days stay as they were, so the line over time shows a step on this day.
+- Nothing changes on the customer screens.
+
 ## 14 December 2026
 
 ### A photo for the single saver
