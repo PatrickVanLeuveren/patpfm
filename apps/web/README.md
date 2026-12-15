@@ -24,6 +24,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `receipt.tsx` | The photo of the receipt on the page of a transaction: take or choose one, made smaller in the browser before it is sent, see, replace and remove it |
 | `trips.tsx` | Trips: the card on Insights with the trips and the form to add one, and the page of one trip with what it cost, per day, per category and its largest payments |
 | `networth.tsx` | *What you own and what you owe* on Picture: the two sides with their totals, and the form for what the app cannot see |
+| `review.tsx` | The review of a month or a year: the page, the card on Insights that leads to it, and the picture to share, drawn in the browser |
 | `investmentspage.tsx` | Investments: the index funds behind the plans, the split of each deposit, worth against put in, the spread by fund, asset class and region, and the value over time against what was put in |
 | `tx.tsx`, `merchant.tsx`, `prediction.tsx` | Details of a transaction, a merchant and a prediction |
 | `goals.tsx`, `budgets.tsx`, `nudges.tsx` | Goals, budgets per category, nudges and nudge rules |

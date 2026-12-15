@@ -14,6 +14,7 @@ import { Afford } from './afford.js';
 import { Allowances } from './allowances.js';
 import { Trips } from './trips.js';
 import { NetWorth } from './networth.js';
+import { Review } from './review.js';
 import { Transactions } from './transactions.js';
 import { Budgets } from './budgets.js';
 import { Income } from './income.js';
@@ -40,6 +41,7 @@ export * from './afford.js';
 export * from './allowances.js';
 export * from './trips.js';
 export * from './networth.js';
+export * from './review.js';
 export * from './transactions.js';
 export * from './budgets.js';
 export * from './income.js';
@@ -61,6 +63,7 @@ export const CONTRACT = {
   Allowances,
   Trips,
   NetWorth,
+  Review,
   Transactions,
   Budgets,
   Income,

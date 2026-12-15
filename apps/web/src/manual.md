@@ -104,6 +104,17 @@ Insights shows where your money went.
 
 Every chart has a value axis with round steps. Hover over a bar or a line (or tap it) for the exact amount.
 
+### Your month and your year
+
+**Open the review**, near the bottom of Insights, looks back on a month or a whole year. It opens on the last month that is complete; choose another month or a year at the top.
+
+- **Came in, went out, you kept**, with how much more or less you spent than the month or year before. A period that is still running counts up to today and is compared with the same stretch before.
+- **What stood out**: where most went, the shop you paid most often, your most expensive day, your largest payment, the days you spent nothing apart from fixed costs, your trips, and for a year the most expensive and the lightest month.
+- **Where it went** and **where you paid most**, and for a year the spending month by month.
+- **To share**: a picture of what stood out. It carries no amounts and nothing that says who you are, only shares and names. **Share** sends it from your phone; **Save the picture** keeps it.
+
+The review follows calendar months, also when your financial month starts on another day.
+
 ### Trips
 
 Going away? Under **Trips**, at the bottom of Insights, choose **Add a trip** and give it a name, the first day and the last day. The app does the rest:
