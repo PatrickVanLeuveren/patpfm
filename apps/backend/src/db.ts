@@ -461,6 +461,19 @@ const UPGRADES = `
       created_at timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS worth_item_user ON worth_item (user_id);
+  CREATE TABLE IF NOT EXISTS challenge (   -- something short a user tries with their money: a no-spend weekend, a week under their usual
+      id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      kind       text NOT NULL CHECK (kind IN ('no_spend_weekend','week_under_usual','save_more_each_week')),
+      starts_on  date NOT NULL,
+      ends_on    date NOT NULL CHECK (ends_on >= starts_on),
+      target     bigint,                        -- the amount fixed at the start, in cents; null where the kind has none
+      status     text NOT NULL DEFAULT 'active' CHECK (status IN ('active','won','lost','stopped')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      ended_at   timestamptz
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS challenge_one_running ON challenge (user_id, kind) WHERE status = 'active';
+  CREATE INDEX IF NOT EXISTS challenge_user ON challenge (user_id);
   CREATE TABLE IF NOT EXISTS transaction_receipt (   -- a photo of the receipt with a payment, one per transaction
       user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
       transaction_id uuid NOT NULL,

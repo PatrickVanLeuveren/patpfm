@@ -6123,6 +6123,62 @@ input.invalid {
 .next-step {
   border-left: 4px solid var(--accent);
 }
+.challenge-head,
+.challenge-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.challenge-head h2 {
+  margin: 0;
+}
+.challenge {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.challenge.running {
+  padding: 12px 14px;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card2);
+}
+.challenge .meter {
+  height: 6px;
+  margin: 10px 0 6px;
+}
+.challenge p {
+  margin: 0;
+}
+.challenge-line button {
+  flex-shrink: 0;
+}
+.challenges .tag.won {
+  color: var(--good);
+}
+.challenges .tag.lost {
+  color: var(--bad);
+}
+.challenge-past {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.challenge-past summary {
+  cursor: pointer;
+}
+.challenge-past ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.challenge-past li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
 .trips {
   list-style: none;
   padding: 0;

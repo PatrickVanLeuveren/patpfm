@@ -1813,6 +1813,24 @@ years there is something to say about. `highlights` says what stood out in sente
 amounts; `share` says it for others, in shares and names without any amount: the web app draws
 the picture to share from it. 400 for what is no month or year, or lies ahead.
 
+**Challenges.** Something short to try: `no_spend_weekend` (the coming Saturday and Sunday, or
+today's when it is Saturday, without spending), `week_under_usual` (seven days from today under
+what a week costs on average over the eight weeks before) and `save_more_each_week` (four weeks
+from today, €5 to a savings account in the first and each week a euro more). Spending is money
+going out that is not a fixed cost (a recurring series), not between own accounts and not
+reversed, less what others pay back; saving is what is booked onto a savings account.
+
+| | |
+|---|---|
+| `GET /api/challenges` | `active` (with `progress` in a sentence, `daysLeft`, `donePct`), `offers` (the kinds that do not run, each with `what` it asks, its days and its `target` when started today), `past` (the last ten that ended), `streak` (won in a row up to the last one that ended; a stopped one does not count) and `won` |
+| `POST /api/challenges` with `{ "kind": "week_under_usual" }` | Starts it (201, answers the whole list) and fixes its days and amount. 409 when that kind runs already or is not offered: a week under the usual needs payments in at least four of the last eight weeks, saving more a savings account |
+| `DELETE /api/challenges/{id}` | Stops one that runs; it stays in `past` as `stopped` |
+
+Each recompute (step *Challenges*) judges the running ones on the fresh transactions: a weekend
+or a week is `lost` on the payment that breaks it, saving more when a week that is over fell
+short, and each is `won` the day after its last day. One that ends gets the rule `challenge_done`
+and one nudge (*You made it: …* or *Not this time: …*), not on a historical load.
+
 
 `GET /api/transactions/{id}` gives `parts` and `splitOut` (their sum); the list gives `splitOut`.
 A split over people comes first: shares can take at most what is not divided over categories.

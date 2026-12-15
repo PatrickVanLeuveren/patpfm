@@ -40,6 +40,7 @@ import { nudgeRoomToInvest } from './investroom.js';
 import { expireTransfers } from './transfers.js';
 import { nudgeAllowances } from './allowances.js';
 import { tagTrips } from './trips.js';
+import { checkChallenges } from './challenges.js';
 
 // ---- Refreshing all users ----
 export type { Cause, FreeToSpend } from './recompute-types.js';
@@ -142,6 +143,7 @@ export const STEPS: Step[] = [
   { name: 'Trips', run: (r) => tagTrips(r.c, r.userId, r.today) },
   // Nudge rules run last, on the fresh numbers. A historical load never triggers event nudges.
   { name: 'Default rules', report: RULES, run: (r) => ensureDefaultRules(r.c, r.userId) },
+  { name: 'Challenges', report: RULES, run: (r) => checkChallenges(r.c, r.userId, r.today, r.historical) },
   { name: 'Missed payments', report: RULES, when: (r) => r.missed.length > 0, run: missedRules },
   {
     name: 'Income received',
