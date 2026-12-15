@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Divide a payment over categories
+- **One payment, several things.** Open a payment and choose *Divide this payment*: give a part of
+  it a category of its own, for a receipt that is partly groceries and partly something else.
+- **Cash you spent.** Money from a cash machine counted as *Cash withdrawals*. Now you can say
+  where it went: €20 groceries, €15 eating out, and the rest stays cash.
+- Insights and budgets count each part where it belongs. The payment itself stays as your bank
+  booked it, and *Make it one payment again* undoes the division.
+
 ### Two reminders that save money
 - **Stop your student travel product.** When your student finance stops coming in, the app reminds
   you once that the travel product does not stop by itself: you stop it at a pick-up machine, or

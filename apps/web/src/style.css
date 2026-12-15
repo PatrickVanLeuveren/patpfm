@@ -6123,6 +6123,16 @@ input.invalid {
 .next-step {
   border-left: 4px solid var(--accent);
 }
+.part-line {
+  margin-bottom: 8px;
+}
+.part-line select {
+  flex: 1;
+  min-width: 0;
+}
+.part-line input {
+  width: 7em;
+}
 .allowances {
   list-style: none;
   padding: 0;

@@ -147,6 +147,7 @@ All your transactions, newest first.
 - **Search** by merchant or description, and filter by category, account or tag.
 - **Open a transaction** to see its details. There you can:
     - **split** a payment over people who pay you back (see *Owed to you* under Pay); the list then shows *split · yours €…*;
+    - **divide** a payment over categories: one payment for several things, or cash from a machine that you spent on different things. Choose **Divide this payment**, give each part a category and an amount, and **Save**; what you give no part stays in the category of the payment itself. Insights and budgets then count each part where it belongs, and the list shows *divided over categories*. The payment itself stays as the bank booked it. **Make it one payment again** undoes it;
     - change the **category**; your insights follow straight away, and the page says how the category was chosen (by you, by the bank, or recognised automatically);
     - add **tags** (words of your own, such as holiday or work) to follow spending across categories;
     - see whether it belongs to a **recurring** pattern;

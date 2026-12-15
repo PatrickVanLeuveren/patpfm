@@ -40,26 +40,45 @@ async function ensurePartitions(c: Client, from: Day, to: Day) {
  */
 export async function applyRollup(c: Client, userId: string, ids: string[], sign: 1 | -1) {
   if (!ids.length) return;
+  const levels = `(SELECT id FROM category WHERE path = subpath(k.path, 0, 1) AND owner_user_id IS NULL),
+              (SELECT id FROM category WHERE nlevel(k.path) >= 2 AND path = subpath(k.path, 0, 2) AND owner_user_id IS NULL),
+              (SELECT id FROM category WHERE nlevel(k.path) >= 3 AND path = subpath(k.path, 0, 3) AND owner_user_id IS NULL),
+              (SELECT id FROM category WHERE nlevel(k.path) >= 4 AND path = subpath(k.path, 0, 4) AND owner_user_id IS NULL)`;
   for (const [table, col, expr] of [
     ['spend_daily', 'day', 't.booking_date'],
     ['spend_monthly', 'month', `date_trunc('month', t.booking_date)::date`],
   ]) {
+    const into = `INSERT INTO ${table} (user_id, ${col}, account_id, category_id, merchant_id, direction, currency,
+                             cat_l1, cat_l2, cat_l3, cat_l4, amount_sum, txn_count)`;
+    const merge = `ON CONFLICT (user_id, ${col}, account_id, category_id, merchant_id, direction, currency)
+       DO UPDATE SET amount_sum = ${table}.amount_sum + EXCLUDED.amount_sum,
+                     txn_count = ${table}.txn_count + EXCLUDED.txn_count`;
+    // The payment under its own category, without what others pay back (shares) and what was given
+    // a category of its own (parts). A payment divided completely is no payment of its own category.
     await c.query(
-      `INSERT INTO ${table} (user_id, ${col}, account_id, category_id, merchant_id, direction, currency,
-                             cat_l1, cat_l2, cat_l3, cat_l4, amount_sum, txn_count)
+      `${into}
        SELECT t.user_id, ${expr}, t.account_id, t.category_id, t.merchant_id,
               CASE WHEN t.amount < 0 THEN 'out' ELSE 'in' END, t.currency,
-              (SELECT id FROM category WHERE path = subpath(k.path, 0, 1) AND owner_user_id IS NULL),
-              (SELECT id FROM category WHERE nlevel(k.path) >= 2 AND path = subpath(k.path, 0, 2) AND owner_user_id IS NULL),
-              (SELECT id FROM category WHERE nlevel(k.path) >= 3 AND path = subpath(k.path, 0, 3) AND owner_user_id IS NULL),
-              (SELECT id FROM category WHERE nlevel(k.path) >= 4 AND path = subpath(k.path, 0, 4) AND owner_user_id IS NULL),
-              $3 * sum(abs(t.amount) - t.shared_out), $3 * count(*)
+              ${levels},
+              $3 * sum(abs(t.amount) - t.shared_out - t.split_out),
+              $3 * count(*) FILTER (WHERE t.split_out = 0 OR abs(t.amount) - t.shared_out - t.split_out > 0)
        FROM transaction t JOIN category k ON k.id = t.category_id
        WHERE t.user_id = $1 AND t.id = ANY($2::uuid[]) AND NOT t.is_internal_transfer AND t.status = 'booked'
        GROUP BY 1, 2, 3, 4, 5, 6, 7, k.path
-       ON CONFLICT (user_id, ${col}, account_id, category_id, merchant_id, direction, currency)
-       DO UPDATE SET amount_sum = ${table}.amount_sum + EXCLUDED.amount_sum,
-                     txn_count = ${table}.txn_count + EXCLUDED.txn_count`,
+       ${merge}`,
+      [userId, ids, sign],
+    );
+    // Its parts, each under the category it was given.
+    await c.query(
+      `${into}
+       SELECT t.user_id, ${expr}, t.account_id, p.category_id, t.merchant_id, 'out', t.currency,
+              ${levels},
+              $3 * sum(p.amount), $3 * count(*)
+       FROM transaction t JOIN transaction_part p ON p.user_id = t.user_id AND p.transaction_id = t.id
+            JOIN category k ON k.id = p.category_id
+       WHERE t.user_id = $1 AND t.id = ANY($2::uuid[]) AND NOT t.is_internal_transfer AND t.status = 'booked'
+       GROUP BY 1, 2, 3, 4, 5, 6, 7, k.path
+       ${merge}`,
       [userId, ids, sign],
     );
   }

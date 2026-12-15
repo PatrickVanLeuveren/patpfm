@@ -5,13 +5,14 @@ import { accountExtras } from '../admin.js';
 import { dueDates } from '../commitments.js';
 import { CONNECTION_COLUMNS, withConnection } from '../connections.js';
 import { addDays, today, whyNoBanking, type Day } from '../dates.js';
-import { pool, tx } from '../db.js';
+import { pool, tx, txAnswer, type Client } from '../db.js';
 import { applyChange, projectSeries } from '../forecast.js';
 import { looksLikeInsurance } from '../insurance.js';
 import { ingest, type IncomingTransaction } from '../ledger.js';
 import { loanChanges, loansOf, looksLikeLoan } from '../loans.js';
 import { DetailsError, readDetails, saveDetails, warnEndingPatterns, type PatternDetails } from '../patterns.js';
 import { insuranceChanges, looksLikeMortgage, mortgageChangesFor, productFor } from '../products.js';
+import { PartsError, partsOf, readParts, setParts, type Part } from '../parts.js';
 import { afterTransactions } from '../queue.js';
 import { recompute } from '../recompute.js';
 import { SEEN_TWICE_SQL, SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
@@ -74,7 +75,7 @@ export async function transactionRoutes(api: FastifyInstance) {
       await pool.query(
         `SELECT t.id, t.booking_date AS date, t.amount, t.description, t.counterparty_name AS counterparty, m.display_name AS merchant,
               t.category_id AS "categoryId", t.category_source AS "categorySource", a.name AS account, t.tags, t.merchant_id AS "merchantId", m.logo_url AS logo,
-              t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal, t.shared_out AS "sharedOut",
+              t.recurring_series_id IS NOT NULL AS recurring, t.is_internal_transfer AS internal, t.shared_out AS "sharedOut", t.split_out AS "splitOut",
               (SELECT p.kind FROM financial_product p WHERE p.series_id = t.recurring_series_id AND p.status = 'active') AS product,
               (SELECT s.purpose FROM recurring_series s WHERE s.id = t.recurring_series_id) AS purpose
        ${sql} ORDER BY t.booking_date DESC, t.created_at DESC, t.id LIMIT ${limit} OFFSET ${offset}`,
@@ -350,6 +351,40 @@ export async function transactionRoutes(api: FastifyInstance) {
     return n ? { ok: true } : reply.code(404).send({ error: 'Not found' });
   });
 
+  /** Divides a payment over categories; an own category for a part of a cash withdrawal, for example. */
+  web.put('/api/transactions/:id/parts', { schema: Transactions.setParts.schema }, async (req, reply) =>
+    txAnswer(reply, async (c, reply) => {
+      const x = await payment(c, req.userId, req.params.id);
+      if (!x) return reply.code(404).send({ error: 'Not found' });
+      if (x.amount >= 0 || x.internal)
+        return reply.code(409).send({ error: 'Only a payment you made can be divided over categories' });
+      let parts: Part[];
+      try {
+        parts = readParts(req.body.parts, -x.amount - x.shared, x.categoryId);
+      } catch (e) {
+        if (e instanceof PartsError) return reply.code(400).send({ error: e.message, field: e.field });
+        throw e;
+      }
+      await setParts(c, req.userId, x, parts);
+      await recompute(c, req.userId, today(), { type: 'transaction', detail: { divided: x.id, parts: parts.length } });
+      return reply.send({
+        parts: await partsOf(c, req.userId, x.id),
+        rest: -x.amount - x.shared - parts.reduce((a, p) => a + p.amount, 0),
+      });
+    }),
+  );
+  web.delete('/api/transactions/:id/parts', { schema: Transactions.removeParts.schema }, async (req, reply) =>
+    txAnswer(reply, async (c, reply) => {
+      const x = await payment(c, req.userId, req.params.id);
+      if (!x) return reply.code(404).send({ error: 'Not found' });
+      if (x.parts > 0) {
+        await setParts(c, req.userId, x, []);
+        await recompute(c, req.userId, today(), { type: 'transaction', detail: { divided: x.id, parts: 0 } });
+      }
+      return reply.send({ parts: [], rest: -x.amount - x.shared });
+    }),
+  );
+
   /**
    * Batch entry point for your own data until the Kafka consumers exist. Safe to repeat: duplicates
    * are skipped. The transactions are stored at once; what follows from them (patterns, the outlook,
@@ -439,4 +474,20 @@ export async function transactionRoutes(api: FastifyInstance) {
       )
     ).rows.map((a) => withConnection(a)),
   );
+}
+
+/** The payment a division is about, if it is this user's. */
+async function payment(c: Client, userId: string, id: string) {
+  if (!isUuid(id)) return null;
+  const r = (
+    await c.query(
+      `SELECT id, booking_date::text AS date, amount::float8 AS amount, shared_out::float8 AS shared, split_out::float8 AS parts,
+              category_id AS "categoryId", is_internal_transfer AS internal
+       FROM transaction WHERE user_id = $1 AND id = $2`,
+      [userId, id],
+    )
+  ).rows[0];
+  return r as
+    | { id: string; date: string; amount: number; shared: number; parts: number; categoryId: string; internal: boolean }
+    | undefined;
 }

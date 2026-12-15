@@ -68,7 +68,7 @@ export function shareRoutes(api: FastifyInstance) {
     const t = today();
     const x = (
       await pool.query(
-        `SELECT id, amount::float8 AS amount, is_internal_transfer AS internal FROM transaction WHERE user_id = $1 AND id = $2`,
+        `SELECT id, amount::float8 AS amount, split_out::float8 AS parts, is_internal_transfer AS internal FROM transaction WHERE user_id = $1 AND id = $2`,
         [req.userId, id],
       )
     ).rows[0];
@@ -85,6 +85,12 @@ export function shareRoutes(api: FastifyInstance) {
     let split: Split;
     try {
       split = readSplit(req.body, -x.amount - settled, t);
+      // What was given categories of its own is the user's: others cannot pay that part back.
+      if (split.shares.reduce((a, p) => a + p.amount, 0) > -x.amount - settled - x.parts)
+        throw new SplitError(
+          'Part of this payment is divided over categories: the shares are more than what is left. Change that first.',
+          'shares',
+        );
     } catch (e) {
       if (e instanceof SplitError) return reply.code(400).send({ error: e.message, field: e.field });
       throw e;

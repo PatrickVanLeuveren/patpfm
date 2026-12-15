@@ -31,6 +31,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `runlog.ts`, `reporting.ts` | The run log, the outbox and the Reporting endpoints |
 | `nextstep.ts`, `income.ts` | What the app proposes: one step when the balance is sliding, and a careful month when income varies |
 | `allowances.ts` | The allowances check: care, rent and childcare allowance as received, possibly missed, worth checking or unlikely, from what is paid, what comes in and the limits of the year (`FIGURES`); the nudge once a year |
+| `parts.ts` | A payment divided over categories: the parts, what is accepted as one, and moving the rollups with it |
 | `reminders.ts` | The student travel product (stop it when the student finance stops) and the tax return (1 March until 1 May) as lines of the check on Home |
 | `afford.ts` | "Can I afford this?": an amount on a day against the predicted balance |
 | `care.ts` | The questions users have, how they are answered, and the score per user and group |

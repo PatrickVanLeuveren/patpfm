@@ -3,6 +3,7 @@ import { api, categoryChoices, day, dayLong, money } from './api';
 import { useData } from './usedata';
 import { Logo, MerchantCard } from './merchant';
 import { payLink } from './paylink';
+import { PartsCard } from './parts';
 import { SplitCard } from './split';
 
 const who = (t: any) => (t.merchant === 'Unknown' ? (t.counterparty ?? t.description) : t.merchant);
@@ -56,6 +57,7 @@ export function TxTable({ title, query }: { title: string; query: string }) {
                   <div className="muted small">
                     {t.category}
                     {t.sharedOut > 0 ? ` · your share ${money(-t.amount - t.sharedOut)}` : ''}
+                    {t.splitOut > 0 ? ' · divided over categories' : ''}
                   </div>
                 </td>
                 <td className="right">
@@ -221,6 +223,7 @@ export function TransactionDetail({ id }: { id: string }) {
             )}
         </section>
         <SplitCard t={data} reload={reload} />
+        <PartsCard t={data} cats={cats.data} reload={reload} />
         {!data.internal && <MerchantCard tx={data} canEdit={me.data?.role === 'administrator'} onChange={reload} />}
         <section className="card">
           <h2>Category</h2>
