@@ -434,6 +434,22 @@ const UPGRADES = `
     SELECT t.user_id, t.id, t.account_id, t.booking_date, t.status, t.is_internal_transfer,
            t.description, t.counterparty_name, p.category_id, p.amount
       FROM transaction_part p JOIN transaction t ON t.user_id = p.user_id AND t.id = p.transaction_id AND t.booking_date = p.booking_date;
+  CREATE TABLE IF NOT EXISTS trip (   -- a trip: payments on its days get its tag by themselves
+      id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      name       text NOT NULL,
+      tag        text NOT NULL,                 -- the name as a tag: what its payments carry
+      starts_on  date NOT NULL,
+      ends_on    date NOT NULL CHECK (ends_on >= starts_on),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (user_id, tag)
+  );
+  CREATE TABLE IF NOT EXISTS trip_left_out (   -- a payment on a trip's days that the user took out of it
+      user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      trip_id        uuid NOT NULL REFERENCES trip ON DELETE CASCADE,
+      transaction_id uuid NOT NULL,
+      PRIMARY KEY (user_id, trip_id, transaction_id)
+  );
   CREATE TABLE IF NOT EXISTS transaction_receipt (   -- a photo of the receipt with a payment, one per transaction
       user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
       transaction_id uuid NOT NULL,

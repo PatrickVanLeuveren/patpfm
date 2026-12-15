@@ -39,6 +39,7 @@ import { detectLifeEvents } from './lifeevents.js';
 import { nudgeRoomToInvest } from './investroom.js';
 import { expireTransfers } from './transfers.js';
 import { nudgeAllowances } from './allowances.js';
+import { tagTrips } from './trips.js';
 
 // ---- Refreshing all users ----
 export type { Cause, FreeToSpend } from './recompute-types.js';
@@ -137,6 +138,8 @@ export const STEPS: Step[] = [
   // evaluated by the same engine. Its intermediate blocks are the build-up the app shows.
   { name: 'Free to spend', report: WORK_OUT, run: workOut },
   { name: 'Keep free to spend and say what changed', run: keep },
+  // Before the rules: a rule can be about a tag, and a trip gives its payments one.
+  { name: 'Trips', run: (r) => tagTrips(r.c, r.userId, r.today) },
   // Nudge rules run last, on the fresh numbers. A historical load never triggers event nudges.
   { name: 'Default rules', report: RULES, run: (r) => ensureDefaultRules(r.c, r.userId) },
   { name: 'Missed payments', report: RULES, when: (r) => r.missed.length > 0, run: missedRules },

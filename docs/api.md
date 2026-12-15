@@ -1772,6 +1772,22 @@ choices behind it, including reminding other patpfm users and the legal side, ar
 | `PUT /api/transactions/{id}/receipt` with `{ "image": "data:image/jpeg;base64,…" }` | Keeps a photo with the transaction, in place of the one there was. One photo per transaction: JPEG, PNG or WebP, at most 800 KB (the web app makes a phone photo smaller before it sends it). What it is, is read from its first bytes, not from what the address says: anything else is refused with 400 on `image` |
 | `DELETE /api/transactions/{id}/receipt` | Removes the photo (404 when there is none) |
 
+**Trips.** A trip is a name and its days. Payments made on those days get the trip's tag (the name
+in lower case) by themselves, when the trip is added and when a payment comes in later, up to two
+weeks after the last day. Left out: money coming in, money between own accounts and fixed costs (a
+payment of a recurring pattern). The tag is an ordinary tag: a payment on another day that gets it
+by hand (`PATCH /api/transactions/{id}`) counts for the trip, and one on the trip's days that loses
+it by hand stays out.
+
+| Request | What it does |
+|---|---|
+| `GET /api/trips` | The user's trips, the latest first: `name`, `tag`, `startsOn`, `endsOn`, `days`, `state` (`upcoming`, `now`, `over`), `total` and `count` of the payments with the tag |
+| `GET /api/trips/{id}` | The summary: `trip`, the total as `before`, `during` and `after` the days, `perDay` (what was paid on the days, per day that has passed), `usualPerDay` (the same kind of payments per day over the twelve weeks before, null with less than four weeks of payments), `categories` (largest first; a divided payment counts per part), `byDay` and the five largest `payments` |
+| `POST /api/trips` with `{ "name": "Lisbon", "startsOn": "2027-05-01", "endsOn": "2027-05-05" }` | Adds a trip (201) and tags the payments of its days. A name of at most 30 letters, digits, spaces or dashes; at most 92 days; 409 when the user has a trip of that name |
+| `PUT /api/trips/{id}` with the same fields | Other days or another name. Payments of days that are no longer part of it lose the tag, the new days get it, and a new name replaces the tag everywhere |
+| `DELETE /api/trips/{id}` | Removes the trip and takes its tag off the payments; the payments themselves do not change |
+
+
 `GET /api/transactions/{id}` gives `parts` and `splitOut` (their sum); the list gives `splitOut`.
 A split over people comes first: shares can take at most what is not divided over categories.
 | `GET /api/payment-requests` | `open` shares with `what`, `late` (days), `payTo` (your IBAN for the reminder, when the account has a valid one) and up to five `candidates` (incoming payments of the same amount that are not linked yet); `settled` in the last 60 days; `totals` (`open`, `people`, `late`) |

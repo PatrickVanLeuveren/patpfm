@@ -8,6 +8,7 @@ import { CADENCES, UNKNOWN_MERCHANT, cleanTags } from '../plans.js';
 import { categoryById, categoryLabel, categoryIcon } from '../reference.js';
 import { partsOf } from '../parts.js';
 import { sharesOf } from '../shares.js';
+import { tripTagsChanged } from '../trips.js';
 import { isUuid, isDay } from '../values.js';
 
 export async function planRoutes(api: FastifyInstance) {
@@ -202,6 +203,7 @@ export async function planRoutes(api: FastifyInstance) {
         ).rowCount
       )
         return false;
+      if (tags) await tripTagsChanged(c, req.userId, id, tags);
       if (b.categoryId !== undefined) {
         if (!(await recategorise(c, req.userId, id, b.categoryId as string))) return false;
         await recompute(c, req.userId, today(), { type: 'transaction', detail: { recategorised: id } });

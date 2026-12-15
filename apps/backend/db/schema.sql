@@ -442,6 +442,24 @@ CREATE TABLE transaction_receipt (
     PRIMARY KEY (user_id, transaction_id)
 );
 
+-- Trips: a name and its days; the summary of a trip is what carries its tag.
+CREATE TABLE trip (   -- a trip: payments on its days get its tag by themselves
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    name       text NOT NULL,
+    tag        text NOT NULL,                 -- the name as a tag: what its payments carry
+    starts_on  date NOT NULL,
+    ends_on    date NOT NULL CHECK (ends_on >= starts_on),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (user_id, tag)
+);
+CREATE TABLE trip_left_out (   -- a payment on a trip's days that the user took out of it
+    user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    trip_id        uuid NOT NULL REFERENCES trip ON DELETE CASCADE,
+    transaction_id uuid NOT NULL,
+    PRIMARY KEY (user_id, trip_id, transaction_id)
+);
+
 -- A payment split over people: each share is money someone is expected to pay back.
 CREATE TABLE payment_share (
     id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),

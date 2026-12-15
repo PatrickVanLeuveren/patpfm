@@ -31,7 +31,7 @@ notes marked **Since** say where each gap stands on 10 December 2026.
 | **Debts and pay-later**: student debt, pay-later purchases, overdraft, credit card; what is due when, and the cost | Pay-later is where this group gets into trouble first |
 | **Allowances and benefits check**: rent and care allowance, student travel, tax return reminders | Money left on the table; high value, easy to explain. **Since:** the check for care, rent and childcare allowance is on Home, with a nudge once a year, and so are the reminders to stop the student travel product and to file the tax return |
 | **Split a transaction, add a receipt photo, cash spending** | Everyday completeness; the `is_split` column exists without a screen. **Since:** a payment can be split over people and divided over categories, which is also how cash from a machine gets its categories, and a photo of the receipt can be kept with it |
-| **Travel mode**: other currencies, a trip tag that starts and ends itself, a trip summary | Trips are the peak spending events at this age (the seasonal model already sees them) |
+| **Travel mode**: other currencies, a trip tag that starts and ends itself, a trip summary | Trips are the peak spending events at this age (the seasonal model already sees them). **Since:** a trip with its days tags its payments by itself and has a summary (total, per day against a day at home, per category); other currencies are not built |
 | **Net worth**: savings, investments and crypto next to debts | The first time people in this group see their own balance sheet. **Since:** the Picture screen shows all accounts over time; investments, crypto and debts outside the accounts are not in it |
 
 ## 3. What makes it loved and shared

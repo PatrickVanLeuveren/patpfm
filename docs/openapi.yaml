@@ -40,6 +40,8 @@ tags:
   description: What the pages of the app show
 - name: Transactions
   description: Transactions, categories, tags and merchants
+- name: Trips
+  description: Trips, the tag their payments carry and what a trip cost
 - name: Recurring and expected
   description: Patterns, planned and announced payments, subscriptions
 - name: Goals and saving
@@ -2798,6 +2800,389 @@ paths:
       - Transactions
       summary: 'Removes the photo of the receipt'
       operationId: delete_transaction_receipt
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/trips:
+    get:
+      tags:
+      - Trips
+      summary: 'The trips of the user with what each cost, the latest first'
+      operationId: get_trips
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - id
+                  - name
+                  - tag
+                  - startsOn
+                  - endsOn
+                  - days
+                  - state
+                  - total
+                  - count
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    tag:
+                      type: string
+                      description: 'The tag the payments of the trip carry: the name in lower case'
+                    startsOn:
+                      type: string
+                      format: date
+                    endsOn:
+                      type: string
+                      format: date
+                    days:
+                      type: integer
+                      description: How many days it lasts, first and last day included
+                    state:
+                      enum:
+                      - upcoming
+                      - now
+                      - over
+                      description: 'upcoming: it has not started; now: today is one of its days; over: it has ended'
+                    total:
+                      type: integer
+                      description: What the payments with the tag cost you together, without what others pay back
+                    count:
+                      type: integer
+                      description: How many payments carry the tag
+                  additionalProperties: false
+    post:
+      tags:
+      - Trips
+      summary: 'Adds a trip; the payments of its days get its tag'
+      operationId: post_trips
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - name
+                - tag
+                - startsOn
+                - endsOn
+                - days
+                - state
+                - total
+                - count
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                  tag:
+                    type: string
+                    description: 'The tag the payments of the trip carry: the name in lower case'
+                  startsOn:
+                    type: string
+                    format: date
+                  endsOn:
+                    type: string
+                    format: date
+                  days:
+                    type: integer
+                    description: How many days it lasts, first and last day included
+                  state:
+                    enum:
+                    - upcoming
+                    - now
+                    - over
+                    description: 'upcoming: it has not started; now: today is one of its days; over: it has ended'
+                  total:
+                    type: integer
+                    description: What the payments with the tag cost you together, without what others pay back
+                  count:
+                    type: integer
+                    description: How many payments carry the tag
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - startsOn
+              - endsOn
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 30
+                startsOn:
+                  type: string
+                  format: date
+                endsOn:
+                  type: string
+                  format: date
+  /api/trips/{id}:
+    get:
+      tags:
+      - Trips
+      summary: 'One trip with its summary: the total, per day, per category and the largest payments'
+      operationId: get_trip
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - trip
+                - before
+                - during
+                - after
+                - perDay
+                - usualPerDay
+                - categories
+                - byDay
+                - payments
+                properties:
+                  trip:
+                    type: object
+                    required:
+                    - id
+                    - name
+                    - tag
+                    - startsOn
+                    - endsOn
+                    - days
+                    - state
+                    - total
+                    - count
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      tag:
+                        type: string
+                        description: 'The tag the payments of the trip carry: the name in lower case'
+                      startsOn:
+                        type: string
+                        format: date
+                      endsOn:
+                        type: string
+                        format: date
+                      days:
+                        type: integer
+                        description: How many days it lasts, first and last day included
+                      state:
+                        enum:
+                        - upcoming
+                        - now
+                        - over
+                        description: 'upcoming: it has not started; now: today is one of its days; over: it has ended'
+                      total:
+                        type: integer
+                        description: What the payments with the tag cost you together, without what others pay back
+                      count:
+                        type: integer
+                        description: How many payments carry the tag
+                    additionalProperties: false
+                  before:
+                    type: integer
+                    description: 'Of the total: paid before the first day, such as tickets booked ahead'
+                  during:
+                    type: integer
+                    description: 'Of the total: paid on the days of the trip'
+                  after:
+                    type: integer
+                    description: 'Of the total: paid after the last day'
+                  perDay:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: What was paid on the days of the trip, per day that has passed; null before it starts
+                  usualPerDay:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: 'What you spend on a day at home: payments that are not fixed costs, per day over the twelve weeks before the trip; null with less than four weeks of payments before it'
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - categoryId
+                      - category
+                      - icon
+                      - amount
+                      properties:
+                        categoryId:
+                          type: string
+                          format: uuid
+                        category:
+                          type: string
+                          description: The category as the app shows it
+                        icon:
+                          type: string
+                        amount:
+                          type: integer
+                      additionalProperties: false
+                    description: The total per category, largest first
+                  byDay:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - day
+                      - amount
+                      properties:
+                        day:
+                          type: string
+                          format: date
+                        amount:
+                          type: integer
+                      additionalProperties: false
+                    description: What was paid on each day of the trip, up to today
+                  payments:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - day
+                      - name
+                      - amount
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        day:
+                          type: string
+                          format: date
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                      additionalProperties: false
+                    description: The five largest payments
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Trips
+      summary: 'Other days or another name for a trip; the tag moves along'
+      operationId: put_trip
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - name
+                - tag
+                - startsOn
+                - endsOn
+                - days
+                - state
+                - total
+                - count
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                  tag:
+                    type: string
+                    description: 'The tag the payments of the trip carry: the name in lower case'
+                  startsOn:
+                    type: string
+                    format: date
+                  endsOn:
+                    type: string
+                    format: date
+                  days:
+                    type: integer
+                    description: How many days it lasts, first and last day included
+                  state:
+                    enum:
+                    - upcoming
+                    - now
+                    - over
+                    description: 'upcoming: it has not started; now: today is one of its days; over: it has ended'
+                  total:
+                    type: integer
+                    description: What the payments with the tag cost you together, without what others pay back
+                  count:
+                    type: integer
+                    description: How many payments carry the tag
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - startsOn
+              - endsOn
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 30
+                startsOn:
+                  type: string
+                  format: date
+                endsOn:
+                  type: string
+                  format: date
+    delete:
+      tags:
+      - Trips
+      summary: 'Removes a trip and takes its tag off the payments'
+      operationId: delete_trip
       responses:
         '200':
           description: OK
