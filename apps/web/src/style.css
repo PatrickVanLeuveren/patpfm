@@ -6123,6 +6123,53 @@ input.invalid {
 .next-step {
   border-left: 4px solid var(--accent);
 }
+.trips {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.trips li + li {
+  border-top: 1px solid var(--line);
+}
+.trip-page > * + * {
+  margin-top: 16px;
+}
+.trip-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.trip-total {
+  white-space: nowrap;
+}
+.trip-form {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.trip-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.trip-form .row,
+.trip-form .error {
+  grid-column: 1 / -1;
+}
+@media (max-width: 860px) {
+  .trip-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trip-form label:first-child {
+    grid-column: 1 / -1;
+  }
+}
 .receipt-photo {
   display: block;
   max-width: 100%;

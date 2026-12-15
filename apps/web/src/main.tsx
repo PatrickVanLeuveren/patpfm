@@ -18,6 +18,7 @@ import { InvestmentsPage } from './investmentspage';
 import { Pay } from './pay';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
+import { TripPage } from './trips';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
 import './style.css';
 
@@ -314,6 +315,8 @@ function App() {
             ) : (
               <Recurring />
             )
+          ) : page === 'trips' && sub ? (
+            <TripPage key={sub} id={sub} />
           ) : page === 'goals' ? (
             <Goals />
           ) : page === 'calculations' ? (

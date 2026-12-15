@@ -104,6 +104,18 @@ Insights shows where your money went.
 
 Every chart has a value axis with round steps. Hover over a bar or a line (or tap it) for the exact amount.
 
+### Trips
+
+Going away? Under **Trips**, at the bottom of Insights, choose **Add a trip** and give it a name, the first day and the last day. The app does the rest:
+
+- What you pay on those days gets the trip's tag by itself, also what comes in while you are away. Fixed costs such as rent and subscriptions stay out, and so does money between your own accounts.
+- Open the trip to see **what it cost**: the total, per day next to what a day at home costs you, where it went per category, per day, and the largest payments. **See the payments** lists them.
+- **Paid for it on another day**, a flight or a place to stay booked ahead? Open that payment and give it the trip's tag: it counts, and the page shows it as paid before.
+- **Something that is not part of it?** Take the tag off on the page of that payment. It stays off.
+- **Change the days or the name** moves the tag along. **Remove** takes the trip and its tag away; the payments themselves stay as they are.
+
+A trip is at most 92 days.
+
 ## Budgets
 
 A budget is an amount per financial month for a category and everything below it.

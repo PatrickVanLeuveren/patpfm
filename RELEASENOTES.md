@@ -5,6 +5,15 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Trips
+- **Add a trip** under Insights: a name, the first day and the last day. What you pay on those
+  days is counted for the trip by itself; rent, subscriptions and other fixed costs stay out.
+- **What the trip cost.** The total, per day next to what a day at home costs you, where it went
+  per category, per day, and the largest payments.
+- **You decide what belongs to it.** Booked the flight months ahead? Give that payment the trip's
+  tag and it counts. Something on those days that is not part of it? Take the tag off and it stays
+  off.
+
 ### Keep the receipt with the payment
 - **A photo of the receipt.** Open a payment and choose *Add a photo* under *Receipt*: take one
   with your phone or choose a picture. For a warranty, for bringing something back, or to know
