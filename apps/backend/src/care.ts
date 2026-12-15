@@ -10,8 +10,10 @@ import { balanceHistory, buildTrend, TREND_WINDOW } from './trend.js';
 /**
  * How well the app looks after a user. The questions a user has about their money, how the app
  * answers each, and a score for how well that answer is arranged for this particular user.
- * The score is about the app's work, read from data the app already has; it is for the people
- * who improve the app and is not shown to the user.
+ * Every question is scored on two sides: whether the app has an answer and it reaches the user
+ * (`answer`), and whether the user is better off (`outcome`). A falling balance lowers the
+ * outcome, not the answer: the app showed it. The score is read from data the app already has; it
+ * is for the people who improve the app and is not shown to the user.
  */
 
 export interface Question {
@@ -26,7 +28,7 @@ export interface Question {
 export const QUESTIONS: Question[] = [
   {
     key: 'spend',
-    weight: 20,
+    weight: 18,
     question: 'Can I spend this?',
     answer:
       'One number: what is free to spend until the next income, also per day. It is the balance plus expected income, minus expected payments, usual day-to-day spending, what is kept apart for goals and bills, and the buffer. It opens up into every step with the data behind it.',
@@ -35,7 +37,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: 'short',
-    weight: 20,
+    weight: 18,
     question: 'Will I make it to payday?',
     answer:
       'The projected balance per day with its lowest point, built from predicted payments and incomes on banking days. When a dip below zero or below the buffer is predicted, a measure says so in advance and offers ways out.',
@@ -44,7 +46,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: 'where',
-    weight: 15,
+    weight: 12,
     question: 'Where does my money go?',
     answer:
       'Every transaction gets a merchant and a category on four levels. Insights shows spending per category and merchant for a period or one chosen month, with the transactions behind every number.',
@@ -53,7 +55,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: 'coming',
-    weight: 15,
+    weight: 12,
     question: 'What is coming up?',
     answer:
       'Recurring payments and incomes are recognised and predicted, moved to the right banking day, next to direct debits the bank announced. A payment that does not come is flagged; a subscription that raises its price gives a nudge.',
@@ -62,7 +64,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: 'ahead',
-    weight: 10,
+    weight: 8,
     question: 'Am I getting ahead or falling behind?',
     answer:
       'The balance without its payday spike as a trend per month, the savings rate against the rate the user aims for, and the whole situation over time in numbers and sentences without a verdict.',
@@ -71,7 +73,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: 'goals',
-    weight: 10,
+    weight: 8,
     question: 'Will I reach what I am saving for?',
     answer:
       'Goals with a target and a date show the pace needed and the pace so far. On payday the app proposes the monthly amounts and can ask the bank to move them.',
@@ -80,21 +82,48 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: 'grip',
-    weight: 10,
+    weight: 5,
     question: 'Do I keep my spending in hand?',
     answer:
-      'A budget per category for the financial month, with what is left per week and a mark for the pace; a measure warns when a budget goes fast.',
+      'A budget per category for the financial month, with what is left per week and a mark for the pace; a measure warns when a budget goes fast. Without a budget the app still compares this month with a usual month, and proposes budgets from the usual spending.',
     where: ['Insights: budgets', 'Measures: budget going fast, spending faster than usual'],
     stress: 'A weekly amount is easier to live with than a monthly total discovered afterwards.',
   },
   {
     key: 'calm',
-    weight: 10,
+    weight: 7,
     question: 'Can I stop thinking about it?',
     answer:
       'The app speaks when something needs attention and is quiet otherwise: one nudge per subject, nothing for historical data, every rule can be changed or hidden, and nothing is left open that needs the user.',
     where: ['Nudges', 'Nudge rules', 'Preferences'],
     stress: 'Attention is treated as scarce: fewer, better-timed messages.',
+  },
+  {
+    key: 'owe',
+    weight: 5,
+    question: 'What do I owe, and when am I rid of it?',
+    answer:
+      'Loans are recognised from their payments: a study loan, a personal or revolving loan, a loan from family. Each shows what is still owed, the interest, the last payment, and what paying extra does. The figures are an example until the user fills in their own.',
+    where: ['Recurring: your loans', 'Outlook: payments stop after the last one', 'Measures: repay extra'],
+    stress: 'A debt with an end date is a plan; a debt without one is a worry.',
+  },
+  {
+    key: 'square',
+    weight: 3,
+    question: 'Are we square?',
+    answer:
+      'A payment is split over the people who pay back; each share has a payment link and an expected day. Repayments are recognised when they come in, a reminder is proposed when one is late, and what others ask of the user is listed with its date.',
+    where: ['Pay: owed to you', 'Pay: asked of you', 'Transactions: split', 'Nudges'],
+    stress: 'Nobody has to keep a list of who still owes what, or to ask twice.',
+  },
+  {
+    key: 'afford',
+    weight: 4,
+    question: 'Can I afford this step?',
+    answer:
+      'A planned one-off payment or a life event (moving, a child, buying a home) is put into the outlook, which then shows the lowest point with it. A payment is checked against free to spend before it is sent. There is no single place yet to ask "this amount on that date: yes or no?".',
+    where: ['Recurring: plan a one-off', 'Life events', 'Outlook: the year ahead', 'Pay: check'],
+    stress: 'A big decision is tried on paper first, with the months after it in view.',
   },
 ];
 
@@ -171,6 +200,32 @@ export interface Facts {
   budgetsWithin: number;
   nudges30: number;
   expiredConsents: number;
+  /** Spending transactions of the last 90 days, and how many of them the user gave another category. */
+  payments90: number;
+  corrected90: number;
+  /** Recurring payments of the last 180 days: how many came, and how many on the day and for the amount their pattern says. */
+  recurringSeen: number;
+  recurringAsExpected: number;
+  /** Spending this calendar month so far, and what the same days of the three months before came to on average. */
+  spentThisMonth: number;
+  usualThisMonth: number | null;
+  /** Nudges of the last 90 days the user followed or put away, and the rules the user silenced. */
+  nudgesFollowed90: number;
+  nudgesDismissed90: number;
+  rulesMuted: number;
+  /** Loans: how many, for how many the user filled in their own figures, and what they cost a month. */
+  loans: number;
+  loansOwnFigures: number;
+  loanPaymentsPerMonth: number;
+  /** Money others pay back: shares still open, of those past their expected day, paid back, and of those recognised by the app. */
+  sharesOpen: number;
+  sharesOverdue: number;
+  sharesPaid: number;
+  sharesRecognised: number;
+  /** What others ask of the user and is past its date. */
+  requestsOverdue: number;
+  /** One-off payments planned ahead and confirmed life events. */
+  plans: number;
   rent: number;
   mortgage: number;
   children: number;
@@ -178,18 +233,27 @@ export interface Facts {
   otherBanks: number;
 }
 
+/** What an indicator says something about: the app's answer (and whether it reaches the user), or how the user fares. */
+export type Side = 'answer' | 'outcome';
 export interface Indicator {
   label: string;
   value: string;
   points: number | null;
+  side: Side;
 }
 export interface Part {
   key: string;
   score: number | null;
+  /** The score of the indicators of each side alone; null when none of them counts. */
+  answer: number | null;
+  outcome: number | null;
   indicators: Indicator[];
 }
 export interface Care {
   total: number;
+  /** The total over the questions, for each side alone. */
+  answer: number | null;
+  outcome: number | null;
   label: string;
   parts: Part[];
   traits: Record<string, string>;
@@ -212,18 +276,39 @@ export const TRAITS: Record<string, string> = {
   banks: 'Banks',
 };
 
+/** Weighted over the questions that have a score; a question without one is left out, not counted as zero. */
+function weighted(parts: Part[], pick: (p: Part) => number | null): number | null {
+  const counted = QUESTIONS.flatMap((q) => {
+    const part = parts.find((p) => p.key === q.key);
+    const s = part ? pick(part) : null;
+    return s === null || s === undefined ? [] : [{ w: q.weight, s }];
+  });
+  return counted.length
+    ? Math.round(counted.reduce((s, x) => s + x.w * x.s, 0) / counted.reduce((s, x) => s + x.w, 0))
+    : null;
+}
+
 /** Pure: the score and the characteristics for one user, from facts read out of the database. */
 export function scoreFacts(f: Facts): Care {
   const months = f.historyDays / 30;
   const savingsRate = f.incomePerMonth > 0 ? ((f.incomePerMonth - f.spendingPerMonth) / f.incomePerMonth) * 100 : null;
-  const ind = (label: string, value: string, points: number | null): Indicator => ({
+  const ind = (side: Side, label: string, value: string, points: number | null): Indicator => ({
     label,
     value,
     points: points === null ? null : clamp(points),
+    side,
   });
+  const share = (part: number, of: number) => (of > 0 ? (part / of) * 100 : null);
+  const usualPace =
+    f.usualThisMonth !== null && f.usualThisMonth > 0 ? (f.spentThisMonth / f.usualThisMonth) * 100 : null;
+  const responded = f.nudgesFollowed90 + f.nudgesDismissed90;
+  const loanShare = f.loans && f.incomePerMonth > 0 ? (f.loanPaymentsPerMonth / f.incomePerMonth) * 100 : null;
+  const shares = f.sharesOpen + f.sharesPaid;
+  const fits = f.lowPoint !== null && f.lowPoint >= Math.max(f.buffer, 0);
   const indicators: Record<string, Indicator[]> = {
     spend: [
       ind(
+        'answer',
         'A regular income is recognised',
         {
           one_monthly: 'one monthly income',
@@ -234,18 +319,34 @@ export function scoreFacts(f: Facts): Care {
         { one_monthly: 100, several: 60, not_monthly: 60, none: 0 }[f.incomeReason],
       ),
       ind(
-        'Free to spend is worked out and not negative',
-        f.freeToSpend === null ? 'no value' : eur(f.freeToSpend),
-        f.freeToSpend === null ? 0 : f.freeToSpend >= 0 ? 100 : 30,
+        'answer',
+        'Free to spend is worked out',
+        f.freeToSpend === null ? 'no value' : 'yes',
+        f.freeToSpend === null ? 0 : 100,
+      ),
+      ind(
+        'outcome',
+        'Free to spend is not negative',
+        f.freeToSpend === null ? '—' : eur(f.freeToSpend),
+        f.freeToSpend === null ? null : f.freeToSpend >= 0 ? 100 : 30,
       ),
     ],
     short: [
       ind(
+        'answer',
+        'The balance is predicted for the next 60 days',
+        f.lowPoint === null ? 'no prediction' : 'yes',
+        f.lowPoint === null ? 0 : 100,
+      ),
+      ind('answer', 'A safety buffer is set', f.buffer > 0 ? eur(f.buffer) : 'not set', f.buffer > 0 ? 100 : 0),
+      ind(
+        'outcome',
         'Lowest predicted balance in the next 60 days',
-        f.lowPoint === null ? 'no prediction' : `${eur(f.lowPoint)} (buffer ${eur(f.buffer)})`,
-        f.lowPoint === null ? 0 : f.lowPoint >= Math.max(f.buffer, 0) ? 100 : f.lowPoint >= 0 ? 60 : 0,
+        f.lowPoint === null ? '—' : `${eur(f.lowPoint)} (buffer ${eur(f.buffer)})`,
+        f.lowPoint === null ? null : fits ? 100 : f.lowPoint >= 0 ? 60 : 0,
       ),
       ind(
+        'outcome',
         'Days below zero in the last 90',
         String(f.daysBelowZero),
         f.historyDays < 14
@@ -258,32 +359,50 @@ export function scoreFacts(f: Facts): Care {
                 ? 30
                 : 0,
       ),
-      ind('A safety buffer is set', f.buffer > 0 ? eur(f.buffer) : 'not set', f.buffer > 0 ? 100 : 0),
     ],
     where: [
       ind(
+        'answer',
         'Spending with a category',
         f.spent90 > 0 ? pct(100 - (f.uncategorised90 / f.spent90) * 100) : 'no spending yet',
         f.spent90 > 0 ? (0.5 - f.uncategorised90 / f.spent90) * 200 : null,
       ),
       ind(
+        'answer',
         'Spending at a recognised merchant',
         f.spent90 > 0 ? pct(100 - (f.unknownMerchant90 / f.spent90) * 100) : 'no spending yet',
         f.spent90 > 0 ? (0.5 - f.unknownMerchant90 / f.spent90) * 200 : null,
       ),
+      // A category the user had to change is one the app got wrong: 10% corrected is no points.
+      ind(
+        'answer',
+        'Categories the user did not have to correct',
+        f.payments90 ? `${f.payments90 - f.corrected90} of ${f.payments90} payments` : 'no payments yet',
+        f.payments90 ? 100 - (f.corrected90 / f.payments90) * 1000 : null,
+      ),
     ],
     coming: [
       ind(
+        'answer',
         'Recurring payments and incomes found',
         String(f.patterns),
         f.historyDays < 60 ? null : f.patterns >= 3 ? 100 : f.patterns > 0 ? 50 : 0,
       ),
       ind(
+        'answer',
         'Certainty of those patterns',
         f.patterns ? pct(f.certainty * 100) : '—',
         f.patterns ? f.certainty * 100 : null,
       ),
+      // How good the prediction is: at 70% as expected or less, no points.
       ind(
+        'answer',
+        'Recurring payments that came on the day and for the amount expected',
+        f.recurringSeen ? `${f.recurringAsExpected} of ${f.recurringSeen} in 6 months` : '—',
+        f.recurringSeen >= 3 ? ((f.recurringAsExpected / f.recurringSeen - 0.7) / 0.3) * 100 : null,
+      ),
+      ind(
+        'outcome',
         'Expected payments that did not come',
         String(f.missed),
         !f.patterns && !f.missed ? null : f.missed === 0 ? 100 : f.missed === 1 ? 50 : 0,
@@ -291,6 +410,13 @@ export function scoreFacts(f: Facts): Care {
     ],
     ahead: [
       ind(
+        'answer',
+        'Enough history to show a trend',
+        f.trendPerMonth === null ? 'not yet' : 'yes',
+        f.historyDays < 14 ? null : f.trendPerMonth === null ? 0 : 100,
+      ),
+      ind(
+        'outcome',
         'Trend of the balance per month',
         f.trendPerMonth === null ? 'not enough history' : eur(f.trendPerMonth),
         f.trendPerMonth === null
@@ -300,6 +426,7 @@ export function scoreFacts(f: Facts): Care {
             : 100 + (f.trendPerMonth / Math.max(20_000, f.incomePerMonth * 0.1)) * 100,
       ),
       ind(
+        'outcome',
         'Savings rate against the rate aimed for',
         savingsRate === null ? 'no income' : `${pct(savingsRate)} (aim ${pct(f.savingsTarget)})`,
         savingsRate === null || months < 2
@@ -312,16 +439,35 @@ export function scoreFacts(f: Facts): Care {
       ),
     ],
     goals: [
-      ind('Has a savings goal', f.goals ? String(f.goals) : 'none', f.goals ? 100 : 0),
+      ind('answer', 'Has a savings goal', f.goals ? String(f.goals) : 'none', f.goals ? 100 : 0),
       ind(
+        'outcome',
         'Goals on pace',
         f.goals ? `${f.goalsOnPace} of ${f.goals}` : '—',
         f.goals ? (f.goalsOnPace / f.goals) * 100 : null,
       ),
     ],
     grip: [
-      ind('Has a budget for a category', f.budgets ? String(f.budgets) : 'none', f.budgets ? 100 : 0),
+      // Without a budget the app can still propose one once it knows two months of spending.
       ind(
+        'answer',
+        'Has a budget, or the app can propose one',
+        f.budgets
+          ? `${f.budgets} set`
+          : f.historyDays >= 60
+            ? 'none set; a proposal is ready'
+            : 'none, and too little history',
+        f.budgets ? 100 : f.historyDays >= 60 ? 60 : 0,
+      ),
+      // Works without any setup: 100% of a usual month so far is full marks, 150% none.
+      ind(
+        'outcome',
+        'Spending this month against the usual by this day',
+        usualPace === null ? 'not enough history' : `${pct(usualPace)} of usual`,
+        usualPace === null ? null : usualPace <= 100 ? 100 : 100 - (usualPace - 100) * 2,
+      ),
+      ind(
+        'outcome',
         'Budgets not exceeded this month',
         f.budgets ? `${f.budgetsWithin} of ${f.budgets}` : '—',
         f.budgets ? (f.budgetsWithin / f.budgets) * 100 : null,
@@ -329,11 +475,26 @@ export function scoreFacts(f: Facts): Care {
     ],
     calm: [
       ind(
+        'answer',
         'Nudges in the last 30 days',
         `${f.nudges30} (${(f.nudges30 / 4.3).toFixed(1)} a week)`,
         f.nudges30 <= 13 ? 100 : f.nudges30 <= 26 ? 60 : 20,
       ),
+      // A nudge that is followed was worth sending; one that is put away was not.
       ind(
+        'answer',
+        'Nudges followed, of those the user answered',
+        responded ? `${f.nudgesFollowed90} followed, ${f.nudgesDismissed90} put away in 90 days` : 'none answered yet',
+        responded ? (f.nudgesFollowed90 / responded) * 100 : null,
+      ),
+      ind(
+        'answer',
+        'Nudge rules the user silenced',
+        String(f.rulesMuted),
+        f.rulesMuted === 0 ? 100 : f.rulesMuted <= 2 ? 70 : 40,
+      ),
+      ind(
+        'outcome',
         'Nothing left open that needs the user',
         f.missed + f.expiredConsents === 0
           ? 'nothing open'
@@ -341,20 +502,82 @@ export function scoreFacts(f: Facts): Care {
         f.missed + f.expiredConsents === 0 ? 100 : f.missed + f.expiredConsents === 1 ? 50 : 0,
       ),
     ],
+    // Only for users with a loan: without one there is nothing to answer.
+    owe: [
+      ind(
+        'answer',
+        'Loans with the user’s own figures',
+        f.loans ? `${f.loansOwnFigures} of ${f.loans} (the others show an example)` : 'no loan seen',
+        share(f.loansOwnFigures, f.loans),
+      ),
+      ind(
+        'outcome',
+        'Loan payments as a share of income',
+        !f.loans ? '—' : loanShare === null ? 'no income seen' : pct(loanShare),
+        loanShare === null ? null : loanShare <= 10 ? 100 : loanShare <= 20 ? 70 : loanShare <= 30 ? 40 : 10,
+      ),
+    ],
+    // Only for users who share costs: a split payment or a request from someone else.
+    square: [
+      ind(
+        'answer',
+        'Repayments the app recognised by itself',
+        f.sharesPaid
+          ? `${f.sharesRecognised} of ${f.sharesPaid} paid back`
+          : shares
+            ? 'none paid back yet'
+            : 'no split payments',
+        share(f.sharesRecognised, f.sharesPaid),
+      ),
+      ind(
+        'outcome',
+        'Shares paid back or still within their expected day',
+        shares ? `${shares - f.sharesOverdue} of ${shares}` : '—',
+        share(shares - f.sharesOverdue, shares),
+      ),
+      ind(
+        'outcome',
+        'Asked of the user and past its date',
+        String(f.requestsOverdue),
+        !shares && !f.requestsOverdue ? null : f.requestsOverdue === 0 ? 100 : f.requestsOverdue === 1 ? 50 : 0,
+      ),
+    ],
+    afford: [
+      ind(
+        'answer',
+        'The outlook has a year of history to predict from',
+        f.historyDays >= 365 ? 'yes' : `${Math.floor(months)} months`,
+        f.historyDays < 14 ? null : f.historyDays >= 365 ? 100 : f.historyDays >= 183 ? 60 : 30,
+      ),
+      ind(
+        'answer',
+        'Has planned a one-off payment or a life event',
+        f.plans ? String(f.plans) : 'none',
+        f.plans ? 100 : 0,
+      ),
+      ind(
+        'outcome',
+        'What is planned fits: the lowest balance stays above the buffer',
+        !f.plans || f.lowPoint === null ? '—' : fits ? 'fits' : `lowest point ${eur(f.lowPoint)}`,
+        !f.plans || f.lowPoint === null ? null : fits ? 100 : f.lowPoint >= 0 ? 60 : 0,
+      ),
+    ],
+  };
+  const mean = (list: Indicator[]) => {
+    const scored = list.filter((i) => i.points !== null);
+    return scored.length ? Math.round(scored.reduce((s, i) => s + i.points!, 0) / scored.length) : null;
   };
   const parts: Part[] = QUESTIONS.map((q) => {
-    const list = indicators[q.key],
-      scored = list.filter((i) => i.points !== null);
+    const list = indicators[q.key];
     return {
       key: q.key,
       indicators: list,
-      score: scored.length ? Math.round(scored.reduce((s, i) => s + i.points!, 0) / scored.length) : null,
+      score: mean(list),
+      answer: mean(list.filter((i) => i.side === 'answer')),
+      outcome: mean(list.filter((i) => i.side === 'outcome')),
     };
   });
-  const counted = QUESTIONS.map((q, i) => ({ w: q.weight, s: parts[i].score })).filter((x) => x.s !== null);
-  const total = counted.length
-    ? Math.round(counted.reduce((s, x) => s + x.w * x.s!, 0) / counted.reduce((s, x) => s + x.w, 0))
-    : 0;
+  const total = weighted(parts, (p) => p.score) ?? 0;
   const fixedShare = f.incomePerMonth > 0 ? f.fixedPerMonth / f.incomePerMonth : null;
   const traits: Record<string, string> = {
     income: {
@@ -385,7 +608,14 @@ export function scoreFacts(f: Facts): Care {
     history: f.historyDays < 183 ? 'Under 6 months' : '6 months or more',
     banks: f.otherBanks > 0 ? 'Also accounts at other banks' : 'All accounts here',
   };
-  return { total, label: careLabel(total), parts, traits };
+  return {
+    total,
+    answer: weighted(parts, (p) => p.answer),
+    outcome: weighted(parts, (p) => p.outcome),
+    label: careLabel(total),
+    parts,
+    traits,
+  };
 }
 
 type Db = Pick<Client, 'query'>;
@@ -456,6 +686,73 @@ export async function loadFacts(c: Db, userId: string, day: Day): Promise<Facts>
     `SELECT count(*)::int AS n FROM nudge WHERE user_id = $1 AND created_at > now() - interval '30 days'`,
     [userId],
   );
+  const corrected = await one(
+    c,
+    `SELECT count(*)::int AS n, count(*) FILTER (WHERE t.category_source = 'user')::int AS corrected
+     FROM transaction t JOIN category k ON k.id = t.category_id
+     WHERE t.user_id = $1 AND t.booking_date >= $2 AND t.amount < 0 AND k.kind <> 'transfer' AND NOT t.is_internal_transfer`,
+    [userId, from90],
+  );
+  // Each recurring payment against the one before it: the gap its rhythm says (with room for weekends and
+  // banking days) and an amount within a tenth of the last one.
+  const recurring = await one(
+    c,
+    `SELECT count(*)::int AS seen, count(*) FILTER (WHERE gap BETWEEN lo AND hi AND abs(amount - before) <= 0.1 * before)::int AS expected
+     FROM (SELECT t.booking_date AS day, t.booking_date - lag(t.booking_date) OVER w AS gap, abs(t.amount)::float8 AS amount, lag(abs(t.amount)::float8) OVER w AS before,
+                  CASE r.cadence WHEN 'weekly' THEN 5 WHEN 'four_weekly' THEN 25 WHEN 'monthly' THEN 26 WHEN 'quarterly' THEN 85 WHEN 'half_yearly' THEN 176 ELSE 358 END AS lo,
+                  CASE r.cadence WHEN 'weekly' THEN 9 WHEN 'four_weekly' THEN 31 WHEN 'monthly' THEN 35 WHEN 'quarterly' THEN 97 WHEN 'half_yearly' THEN 189 ELSE 372 END AS hi
+           FROM transaction t JOIN recurring_series r ON r.id = t.recurring_series_id AND r.user_id = t.user_id
+           WHERE t.user_id = $1 AND r.status = 'active' AND t.booking_date >= $2::date - 400
+           WINDOW w AS (PARTITION BY t.recurring_series_id ORDER BY t.booking_date, t.id)) x
+     WHERE gap IS NOT NULL AND gap > 0 AND day >= $2`,
+    [userId, addDays(day, -180)],
+  );
+  const dayNo = diffDays(day, m0) + 1;
+  const pace = await one(
+    c,
+    `SELECT coalesce(sum(s.amount_sum) FILTER (WHERE s.day >= $2), 0)::float8 AS now,
+            coalesce(sum(s.amount_sum) FILTER (WHERE s.day < $2 AND s.day - date_trunc('month', s.day)::date < $4), 0)::float8 AS before
+     FROM spend_daily s JOIN category k ON k.id = s.category_id
+     WHERE s.user_id = $1 AND s.day >= $3 AND s.day <= $5 AND s.direction = 'out' AND k.kind <> 'transfer'`,
+    [userId, m0, addMonths(m0, -months), dayNo, day],
+  );
+  const answered = await one(
+    c,
+    `SELECT count(*) FILTER (WHERE state = 'acted')::int AS followed, count(*) FILTER (WHERE state = 'dismissed')::int AS dismissed
+     FROM nudge WHERE user_id = $1 AND created_at > now() - interval '90 days'`,
+    [userId],
+  );
+  const muted = await one(
+    c,
+    `SELECT count(DISTINCT rule_id)::int AS n FROM nudge_rule_user_state WHERE user_id = $1 AND muted`,
+    [userId],
+  );
+  const loans = await one(
+    c,
+    `SELECT count(*)::int AS n, count(*) FILTER (WHERE NOT p.example)::int AS own,
+            coalesce(sum(s.amount_expected * CASE s.cadence WHEN 'weekly' THEN 52.0/12 WHEN 'four_weekly' THEN 13.0/12 WHEN 'monthly' THEN 1 WHEN 'quarterly' THEN 1.0/3 WHEN 'half_yearly' THEN 1.0/6 ELSE 1.0/12 END), 0)::float8 AS payments
+     FROM financial_product p JOIN recurring_series s ON s.id = p.series_id AND s.user_id = p.user_id
+     WHERE p.user_id = $1 AND p.kind = 'loan' AND p.status = 'active' AND s.status = 'active'`,
+    [userId],
+  );
+  const shared = await one(
+    c,
+    `SELECT count(*) FILTER (WHERE status = 'open')::int AS open, count(*) FILTER (WHERE status = 'open' AND expected_on < $2)::int AS overdue,
+            count(*) FILTER (WHERE status = 'paid')::int AS paid, count(*) FILTER (WHERE status = 'paid' AND settled_transaction_id IS NOT NULL)::int AS recognised
+     FROM payment_share WHERE user_id = $1 AND created_at > now() - interval '180 days'`,
+    [userId, day],
+  );
+  const asked = await one(
+    c,
+    `SELECT count(*)::int AS n FROM incoming_request WHERE user_id = $1 AND status = 'open' AND due_on < $2`,
+    [userId, day],
+  );
+  const planned = await one(
+    c,
+    `SELECT (SELECT count(*) FROM forecast_item WHERE user_id = $1 AND source = 'one_off' AND status = 'expected' AND expected_date >= $2)::int
+          + (SELECT count(*) FROM life_event WHERE user_id = $1 AND state = 'confirmed' AND happened_on >= $2)::int AS n`,
+    [userId, day],
+  );
   const ftsAmount = fts?.value && typeof fts.value.amount === 'number' ? fts.value.amount : null;
   return {
     historyDays: first ? diffDays(day, first) + 1 : 0,
@@ -481,6 +778,24 @@ export async function loadFacts(c: Db, userId: string, day: Day): Promise<Facts>
     budgetsWithin: budgets.filter((b) => b.status !== 'over').length,
     nudges30: nudges.n,
     expiredConsents: accounts.expired,
+    payments90: corrected.n,
+    corrected90: corrected.corrected,
+    recurringSeen: recurring.seen,
+    recurringAsExpected: recurring.expected,
+    spentThisMonth: pace.now,
+    usualThisMonth: first && diffDays(m0, first) >= 30 ? pace.before / months : null,
+    nudgesFollowed90: answered.followed,
+    nudgesDismissed90: answered.dismissed,
+    rulesMuted: muted.n,
+    loans: loans.n,
+    loansOwnFigures: loans.own,
+    loanPaymentsPerMonth: Math.abs(loans.payments),
+    sharesOpen: shared.open,
+    sharesOverdue: shared.overdue,
+    sharesPaid: shared.paid,
+    sharesRecognised: shared.recognised,
+    requestsOverdue: asked.n,
+    plans: planned.n,
     rent: spent.rent,
     mortgage: spent.mortgage,
     children: spent.children,
@@ -567,24 +882,38 @@ export async function overview(refresh: boolean) {
   const stored = new Map<string, Care>(
     (await pool.query(`SELECT user_id, total, parts, traits FROM care_score WHERE day = $1`, [day])).rows.map((r) => [
       r.user_id,
-      { total: r.total, label: careLabel(r.total), parts: r.parts, traits: r.traits },
+      {
+        total: r.total,
+        answer: weighted(r.parts, (p) => p.answer),
+        outcome: weighted(r.parts, (p) => p.outcome),
+        label: careLabel(r.total),
+        parts: r.parts,
+        traits: r.traits,
+      },
     ]),
   );
+  // A score kept before the questions or their sides changed is worked out again.
+  const current = (c: Care | undefined) =>
+    c && c.parts.length === QUESTIONS.length && c.parts.every((p) => 'answer' in p) ? c : undefined;
   const rows: (Care & { id: string; name: string })[] = [];
   for (const u of users)
     rows.push({
       id: u.id,
       name: u.name,
-      ...((!refresh && stored.get(u.id)) || (await tx((c) => storeCare(c, u.id, day)))),
+      ...((!refresh && current(stored.get(u.id))) || (await tx((c) => storeCare(c, u.id, day)))),
     });
+  const avg = (xs: (number | null | undefined)[]) => {
+    const known = xs.filter((x): x is number => x != null);
+    return known.length ? Math.round(known.reduce((s, x) => s + x, 0) / known.length) : null;
+  };
   const perQuestion = QUESTIONS.map((q) => {
-    const scores = rows.flatMap((r) => {
-      const s = r.parts.find((p) => p.key === q.key)?.score;
-      return s == null ? [] : [s];
-    });
+    const of = rows.map((r) => r.parts.find((p) => p.key === q.key));
+    const scores = of.flatMap((p) => (p?.score == null ? [] : [p.score]));
     return {
       ...q,
-      score: scores.length ? Math.round(scores.reduce((s, x) => s + x, 0) / scores.length) : null,
+      score: avg(scores),
+      scoreAnswer: avg(of.map((p) => p?.answer)),
+      scoreOutcome: avg(of.map((p) => p?.outcome)),
       users: scores.length,
       low: scores.filter((s) => s < 50).length,
     };
@@ -607,6 +936,8 @@ export async function overview(refresh: boolean) {
     questions: perQuestion,
     calm: CALM,
     average: b.average,
+    answer: avg(rows.map((r) => r.answer)),
+    outcome: avg(rows.map((r) => r.outcome)),
     label: careLabel(b.average),
     bands,
     well: b.well,

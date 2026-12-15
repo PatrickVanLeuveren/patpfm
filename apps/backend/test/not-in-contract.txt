@@ -20,8 +20,6 @@ PUT /api/budgets/:category
 DELETE /api/calculations/:id
 PUT /api/calculations/:id/placements
 GET /api/calculations/catalog
-GET /api/care
-POST /api/care/refresh
 GET /api/commitments
 DELETE /api/commitments/:id
 GET /api/custom-widgets

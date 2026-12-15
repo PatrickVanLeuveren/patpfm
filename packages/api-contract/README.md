@@ -29,6 +29,7 @@ only gets shorter.
 | `src/lifeevents.ts` | Life events with a plan each: goals, points to arrange, monthly changes |
 | `src/outlook.ts` | The year ahead per month, with the monthly changes of life events |
 | `src/nudges.ts` | The nudge inbox, what a nudge offers to do about it (its actions), and the nudge rules |
+| `src/care.ts` | Care: the questions users have, with a score per user, question and group |
 | `src/index.ts` | `CONTRACT`, `contractRoutes()`, the Fastify type provider `ContractTypes`, `AnswerOf` and `BodyOf` |
 | `src/openapi.ts`, `src/write-openapi.ts` | Writing the contract into `docs/openapi.yaml` |
 

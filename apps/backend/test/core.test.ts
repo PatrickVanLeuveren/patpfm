@@ -1455,7 +1455,7 @@ test('balance trend: the month average takes the payday spike out and gives the 
   assert.equal(buildTrend(history.slice(0, 20), []).averageNow, null);
 });
 
-test('care: a score per question from facts, characteristics, and groups against the average', async () => {
+test('care: a score per question with two sides, from facts, characteristics, and groups against the average', async () => {
   const { scoreFacts, buckets, QUESTIONS } = await import('../src/care.js');
   const good = {
     historyDays: 700,
@@ -1481,6 +1481,24 @@ test('care: a score per question from facts, characteristics, and groups against
     budgetsWithin: 1,
     nudges30: 4,
     expiredConsents: 0,
+    payments90: 200,
+    corrected90: 0,
+    recurringSeen: 40,
+    recurringAsExpected: 40,
+    spentThisMonth: 100_000,
+    usualThisMonth: 110_000,
+    nudgesFollowed90: 3,
+    nudgesDismissed90: 0,
+    rulesMuted: 0,
+    loans: 0,
+    loansOwnFigures: 0,
+    loanPaymentsPerMonth: 0,
+    sharesOpen: 0,
+    sharesOverdue: 0,
+    sharesPaid: 0,
+    sharesRecognised: 0,
+    requestsOverdue: 0,
+    plans: 1,
     rent: 300_000,
     mortgage: 0,
     children: 0,
@@ -1490,6 +1508,14 @@ test('care: a score per question from facts, characteristics, and groups against
   const a = scoreFacts(good);
   assert.equal(a.total, 100);
   assert.equal(a.label, 'Well arranged');
+  assert.deepEqual([a.answer, a.outcome], [100, 100]);
+  assert.equal(
+    QUESTIONS.reduce((s, q) => s + q.weight, 0),
+    100,
+  );
+  // No loan and nothing shared: those questions are left out, not counted as zero or as full marks.
+  const whole = (c: typeof a, k: string) => c.parts.find((p) => p.key === k)!;
+  assert.deepEqual([whole(a, 'owe').score, whole(a, 'square').score], [null, null]);
   assert.deepEqual(a.traits, {
     income: 'One monthly income',
     level: 'Over €2,500',
@@ -1522,11 +1548,59 @@ test('care: a score per question from facts, characteristics, and groups against
     rent: 0,
   });
   const part = (c: typeof b, k: string) => c.parts.find((p) => p.key === k)!.score;
-  assert.equal(part(b, 'spend'), 15); // no income pattern (0) and a negative free to spend (30)
-  assert.equal(part(b, 'short'), 0);
-  assert.equal(part(b, 'where'), 0);
+  assert.equal(part(b, 'spend'), 43); // no income pattern (0), worked out (100), negative (30)
+  assert.deepEqual([whole(b, 'spend').answer, whole(b, 'spend').outcome], [50, 30]);
+  assert.equal(part(b, 'short'), 25); // the prediction is there (100); no buffer, a dip and days below zero (0)
+  assert.deepEqual([whole(b, 'short').answer, whole(b, 'short').outcome], [50, 0]);
+  assert.equal(part(b, 'where'), 33); // half unrecognised (0, 0); nothing had to be corrected (100)
   assert.equal(part(b, 'goals'), 0);
-  assert.equal(part(b, 'calm'), 10);
+  assert.equal(part(b, 'calm'), 55); // a flood (20), all followed (100), nothing silenced (100), two left open (0)
+  // The two sides apart: a falling balance is the user's outcome, the app still showed it.
+  const sliding = scoreFacts({ ...good, trendPerMonth: -40_000, spendingPerMonth: 320_000 });
+  assert.equal(whole(sliding, 'ahead').answer, 100);
+  assert.ok(whole(sliding, 'ahead').outcome! < 50);
+  assert.equal(sliding.answer, 100);
+  assert.ok(sliding.outcome! < 100 && sliding.total < 100);
+  // Spending in hand works without a budget: a proposal is ready, and this month is held against a usual one.
+  const noBudget = scoreFacts({ ...good, budgets: 0, budgetsWithin: 0, spentThisMonth: 137_500 });
+  assert.deepEqual(
+    whole(noBudget, 'grip').indicators.map((i) => i.points),
+    [60, 50, null],
+  );
+  // What reached the user: corrected categories, predictions that did not hold, nudges put away, silenced rules.
+  const unheard = scoreFacts({
+    ...good,
+    corrected90: 10,
+    recurringAsExpected: 34,
+    nudgesFollowed90: 1,
+    nudgesDismissed90: 3,
+    rulesMuted: 3,
+  });
+  assert.equal(whole(unheard, 'where').indicators[2].points, 50);
+  assert.equal(whole(unheard, 'coming').indicators[2].points, 50);
+  assert.deepEqual(
+    whole(unheard, 'calm')
+      .indicators.slice(1, 3)
+      .map((i) => i.points),
+    [25, 40],
+  );
+  // The three questions of young adults: a loan, shared costs, a step that is planned.
+  const young = scoreFacts({
+    ...good,
+    loans: 2,
+    loansOwnFigures: 1,
+    loanPaymentsPerMonth: 45_000,
+    sharesOpen: 2,
+    sharesOverdue: 1,
+    sharesPaid: 2,
+    sharesRecognised: 2,
+    requestsOverdue: 1,
+    plans: 0,
+  });
+  assert.deepEqual([whole(young, 'owe').answer, whole(young, 'owe').outcome], [50, 70]); // 15% of income
+  assert.deepEqual([whole(young, 'square').answer, whole(young, 'square').outcome], [100, 63]); // 3 of 4 in time; 1 overdue request
+  assert.deepEqual([whole(young, 'afford').answer, whole(young, 'afford').outcome], [50, null]);
+  assert.ok(whole(young, 'afford').indicators.every((i) => i.side === 'answer' || i.side === 'outcome'));
   assert.equal(b.label, 'Needs attention');
   assert.equal(b.traits.housing, 'No housing costs');
   // Nothing to judge yet is left out of the score instead of counting as zero or as full marks.
@@ -1540,6 +1614,10 @@ test('care: a score per question from facts, characteristics, and groups against
     spendingPerMonth: 0,
     fixedPerMonth: 0,
     incomeReason: 'none',
+    payments90: 0,
+    recurringSeen: 0,
+    recurringAsExpected: 0,
+    usualThisMonth: null,
   });
   assert.equal(part(empty, 'where'), null);
   assert.equal(part(empty, 'coming'), null);
