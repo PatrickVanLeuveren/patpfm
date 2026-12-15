@@ -99,7 +99,7 @@ export const products: Record<string, string> = {
   "If it is, the app keeps count of what you put in, and next to it what it is worth when you fill that in from your provider's app.":
     'Als dat zo is, houdt de app bij wat je inlegt, en daarnaast wat het waard is zodra je dat invult uit de app van je aanbieder.',
   'Yes, keep count': 'Ja, houd het bij',
-  'It is not': 'Dat is het niet',
+  'It is not': 'Nee, dat is het niet',
   'Your investment plan': 'Je beleggingsplan',
   'Funds and value ›': 'Fondsen en waarde ›',
   'deposits from your bank': 'inleg volgens je bank',
@@ -232,7 +232,7 @@ export const products: Record<string, string> = {
   'Another insurance': 'Een andere verzekering',
   'Yes, say what it covers': 'Ja, aangeven wat die dekt',
   'Your insurance': 'Je verzekering',
-  'from your own figures': 'volgens je eigen cijfers',
+  'from your own figures': 'met je eigen cijfers',
   Premium: 'Premie',
   '<b>{amount}</b> a month': '<b>{amount}</b> per maand',
   '<b>{amount}</b> each time': '<b>{amount}</b> per keer',
