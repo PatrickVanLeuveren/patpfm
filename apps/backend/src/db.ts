@@ -10,7 +10,9 @@ pg.types.setTypeParser(1082, (v) => v); // date stays 'YYYY-MM-DD'
 export const pool = new pg.Pool({
   connectionString: config.databaseUrl,
   max: 10,
-  options: `-c TimeZone=${config.timeZone}`,
+  // jit=off: PostgreSQL's JIT compiler took about 185 ms to compile a free to spend query that runs
+  // in 15 ms. The queries here are short and for one user, so compiling them never pays off.
+  options: `-c TimeZone=${config.timeZone} -c jit=off`,
 });
 // The database can close a connection the pool is not using (a restart, an administrator ending
 // it, a test database that is dropped). The pool has taken it out already and opens a new one when

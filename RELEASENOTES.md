@@ -5,6 +5,10 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Faster after a new transaction
+- The app is up to date sooner after a transaction comes in: working out your free to spend, your
+  outlook and your nudges takes about half as long.
+
 ### The app proposes the next step
 - **Budgets in one tap.** With no budgets yet, Insights proposes up to four, for the everyday
   spending where most of your money goes, each at what you usually spend. *Set these budgets*
