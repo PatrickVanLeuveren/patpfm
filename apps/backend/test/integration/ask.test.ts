@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import type { AskAnswer, AskExamples } from '@patpfm/api-contract';
+import type { AskAnswer, AskExamples, Terms } from '@patpfm/api-contract';
 import { addUser, type Client, signIn, skip, startApp, type TestApp } from './harness.js';
 
 const CURRENT = 'NL91TEST0000000111';
@@ -112,6 +112,10 @@ describe('ask', { skip }, () => {
     const term = await ask('What is a direct debit?');
     assert.match(term.text, /^A direct debit is a payment a company takes/);
     assert.deepEqual(term.links, [{ label: 'See your recurring payments', href: '#recurring' }]);
+    // The same texts are behind the ? next to a term on a screen.
+    const { terms } = (await owner.get('/api/terms')) as Terms;
+    assert.equal(terms.find((x) => x.id === 'direct-debit')?.text, term.text);
+    assert.ok(terms.length >= 8 && terms.every((x) => x.name && x.text.length > 80));
   });
 
   test('what it does not know becomes a search, in the user’s own transactions only', async () => {

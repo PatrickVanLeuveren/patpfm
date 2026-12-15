@@ -5,6 +5,7 @@ This app reads the transactions of your accounts and answers the questions that 
 - **Sign in** with your name and password. The owner of the app can leave the name empty.
 - **Find your way** with the bar at the top (on a phone: the bar at the bottom). The pages are Home, Pay, Insights, Outlook, Picture, Transactions (on a phone: Activity), Recurring, Goals and Nudges.
 - **Preferences** are behind 👤 at the top right. This manual is behind **?** next to it.
+- **A small ?** next to a word, such as *Free to spend*, *Safety buffer* or *Lowest point*, tells in a few sentences what it means. Tap it; **Close** or a tap elsewhere puts it away.
 - **Ask** is behind 💬 at the top: a question about your money in your own words. See [Ask](#help/ask).
 - **Light or dark**: the ☀️ / 🌙 button switches. Colour themes are under Preferences → Look.
 - **Amounts** are in euros. A minus sign means money going out or a shortage.

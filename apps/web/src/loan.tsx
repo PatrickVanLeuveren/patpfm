@@ -1,3 +1,4 @@
+import { Term } from './term';
 import { useState } from 'react';
 import { api, day, money, money0 } from './api';
 import { useData } from './usedata';
@@ -159,7 +160,9 @@ function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForge
           )}
           {v.interestLeft !== null && v.ratePct > 0 && (
             <tr data-loan-interest>
-              <td>Interest still to pay</td>
+              <td>
+                Interest still to pay <Term id="interest" />
+              </td>
               <td className="right">
                 {money0(v.interestLeft)}
                 <div className="muted small">

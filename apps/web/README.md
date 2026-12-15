@@ -24,6 +24,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `receipt.tsx` | The photo of the receipt on the page of a transaction: take or choose one, made smaller in the browser before it is sent, see, replace and remove it |
 | `trips.tsx` | Trips: the card on Insights with the trips and the form to add one, and the page of one trip with what it cost, per day, per category and its largest payments |
 | `networth.tsx` | *What you own and what you owe* on Picture: the two sides with their totals, and the form for what the app cannot see |
+| `term.tsx` | The ? next to a term on a screen (`<Term id="buffer" />`): what it means in a few sentences, from `/api/terms` |
 | `ask.tsx` | Ask: the page behind 💬 with the question box, the answers with their figures and links, and examples to start from |
 | `challenges.tsx` | Challenges: the card at the bottom of Goals with what runs, what can be started and how the earlier ones ended |
 | `review.tsx` | The review of a month or a year: the page, the card on Insights that leads to it, and the picture to share, drawn in the browser |

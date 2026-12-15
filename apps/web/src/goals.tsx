@@ -1,3 +1,4 @@
+import { Term } from './term';
 import { useEffect, useState } from 'react';
 import type {
   AnswerOf,
@@ -467,7 +468,9 @@ function BillPot({ d, reload }: { d: SetAsideView; reload: () => void }) {
   return (
     <section className="card setaside">
       <div className="row between">
-        <h2>🧾 Smooth your yearly bills</h2>
+        <h2>
+          🧾 Smooth your yearly bills <Term id="set-aside" />
+        </h2>
         <button
           className={`switch ${b.smoothing ? 'on' : ''}`}
           role="switch"

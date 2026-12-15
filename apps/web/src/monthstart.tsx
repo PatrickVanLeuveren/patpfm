@@ -1,3 +1,4 @@
+import { Term } from './term';
 import { useState } from 'react';
 import { api } from './api';
 import { useData } from './usedata';
@@ -41,7 +42,7 @@ export function MonthStart({ onSaved }: { onSaved?: () => void }) {
   return (
     <div className="month-start" data-month-start>
       <p className="small fin-note">
-        <span className="month-start-text">{text}</span>{' '}
+        <span className="month-start-text">{text}</span> <Term id="financial-month" />{' '}
         <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Done' : 'Change'}
         </button>
