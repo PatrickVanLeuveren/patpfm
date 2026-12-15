@@ -1768,6 +1768,9 @@ choices behind it, including reminding other patpfm users and the legal side, ar
 | `DELETE /api/transactions/{id}/split` | Removes the shares not paid back yet |
 | `PUT /api/transactions/{id}/parts` with `{ "parts": [{ "categoryId": "…", "amount": 2000, "note": null }] }` | Divides a payment going out over categories (409 for money coming in or between your own accounts): cash from a machine that went to groceries and a restaurant, or one receipt for two kinds of things. 1–10 parts, each a spending category once and not the category of the payment itself, an amount in cents above 0. Together no more than the payment minus what others pay back; what gets no part stays in the payment's own category. Replaces the parts there were; returns `parts` and `rest`. The payment keeps its amount, account and day: only where its money is counted changes, in Insights, budgets and everything else that reads the totals per category |
 | `DELETE /api/transactions/{id}/parts` | Makes it one payment again |
+| `GET /api/transactions/{id}/receipt` | The photo of the receipt kept with the transaction: `image` (a `data:` address, to show as it is), `bytes` and `addedAt`. 404 when there is none; the transaction itself and the list say so with `hasReceipt` |
+| `PUT /api/transactions/{id}/receipt` with `{ "image": "data:image/jpeg;base64,…" }` | Keeps a photo with the transaction, in place of the one there was. One photo per transaction: JPEG, PNG or WebP, at most 800 KB (the web app makes a phone photo smaller before it sends it). What it is, is read from its first bytes, not from what the address says: anything else is refused with 400 on `image` |
+| `DELETE /api/transactions/{id}/receipt` | Removes the photo (404 when there is none) |
 
 `GET /api/transactions/{id}` gives `parts` and `splitOut` (their sum); the list gives `splitOut`.
 A split over people comes first: shares can take at most what is not divided over categories.

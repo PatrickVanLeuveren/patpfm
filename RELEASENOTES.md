@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Keep the receipt with the payment
+- **A photo of the receipt.** Open a payment and choose *Add a photo* under *Receipt*: take one
+  with your phone or choose a picture. For a warranty, for bringing something back, or to know
+  later what it was.
+- Tap the photo to see it large, replace it or remove it. In the list of transactions a payment
+  with a receipt shows *🧾 receipt*.
+
 ### Divide a payment over categories
 - **One payment, several things.** Open a payment and choose *Divide this payment*: give a part of
   it a category of its own, for a receipt that is partly groceries and partly something else.

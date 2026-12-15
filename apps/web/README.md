@@ -21,6 +21,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `yearahead.tsx` | The year ahead on Outlook: per month what a usual month leaves over, with the monthly changes of life events from the month they start, a chart and a table |
 | `investroom.tsx` | Room to invest, on Investments before there is a plan: savings minus goals minus a buffer of three months of spending, why it is not time yet, and how to start |
 | `parts.tsx` | Divide a payment over categories, on the page of a transaction: the parts with their category and amount, and what stays in the payment's own category |
+| `receipt.tsx` | The photo of the receipt on the page of a transaction: take or choose one, made smaller in the browser before it is sent, see, replace and remove it |
 | `investmentspage.tsx` | Investments: the index funds behind the plans, the split of each deposit, worth against put in, the spread by fund, asset class and region, and the value over time against what was put in |
 | `tx.tsx`, `merchant.tsx`, `prediction.tsx` | Details of a transaction, a merchant and a prediction |
 | `goals.tsx`, `budgets.tsx`, `nudges.tsx` | Goals, budgets per category, nudges and nudge rules |

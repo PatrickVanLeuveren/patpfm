@@ -434,6 +434,14 @@ const UPGRADES = `
     SELECT t.user_id, t.id, t.account_id, t.booking_date, t.status, t.is_internal_transfer,
            t.description, t.counterparty_name, p.category_id, p.amount
       FROM transaction_part p JOIN transaction t ON t.user_id = p.user_id AND t.id = p.transaction_id AND t.booking_date = p.booking_date;
+  CREATE TABLE IF NOT EXISTS transaction_receipt (   -- a photo of the receipt with a payment, one per transaction
+      user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      transaction_id uuid NOT NULL,
+      content_type   text NOT NULL CHECK (content_type IN ('image/jpeg','image/png','image/webp')),
+      image          bytea NOT NULL CHECK (octet_length(image) <= 819200),
+      created_at     timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, transaction_id)
+  );
   CREATE TABLE IF NOT EXISTS payment_share (
       id                      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id                 uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,

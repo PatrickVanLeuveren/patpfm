@@ -153,6 +153,7 @@ export async function planRoutes(api: FastifyInstance) {
               (SELECT coalesce(nullif(sm.display_name, 'Unknown'), initcap(s.label)) FROM recurring_series s LEFT JOIN merchant sm ON sm.id = s.merchant_id WHERE s.id = t.recurring_series_id) AS "seriesName",
               (SELECT k.source FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS source,
               (SELECT k.external_id FROM transaction_key k WHERE k.transaction_id = t.id LIMIT 1) AS "externalId", t.shared_out AS "sharedOut", t.split_out AS "splitOut",
+              EXISTS (SELECT 1 FROM transaction_receipt r WHERE r.user_id = t.user_id AND r.transaction_id = t.id) AS "hasReceipt",
               (SELECT p.id FROM payment_share p WHERE p.user_id = t.user_id AND p.settled_transaction_id = t.id) AS "paysBackShare"
        FROM transaction t JOIN merchant m ON m.id = t.merchant_id JOIN account a ON a.id = t.account_id WHERE t.user_id = $1 AND t.id = $2`,
             [req.userId, id],

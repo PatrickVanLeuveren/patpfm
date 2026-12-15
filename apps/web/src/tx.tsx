@@ -4,6 +4,7 @@ import { useData } from './usedata';
 import { Logo, MerchantCard } from './merchant';
 import { payLink } from './paylink';
 import { PartsCard } from './parts';
+import { ReceiptCard } from './receipt';
 import { SplitCard } from './split';
 
 const who = (t: any) => (t.merchant === 'Unknown' ? (t.counterparty ?? t.description) : t.merchant);
@@ -224,6 +225,7 @@ export function TransactionDetail({ id }: { id: string }) {
         </section>
         <SplitCard t={data} reload={reload} />
         <PartsCard t={data} cats={cats.data} reload={reload} />
+        <ReceiptCard key={id} id={id} has={data.hasReceipt} reload={reload} />
         {!data.internal && <MerchantCard tx={data} canEdit={me.data?.role === 'administrator'} onChange={reload} />}
         <section className="card">
           <h2>Category</h2>
