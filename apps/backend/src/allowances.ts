@@ -11,13 +11,25 @@
 import { addDays, addMonths, monthStart, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
+import {
+  reminderFacts,
+  studentTravel,
+  taxReturn,
+  TAX_CLOSING_FROM,
+  TAX_OPENS,
+  type CheckAnswer,
+  type CheckItem,
+  type CheckKind,
+  type CheckStatus,
+  type ReminderFacts,
+} from './reminders.js';
 import { ensureRule } from './subscriptions.js';
 import { money0 } from './values.js';
 
 export type AllowanceKind = 'care' | 'rent' | 'childcare';
 export const ALLOWANCE_KINDS: AllowanceKind[] = ['care', 'rent', 'childcare'];
-export type AllowanceStatus = 'received' | 'possible' | 'check' | 'unlikely' | 'not_applicable';
-export type AllowanceAnswer = 'applied' | 'not_for_me';
+export type AllowanceStatus = CheckStatus;
+export type AllowanceAnswer = CheckAnswer;
 
 /** In cents; `single` and `partner` (together, with an allowance partner). Source: Belastingdienst / Dienst Toeslagen. */
 interface Limits {
@@ -79,27 +91,14 @@ export interface AllowanceFacts {
   answers: Partial<Record<AllowanceKind, AllowanceAnswer>>;
 }
 
-export interface AllowanceItem {
-  kind: AllowanceKind;
-  name: string;
-  status: AllowanceStatus;
-  /** One or two sentences: what the app sees and what follows from it. */
-  why: string;
-  /** With `received`: the last amount. */
-  receivedPerMonth: number | null;
-  /** The most it can be per month, where that is one figure. */
-  maxPerMonth: number | null;
-  /** What it depends on that the app cannot see. */
-  conditions: string;
-  answer: AllowanceAnswer | null;
-}
+export type AllowanceItem = CheckItem;
 export interface AllowanceCheck {
   year: number;
   partner: boolean;
   incomePerYear: number | null;
   assets: number;
   items: AllowanceItem[];
-  /** The allowances worth a look now: possible or to check, and not answered. */
+  /** What is worth a look now: possible or to check, and not answered. */
   open: number;
   url: string;
 }
@@ -117,7 +116,7 @@ const CONDITIONS: Record<AllowanceKind, string> = {
 };
 
 /** Pure: what to say per allowance, from what the bank data shows and the figures of the year. */
-export function allowanceCheck(f: AllowanceFacts, fig: YearFigures): AllowanceCheck {
+export function allowanceCheck(f: AllowanceFacts, fig: YearFigures, more: CheckItem[] = []): AllowanceCheck {
   const who = f.partner ? 'partner' : 'single';
   const limit = fig.care.income[who];
   const unnamed = f.receivedUnnamed
@@ -139,10 +138,14 @@ export function allowanceCheck(f: AllowanceFacts, fig: YearFigures): AllowanceCh
       kind,
       name: NAMES[kind],
       status: received ? 'received' : status,
+      label: null,
       why: received ? `You get ${money0(got)} a month.` : why,
       receivedPerMonth: received ? got : null,
       maxPerMonth: kind === 'care' ? fig.care.maxPerMonth[who] : null,
       conditions: CONDITIONS[kind],
+      url: OFFICIAL_URL,
+      actionLabel: 'Do the test calculation ↗',
+      doneLabel: 'I applied',
       answer: f.answers[kind] ?? null,
     };
   };
@@ -219,7 +222,7 @@ export function allowanceCheck(f: AllowanceFacts, fig: YearFigures): AllowanceCh
     );
   };
 
-  const items = [care(), rent(), childcare()];
+  const items = [care(), rent(), childcare(), ...more];
   return {
     year: fig.year,
     partner: f.partner,
@@ -280,9 +283,10 @@ export async function allowanceFacts(c: Pick<Client, 'query'>, userId: string, t
     `SELECT 1 FROM life_event WHERE user_id = $1 AND state = 'confirmed' AND kind IN ('living_together','wedding') AND happened_on <= $2 LIMIT 1`,
     [userId, today],
   );
+  // An answer is for the calendar year, also while the limits of the year before are still shown.
   const answers = await q(`SELECT kind, answer FROM allowance_answer WHERE user_id = $1 AND year = $2`, [
     userId,
-    figuresFor(today).year,
+    Number(today.slice(0, 4)),
   ]);
   /** Per month it was paid in: the window of three months can hold two or four payments. */
   const perMonth = (path: string) => {
@@ -321,18 +325,22 @@ export async function allowanceFacts(c: Pick<Client, 'query'>, userId: string, t
   };
 }
 
-export const allowances = async (c: Pick<Client, 'query'>, userId: string, today: Day) =>
-  allowanceCheck(await allowanceFacts(c, userId, today), figuresFor(today));
+/** The whole check: the three allowances, the student travel product and the tax return. */
+export async function allowances(c: Pick<Client, 'query'>, userId: string, today: Day) {
+  const r = await reminderFacts(c, userId, today);
+  return { check: allowanceCheck(await allowanceFacts(c, userId, today), figuresFor(today), reminders(r, today)), r };
+}
+const reminders = (r: ReminderFacts, today: Day) => [studentTravel(r, today), taxReturn(r, today)];
 
-/** Keeps what the user said about an allowance for this year, or forgets it with null. */
+/** Keeps what the user said about a line of the check for this year, or forgets it with null. */
 export async function answerAllowance(
   c: Pick<Client, 'query'>,
   userId: string,
   today: Day,
-  kind: AllowanceKind,
+  kind: CheckKind,
   answer: AllowanceAnswer | null,
 ) {
-  const year = figuresFor(today).year;
+  const year = Number(today.slice(0, 4));
   if (answer === null)
     await c.query(`DELETE FROM allowance_answer WHERE user_id = $1 AND kind = $2 AND year = $3`, [userId, kind, year]);
   else
@@ -355,23 +363,80 @@ export const ALLOWANCE_RULE: RuleInput = {
   },
 };
 
+export const STUDENT_TRAVEL_RULE: RuleInput = {
+  name: 'Student finance stopped: stop the travel product',
+  trigger: { type: 'event', event: 'student_travel_stop' },
+  condition: null,
+  firingMode: 'level',
+  cooldownDays: 0,
+  message: { title: 'Stopped studying? Stop your student travel product 🚆', body: '{{why_text}}' },
+};
+export const TAX_RETURN_RULE: RuleInput = {
+  name: 'The tax return can be filed',
+  trigger: { type: 'event', event: 'tax_return_due' },
+  condition: null,
+  firingMode: 'level',
+  cooldownDays: 0,
+  message: { title: '{{name}}: {{headline_text}}', body: '{{why_text}}' },
+};
+
 /**
  * Once a year per allowance, while it looks possible and the user said nothing about it. Only for
- * `possible`: an allowance that is merely worth checking stays on Home without a nudge.
+ * `possible`: an allowance that is merely worth checking stays on Home without a nudge. The travel
+ * product gets one nudge when the student finance has stopped; the tax return one when the period
+ * opens and one two weeks before it closes, until the user says it is filed.
  */
 export async function nudgeAllowances(c: Client, userId: string, t: Day) {
-  const check = await allowances(c, userId, t);
+  const { check, r } = await allowances(c, userId, t);
+  const year = t.slice(0, 4);
+  const open = (kind: CheckKind) => check.items.find((i) => i.kind === kind && !i.answer);
+  let sent = 0;
   const subjects = check.items
-    .filter((i) => i.status === 'possible' && !i.answer)
+    .filter((i) => i.status === 'possible' && !i.answer && (ALLOWANCE_KINDS as CheckKind[]).includes(i.kind))
     .map((i) => ({
       id: userId,
       name: i.name.toLowerCase(),
       amount: i.maxPerMonth ?? 0,
-      date: `${t.slice(0, 4)}-01-01` as Day,
+      date: `${year}-01-01` as Day,
       key: `allowance-${i.kind}`,
       vars: { why_text: i.why },
     }));
-  if (!subjects.length) return 0;
-  await ensureRule(c, userId, 'allowance_possible', ALLOWANCE_RULE);
-  return evaluateRules(c, userId, t, 'allowance_possible', subjects);
+  if (subjects.length) {
+    await ensureRule(c, userId, 'allowance_possible', ALLOWANCE_RULE);
+    sent += await evaluateRules(c, userId, t, 'allowance_possible', subjects);
+  }
+  const travel = open('student_travel');
+  if (travel?.status === 'possible' && r.financeLast) {
+    await ensureRule(c, userId, 'student_travel_stop', STUDENT_TRAVEL_RULE);
+    // Once for each time the student finance stops: the month it last came in is the key.
+    sent += await evaluateRules(c, userId, t, 'student_travel_stop', [
+      {
+        id: userId,
+        name: travel.name,
+        amount: 0,
+        date: monthStart(r.financeLast),
+        key: 'student-travel-stop',
+        vars: { why_text: travel.why },
+      },
+    ]);
+  }
+  const tax = open('tax_return');
+  if (tax && tax.status !== 'not_applicable') {
+    const closing = t >= year + TAX_CLOSING_FROM;
+    await ensureRule(c, userId, 'tax_return_due', TAX_RETURN_RULE);
+    sent += await evaluateRules(c, userId, t, 'tax_return_due', [
+      {
+        id: userId,
+        name: tax.name,
+        amount: 0,
+        date: (year + (closing ? TAX_CLOSING_FROM : TAX_OPENS)) as Day,
+        key: closing ? 'tax-return-closing' : 'tax-return-open',
+        vars: {
+          headline_text: closing ? 'two weeks left, until 1 May' : 'you can file it now, until 1 May',
+          why_text: tax.why,
+        },
+      },
+    ]);
+  }
+  return sent;
 }

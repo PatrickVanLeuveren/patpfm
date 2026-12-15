@@ -1154,7 +1154,7 @@ paths:
     get:
       tags:
       - Screens
-      summary: 'The allowances check: care, rent and childcare allowance as received, possibly missed, worth checking or unlikely'
+      summary: 'The check on Home: care, rent and childcare allowance as received, possibly missed, worth checking or unlikely, with the student travel product and the tax return'
       operationId: get_allowances
       responses:
         '200':
@@ -1194,10 +1194,14 @@ paths:
                       - kind
                       - name
                       - status
+                      - label
                       - why
                       - receivedPerMonth
                       - maxPerMonth
                       - conditions
+                      - url
+                      - actionLabel
+                      - doneLabel
                       - answer
                       properties:
                         kind:
@@ -1205,7 +1209,9 @@ paths:
                           - care
                           - rent
                           - childcare
-                          description: 'care: care allowance (zorgtoeslag); rent: rent allowance (huurtoeslag); childcare: childcare allowance'
+                          - student_travel
+                          - tax_return
+                          description: 'care: care allowance (zorgtoeslag); rent: rent allowance (huurtoeslag); childcare: childcare allowance; student_travel: the student travel product; tax_return: the tax return over last year'
                         name:
                           type: string
                         status:
@@ -1216,6 +1222,11 @@ paths:
                           - unlikely
                           - not_applicable
                           description: 'received: it came in during the last three months; possible: the cost is paid, no allowance comes in and income and savings look well within the limits; check: it depends on the income before tax; unlikely: income or savings look too high; not_applicable: the cost it is for is not seen'
+                        label:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: What the status means for this line, where the usual words of the status do not fit
                         why:
                           type: string
                           description: What the app sees and what follows from it
@@ -1232,6 +1243,15 @@ paths:
                         conditions:
                           type: string
                           description: What it depends on that the app cannot see
+                        url:
+                          type: string
+                          description: Where it is arranged
+                        actionLabel:
+                          type: string
+                          description: What the button to there says
+                        doneLabel:
+                          type: string
+                          description: What the button says that closes it for this year
                         answer:
                           anyOf:
                           - enum:
@@ -1251,7 +1271,7 @@ paths:
     post:
       tags:
       - Screens
-      summary: 'What the user says about an allowance for this year: applied, not for me, or null to be asked again'
+      summary: 'What the user says about a line of the check for this year: applied (done), not for me, or null to be asked again'
       operationId: post_allowances_answer
       requestBody:
         required: true
@@ -1268,7 +1288,9 @@ paths:
                   - care
                   - rent
                   - childcare
-                  description: 'care: care allowance (zorgtoeslag); rent: rent allowance (huurtoeslag); childcare: childcare allowance'
+                  - student_travel
+                  - tax_return
+                  description: 'care: care allowance (zorgtoeslag); rent: rent allowance (huurtoeslag); childcare: childcare allowance; student_travel: the student travel product; tax_return: the tax return over last year'
                 answer:
                   anyOf:
                   - enum:

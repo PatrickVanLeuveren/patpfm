@@ -5,6 +5,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Two reminders that save money
+- **Stop your student travel product.** When your student finance stops coming in, the app reminds
+  you once that the travel product does not stop by itself: you stop it at a pick-up machine, or
+  DUO fines every half month it stays on your card.
+- **Your tax return.** From 1 March until 1 May the app reminds you to file, and once more two
+  weeks before the last day. With a side job or part of a year at work it tells you that you may
+  get money back.
+- Both stand in the card on Home that showed the allowances, now called *Money you may be
+  missing*. *I stopped it*, *I filed* or *Not for me* closes a reminder for the year.
+
 ### Allowances you may be missing
 - **A check on care, rent and childcare allowance.** When you pay a health insurance, rent or
   childcare and no allowance for it comes in, Home shows whether you may be missing out, with what

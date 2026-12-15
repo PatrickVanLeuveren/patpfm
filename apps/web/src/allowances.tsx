@@ -9,6 +9,8 @@ const MARK: Record<AllowanceItem['status'], string> = {
   unlikely: '➖',
   not_applicable: '➖',
 };
+/** The lines that are a date to keep, not an allowance. */
+const REMINDERS: AllowanceItem['kind'][] = ['student_travel', 'tax_return'];
 const LABEL: Record<AllowanceItem['status'], string> = {
   received: 'You get it',
   possible: 'You may be missing out',
@@ -18,8 +20,8 @@ const LABEL: Record<AllowanceItem['status'], string> = {
 };
 
 /**
- * The allowances check on Home: care, rent and childcare allowance, each as received, possibly
- * missed, worth checking or not likely. A signal from the bank data, not a calculation of what
+ * The check on Home: care, rent and childcare allowance, each as received, possibly missed, worth
+ * checking or not likely, and with them the student travel product and the tax return. A signal from the bank data, not a calculation of what
  * someone is entitled to: that is what the Tax Office's test calculation is for.
  */
 export function AllowancesCard() {
@@ -38,10 +40,15 @@ export function AllowancesCard() {
           <li key={i.kind} data-allowance={i.kind} data-status={i.status} className={open ? '' : 'muted'}>
             <div>
               <b>
-                {MARK[i.status]} {i.name}
+                {open && REMINDERS.includes(i.kind) ? '⏰' : MARK[i.status]} {i.name}
               </b>{' '}
               <span className="small">
-                · {i.answer === 'applied' ? 'You applied' : i.answer === 'not_for_me' ? 'Not for you' : LABEL[i.status]}
+                ·{' '}
+                {i.answer === 'applied'
+                  ? 'Done'
+                  : i.answer === 'not_for_me'
+                    ? 'Not for you'
+                    : (i.label ?? LABEL[i.status])}
               </span>
             </div>
             <div className="small">{i.why}</div>
@@ -49,10 +56,10 @@ export function AllowancesCard() {
               <>
                 <div className="muted small">It also depends on what the app cannot see: {i.conditions}</div>
                 <div className="row">
-                  <a className="button primary" href={data.url} target="_blank" rel="noreferrer">
-                    Do the test calculation ↗
+                  <a className="button primary" href={i.url} target="_blank" rel="noreferrer">
+                    {i.actionLabel}
                   </a>
-                  <button onClick={() => say(i, 'applied')}>I applied</button>
+                  <button onClick={() => say(i, 'applied')}>{i.doneLabel}</button>
                   <button onClick={() => say(i, 'not_for_me')}>Not for me</button>
                 </div>
               </>
@@ -67,26 +74,31 @@ export function AllowancesCard() {
       })}
     </ul>
   );
-  const foot = (
+  const foot = shown.some((i) => !REMINDERS.includes(i.kind)) ? (
     <p className="muted small">
       A signal, not a decision: the app sees what comes in after tax
       {data.incomePerYear === null ? '' : ` (about ${money0(data.incomePerYear)} a year)`}, what is on your accounts and
       what you pay, and compares it with the limits of {data.year}
       {data.partner ? ' for two people' : ' for one person'}. The Tax Office (Dienst Toeslagen) decides.
     </p>
+  ) : (
+    <p className="muted small">A signal from your bank data, not a decision: the app cannot see everything.</p>
   );
   if (!data.open)
     return (
       <details className="card allowances-card" data-allowances="quiet">
-        <summary>Allowances: nothing to check now</summary>
+        <summary>Allowances and reminders: nothing to check now</summary>
         {list}
         {foot}
       </details>
     );
   return (
     <section className="card allowances-card next-step" data-allowances="open">
-      <h2>Allowances you may be missing</h2>
-      <p>Many people who have a right to an allowance never apply. This is what your bank data says about yours.</p>
+      <h2>Money you may be missing</h2>
+      <p>
+        Many people never apply for an allowance they have a right to, or miss a date that costs money. This is what
+        your bank data says about yours.
+      </p>
       {list}
       {error && <p className="error">{error}</p>}
       {foot}

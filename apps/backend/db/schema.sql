@@ -400,10 +400,10 @@ CREATE TABLE life_event (
     UNIQUE (user_id, kind, happened_on)
 );
 
--- The allowances check (care, rent, childcare): what the user said about one, per year.
+-- The check on Home (three allowances, the student travel product, the tax return): what the user said about a line, per year.
 CREATE TABLE allowance_answer (
     user_id     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
-    kind        text NOT NULL CHECK (kind IN ('care','rent','childcare')),
+    kind        text NOT NULL CHECK (kind IN ('care','rent','childcare','student_travel','tax_return')),
     year        int NOT NULL,
     answer      text NOT NULL CHECK (answer IN ('applied','not_for_me')),
     answered_at timestamptz NOT NULL DEFAULT now(),
