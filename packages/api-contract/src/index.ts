@@ -12,6 +12,7 @@ import type { Static, TSchema } from 'typebox';
 import { Calculations } from './calculations.js';
 import { Afford } from './afford.js';
 import { Allowances } from './allowances.js';
+import { Merchants } from './merchants.js';
 import { Trips } from './trips.js';
 import { NetWorth } from './networth.js';
 import { Review } from './review.js';
@@ -41,6 +42,7 @@ export * from './outlook.js';
 export * from './calculations.js';
 export * from './afford.js';
 export * from './allowances.js';
+export * from './merchants.js';
 export * from './trips.js';
 export * from './networth.js';
 export * from './review.js';
@@ -65,6 +67,7 @@ export const CONTRACT = {
   Calculations,
   Afford,
   Allowances,
+  Merchants,
   Trips,
   NetWorth,
   Review,

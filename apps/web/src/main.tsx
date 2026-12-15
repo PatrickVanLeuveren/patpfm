@@ -18,6 +18,7 @@ import { InvestmentsPage } from './investmentspage';
 import { Pay } from './pay';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
+import { MerchantPage } from './merchantpage';
 import { TripPage } from './trips';
 import { AskPage, forgetAsked } from './ask';
 import { ReviewPage } from './review';
@@ -342,6 +343,8 @@ function App() {
             <AskPage />
           ) : page === 'trips' && sub ? (
             <TripPage key={sub} id={sub} />
+          ) : page === 'merchant' && sub ? (
+            <MerchantPage key={sub} id={sub} />
           ) : page === 'goals' ? (
             <Goals />
           ) : page === 'calculations' ? (

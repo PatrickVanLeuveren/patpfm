@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### A page for every merchant
+- **Tap a merchant** under *Top merchants* on Insights, or the name of the merchant on a
+  payment, and you get its own page: what you paid there this month and this year, a bar per
+  month, what a payment there costs on average and how often you come.
+- The page also shows what **recurs** there, such as a subscription, and your **latest
+  payments**, with a button to all of them.
+
 ### A manual that is easier to search
 - **Where do I find**: a new chapter at the start of the manual (behind **?**) that lists what
   people look for most, such as a holiday with a tag of its own, the assistant, or a photo of a

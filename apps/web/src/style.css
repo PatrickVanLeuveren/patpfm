@@ -6323,7 +6323,8 @@ li.trip-line {
   padding-left: 20px;
   line-height: 1.7;
 }
-.trip-page > * + * {
+.trip-page > * + *,
+.merchant-page > * + * {
   margin-top: 16px;
 }
 .trip-line {

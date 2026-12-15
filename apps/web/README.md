@@ -22,6 +22,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `investroom.tsx` | Room to invest, on Investments before there is a plan: savings minus goals minus a buffer of three months of spending, why it is not time yet, and how to start |
 | `parts.tsx` | Divide a payment over categories, on the page of a transaction: the parts with their category and amount, and what stays in the payment's own category |
 | `receipt.tsx` | The photo of the receipt on the page of a transaction: take or choose one, made smaller in the browser before it is sent, see, replace and remove it |
+| `merchantpage.tsx` | The page of one merchant (`#merchant/<id>`): what you paid there this month and this year, per month, what recurs there and the latest payments. Opened from Top merchants on Insights and from the merchant of a payment |
 | `trips.tsx` | Trips: the card on Insights with the trips and the form to add one, and the page of one trip with what it cost, per day, per category and its largest payments |
 | `networth.tsx` | *What you own and what you owe* on Picture: the two sides with their totals, and the form for what the app cannot see |
 | `term.tsx` | The ? next to a term on a screen (`<Term id="buffer" />`): what it means in a few sentences, from `/api/terms` |

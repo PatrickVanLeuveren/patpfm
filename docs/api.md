@@ -998,6 +998,8 @@ The same `transactionId` sent again with `status: BOOKED` turns it into the book
 
 `GET /api/merchants?q=` lists the directory with what you spent at each; `GET /api/merchants/:id` gives one with its statement texts.
 `POST /api/merchants` and `PATCH /api/merchants/:id` take a merchant record (administrators only).
+
+`GET /api/merchants/{id}/overview` is the page of one merchant for the signed-in user: `merchant` (name, logo, website, place, usual category), `count`, `first` and `last` of the user's payments there, `thisMonth`, `thisYear` and `lastYear` (calendar periods, without what others pay back), `average` (a payment over the last twelve months, or null), `received` (what came back in those months, such as a refund), `months` (the last twelve calendar months with `amount` and `count`, this month last), `recurring` (the active patterns at this merchant with `cadence`, `amount` and `next`) and `payments` (the ten latest transactions, newest first). A reversed payment is left out. The merchant is shared by all users; every figure is the user's own. 404 for a merchant that does not exist and for the placeholder of payments the app could not name.
 `GET /api/transactions/:id` carries `merchantLogo`, `merchantWebsite`, `merchantAddress`, `merchantCity`, `latitude`, `longitude` and `externalId`;
 the page shows an OpenStreetMap map when the location is known (the map is loaded from openstreetmap.org by the browser).
 

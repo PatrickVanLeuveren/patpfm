@@ -139,6 +139,7 @@ Insights shows where your money went.
 - **Choose a period** at the top, whether you look at spending or income, and which accounts count. The line below says when your month starts; *Change* opens that setting on the spot.
 - **Categories** are listed with their share. Click a category to see what is in it.
 - **Your month in moments** shows, with a photo, the three things you spent most on in the period, such as groceries, restaurants or public transport, and your bike whenever you paid for it: the amount and the number of payments. Tap one to see those payments.
+- **Top merchants** lists where you paid most in the period. Tap a merchant for its own page: what you paid there this month and this year, a bar per month over the last twelve, what an average payment is and how often you come, the recurring payments the app follows there, and your latest payments with a button to all of them. You get to the same page from a payment, by tapping the name of its merchant.
 - **Pick a month**: click a bar in the chart of months to see the categories and merchants of that month only. A chip shows which month is chosen; click *Back to …* to return to the whole period. With the keyboard: tab to a bar and press Enter.
 - **Budgets** (when looking at spending): give a category an amount per month and see how fast it goes. See [Budgets](#help/budgets).
 - **Your tags** shows the spending per tag you gave to transactions, such as #holiday.
@@ -222,7 +223,7 @@ All your transactions, newest first. On a phone the page is called **Activity**.
     - add a **photo of the receipt**, give it **tags**, or **divide** it over categories: see below;
     - **split** a payment over people who pay you back (see *Owed to you* under [Pay](#help/pay)); the list then shows *split · yours €…*;
     - see whether it belongs to a **recurring** pattern;
-    - see the **merchant** with its logo and where it is, and your earlier payments there;
+    - see the **merchant** with its logo and where it is, and your earlier payments there; tap its name for the page of that merchant, with what you paid there per month;
     - **Pay again**: for a payment to an account number, opens Pay with the same account, amount and description filled in, to check before you send. For money you received it says *Send money to …* and fills in their account number.
 
 You can also change the category straight from the list.

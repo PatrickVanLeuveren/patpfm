@@ -5188,6 +5188,195 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/merchants/{id}/overview:
+    get:
+      tags:
+      - Transactions
+      summary: 'The page of one merchant for the user: totals, per month, what recurs there and the latest payments'
+      operationId: get_merchant_overview
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - merchant
+                - count
+                - first
+                - last
+                - year
+                - thisMonth
+                - thisYear
+                - lastYear
+                - average
+                - received
+                - months
+                - recurring
+                - payments
+                properties:
+                  merchant:
+                    type: object
+                    required:
+                    - id
+                    - name
+                    - logoUrl
+                    - website
+                    - address
+                    - city
+                    - latitude
+                    - longitude
+                    - category
+                    - icon
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                      logoUrl:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                      website:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                      address:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                      city:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                      latitude:
+                        anyOf:
+                        - type: number
+                        - type: 'null'
+                      longitude:
+                        anyOf:
+                        - type: number
+                        - type: 'null'
+                      category:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                        description: The category its payments usually get, as the app shows it
+                      icon:
+                        anyOf:
+                        - type: string
+                        - type: 'null'
+                    additionalProperties: false
+                  count:
+                    type: integer
+                    description: How many payments you made there, over all the time the app knows
+                  first:
+                    anyOf:
+                    - type: string
+                      format: date
+                    - type: 'null'
+                    description: The day of your first payment there
+                  last:
+                    anyOf:
+                    - type: string
+                      format: date
+                    - type: 'null'
+                    description: The day of your latest payment there
+                  year:
+                    type: integer
+                    description: The calendar year of today
+                  thisMonth:
+                    type: integer
+                    description: What you paid there this calendar month, without what others pay back
+                  thisYear:
+                    type: integer
+                    description: The same, this calendar year so far
+                  lastYear:
+                    type: integer
+                    description: The same, over the whole year before
+                  average:
+                    anyOf:
+                    - type: integer
+                    - type: 'null'
+                    description: An average payment over the last twelve months; null without one
+                  received:
+                    type: integer
+                    description: What came back from it in the last twelve months, such as a refund
+                  months:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - month
+                      - amount
+                      - count
+                      properties:
+                        month:
+                          type: string
+                          description: The calendar month, as `YYYY-MM`
+                        amount:
+                          type: integer
+                        count:
+                          type: integer
+                      additionalProperties: false
+                    description: The last twelve calendar months, oldest first, this month last
+                  recurring:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - cadence
+                      - amount
+                      - next
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        cadence:
+                          type: string
+                          description: How often it comes, such as `monthly`
+                        amount:
+                          type: integer
+                          description: What the app expects each time
+                        next:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day the app expects the next one
+                      additionalProperties: false
+                    description: The recurring payments the app follows at this merchant
+                  payments:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - day
+                      - amount
+                      - description
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        day:
+                          type: string
+                          format: date
+                        amount:
+                          type: integer
+                        description:
+                          type: string
+                      additionalProperties: false
+                    description: Your ten latest transactions there, newest first; a payment is negative
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/merchants/{id}:
     get:
       tags:
