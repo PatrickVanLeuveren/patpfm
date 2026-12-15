@@ -9,6 +9,7 @@ import type {
   SetAsideView,
 } from '@patpfm/api-contract';
 import { addMonthsTo, api, money, money0, todayIs } from './api';
+import { ChallengesCard } from './challenges';
 import { useData } from './usedata';
 import { Measures } from './widgets';
 import { Empty } from './art';
@@ -599,6 +600,7 @@ export function Goals() {
           the calculation <a href="#calculations">Savings pace</a>.
         </p>
       )}
+      <ChallengesCard />
     </>
   );
 }

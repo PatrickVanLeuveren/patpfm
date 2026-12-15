@@ -39,7 +39,7 @@ notes marked **Since** say where each gap stands on 10 December 2026.
 | Gap | Why |
 |---|---|
 | **A monthly and yearly review** ("your year in money") made to be shared | Organic growth; the insights and rhythm data are ready for it. **Since: built**, for a month and a year, with a picture to share that carries no amounts |
-| **Challenges and streaks**: a no-spend weekend, a week under your usual, save a euro more each week | Short, playful goals work better than long budgets |
+| **Challenges and streaks**: a no-spend weekend, a week under your usual, save a euro more each week | Short, playful goals work better than long budgets. **Since: built**, these three on Goals: started with one tap, counted from the payments, with a nudge when one ends and a streak of wins in a row |
 | **Anonymous comparison** with people in a similar situation (age, city, living alone or shared) | "Is this normal?" is the most asked question; needs careful privacy design |
 | **A conversational assistant** over your own data: ask, search and get explanations in plain language | Lowers the threshold for people who never open a chart |
 | **Short explanations in context**: what a direct debit is, why a buffer, how interest on debt works | Financial confidence, without a course |

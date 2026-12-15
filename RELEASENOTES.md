@@ -5,6 +5,13 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 15 December 2026
 
+### Challenges
+- **Something short to try**, at the bottom of Goals: a weekend without spending, a week under
+  what you usually spend, or four weeks with each a euro more to your savings.
+- **You only start it.** The app keeps count from your payments, shows how you are doing and
+  tells you when you made it, or when a payment ended it.
+- **A streak** for the challenges you made in a row.
+
 ### Your month and your year in review
 - **Open the review** under Insights: what came in, what went out and what you kept, for a month
   or a whole year, next to the month or year before.

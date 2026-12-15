@@ -63,6 +63,8 @@ export const EVENTS: Record<string, string> = {
     'Student finance from DUO stopped coming in: the student travel product has to be stopped by the student, or DUO fines (once for each time it stops)',
   tax_return_due:
     'The tax return over last year can be filed, for someone with salary in that year: when the period opens on 1 March and two weeks before 1 May, until they say it is filed',
+  challenge_done:
+    'A challenge ended: won the day after its last day, or lost on the payment that broke it (once for each challenge)',
   home_bought_seen:
     'The bank data shows signs of a bought home (a payment to a notary, or a new mortgage payment) and there is no mortgage yet (once)',
 };
@@ -137,6 +139,7 @@ const SUBJECT_EVENTS = new Set([
   'allowance_possible',
   'student_travel_stop',
   'tax_return_due',
+  'challenge_done',
 ]);
 /** For these the condition is evaluated per goal: goal blocks without a chosen goal mean the goal the event is about. */
 export const GOAL_EVENTS = new Set(['goal_milestone', 'goal_checked']);
@@ -174,6 +177,7 @@ export type NudgeEvent =
   | 'allowance_possible'
   | 'student_travel_stop'
   | 'tax_return_due'
+  | 'challenge_done'
   | 'payment_request_due'
   | 'payment_request_paid'
   | 'payment_request_asked';
@@ -420,6 +424,7 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   allowance_possible: open('See the check', 'home'),
   student_travel_stop: open('See what to do', 'home'),
   tax_return_due: open('See the check', 'home'),
+  challenge_done: open('Try another', 'goals'),
 };
 
 /**
