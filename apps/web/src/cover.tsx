@@ -395,7 +395,7 @@ export function PushToasts({ items }: { items: NudgeView[] }) {
           </span>
           <div>
             <div className="push-head">
-              <span>PFM</span>
+              <span>{t('PFM')}</span>
               <span>{t('push message · now')}</span>
             </div>
             <a

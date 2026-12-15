@@ -88,8 +88,8 @@ export function MonthStart({ onSaved }: { onSaved?: () => void }) {
                 className={`switch mini ${shift.value ? 'on' : ''}`}
                 role="switch"
                 aria-checked={shift.value}
-                aria-label="Follow banking days"
                 aria-label={t('Follow banking days')}
+                onClick={() => save('financialMonthShift', !shift.value)}
               >
                 <i />
               </button>

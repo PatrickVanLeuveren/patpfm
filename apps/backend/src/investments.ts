@@ -12,6 +12,7 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
 import { isDay, money0 } from './values.js';
 import { locale } from './language.js';
+import { t } from './i18n.js';
 
 export interface InvestmentFacts {
   /** What it was worth, in cents, as the user read it in the provider's app; null when not given. */
@@ -171,7 +172,7 @@ export const INVESTMENT_NEW_YEAR_RULE: RuleInput = {
 export async function warnInvestments(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT p.series_id, p.facts, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your investment plan') AS name
+      `SELECT p.series_id, p.facts, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'investment' AND p.status = 'active' AND s.status IN ('active','paused')`,
       [userId],
@@ -183,6 +184,7 @@ export async function warnInvestments(c: Client, userId: string, today: Day) {
   const jan1 = `${today.slice(0, 4)}-01-01` as Day;
   for (const r of rows) {
     const f = r.facts as InvestmentFacts;
+    r.name ??= t('Your investment plan');
     if (f.value != null && f.valueOn && diffDays(today, f.valueOn) > STALE_DAYS)
       old.push({
         id: r.series_id,

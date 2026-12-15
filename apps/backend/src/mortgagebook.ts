@@ -4,6 +4,7 @@ import { looksLikeMortgage } from './products.js';
 import { annuity, EXAMPLE_NEW_RATE, monthsToRepay, viewOf, type MortgageFacts } from './mortgage.js';
 import { basePayment, effectiveMortgage, figures, processed, readSimulate } from './simulate.js';
 import { MORTGAGE_FREE_SHARE } from './extra.js';
+import { t } from './i18n.js';
 
 /** One month of a loan part: after that month's payment. */
 export interface ScheduleMonth {
@@ -170,7 +171,7 @@ export function readHome(v: unknown, today: Day): Home {
   const b = (v ?? {}) as Record<string, unknown>;
   const cents = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 5_000_000_000;
   const year = Number(today.slice(0, 4));
-  const name = b.name === undefined || b.name === null ? 'Our home' : typeof b.name === 'string' ? b.name.trim() : '';
+  const name = b.name === undefined || b.name === null ? t('Our home') : typeof b.name === 'string' ? b.name.trim() : '';
   if (name.length < 1 || name.length > 60) throw new HomeError(t('The name must be 1 to 60 characters'), 'name');
   if (!cents(b.marketValue)) throw new HomeError(t('The value must be more than €0'), 'marketValue');
   if (
@@ -188,7 +189,7 @@ export function readHome(v: unknown, today: Day): Home {
     b.wozYear != null &&
     !(Number.isInteger(b.wozYear) && (b.wozYear as number) >= 2000 && (b.wozYear as number) <= year + 1)
   )
-    throw new HomeError(`The WOZ year must be between 2000 and ${year + 1}`, 'wozYear');
+    throw new HomeError(t('The WOZ year must be between 2000 and {year}', { year: year + 1 }), 'wozYear');
   if (b.nhg !== undefined && typeof b.nhg !== 'boolean') throw new HomeError(t('NHG must be true or false'), 'nhg');
   if (b.energyLabel != null && !ENERGY_LABELS.includes(b.energyLabel as string))
     throw new HomeError(t('The energy label must be one of A++++ to G, or empty'), 'energyLabel');
@@ -196,7 +197,7 @@ export function readHome(v: unknown, today: Day): Home {
     b.builtYear != null &&
     !(Number.isInteger(b.builtYear) && (b.builtYear as number) >= 1200 && (b.builtYear as number) <= year + 3)
   )
-    throw new HomeError(`The year built must be between 1200 and ${year + 3}`, 'builtYear');
+    throw new HomeError(t('The year built must be between 1200 and {year}', { year: year + 3 }), 'builtYear');
   return {
     name,
     marketValue: b.marketValue as number,
@@ -434,7 +435,7 @@ export async function paidExtraThisYear(c: Pick<Client, 'query'>, userId: string
 
 export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, partId: string, amount: number, today: Day) {
   const r = await loadPart(c, userId, partId);
-  if (!r) return { error: 'No mortgage on this part', status: 404 } as const;
+  if (!r) return { error: t('No mortgage on this part'), status: 404 } as const;
   const f0 = r.facts as MortgageFacts;
   if (f0.type === 'savings')
     return {
@@ -442,15 +443,17 @@ export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, p
         'With a savings mortgage your lender puts extra money in the blocked savings, by its own rules: ask your lender.',
       status: 409,
     } as const;
-  if (!r.next) return { error: 'This part has no next payment to work from', status: 409 } as const;
+  if (!r.next) return { error: t('This part has no next payment to work from'), status: 409 } as const;
   // With the switch on, what was paid extra since the figures is already off the balance.
   const e = await effectiveMortgage(c, userId, partId, f0, Math.abs(r.payment), r.simulate);
   const f = e.facts,
     payment = e.payment;
-  if (f.balance <= 0) return { error: 'This part is repaid', status: 409 } as const;
+  if (f.balance <= 0) return { error: t('This part is repaid'), status: 409 } as const;
   if (!(Number.isInteger(amount) && amount >= 100 && amount <= f.balance))
     return {
-      error: `The amount must be between €1 and what is still to repay (${Math.round(f.balance / 100)} euros)`,
+      error: t('The amount must be between €1 and what is still to repay ({euros} euros)', {
+        euros: Math.round(f.balance / 100),
+      }),
       status: 400,
       field: 'amount',
     } as const;
@@ -461,6 +464,6 @@ export async function extraRepayment(c: Pick<Client, 'query'>, userId: string, p
   return {
     part: { id: partId, name: r.name, type, ratePct: f.ratePct, fixedUntil: f.fixedUntil, simulated: e.simulated },
     ...x,
-    pay: { iban: r.iban, name: r.name, amount, desc: `Extra repayment ${r.name}` },
+    pay: { iban: r.iban, name: r.name, amount, desc: t('Extra repayment {name}', { name: r.name }) },
   };
 }

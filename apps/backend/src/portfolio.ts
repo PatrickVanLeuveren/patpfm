@@ -9,15 +9,20 @@
 import { type Client } from './db.js';
 import { addDays, diffDays, type Day } from './dates.js';
 import { investmentDeposits, type InvestmentFacts } from './investments.js';
+import { msg, t } from './i18n.js';
 
 export type AssetClass = 'shares' | 'bonds' | 'property';
 export type Region = 'north_america' | 'europe' | 'asia_pacific' | 'emerging';
-export const ASSET_CLASSES: Record<AssetClass, string> = { shares: 'Shares', bonds: 'Bonds', property: 'Property' };
+export const ASSET_CLASSES: Record<AssetClass, string> = {
+  shares: msg('Shares'),
+  bonds: msg('Bonds'),
+  property: msg('Property'),
+};
 export const REGIONS: Record<Region, string> = {
-  north_america: 'North America',
-  europe: 'Europe',
-  asia_pacific: 'Asia-Pacific',
-  emerging: 'Emerging markets',
+  north_america: msg('North America'),
+  europe: msg('Europe'),
+  asia_pacific: msg('Asia-Pacific'),
+  emerging: msg('Emerging markets'),
 };
 
 export interface Fund {
@@ -232,7 +237,7 @@ export function shares<K extends string>(parts: { key: K; label: string; value: 
   const sorted = parts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
   const head = sorted.length > max ? sorted.slice(0, max - 1) : sorted;
   const rest = sorted.length > max ? sorted.slice(max - 1).reduce((s, p) => s + p.value, 0) : 0;
-  const rows = [...head, ...(rest ? [{ key: 'other' as K, label: 'Other', value: rest }] : [])];
+  const rows = [...head, ...(rest ? [{ key: 'other' as K, label: t('Other'), value: rest }] : [])];
   return rows.map((p) => ({
     ...p,
     value: Math.round(p.value),
@@ -291,7 +296,7 @@ export function moneyWeighted(flows: { date: Day; amount: number }[], value: num
 export async function portfolio(c: Pick<Client, 'query'>, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT p.series_id AS id, p.facts, p.example, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Investment plan') AS name, s.amount_expected::float8 AS amount
+      `SELECT p.series_id AS id, p.facts, p.example, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name, s.amount_expected::float8 AS amount
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'investment' AND p.status = 'active' ORDER BY s.created_at, p.series_id`,
       [userId],
@@ -329,7 +334,7 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, today:
     const value = funds ? funds.reduce((s, x) => s + x.value, 0) : null;
     plans.push({
       id: r.id,
-      name: r.name,
+      name: r.name ?? t('Investment plan'),
       example: r.example,
       monthly: Math.abs(r.amount),
       putIn: Math.round(putIn),
@@ -387,8 +392,8 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, today:
     composition: held.length
       ? {
           byFund: shares(held.map((h) => ({ key: h.fund.id, label: h.fund.name, value: h.value }))),
-          byAsset: shares([...byAsset].map(([k, v]) => ({ key: k, label: ASSET_CLASSES[k], value: v }))),
-          byRegion: shares([...byRegion].map(([k, v]) => ({ key: k, label: REGIONS[k], value: v }))),
+          byAsset: shares([...byAsset].map(([k, v]) => ({ key: k, label: t(ASSET_CLASSES[k]), value: v }))),
+          byRegion: shares([...byRegion].map(([k, v]) => ({ key: k, label: t(REGIONS[k]), value: v }))),
         }
       : null,
     funds: FUNDS.map((f) => ({

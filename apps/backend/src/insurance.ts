@@ -12,6 +12,7 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
 import { isDay, money } from './values.js';
 import { locale } from './language.js';
+import { t } from './i18n.js';
 
 export const COVERS = [
   'health',
@@ -102,7 +103,7 @@ export function readInsuranceFacts(v: unknown, today: Day): InsuranceFacts {
   const f = (v ?? {}) as Record<string, unknown>;
   const covers = Array.isArray(f.covers) ? [...new Set(f.covers)] : [];
   if (!covers.length || covers.some((c) => !COVERS.includes(c as Cover)))
-    throw new InsuranceError(`Tick what it covers: ${COVERS.join(', ')}`, 'covers');
+    throw new InsuranceError(t('Tick what it covers: {list}', { list: COVERS.join(', ') }), 'covers');
   const renewsOn = f.renewsOn == null || f.renewsOn === '' ? null : f.renewsOn;
   if (renewsOn !== null && (!isDay(renewsOn) || Math.abs(diffDays(renewsOn, today)) > 10 * 366))
     throw new InsuranceError(t('Fill in the day it renews, or leave it empty'), 'renewsOn');
@@ -283,7 +284,7 @@ export const INSURANCE_RENEWAL_RULE: RuleInput = {
 export async function warnInsurance(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT p.series_id, p.facts, s.amount_expected::float8 AS amount, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your insurance') AS name
+      `SELECT p.series_id, p.facts, s.amount_expected::float8 AS amount, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'insurance' AND p.status = 'active' AND s.status = 'active'`,
       [userId],
@@ -295,6 +296,7 @@ export async function warnInsurance(c: Client, userId: string, today: Day) {
   const season = today.slice(5) >= '11-15';
   for (const r of rows) {
     const f = r.facts as InsuranceFacts;
+    r.name ??= t('Your insurance');
     if (f.covers?.includes('health')) {
       if (!season) continue;
       const jan = nextNewYear(today),
@@ -308,13 +310,16 @@ export async function warnInsurance(c: Client, userId: string, today: Day) {
         key: `switch-${today.slice(0, 4)}`,
         vars: known
           ? {
-              headline: `${r.name} costs ${money(f.newPremium!)} from 1 January`,
-              detail: `That is ${change >= 0 ? '+' : '−'}${money(Math.abs(change))} a month; your outlook counts with it.`,
+              headline: t('{name} costs {amount} from 1 January', { name: r.name, amount: money(f.newPremium!) }),
+              detail: t('That is {change} a month; your outlook counts with it.', {
+                change: `${change >= 0 ? '+' : '−'}${money(Math.abs(change))}`,
+              }),
             }
           : {
-              headline: `What does ${r.name} cost next year?`,
-              detail:
+              headline: t('What does {name} cost next year?', { name: r.name }),
+              detail: t(
                 "Your insurer sends next year's premium in November. Fill it in on the pattern, so your outlook counts with it.",
+              ),
             },
       });
     } else if (f.renewsOn) {

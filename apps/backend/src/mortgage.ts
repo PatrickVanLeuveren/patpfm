@@ -1,6 +1,7 @@
 import { addMonths, diffDays, monthStart, type Day } from './dates.js';
 import { exampleSavingsTax, kewView, readSavingsTax, TaxError, type KewView, type SavingsTax } from './kew.js';
 import { isDay } from './values.js';
+import { t } from './i18n.js';
 
 /**
  * The arithmetic of a mortgage: the facts from the user's own papers (or example figures), checked,

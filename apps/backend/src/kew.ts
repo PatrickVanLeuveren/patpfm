@@ -11,6 +11,7 @@
 import { addMonths, diffDays, type Day } from './dates.js';
 import { isDay, money0 } from './values.js';
 import { locale } from './language.js';
+import { t } from './i18n.js';
 
 export const KEW_PRODUCTS = ['kew', 'sew', 'bew'] as const;
 export type KewProduct = (typeof KEW_PRODUCTS)[number];
@@ -58,7 +59,7 @@ export function readSavingsTax(v: unknown, today: Day): SavingsTax | null {
   const most = exemptionFor(Number(today.slice(0, 4))) * (f.partner ? 2 : 1);
   if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > most)
     throw new TaxError(
-      `Exemption used before is an amount in whole cents, up to the exemption of ${money0(most)}`,
+      t('Exemption used before is an amount in whole cents, up to the exemption of {amount}', { amount: money0(most) }),
       'savings.tax.exemptionUsed',
     );
   return {
@@ -129,26 +130,45 @@ export function kewView(
       key: 'started',
       ok: eligible,
       text: eligible
-        ? `Started on ${long(tax.startedOn)}, before 2013`
-        : `Started on ${long(tax.startedOn)}: since 2013 no new ${tax.product.toUpperCase()} can be taken out, so this savings counts in box 3`,
+        ? t('Started on {date}, before 2013', { date: long(tax.startedOn) })
+        : t('Started on {date}: since 2013 no new {product} can be taken out, so this savings counts in box 3', {
+            date: long(tax.startedOn),
+            product: tax.product.toUpperCase(),
+          }),
     },
     {
       key: 'yearly',
       ok: null,
-      text: `Premiums paid every year until the payout: ${Math.round(years)} years in all. Your bank shows ${sv.deposit > 0 ? 'the deposit every month' : 'no deposit now'}; the years before are on your yearly statement`,
+      text: t(
+        sv.deposit > 0
+          ? 'Premiums paid every year until the payout: {years} years in all. Your bank shows the deposit every month; the years before are on your yearly statement'
+          : 'Premiums paid every year until the payout: {years} years in all. Your bank shows no deposit now; the years before are on your yearly statement',
+        { years: Math.round(years) },
+      ),
     },
     {
       key: 'band',
       ok: null,
-      text: `The highest premium in a policy year at most 10 times the lowest. Now ${money0(sv.deposit * 12)} a year; your yearly statement shows the highest and the lowest`,
+      text: t(
+        'The highest premium in a policy year at most 10 times the lowest. Now {amount} a year; your yearly statement shows the highest and the lowest',
+        { amount: money0(sv.deposit * 12) },
+      ),
     },
     {
       key: 'repays',
       ok: payout <= repays,
       text:
         payout <= repays
-          ? `The whole payout repays the mortgage${rounding ? ` (the projection is ${money0(surplus)} over the loan: the rounding of the deposit)` : ''}`
-          : `The payout is ${money0(payout - repays)} more than the loan it repays: that part is paid out to you and the exemption does not cover it`,
+          ? rounding
+            ? t(
+                'The whole payout repays the mortgage (the projection is {amount} over the loan: the rounding of the deposit)',
+                { amount: money0(surplus) },
+              )
+            : t('The whole payout repays the mortgage')
+          : t(
+              'The payout is {amount} more than the loan it repays: that part is paid out to you and the exemption does not cover it',
+              { amount: money0(payout - repays) },
+            ),
     },
   ];
   return {

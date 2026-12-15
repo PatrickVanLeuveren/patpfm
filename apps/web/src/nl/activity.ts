@@ -52,7 +52,7 @@ export const activity: Record<string, string> = {
   Kind: 'Soort',
   'Payment (money out)': 'Betaling (geld eraf)',
   'Income (money in)': 'Inkomen (geld erbij)',
-  'Amount in euros': 'Bedrag in euro’s',
+  'Amount in euros': 'Bedrag in euro',
   'Description, as on the statement': 'Omschrijving, zoals op het afschrift',
   'BEA Bakkerij Zon': 'BEA Bakkerij Zon',
   Counterparty: 'Tegenpartij',
@@ -269,7 +269,7 @@ export const activity: Record<string, string> = {
     'Er is nog niets voor betaald. Vanaf {date} telt wat je betaalt vanzelf mee voor de reis. Al iets geboekt, een vlucht of een verblijf? Open die betaling en geef haar het label #{tag}.',
   'No payments on these days. A payment that belongs to it gets the tag #{tag} on its own page.':
     'Geen betalingen op deze dagen. Een betaling die erbij hoort, geef je het label #{tag} op de pagina van die betaling.',
-  'Where it went': 'Waar het naartoe ging',
+  'Where it went': 'Waar het heen ging',
   'Per day': 'Per dag',
   'Largest payments': 'Grootste betalingen',
   'What you pay on the days of the trip gets the tag by itself, except fixed costs such as rent and subscriptions. Something that is not part of it? Take the tag off on the page of that payment and it stays off. Paid for the trip on another day? Give that payment the tag.':

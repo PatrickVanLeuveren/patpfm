@@ -3,6 +3,7 @@ import { addMonths, monthStart, type Day } from './dates.js';
 import { annuity, viewOf, type MortgageFacts } from './mortgage.js';
 import { classOf, loadPart, paidExtraThisYear, schedule } from './mortgagebook.js';
 import { MORTGAGE_FREE_SHARE } from './extra.js';
+import { t } from './i18n.js';
 
 /**
  * Breaking the fixed rate of a mortgage part: the penalty interest the lender asks, a new rate, and
@@ -191,15 +192,15 @@ export async function breakablePart(
   partId: string,
 ): Promise<Fail | (NonNullable<Awaited<ReturnType<typeof loadPart>>> & { next: Day })> {
   const r = await loadPart(c, userId, partId);
-  if (!r) return { error: 'No mortgage on this part', status: 404 };
+  if (!r) return { error: t('No mortgage on this part'), status: 404 };
   if (r.facts.type === 'savings')
     return {
       error:
         'With a savings mortgage the savings rate changes with the loan rate: ask your lender what breaking the fixed rate does.',
       status: 409,
     };
-  if (!r.next) return { error: 'This part has no next payment to work from', status: 409 };
-  if (r.facts.balance <= 0) return { error: 'This part is repaid', status: 409 };
+  if (!r.next) return { error: t('This part has no next payment to work from'), status: 409 };
+  if (r.facts.balance <= 0) return { error: t('This part is repaid'), status: 409 };
   return r as typeof r & { next: Day };
 }
 
@@ -214,11 +215,11 @@ export async function rateBreak(
   const r = await breakablePart(c, userId, partId);
   if ('error' in r) return r;
   if (!(NEW_PERIODS as readonly number[]).includes(q.years))
-    return { error: 'Choose 5, 10, 15 or 20 years', status: 400, field: 'years' } as Fail;
+    return { error: t('Choose 5, 10, 15 or 20 years'), status: 400, field: 'years' } as Fail;
   if (q.compareRatePct !== undefined && !rateOk(q.compareRatePct))
-    return { error: 'The rate must be between 0 and 15%', status: 400, field: 'compare' } as Fail;
+    return { error: t('The rate must be between 0 and 15%'), status: 400, field: 'compare' } as Fail;
   if (q.newRatePct !== undefined && !rateOk(q.newRatePct))
-    return { error: 'The rate must be between 0 and 15%', status: 400, field: 'rate' } as Fail;
+    return { error: t('The rate must be between 0 and 15%'), status: 400, field: 'rate' } as Fail;
   const f = r.facts,
     payment = f.contract?.payment ?? Math.abs(r.payment);
   const risk = await riskClass(c, userId);
