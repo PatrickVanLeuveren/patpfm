@@ -608,10 +608,21 @@ CREATE TABLE goal (
     life_event_id        uuid REFERENCES life_event ON DELETE SET NULL, -- saving for a life event (a point of its plan) …
     plan_key             text,                                          -- … this one
     last_milestone       smallint NOT NULL DEFAULT 0,        -- highest of 25/50/75/100 already celebrated
+    account_id           uuid REFERENCES account ON DELETE SET NULL, -- the savings account the goal is kept in, as one of its pots
     status               text NOT NULL DEFAULT 'active',
     created_at           timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON goal (user_id);
+
+CREATE TABLE pot (   -- money set apart inside a savings account without a target: a buffer, the taxes
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    account_id uuid NOT NULL REFERENCES account ON DELETE CASCADE,
+    name       text NOT NULL,
+    balance    bigint NOT NULL DEFAULT 0 CHECK (balance >= 0),   -- what is in it, in cents
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX pot_user ON pot (user_id);
 
 CREATE TABLE budget_settings (
     user_id               uuid PRIMARY KEY REFERENCES app_user ON DELETE CASCADE,

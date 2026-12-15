@@ -474,6 +474,16 @@ const UPGRADES = `
   );
   CREATE UNIQUE INDEX IF NOT EXISTS challenge_one_running ON challenge (user_id, kind) WHERE status = 'active';
   CREATE INDEX IF NOT EXISTS challenge_user ON challenge (user_id);
+  ALTER TABLE goal ADD COLUMN IF NOT EXISTS account_id uuid REFERENCES account ON DELETE SET NULL;  -- the savings account the goal is kept in
+  CREATE TABLE IF NOT EXISTS pot (   -- money set apart inside a savings account without a target: a buffer, the taxes
+      id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+      account_id uuid NOT NULL REFERENCES account ON DELETE CASCADE,
+      name       text NOT NULL,
+      balance    bigint NOT NULL DEFAULT 0 CHECK (balance >= 0),   -- what is in it, in cents
+      created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS pot_user ON pot (user_id);
   CREATE TABLE IF NOT EXISTS transaction_receipt (   -- a photo of the receipt with a payment, one per transaction
       user_id        uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
       transaction_id uuid NOT NULL,

@@ -17,6 +17,7 @@ import { Trips } from './trips.js';
 import { NetWorth } from './networth.js';
 import { Review } from './review.js';
 import { Challenges } from './challenges.js';
+import { Pots } from './pots.js';
 import { Ask } from './ask.js';
 import { Transactions } from './transactions.js';
 import { Budgets } from './budgets.js';
@@ -47,6 +48,7 @@ export * from './trips.js';
 export * from './networth.js';
 export * from './review.js';
 export * from './challenges.js';
+export * from './pots.js';
 export * from './ask.js';
 export * from './transactions.js';
 export * from './budgets.js';
@@ -72,6 +74,7 @@ export const CONTRACT = {
   NetWorth,
   Review,
   Challenges,
+  Pots,
   Ask,
   Transactions,
   Budgets,

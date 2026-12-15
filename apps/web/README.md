@@ -27,6 +27,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `networth.tsx` | *What you own and what you owe* on Picture: the two sides with their totals, and the form for what the app cannot see |
 | `term.tsx` | The ? next to a term on a screen (`<Term id="buffer" />`): what it means in a few sentences, from `/api/terms` |
 | `ask.tsx` | Ask: the page behind 💬 with the question box, the answers with their figures and links, and examples to start from |
+| `pots.tsx` | Savings pots: the card on Goals that divides each savings account over the goals kept in it and pots without a target, with the forms to add a pot and move money |
 | `challenges.tsx` | Challenges: the card at the bottom of Goals with what runs, what can be started and how the earlier ones ended |
 | `review.tsx` | The review of a month or a year: the page, the card on Insights that leads to it, and the picture to share, drawn in the browser |
 | `investmentspage.tsx` | Investments: the index funds behind the plans, the split of each deposit, worth against put in, the spread by fund, asset class and region, and the value over time against what was put in |

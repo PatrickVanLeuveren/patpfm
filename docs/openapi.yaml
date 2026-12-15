@@ -3516,6 +3516,616 @@ paths:
                       type: string
                     description: Other questions to try
                 additionalProperties: false
+  /api/pots:
+    get:
+      tags:
+      - Screens
+      summary: 'Savings pots: each savings account with the goals and pots in it and what is in no pot'
+      operationId: get_pots
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - accounts
+                - loose
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - balance
+                      - inPots
+                      - free
+                      - short
+                      - pots
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in the savings account
+                        inPots:
+                          type: integer
+                          description: What its pots hold together
+                        free:
+                          type: integer
+                          description: What is in the account and in no pot; 0 when the pots hold more than the account
+                        short:
+                          type: integer
+                          description: How much more the pots hold than the account has; 0 when it fits
+                        pots:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - kind
+                            - id
+                            - name
+                            - balance
+                            - target
+                            properties:
+                              kind:
+                                enum:
+                                - goal
+                                - pot
+                                description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                              id:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              balance:
+                                type: integer
+                                description: What is in it
+                              target:
+                                anyOf:
+                                - type: integer
+                                - type: 'null'
+                                description: What the goal saves towards; null for a pot without a target
+                            additionalProperties: false
+                          description: The goals kept here first, then the pots, by name
+                      additionalProperties: false
+                    description: The active savings accounts of the user
+                  loose:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      - id
+                      - name
+                      - balance
+                      - target
+                      properties:
+                        kind:
+                          enum:
+                          - goal
+                          - pot
+                          description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in it
+                        target:
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                          description: What the goal saves towards; null for a pot without a target
+                      additionalProperties: false
+                    description: Goals that are not kept in an account
+                additionalProperties: false
+    post:
+      tags:
+      - Screens
+      summary: Adds a pot to a savings account, with money from what is in no pot
+      operationId: post_pots
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - accountId
+              - name
+              properties:
+                accountId:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  pattern: \S
+                amount:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000000000000
+                  description: What goes into it from the money that is in no pot. In cents; 0 when left out
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - accounts
+                - loose
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - balance
+                      - inPots
+                      - free
+                      - short
+                      - pots
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in the savings account
+                        inPots:
+                          type: integer
+                          description: What its pots hold together
+                        free:
+                          type: integer
+                          description: What is in the account and in no pot; 0 when the pots hold more than the account
+                        short:
+                          type: integer
+                          description: How much more the pots hold than the account has; 0 when it fits
+                        pots:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - kind
+                            - id
+                            - name
+                            - balance
+                            - target
+                            properties:
+                              kind:
+                                enum:
+                                - goal
+                                - pot
+                                description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                              id:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              balance:
+                                type: integer
+                                description: What is in it
+                              target:
+                                anyOf:
+                                - type: integer
+                                - type: 'null'
+                                description: What the goal saves towards; null for a pot without a target
+                            additionalProperties: false
+                          description: The goals kept here first, then the pots, by name
+                      additionalProperties: false
+                    description: The active savings accounts of the user
+                  loose:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      - id
+                      - name
+                      - balance
+                      - target
+                      properties:
+                        kind:
+                          enum:
+                          - goal
+                          - pot
+                          description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in it
+                        target:
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                          description: What the goal saves towards; null for a pot without a target
+                      additionalProperties: false
+                    description: Goals that are not kept in an account
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/pots/move:
+    post:
+      tags:
+      - Screens
+      summary: Moves an amount between two pots of a savings account, or between a pot and what is in no pot
+      operationId: post_pots_move
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - accountId
+              - from
+              - to
+              - amount
+              properties:
+                accountId:
+                  type: string
+                  format: uuid
+                from:
+                  anyOf:
+                  - type: object
+                    required:
+                    - kind
+                    - id
+                    properties:
+                      kind:
+                        enum:
+                        - goal
+                        - pot
+                        description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                      id:
+                        type: string
+                        format: uuid
+                  - type: 'null'
+                  description: A pot or a goal in the account; null for the money that is in no pot
+                to:
+                  anyOf:
+                  - type: object
+                    required:
+                    - kind
+                    - id
+                    properties:
+                      kind:
+                        enum:
+                        - goal
+                        - pot
+                        description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                      id:
+                        type: string
+                        format: uuid
+                  - type: 'null'
+                  description: A pot or a goal in the account; null for the money that is in no pot
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 1000000000000
+                  description: In cents
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - accounts
+                - loose
+                - nudges
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - balance
+                      - inPots
+                      - free
+                      - short
+                      - pots
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in the savings account
+                        inPots:
+                          type: integer
+                          description: What its pots hold together
+                        free:
+                          type: integer
+                          description: What is in the account and in no pot; 0 when the pots hold more than the account
+                        short:
+                          type: integer
+                          description: How much more the pots hold than the account has; 0 when it fits
+                        pots:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - kind
+                            - id
+                            - name
+                            - balance
+                            - target
+                            properties:
+                              kind:
+                                enum:
+                                - goal
+                                - pot
+                                description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                              id:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              balance:
+                                type: integer
+                                description: What is in it
+                              target:
+                                anyOf:
+                                - type: integer
+                                - type: 'null'
+                                description: What the goal saves towards; null for a pot without a target
+                            additionalProperties: false
+                          description: The goals kept here first, then the pots, by name
+                      additionalProperties: false
+                    description: The active savings accounts of the user
+                  loose:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      - id
+                      - name
+                      - balance
+                      - target
+                      properties:
+                        kind:
+                          enum:
+                          - goal
+                          - pot
+                          description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in it
+                        target:
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                          description: What the goal saves towards; null for a pot without a target
+                      additionalProperties: false
+                    description: Goals that are not kept in an account
+                  nudges:
+                    type: integer
+                    description: Messages this gave, such as a goal reaching a milestone
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/pots/goals/{id}:
+    put:
+      tags:
+      - Screens
+      summary: Keeps a savings goal in a savings account, or in none
+      operationId: put_pots_goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - accountId
+              properties:
+                accountId:
+                  anyOf:
+                  - type: string
+                    format: uuid
+                  - type: 'null'
+                  description: The savings account the goal is kept in; null to keep it in none
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - accounts
+                - loose
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - balance
+                      - inPots
+                      - free
+                      - short
+                      - pots
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in the savings account
+                        inPots:
+                          type: integer
+                          description: What its pots hold together
+                        free:
+                          type: integer
+                          description: What is in the account and in no pot; 0 when the pots hold more than the account
+                        short:
+                          type: integer
+                          description: How much more the pots hold than the account has; 0 when it fits
+                        pots:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - kind
+                            - id
+                            - name
+                            - balance
+                            - target
+                            properties:
+                              kind:
+                                enum:
+                                - goal
+                                - pot
+                                description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                              id:
+                                type: string
+                                format: uuid
+                              name:
+                                type: string
+                              balance:
+                                type: integer
+                                description: What is in it
+                              target:
+                                anyOf:
+                                - type: integer
+                                - type: 'null'
+                                description: What the goal saves towards; null for a pot without a target
+                            additionalProperties: false
+                          description: The goals kept here first, then the pots, by name
+                      additionalProperties: false
+                    description: The active savings accounts of the user
+                  loose:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - kind
+                      - id
+                      - name
+                      - balance
+                      - target
+                      properties:
+                        kind:
+                          enum:
+                          - goal
+                          - pot
+                          description: 'goal: a savings goal kept in this account; pot: money set apart without a target'
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        balance:
+                          type: integer
+                          description: What is in it
+                        target:
+                          anyOf:
+                          - type: integer
+                          - type: 'null'
+                          description: What the goal saves towards; null for a pot without a target
+                      additionalProperties: false
+                    description: Goals that are not kept in an account
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/pots/{id}:
+    patch:
+      tags:
+      - Screens
+      summary: Renames a pot
+      operationId: patch_pot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  pattern: \S
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Screens
+      summary: Removes a pot; what was in it is in no pot again
+      operationId: delete_pot
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/challenges:
     get:
       tags:
