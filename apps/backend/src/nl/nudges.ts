@@ -217,7 +217,7 @@ export const nudges: Record<string, string> = {
 
   // ---- lifeplans.ts: moving in together
   'Moving in together': 'Gaan samenwonen',
-  'Moved in together': 'Gaan samenwonen',
+  'Moved in together': 'Samen gaan wonen',
   'Moving costs': 'Verhuiskosten',
   'A van, boxes, the deposit for the new place and a few weeks of paying two rents.':
     'Een busje, dozen, de borg voor de nieuwe woning en een paar weken dubbele huur.',
@@ -257,8 +257,7 @@ export const nudges: Record<string, string> = {
   'Take out a term life insurance, so the mortgage can still be paid if one of you dies.':
     'Sluit een overlijdensrisicoverzekering af, zodat de hypotheek betaald kan blijven als een van jullie overlijdt.',
   'Insure the building from the day you get the keys.': 'Verzeker de woning vanaf de dag dat je de sleutel krijgt.',
-  'Once you have the keys, add your mortgage in the app.':
-    'Heb je de sleutel? Voeg dan je hypotheek toe in de app.',
+  'Once you have the keys, add your mortgage in the app.': 'Heb je de sleutel? Voeg dan je hypotheek toe in de app.',
   Mortgage: 'Hypotheek',
   'An example for a mortgage of about €300,000 at 4% over 30 years, with part of the interest back from the tax office. Set the amount from your mortgage offer.':
     'Een voorbeeld voor een hypotheek van ongeveer € 300.000 tegen 4% over 30 jaar, met een deel van de rente terug via de Belastingdienst. Vul het bedrag uit je hypotheekofferte in.',
@@ -330,8 +329,7 @@ export const nudges: Record<string, string> = {
   'You get {amount} a month.': 'Je krijgt {amount} per maand.',
   'Do the test calculation ↗': 'Maak een proefberekening ↗',
   'I applied': 'Ik heb het aangevraagd',
-  'The app sees no health insurance premium on your accounts.':
-    'De app ziet geen zorgpremie op je rekeningen.',
+  'The app sees no health insurance premium on your accounts.': 'De app ziet geen zorgpremie op je rekeningen.',
   'There is {assets} on your accounts; above {limit} on 1 January there is no care allowance.':
     'Er staat {assets} op je rekeningen; boven {limit} op 1 januari krijg je geen zorgtoeslag.',
   '{amount} before tax together': 'samen {amount} bruto',

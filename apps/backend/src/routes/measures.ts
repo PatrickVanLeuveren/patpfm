@@ -5,6 +5,7 @@ import { today as todayIs } from '../dates.js';
 import { tx, txAnswer } from '../db.js';
 import { extraRepayOffer } from '../extra.js';
 import { patternWidget } from '../finmonth.js';
+import { t } from '../i18n.js';
 import { MEASURES, MOVABLE, offerPeriod, visual, REPAYABLE } from '../measures.js';
 import { evaluateCondition, normaliseCondition, valueVars, render } from '../nudges.js';
 import { windfallOffer } from '../subscriptions.js';
@@ -79,10 +80,11 @@ export async function measureRoutes(api: FastifyInstance) {
         out.push({
           key,
           ruleId: r.id,
-          rule: r.name,
+          // The measure's own words are shown in the user's language; words the user changed stay as written.
+          rule: t(r.name),
           movable: key in MOVABLE,
-          title: render(r.message.en.title, vars).trim(),
-          body: render(r.message.en.body, vars).trim(),
+          title: render(t(r.message.en.title), vars).trim(),
+          body: render(t(r.message.en.body), vars).trim(),
           threshold: threshold ?? null,
           data,
         });
@@ -140,14 +142,24 @@ export async function measureRoutes(api: FastifyInstance) {
           ok: true,
           amount: repay.amount,
           repay,
-          pay: { iban: repay.iban, name: repay.name, amount: repay.amount, desc: `Extra repayment ${repay.name}` },
+          pay: {
+            iban: repay.iban,
+            name: repay.name,
+            amount: repay.amount,
+            desc: t('Extra repayment {name}', { name: repay.name }),
+          },
         });
       }
       if (action === 'transfer') {
         const r = await requestTransfer(
           c,
           req.userId,
-          { purpose: key, paydayId: null, amount, description: `${MOVABLE[key] ?? 'Part of extra money'} to savings` },
+          {
+            purpose: key,
+            paydayId: null,
+            amount,
+            description: MOVABLE[key] ? t(MOVABLE[key]) : t('Part of extra money to savings'),
+          },
           today,
         );
         if ('error' in r) return reply.code(409).send(r);
