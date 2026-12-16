@@ -30,6 +30,8 @@ export const EVENTS: Record<string, string> = {
   income_pattern_changed: 'Your income pattern changes (your financial month can or can no longer follow it)',
   consent_expiring: 'The permission to read an account at another bank runs out',
   price_increased: 'A subscription raises its price',
+  trial_ending: 'A free trial you added ends within three days',
+  cancelled_still_paid: 'A subscription you marked as cancelled is collected again, more than five weeks later',
   windfall_received: 'Extra money comes in (clearly more than usual, not a regular income)',
   goal_milestone: 'A savings goal reaches a milestone (25, 50, 75 or 100%)',
   goal_checked: 'Every day, for each savings goal',
@@ -111,6 +113,8 @@ const SUBJECT_EVENTS = new Set([
   'bill_not_covered',
   'consent_expiring',
   'price_increased',
+  'trial_ending',
+  'cancelled_still_paid',
   'windfall_received',
   'payment_missed',
   'income_received',
@@ -150,6 +154,8 @@ export type NudgeEvent =
   | 'bill_not_covered'
   | 'consent_expiring'
   | 'price_increased'
+  | 'trial_ending'
+  | 'cancelled_still_paid'
   | 'windfall_received'
   | 'transaction_received'
   | 'payment_missed'
@@ -435,6 +441,8 @@ export const EVENT_ACTIONS: Partial<Record<NudgeEvent, (subjectId: string | null
   income_pattern_changed: open(msg('See your financial month'), 'preferences', 'your-financial-month'),
   consent_expiring: open(msg('Renew permission'), 'preferences', 'accounts'),
   price_increased: series(msg('Review it')),
+  trial_ending: open(msg('See your subscriptions'), 'recurring'),
+  cancelled_still_paid: series(msg('See the payments')),
   windfall_received: open(msg('Move it to savings'), 'home'),
   goal_checked: at(msg('Adjust your goal'), 'goals'),
   mortgage_rate_ending: at(msg('See your mortgage'), 'mortgage'),

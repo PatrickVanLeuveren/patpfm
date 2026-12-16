@@ -5,6 +5,16 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 16 December 2026
 
+### Subscriptions: still using it, cancelling, free trials
+- **Do you still use this?** Under **Recurring → Subscriptions** the app asks it for each
+  subscription. The ones you do not use are added up: you see what cancelling them saves in a year.
+- **How to cancel** shows the steps for that kind of subscription, such as a streaming service, a
+  phone contract or a gym, and what notice they can ask of you.
+- **I cancelled it** marks a subscription as cancelled. If it is still collected more than five
+  weeks later, you get a nudge.
+- **Free trials**: add what you are trying for free and the day it ends. You get a nudge three days
+  before it starts to cost money, with what it will cost a year.
+
 ### The app in Dutch
 - **NL / EN** at the top right (and on the sign-in screen) switches the app between English and
   Dutch. Your choice is kept with you, so it is the same on every device. You can also set it

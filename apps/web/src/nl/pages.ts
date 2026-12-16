@@ -180,8 +180,6 @@ export const pages: Record<string, string> = {
   Subscriptions: 'Abonnementen',
   '<b>{amount}</b> <small>a year</small>': '<b>{amount}</b> <small>per jaar</small>',
   '{amount} a month · {share}% of your income': '{amount} per maand · {share}% van je inkomen',
-  'The repeating payments for services, most expensive per year first. A price rise is flagged when the price had been steady before.':
-    'De terugkerende betalingen voor diensten, de duurste per jaar bovenaan. Een prijsverhoging wordt gemeld als de prijs daarvoor steeds gelijk was.',
   '{cadence} since {date} · paid {n}×': '{cadence} sinds {date} · {n}× betaald',
   '<tag>price went up</tag> {from} → <b>{to}</b> on {date} (+{pct}%)':
     '<tag>prijs verhoogd</tag> {from} → <b>{to}</b> op {date} (+{pct}%)',

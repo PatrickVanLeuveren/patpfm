@@ -17,7 +17,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `routes/*.ts` | The HTTP layer, one file per area (`routes/home.ts` for Home, Insights and Outlook, `routes/transactions.ts`, `routes/goals.ts`, …): reads the request, calls the logic, shapes the answer |
 | `ledger.ts`, `commitments.ts` | Ingestion: duplicate check, enrichment, ledger insert, rollup update, re-categorisation; announced direct debits and scheduled orders |
 | `enrich.ts`, `merchants.ts`, `reference.ts` | Descriptor cleaning, merchant recognition, categorisation; the merchant register; categories and merchants that are seeded |
-| `recurring.ts`, `subscriptions.ts` | Recurring pattern detection; subscriptions, price rises, extra money |
+| `recurring.ts`, `subscriptions.ts` | Recurring pattern detection; subscriptions (price rises, still used, cancelled, free trials), extra money |
 | `forecast.ts`, `dates.ts`, `seasonal.ts`, `plans.ts` | Predicted payments and incomes on banking days, seasonal and weekly rhythm, planned one-off items |
 | `recompute.ts`, `recompute-types.ts`, `projection.ts`, `explain.ts`, `finmonth.ts` | `recompute`: the steps that bring a user up to date (`STEPS`), ending with free to spend (`sys.free_to_spend`) and its history; its types; the projected balance per day; the explanation; the financial month and where the period ends (`periodEnd`) |
 | `goals.ts`, `budgets.ts`, `setaside.ts`, `transfers.ts`, `preferences.ts` | Savings goals, budgets per category, pay yourself first and bill smoothing, transfer requests, tracked preferences |

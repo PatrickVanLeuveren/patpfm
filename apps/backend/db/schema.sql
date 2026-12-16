@@ -625,6 +625,25 @@ CREATE TABLE pot (   -- money set apart inside a savings account without a targe
 );
 CREATE INDEX pot_user ON pot (user_id);
 
+CREATE TABLE subscription_check (   -- what the user said about a subscription: still used, cancelled
+    user_id      uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    series_id    uuid NOT NULL REFERENCES recurring_series ON DELETE CASCADE,
+    used         text CHECK (used IN ('yes','no')),
+    answered_on  date,
+    cancelled_on date,
+    PRIMARY KEY (user_id, series_id)
+);
+CREATE TABLE subscription_trial (   -- a free trial the user wants to be reminded of before it starts to cost money
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    name       text NOT NULL,
+    ends_on    date NOT NULL,
+    amount     bigint NOT NULL CHECK (amount > 0),   -- what it costs after the trial, in cents
+    cadence    text NOT NULL DEFAULT 'monthly' CHECK (cadence IN ('monthly','yearly')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX subscription_trial_user ON subscription_trial (user_id);
+
 CREATE TABLE budget_settings (
     user_id               uuid PRIMARY KEY REFERENCES app_user ON DELETE CASCADE,
     safety_buffer         bigint NOT NULL DEFAULT 0,

@@ -30,15 +30,10 @@ import { Logo, Seasonal } from './merchant';
 import { YearAhead } from './yearahead';
 import { TripsCard } from './trips';
 import { ReviewCard } from './review';
+import { CADENCE } from './cadence';
+import { Subscriptions } from './subscriptions';
 
-export const CADENCE: Record<string, string> = {
-  weekly: t('Weekly'),
-  four_weekly: t('Every 4 weeks'),
-  monthly: t('Monthly'),
-  quarterly: t('Quarterly'),
-  half_yearly: t('Half-yearly'),
-  yearly: t('Yearly'),
-};
+export { CADENCE };
 const CAUSE: Record<string, string> = {
   initial: t('First calculation'),
   transaction: t('Transactions received'),
@@ -1188,76 +1183,6 @@ function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accoun
       <button onClick={onDone}>{t('Cancel')}</button>
       {error && <span className="error">{error}</span>}
     </div>
-  );
-}
-
-/** What the repeating services cost together, and which of them raised their price. */
-function Subscriptions() {
-  const { data } = useData<any>('/subscriptions');
-  if (!data?.subscriptions.length) return null;
-  return (
-    <section className="card subs" data-subscriptions>
-      <div className="row between">
-        <h2>{t('Subscriptions')}</h2>
-        <div className="right">
-          {rich('<b>{amount}</b> <small>a year</small>', {
-            b: (text) => <b className="subs-total">{text}</b>,
-            small: (text) => <span className="muted">{text}</span>,
-            amount: money0(data.perYear),
-          })}
-          <div className="muted small">
-            {data.shareOfIncome !== null
-              ? t('{amount} a month · {share}% of your income', {
-                  amount: money0(data.perMonth),
-                  share: Number(data.shareOfIncome).toLocaleString(locale),
-                })
-              : t('{amount} a month', { amount: money0(data.perMonth) })}
-          </div>
-        </div>
-      </div>
-      <p className="muted small">
-        {t(
-          'The repeating payments for services, most expensive per year first. A price rise is flagged when the price had been steady before.',
-        )}
-      </p>
-      <table className="plain subs-table">
-        <tbody>
-          {data.subscriptions.map((s: any) => (
-            <tr key={s.id}>
-              <td>
-                <span className="ava inline">{s.icon}</span>
-                <a className="plain" href={`#recurring/${s.id}`}>
-                  <b>{s.name}</b>
-                </a>
-                <div className="muted small">
-                  {t('{cadence} since {date} · paid {n}×', {
-                    cadence: CADENCE[s.cadence],
-                    date: day(s.since),
-                    n: s.payments,
-                  })}
-                </div>
-                {s.price && (
-                  <div className="small">
-                    {rich('<tag>price went up</tag> {from} → <b>{to}</b> on {date} (+{pct}%)', {
-                      tag: (text) => <span className="status warn">{text}</span>,
-                      b: (text) => <b>{text}</b>,
-                      from: money(s.price.from),
-                      to: money(s.price.to),
-                      date: day(s.price.date),
-                      pct: Number(s.price.pct).toLocaleString(locale),
-                    })}
-                  </div>
-                )}
-              </td>
-              <td className="num">
-                <b>{money(s.amount)}</b>
-                <div className="muted small">{t('{amount} a year', { amount: money0(s.perYear) })}</div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
   );
 }
 
