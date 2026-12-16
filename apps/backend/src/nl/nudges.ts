@@ -477,4 +477,37 @@ export const nudges: Record<string, string> = {
   'Your transfer of {{amount}} takes longer than usual ⏳': 'Je overboeking van {{amount}} duurt langer dan normaal ⏳',
   "The bank has not carried it out yet and we are looking into it. You don't need to do anything: you'll hear from us when it goes through or doesn't.":
     'De bank heeft hem nog niet uitgevoerd en we zoeken het uit. Je hoeft niets te doen: je hoort van ons zodra hij is gelukt of niet.',
+  'Your trial of {{name}} ends {{when}} ⏳': 'Je proefperiode van {{name}} eindigt {{when}} ⏳',
+  'After that it costs {{price}}. Not for you? Cancel it before {{date}}: Recurring shows how.':
+    'Daarna kost het {{price}}. Niets voor jou? Zeg het op vóór {{date}}: bij Terugkerend zie je hoe.',
+  '{{name}} still collected {{amount}} 🧐': '{{name}} heeft toch {{amount}} afgeschreven 🧐',
+  'You marked it as cancelled on {{cancelled}}, and it was collected again on {{date}}. Ask them for the confirmation of your cancellation; a direct debit can be reversed at your bank within 8 weeks.':
+    'Je gaf op {{cancelled}} aan dat je het had opgezegd, en op {{date}} is er weer afgeschreven. Vraag ze om de bevestiging van je opzegging; een automatische incasso kun je binnen 8 weken bij je bank terugboeken.',
+  'See your subscriptions': 'Bekijk je abonnementen',
+  'See the payments': 'Bekijk de betalingen',
+  tomorrow: 'morgen',
+  'in {n} days': 'over {n} dagen',
+  '{amount} a year': '{amount} per jaar',
+  '{amount} a month, {year} a year': '{amount} per maand, {year} per jaar',
+  'Cancel in your account on their site or in their app, usually under Account, Membership or Subscription.':
+    'Zeg op in je account op hun site of in hun app, meestal onder Account, Lidmaatschap of Abonnement.',
+  'Signed up through the App Store or Google Play? Then cancel it there, under Subscriptions.':
+    'Afgesloten via de App Store of Google Play? Zeg het dan daar op, onder Abonnementen.',
+  'It usually keeps working until the end of the period you paid for.':
+    'Meestal blijft het werken tot het einde van de periode waarvoor je hebt betaald.',
+  'Look up the end date of your contract. After the first term you can cancel on any day, with at most one month of notice.':
+    'Zoek de einddatum van je contract op. Na de eerste looptijd kun je elke dag opzeggen, met een opzegtermijn van hooguit een maand.',
+  'Moving to another provider? The new one cancels the old one for you, and you keep your number.':
+    'Stap je over naar een andere aanbieder? De nieuwe zegt de oude voor je op, en je houdt je nummer.',
+  'Otherwise cancel in your account on their site or by phone, and ask for a confirmation by e-mail.':
+    'Zeg anders op in je account op hun site of telefonisch, en vraag om een bevestiging per e-mail.',
+  'Check the term you signed up for: a first year usually has to be finished. After that you can cancel in any month, with at most one month of notice.':
+    'Kijk voor welke looptijd je hebt getekend: een eerste jaar moet je meestal afmaken. Daarna kun je elke maand opzeggen, met een opzegtermijn van hooguit een maand.',
+  'Cancel the way you signed up (online if you signed up online) and keep the confirmation.':
+    'Zeg op zoals je het hebt afgesloten (online als je het online afsloot) en bewaar de bevestiging.',
+  'Stopping the direct debit at your bank does not end the contract: cancel with the company first.':
+    'De automatische incasso stoppen bij je bank beëindigt het contract niet: zeg eerst op bij het bedrijf.',
+  'Then mark it as cancelled here: the app tells you when it is collected again all the same.':
+    'Geef het daarna hier aan als opgezegd: de app laat het je weten als er toch weer wordt afgeschreven.',
+  'A trial that already ended cannot be added': 'Een proefperiode die al voorbij is, kun je niet toevoegen',
 };

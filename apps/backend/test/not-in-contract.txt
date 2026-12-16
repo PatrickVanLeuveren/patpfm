@@ -95,7 +95,6 @@ GET /api/rhythm
 DELETE /api/scheduled/:id
 PATCH /api/scheduled/:id
 GET /api/seasonal
-GET /api/subscriptions
 GET /api/tags
 GET /api/transactions
 GET /api/transactions/:id

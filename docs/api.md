@@ -2051,6 +2051,24 @@ subscription, plus those in the categories phone, internet and TV, and subscript
 `payments` and `price`. The reply also has the totals `perMonth` and `perYear` and `shareOfIncome` (percent of your monthly income). Recurring shows
 this list above the other patterns.
 
+**Still used, and cancelling.** The app cannot see whether a subscription is used, so it asks.
+`PUT /api/subscriptions/{id}` with `{ "used": "yes" | "no" }` keeps the answer; `ask` on the item
+is true while there is none, or when it is older than 180 days. Those answered `no` and not
+cancelled are counted in `unused` (`count`, `perYear`). `cancel` on each item is how to cancel a
+subscription of that kind, as steps in the user's language: an online service, a contract (phone,
+internet) or a membership (hobbies and sport). `{ "cancelled": true }` marks it as cancelled today
+(`cancelledOn`), `false` takes that back. A payment more than 35 days after that day is
+`paidAfterCancel` (`date`, `amount`) and fires the nudge event `cancelled_still_paid` once
+(placeholders `{{name}}`, `{{amount}}`, `{{date}}`, `{{cancelled}}`). 404 for an id that is not one
+of your subscriptions.
+
+**Free trials.** `POST /api/subscriptions/trials` with `{ "name", "endsOn", "amount", "cadence" }`
+(`amount` in cents is what it costs each `monthly`, the default, or `yearly` after the trial; 400
+when `endsOn` is in the past) adds a trial, `DELETE /api/subscriptions/trials/{id}` removes it. They
+are in `trials` of the list (`daysLeft`, `perYear`) until a week after the end. A trial that ends
+within three days fires the nudge event `trial_ending` once (placeholders `{{name}}`, `{{when}}`,
+`{{price}}`, `{{date}}`). Both rules are added the first time they are needed.
+
 `price` is set when the latest payment is more than 2% and at least €0.50 above the two payments
 before it, and those two were equal within 2%: `{ from, to, pct, date }`. A rise is reported once:
 the nudge event `price_increased` fires for it (placeholders `{{name}}`, `{{amount}}`, `{{old}}`,

@@ -45,7 +45,7 @@ import { isAdminPath } from '../src/reporting.js';
 import { roundUp } from '../src/calc.js';
 import { shortfallFixes } from '../src/measures.js';
 import { budgetState } from '../src/budgets.js';
-import { isWindfall, priceChange } from '../src/subscriptions.js';
+import { howToCancel, isWindfall, paidAfter, priceChange } from '../src/subscriptions.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
 import { MEASURES } from '../src/measures.js';
@@ -1293,6 +1293,24 @@ test('subscriptions: a price rise needs a steady price before it', () => {
   assert.equal(priceChange(pay(1399, 1399, 1420)), null);
   assert.equal(priceChange(pay(1399, 1399, 1199)), null);
   assert.equal(priceChange(pay(1399, 1599)), null);
+});
+
+test('subscriptions: a payment more than five weeks after cancelling is one too many', () => {
+  const payments = ['2026-01-12', '2026-02-12', '2026-03-12'].map((date) => ({ date, amount: -1399 }));
+  assert.equal(paidAfter(payments, null), null);
+  // the payment within the month of notice still belongs to the contract
+  assert.equal(paidAfter(payments, '2026-02-20'), null);
+  assert.deepEqual(paidAfter(payments, '2026-01-20'), { date: '2026-03-12', amount: 1399 });
+});
+
+test('subscriptions: how to cancel follows the kind of subscription', () => {
+  assert.match(howToCancel('leisure.subscriptions')[0], /^Cancel in your account/);
+  assert.match(howToCancel('living.phone')[0], /^Look up the end date of your contract/);
+  assert.match(howToCancel('living.housing.internet_tv')[1], /keep your number/);
+  assert.match(howToCancel('leisure.hobbies')[0], /^Check the term you signed up for/);
+  // every kind ends with: cancel with the company, then mark it here
+  for (const path of ['leisure.subscriptions', 'living.phone', 'leisure.hobbies'])
+    assert.match(howToCancel(path).at(-1)!, /^Then mark it as cancelled here/);
 });
 
 test('windfall: at least 200 euro and at least a fifth of the main income', () => {

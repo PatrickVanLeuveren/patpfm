@@ -266,6 +266,10 @@ Recurring shows the patterns the app found in your transactions: rent, salary, s
 - **Not right?** Pause a pattern or remove it. A pattern marked *Not sure* was seen too few times to rely on. Paused and stopped patterns are listed under *Not used* and do not count in predictions.
 - **Seen twice.** Rent, a mortgage, insurance, a loan, your phone, subscriptions, your salary and benefits are expected after two monthly payments of nearly the same amount; other payments after three. Such a pattern says *seen twice, waiting for the third*, and Coming up says *seen twice so far*. If the third payment is more than 5 days late, the app stops expecting it, without a warning. Once the third comes, it is a pattern like any other.
 - **Subscriptions** lists what you pay for regularly, with the cost per month and per year, and marks **price rises**.
+  - **Do you still use this?** The app cannot see whether you use a subscription, so it asks: *Yes* or *Not really*. The ones you do not use are counted at the top with what cancelling them saves in a year. The question comes back after half a year.
+  - **How to cancel** gives the steps for that kind of subscription (a streaming service or app, a phone or internet contract, a gym or club) and what the rules are: after the first term you can cancel with at most one month of notice.
+  - **I cancelled it** marks the subscription as cancelled. You get a nudge when it is collected again more than five weeks later.
+  - **Free trials**: add what you are trying for free, with the day the trial ends and what it costs after that. You get a nudge three days before it starts to cost money.
 - **Announced and scheduled** holds payments you know are coming, such as an invoice with a due date.
 - **Planned one-offs** are single payments or incomes you add yourself, such as a holiday booking or a tax refund. They count in the outlook and in free to spend.
 

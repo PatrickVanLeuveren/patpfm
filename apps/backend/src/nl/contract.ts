@@ -188,4 +188,10 @@ export const contract: Record<string, string> = {
   'counterpartyAccount is text': 'counterpartyAccount is tekst',
   'status is pending or booked': 'status is pending of booked',
   'transactions must be an array of at most 50000 items': 'transactions moet een lijst zijn van maximaal 50000 items',
+  'Say yes or no': 'Zeg ja of nee',
+  'Say whether you cancelled it': 'Geef aan of je het hebt opgezegd',
+  'Give the trial a name (40 characters at most)': 'Geef de proefperiode een naam (maximaal 40 tekens)',
+  'Fill in the day the trial ends': 'Vul de dag in waarop de proefperiode eindigt',
+  'Fill in what it costs after the trial': 'Vul in wat het kost na de proefperiode',
+  'Choose a month or a year': 'Kies per maand of per jaar',
 };

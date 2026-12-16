@@ -25,7 +25,7 @@ notes marked **Since** say where each gap stands on 10 December 2026.
 
 | Gap | Why |
 |---|---|
-| **Subscriptions hub**: every subscription, the yearly cost, price increases flagged, free trial ending, "have you used this?", how to cancel | The single most appreciated PFM feature in this age group; the detection is already there. **Since:** the list with cost per month and year and a nudge on a price rise are built; trial ending, usage and cancelling are not |
+| **Subscriptions hub**: every subscription, the yearly cost, price increases flagged, free trial ending, "have you used this?", how to cancel | The single most appreciated PFM feature in this age group; the detection is already there. **Since:** the list with cost per month and year and a nudge on a price rise are built; trial ending, usage and cancelling are not. **Now also:** the question whether you still use each one with what cancelling the unused ones saves, how to cancel per kind of subscription, marking one as cancelled with a nudge when it is collected again, and free trials you add with a nudge three days before they end. A trial cannot be seen in bank data, so you add it yourself |
 | **"Can I afford this?"** as a question: an amount and a date in, a yes or no with the effect on the outlook out | The engine can answer it; there is no place to ask |
 | **Irregular income**: side jobs, zero-hours contracts, student finance, freelancers; smoothing income over months and setting tax aside | Many in this group have no fixed salary day; the period logic assumes one main income |
 | **Debts and pay-later**: student debt, pay-later purchases, overdraft, credit card; what is due when, and the cost | Pay-later is where this group gets into trouble first |

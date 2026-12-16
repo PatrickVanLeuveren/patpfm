@@ -14,6 +14,7 @@ import { pages } from './pages';
 import { pay } from './pay';
 import { pots } from './pots';
 import { products } from './products';
+import { subscriptions } from './subscriptions';
 
 /** The texts per part. The same English text in two parts has the same Dutch one. */
 export const PARTS: Record<string, Record<string, string>> = {
@@ -29,5 +30,6 @@ export const PARTS: Record<string, Record<string, string>> = {
   pay,
   pots,
   products,
+  subscriptions,
 };
 export const NL: Record<string, string> = Object.assign({}, ...Object.values(PARTS));

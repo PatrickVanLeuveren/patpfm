@@ -129,7 +129,7 @@
   },
   "apps/web/src/pages.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 47
+      "count": 45
     }
   },
   "apps/web/src/pay.tsx": {

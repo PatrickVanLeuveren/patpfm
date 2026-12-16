@@ -8846,7 +8846,7 @@ paths:
     get:
       tags:
       - Recurring and expected
-      summary: Subscriptions with cost per month and year, and price rises
+      summary: 'Subscriptions: cost per month and year, price rises, what you no longer use, cancelled ones and free trials'
       operationId: get_subscriptions
       responses:
         '200':
@@ -8855,15 +8855,43 @@ paths:
             application/json:
               schema:
                 type: object
+                required:
+                - subscriptions
+                - perMonth
+                - perYear
+                - shareOfIncome
+                - risen
+                - unused
+                - trials
                 properties:
                   subscriptions:
                     type: array
                     items:
                       type: object
+                      required:
+                      - id
+                      - name
+                      - icon
+                      - category
+                      - cadence
+                      - amount
+                      - perMonth
+                      - perYear
+                      - since
+                      - lastPaid
+                      - nextExpected
+                      - payments
+                      - price
+                      - used
+                      - ask
+                      - cancelledOn
+                      - paidAfterCancel
+                      - cancel
                       properties:
                         id:
                           type: string
                           format: uuid
+                          description: The recurring pattern behind it
                         name:
                           type: string
                         icon:
@@ -8874,6 +8902,7 @@ paths:
                           type: string
                         amount:
                           type: integer
+                          description: What it costs each time; after a price rise the new price
                         perMonth:
                           type: integer
                         perYear:
@@ -8885,22 +8914,594 @@ paths:
                           type: string
                           format: date
                         nextExpected:
-                          type: string
-                          format: date
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
                         payments:
                           type: integer
                         price:
-                          type: 'null'
+                          anyOf:
+                          - type: object
+                            required:
+                            - from
+                            - to
+                            - pct
+                            - date
+                            properties:
+                              from:
+                                type: integer
+                              to:
+                                type: integer
+                              pct:
+                                type: number
+                              date:
+                                type: string
+                                format: date
+                            additionalProperties: false
+                          - type: 'null'
+                          description: 'A price rise: the latest payment against the steady price before it'
+                        used:
+                          anyOf:
+                          - enum:
+                            - yes
+                            - no
+                          - type: 'null'
+                          description: What the user said about still using it
+                        ask:
+                          type: boolean
+                          description: 'The question is open: never answered, or longer than half a year ago'
+                        cancelledOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day the user said they cancelled it
+                        paidAfterCancel:
+                          anyOf:
+                          - type: object
+                            required:
+                            - date
+                            - amount
+                            properties:
+                              date:
+                                type: string
+                                format: date
+                              amount:
+                                type: integer
+                            additionalProperties: false
+                          - type: 'null'
+                          description: A payment more than five weeks after that day
+                        cancel:
+                          type: array
+                          items:
+                            type: string
+                          description: How to cancel one of this kind, step by step
+                      additionalProperties: false
+                    description: Most expensive per year first
                   perMonth:
                     type: integer
                   perYear:
                     type: integer
                   shareOfIncome:
-                    type: number
+                    anyOf:
+                    - type: number
+                    - type: 'null'
+                    description: Percent of the monthly income of the last 90 days
                   risen:
                     type: integer
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+                    description: How many raised their price
+                  unused:
+                    type: object
+                    required:
+                    - count
+                    - perYear
+                    properties:
+                      count:
+                        type: integer
+                      perYear:
+                        type: integer
+                    additionalProperties: false
+                    description: Those the user said they do not use and has not cancelled, and what they cost a year together
+                  trials:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - endsOn
+                      - amount
+                      - cadence
+                      - perYear
+                      - daysLeft
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        endsOn:
+                          type: string
+                          format: date
+                        amount:
+                          type: integer
+                          description: What it costs each month or year after the trial
+                        cadence:
+                          enum:
+                          - monthly
+                          - yearly
+                        perYear:
+                          type: integer
+                        daysLeft:
+                          type: integer
+                          description: Days until it ends; 0 on the day, negative after it
+                      additionalProperties: false
+                    description: Free trials, the first to end first; gone a week after the end
+                additionalProperties: false
+  /api/subscriptions/{id}:
+    put:
+      tags:
+      - Recurring and expected
+      summary: Says whether you still use a subscription, or that you cancelled it
+      operationId: put_subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                used:
+                  enum:
+                  - yes
+                  - no
+                  description: Do you still use it?
+                cancelled:
+                  type: boolean
+                  description: 'true: cancelled today; false: not cancelled after all'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - subscriptions
+                - perMonth
+                - perYear
+                - shareOfIncome
+                - risen
+                - unused
+                - trials
+                properties:
+                  subscriptions:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - icon
+                      - category
+                      - cadence
+                      - amount
+                      - perMonth
+                      - perYear
+                      - since
+                      - lastPaid
+                      - nextExpected
+                      - payments
+                      - price
+                      - used
+                      - ask
+                      - cancelledOn
+                      - paidAfterCancel
+                      - cancel
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          description: The recurring pattern behind it
+                        name:
+                          type: string
+                        icon:
+                          type: string
+                        category:
+                          type: string
+                        cadence:
+                          type: string
+                        amount:
+                          type: integer
+                          description: What it costs each time; after a price rise the new price
+                        perMonth:
+                          type: integer
+                        perYear:
+                          type: integer
+                        since:
+                          type: string
+                          format: date
+                        lastPaid:
+                          type: string
+                          format: date
+                        nextExpected:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                        payments:
+                          type: integer
+                        price:
+                          anyOf:
+                          - type: object
+                            required:
+                            - from
+                            - to
+                            - pct
+                            - date
+                            properties:
+                              from:
+                                type: integer
+                              to:
+                                type: integer
+                              pct:
+                                type: number
+                              date:
+                                type: string
+                                format: date
+                            additionalProperties: false
+                          - type: 'null'
+                          description: 'A price rise: the latest payment against the steady price before it'
+                        used:
+                          anyOf:
+                          - enum:
+                            - yes
+                            - no
+                          - type: 'null'
+                          description: What the user said about still using it
+                        ask:
+                          type: boolean
+                          description: 'The question is open: never answered, or longer than half a year ago'
+                        cancelledOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day the user said they cancelled it
+                        paidAfterCancel:
+                          anyOf:
+                          - type: object
+                            required:
+                            - date
+                            - amount
+                            properties:
+                              date:
+                                type: string
+                                format: date
+                              amount:
+                                type: integer
+                            additionalProperties: false
+                          - type: 'null'
+                          description: A payment more than five weeks after that day
+                        cancel:
+                          type: array
+                          items:
+                            type: string
+                          description: How to cancel one of this kind, step by step
+                      additionalProperties: false
+                    description: Most expensive per year first
+                  perMonth:
+                    type: integer
+                  perYear:
+                    type: integer
+                  shareOfIncome:
+                    anyOf:
+                    - type: number
+                    - type: 'null'
+                    description: Percent of the monthly income of the last 90 days
+                  risen:
+                    type: integer
+                    description: How many raised their price
+                  unused:
+                    type: object
+                    required:
+                    - count
+                    - perYear
+                    properties:
+                      count:
+                        type: integer
+                      perYear:
+                        type: integer
+                    additionalProperties: false
+                    description: Those the user said they do not use and has not cancelled, and what they cost a year together
+                  trials:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - endsOn
+                      - amount
+                      - cadence
+                      - perYear
+                      - daysLeft
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        endsOn:
+                          type: string
+                          format: date
+                        amount:
+                          type: integer
+                          description: What it costs each month or year after the trial
+                        cadence:
+                          enum:
+                          - monthly
+                          - yearly
+                        perYear:
+                          type: integer
+                        daysLeft:
+                          type: integer
+                          description: Days until it ends; 0 on the day, negative after it
+                      additionalProperties: false
+                    description: Free trials, the first to end first; gone a week after the end
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/subscriptions/trials:
+    post:
+      tags:
+      - Recurring and expected
+      summary: Adds a free trial to be reminded of before it ends
+      operationId: post_subscription_trial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - endsOn
+              - amount
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  pattern: \S
+                endsOn:
+                  type: string
+                  format: date
+                amount:
+                  type: integer
+                  minimum: 1
+                  maximum: 100000000
+                  description: In cents, each month or year
+                cadence:
+                  enum:
+                  - monthly
+                  - yearly
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - subscriptions
+                - perMonth
+                - perYear
+                - shareOfIncome
+                - risen
+                - unused
+                - trials
+                properties:
+                  subscriptions:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - icon
+                      - category
+                      - cadence
+                      - amount
+                      - perMonth
+                      - perYear
+                      - since
+                      - lastPaid
+                      - nextExpected
+                      - payments
+                      - price
+                      - used
+                      - ask
+                      - cancelledOn
+                      - paidAfterCancel
+                      - cancel
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          description: The recurring pattern behind it
+                        name:
+                          type: string
+                        icon:
+                          type: string
+                        category:
+                          type: string
+                        cadence:
+                          type: string
+                        amount:
+                          type: integer
+                          description: What it costs each time; after a price rise the new price
+                        perMonth:
+                          type: integer
+                        perYear:
+                          type: integer
+                        since:
+                          type: string
+                          format: date
+                        lastPaid:
+                          type: string
+                          format: date
+                        nextExpected:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                        payments:
+                          type: integer
+                        price:
+                          anyOf:
+                          - type: object
+                            required:
+                            - from
+                            - to
+                            - pct
+                            - date
+                            properties:
+                              from:
+                                type: integer
+                              to:
+                                type: integer
+                              pct:
+                                type: number
+                              date:
+                                type: string
+                                format: date
+                            additionalProperties: false
+                          - type: 'null'
+                          description: 'A price rise: the latest payment against the steady price before it'
+                        used:
+                          anyOf:
+                          - enum:
+                            - yes
+                            - no
+                          - type: 'null'
+                          description: What the user said about still using it
+                        ask:
+                          type: boolean
+                          description: 'The question is open: never answered, or longer than half a year ago'
+                        cancelledOn:
+                          anyOf:
+                          - type: string
+                            format: date
+                          - type: 'null'
+                          description: The day the user said they cancelled it
+                        paidAfterCancel:
+                          anyOf:
+                          - type: object
+                            required:
+                            - date
+                            - amount
+                            properties:
+                              date:
+                                type: string
+                                format: date
+                              amount:
+                                type: integer
+                            additionalProperties: false
+                          - type: 'null'
+                          description: A payment more than five weeks after that day
+                        cancel:
+                          type: array
+                          items:
+                            type: string
+                          description: How to cancel one of this kind, step by step
+                      additionalProperties: false
+                    description: Most expensive per year first
+                  perMonth:
+                    type: integer
+                  perYear:
+                    type: integer
+                  shareOfIncome:
+                    anyOf:
+                    - type: number
+                    - type: 'null'
+                    description: Percent of the monthly income of the last 90 days
+                  risen:
+                    type: integer
+                    description: How many raised their price
+                  unused:
+                    type: object
+                    required:
+                    - count
+                    - perYear
+                    properties:
+                      count:
+                        type: integer
+                      perYear:
+                        type: integer
+                    additionalProperties: false
+                    description: Those the user said they do not use and has not cancelled, and what they cost a year together
+                  trials:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - endsOn
+                      - amount
+                      - cadence
+                      - perYear
+                      - daysLeft
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        endsOn:
+                          type: string
+                          format: date
+                        amount:
+                          type: integer
+                          description: What it costs each month or year after the trial
+                        cadence:
+                          enum:
+                          - monthly
+                          - yearly
+                        perYear:
+                          type: integer
+                        daysLeft:
+                          type: integer
+                          description: Days until it ends; 0 on the day, negative after it
+                      additionalProperties: false
+                    description: Free trials, the first to end first; gone a week after the end
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/subscriptions/trials/{id}:
+    delete:
+      tags:
+      - Recurring and expected
+      summary: Removes a free trial
+      operationId: delete_subscription_trial
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/goals:
     get:
       tags:

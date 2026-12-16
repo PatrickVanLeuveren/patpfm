@@ -34,6 +34,8 @@ const NUDGE_ART: Record<string, ArtName> = {
   goal_milestone: 'nudge-goal-milestone',
   goal_checked: 'nudge-goal-milestone',
   price_increased: 'nudge-subscription-change',
+  trial_ending: 'nudge-subscription-change',
+  cancelled_still_paid: 'nudge-subscription-change',
   pattern_ending: 'recurring-bills',
   insurance_renewal: 'policy',
   insurance_health_switch: 'policy',
