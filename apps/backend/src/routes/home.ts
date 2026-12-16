@@ -61,7 +61,8 @@ export async function homeRoutes(api: FastifyInstance) {
     ).rows.map((a) => withConnection(a));
     const upcoming = (await forecastItems(req.userId, addDays(t, 30)))
       .filter((i) => i.status === 'expected')
-      .slice(0, 6);
+      // Everything of the next 30 days, incomes as well as payments: Home shows it as a list, as in and out, and per day.
+      .slice(0, 60);
     const missed = (await forecastItems(req.userId, t)).filter((i) => i.status === 'missed');
     // The days until the next income on which money goes out or comes in, marked in the per-day strip.
     const ahead = fts?.periodEnd ? await forecastItems(req.userId, fts.periodEnd) : [];

@@ -4,6 +4,7 @@
  */
 import { activity } from './activity';
 import { app } from './app';
+import { comingup } from './comingup';
 import { common } from './common';
 import { goals } from './goals';
 import { more } from './more';
@@ -21,6 +22,7 @@ import { subscriptions } from './subscriptions';
 export const PARTS: Record<string, Record<string, string>> = {
   activity,
   app,
+  comingup,
   common,
   goals,
   more,

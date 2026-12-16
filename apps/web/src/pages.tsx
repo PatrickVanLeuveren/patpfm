@@ -33,6 +33,7 @@ import { ReviewCard } from './review';
 import { CADENCE } from './cadence';
 import { Subscriptions } from './subscriptions';
 import { SharedCard } from './sharedview';
+import { ComingUp } from './comingup';
 
 export { CADENCE };
 const CAUSE: Record<string, string> = {
@@ -307,7 +308,12 @@ export function Home() {
         <IncomeRhythmCard onSaved={again} />
         <section className="card">
           <h2>{t('Coming up')}</h2>
-          <Items items={data.upcoming} empty={t('Nothing on the radar for the next 30 days ✌️')} />
+          <ComingUp
+            items={data.upcoming}
+            today={data.today}
+            list={(items) => <Items items={items} empty="" />}
+            empty={<Empty art="outlook">{t('Nothing on the radar for the next 30 days ✌️')}</Empty>}
+          />
           <p>
             <a href="#outlook">{t('Full outlook · Can I afford this? ›')}</a>
           </p>
