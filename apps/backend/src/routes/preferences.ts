@@ -1,7 +1,15 @@
 import type { FastifyInstance } from 'fastify';
 import { today as todayIs } from '../dates.js';
 import { pool, txAnswer } from '../db.js';
-import { loadPreferences, PREFERENCES, showPreference, preferenceByKey, changePreferences } from '../preferences.js';
+import { t } from '../i18n.js';
+import {
+  loadPreferences,
+  PREFERENCES,
+  showPreference,
+  shownPreference,
+  preferenceByKey,
+  changePreferences,
+} from '../preferences.js';
 import { recompute } from '../recompute.js';
 
 export async function preferenceRoutes(api: FastifyInstance) {
@@ -15,7 +23,7 @@ export async function preferenceRoutes(api: FastifyInstance) {
     ).rows;
     return {
       fields: PREFERENCES.map((d) => ({
-        ...d,
+        ...shownPreference(d),
         column: undefined,
         value: values[d.key],
         shown: showPreference(d, values[d.key]),
@@ -24,7 +32,7 @@ export async function preferenceRoutes(api: FastifyInstance) {
         const d = preferenceByKey(h.key);
         return {
           ...h,
-          label: d?.label ?? h.key,
+          label: d ? t(d.label) : h.key,
           from: d ? showPreference(d, h.from) : String(h.from),
           to: d ? showPreference(d, h.to) : String(h.to),
         };

@@ -65,7 +65,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 7,
       message: {
         title: msg('Your balance is heading below your buffer 📉'),
-        body: msg('In the next 30 days it comes {{value}} short of the buffer you want to keep. Moving a payment or spending a little less now prevents it.'),
+        body: msg(
+          'In the next 30 days it comes {{value}} short of the buffer you want to keep. Moving a payment or spending a little less now prevents it.',
+        ),
       },
     }),
   },
@@ -95,7 +97,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 7,
       message: {
         title: msg('This month is running expensive 🏃'),
-        body: msg('At this pace you end the month {{value}} above what is normal for you. Slowing down now is easier than catching up later.'),
+        body: msg(
+          'At this pace you end the month {{value}} above what is normal for you. Slowing down now is easier than catching up later.',
+        ),
       },
     }),
   },
@@ -116,7 +120,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 25,
       message: {
         title: msg('Your savings rate is {{value}} 🪙'),
-        body: msg('That is the share of your income you kept over the last three months, below the {{threshold}}% you aim for. One fixed cost less or a monthly amount to a goal moves it most.'),
+        body: msg(
+          'That is the share of your income you kept over the last three months, below the {{threshold}}% you aim for. One fixed cost less or a monthly amount to a goal moves it most.',
+        ),
       },
     }),
   },
@@ -162,7 +168,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 14,
       message: {
         title: msg('Your goals need {{value}} more a month 🎯'),
-        body: msg('That is on top of what you had left over lately. Move a target date, lower a target, or free up money each month.'),
+        body: msg(
+          'That is on top of what you had left over lately. Move a target date, lower a target, or free up money each month.',
+        ),
       },
     }),
   },
@@ -205,7 +213,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 10,
       message: {
         title: msg('{{value}} is left over before payday 💸'),
-        body: msg('Until your next income your balance stays that far above your buffer. Moved to savings now, it does not disappear into next month.'),
+        body: msg(
+          'Until your next income your balance stays that far above your buffer. Moved to savings now, it does not disappear into next month.',
+        ),
       },
     }),
   },
@@ -230,7 +240,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 20,
       message: {
         title: msg('Your round-ups last month: {{value}} 🪙'),
-        body: msg('That is every everyday payment rounded up to the next euro. Small enough not to miss, and it adds up over a year.'),
+        body: msg(
+          'That is every everyday payment rounded up to the next euro. Small enough not to miss, and it adds up over a year.',
+        ),
       },
     }),
   },
@@ -260,7 +272,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 3,
       message: {
         title: msg('You are heading {{value}} below zero ⚠️'),
-        body: msg('That is where your balance goes in the next 30 days if nothing changes. These are the ways to prevent it, the cheapest first.'),
+        body: msg(
+          'That is where your balance goes in the next 30 days if nothing changes. These are the ways to prevent it, the cheapest first.',
+        ),
       },
     }),
   },
@@ -282,7 +296,9 @@ export const MEASURES: Measure[] = [
       cooldownDays: 5,
       message: {
         title: msg('A budget is going faster than the month 🧺'),
-        body: msg('At this pace it is used up before your next income. The amount per week shows what keeps it within the budget.'),
+        body: msg(
+          'At this pace it is used up before your next income. The amount per week shows what keeps it within the budget.',
+        ),
       },
     }),
   },
