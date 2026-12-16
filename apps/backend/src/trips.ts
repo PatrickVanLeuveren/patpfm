@@ -109,13 +109,12 @@ const sameTag = async (c: Db, userId: string, tag: string, notId?: string) =>
 const sameName = () => t('You already have a trip with this name');
 
 export async function addTrip(c: Db, userId: string, trip: TripDays) {
-  const t = trip;
   if (await sameTag(c, userId, trip.tag)) throw new TripError(sameName(), 'name', 409);
   const { rows } = await c.query<{ id: string }>(
     `INSERT INTO trip (user_id, name, tag, starts_on, ends_on) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [userId, t.name, t.tag, t.startsOn, t.endsOn],
+    [userId, trip.name, trip.tag, trip.startsOn, trip.endsOn],
   );
-  await tagTrip(c, userId, { ...t, id: rows[0].id });
+  await tagTrip(c, userId, { ...trip, id: rows[0].id });
   return rows[0].id;
 }
 

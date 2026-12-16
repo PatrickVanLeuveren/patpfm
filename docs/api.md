@@ -1429,7 +1429,8 @@ interest only, and the rest of the payment is the deposit. `view.savings` holds:
   `paymentAfter`, the interest on `loanLeft`.
 
 The prediction lists these as `changes` (`from`, `kind` `rate` or `payoff`, `before`, `amount`,
-`note`), also when they are years ahead.
+`note` in the user's language, and `paidBy` `savings` or `loan` where the app knows what pays it
+off), also when they are years ahead.
 
 **The tax at the payout (KEW, SEW, BEW).** A savings part taken out before 2013 can be a
 *kapitaalverzekering*, *spaarrekening* or *beleggingsrecht eigen woning*. Its payout is free of

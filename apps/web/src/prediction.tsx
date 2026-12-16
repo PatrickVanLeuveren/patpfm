@@ -188,7 +188,7 @@ export function Prediction({ id }: { id: string }) {
                                 : c.kind === 'balloon'
                                   ? t('The whole loan is due')
                                   : c.kind === 'payoff'
-                                    ? c.note.includes('savings')
+                                    ? c.paidBy === 'savings'
                                       ? c.amount === 0
                                         ? t('Paid off by the savings')
                                         : t('The savings pay out')

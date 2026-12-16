@@ -268,9 +268,18 @@ export async function transactionRoutes(api: FastifyInstance) {
     // The days the payment changes further ahead (a fixed rate ending, savings paying off the loan), with the amount before and after.
     // The small monthly steps of a linear mortgage are not listed, but the next change starts from them.
     let before = s.amount;
-    const changes: { from: string; kind: string; before: number; amount: number; note: string }[] = [];
+    const changes: {
+      from: string;
+      kind: string;
+      before: number;
+      amount: number;
+      note: string;
+      /** What pays it off, where the app knows: the note is written in the user's language, so nothing can be read from it. */
+      paidBy?: 'savings' | 'loan';
+    }[] = [];
     for (const c of change ?? []) {
-      if (c.kind !== 'step') changes.push({ from: c.from, kind: c.kind, before, amount: c.amount, note: c.note });
+      if (c.kind !== 'step')
+        changes.push({ from: c.from, kind: c.kind, before, amount: c.amount, note: c.note, paidBy: c.paidBy });
       before = c.amount;
     }
     // A transfer between your own accounts: the pattern of the same money on the other account.
