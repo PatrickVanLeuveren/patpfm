@@ -527,4 +527,7 @@ export const answers: Record<string, string> = {
 
   // ── Signing in (api.ts) ──
   'Too many attempts. Try again in 15 minutes.': 'Te veel pogingen. Probeer het over 15 minuten opnieuw.',
+  'a Saturday': 'een zaterdag',
+  'a Sunday': 'een zondag',
+  'a bank holiday': 'een feestdag',
 };

@@ -228,7 +228,9 @@ export async function homeRoutes(api: FastifyInstance) {
     const moments =
       direction === 'out' && !parent
         ? pickMoments(
-            allCategories().filter((c) => MOMENT_PATHS.includes(c.path)),
+            allCategories()
+              .filter((c) => MOMENT_PATHS.includes(c.path))
+              .map((c) => ({ ...c, name: categoryName(c) })),
             (
               await pool.query(
                 `SELECT s.cat_l2 AS l2, s.cat_l3 AS l3, sum(s.amount_sum)::bigint AS amount, sum(s.txn_count)::int AS count

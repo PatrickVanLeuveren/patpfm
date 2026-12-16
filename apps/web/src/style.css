@@ -1560,6 +1560,13 @@ a.plain:hover b {
   .tabbar .long.inv::after {
     content: 'Invest';
   }
+  /* The short names of the tab bar in Dutch; the language is on <html> (i18n.tsx). */
+  html[lang='nl'] .tabbar .long.tx::after {
+    content: 'Transacties';
+  }
+  html[lang='nl'] .tabbar .long.inv::after {
+    content: 'Beleggen';
+  }
   .tabbar {
     overflow-x: auto;
   }
@@ -7774,4 +7781,7 @@ tr.arrived > td {
 .login .icon.lang {
   align-self: center;
   margin-top: 4px;
+}
+html[lang='nl'] .nudge.new b::after {
+  content: 'nieuw';
 }

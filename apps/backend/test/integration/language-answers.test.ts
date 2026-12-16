@@ -145,6 +145,15 @@ describe('answers in the language of a user', { skip }, () => {
     assert.equal((await ask('Wat is een automatische incasso?', english)).text, theirs.text);
   });
 
+  test('the moments of a month name their categories in the user’s language', async () => {
+    const d = t.src.dates;
+    const from = d.addMonths(d.monthStart(d.today()), -1);
+    const span = `/api/insights?from=${from}&to=${d.addDays(d.monthStart(d.today()), -1)}`;
+    const names = async (who: Client) => ((await who.get(span)).moments as { name: string }[]).map((m) => m.name);
+    assert.deepEqual(await names(dutch), ['Boodschappen']);
+    assert.deepEqual(await names(english), ['Groceries']);
+  });
+
   test('the preferences and the review speak Dutch too', async () => {
     const field = (r: { fields: { key: string; group: string; label: string; shown: string }[] }) =>
       r.fields.find((f) => f.key === 'smoothBills')!;

@@ -3,7 +3,7 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
-## 15 December 2026
+## 16 December 2026
 
 ### The app in Dutch
 - **NL / EN** at the top right (and on the sign-in screen) switches the app between English and
@@ -15,6 +15,8 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 - **Ask** also understands questions in Dutch.
 - Nudges you already had keep the language they were written in. The manual and the admin pages
   are in English for now.
+
+## 15 December 2026
 
 ### Savings pots
 - **Goals** has a new card, **Savings pots**: see what the money in your savings account is for.
