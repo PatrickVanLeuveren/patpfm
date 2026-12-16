@@ -5,7 +5,9 @@
  */
 import { addDays, addMonths, diffDays, toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
-import { categoryById, categoryIcon } from './reference.js';
+import { plural, t } from './i18n.js';
+import { locale } from './language.js';
+import { categoryById, categoryIcon, categoryName } from './reference.js';
 import { money0 } from './values.js';
 
 type Db = Pick<Client, 'query'>;
@@ -21,9 +23,9 @@ export interface Period {
 }
 
 const monthLabel = (m: Day) =>
-  toDate(m).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  toDate(m).toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayLabel = (d: Day) =>
-  toDate(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  toDate(d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 /** The period of an id (2026-11 or 2026), cut off at today; null when it is no month or year, or lies ahead. */
 export function periodOf(id: string, today: Day): Period | null {
@@ -84,38 +86,74 @@ export function tell(p: Period, f: Figures) {
   const categories = f.categories.slice(0, 5).map((c) => ({ ...c, sharePct: pct(c.amount, f.spent) ?? 0 }));
   const highlights: string[] = [];
   const share: string[] = [];
-  const inP = p.kind === 'month' ? `In ${p.label.split(' ')[0]}` : `In ${p.label}`;
+  // The month without its year ("November"), or the year.
+  const period = p.kind === 'month' ? p.label.split(' ')[0] : p.label;
   if (f.income > 0 && keptPct !== null) {
     if (kept >= 0) {
-      highlights.push(`${inP} you kept ${money0(kept)} of the ${money0(f.income)} that came in: ${keptPct}%.`);
-      share.push(`I kept ${keptPct}% of what came in`);
-    } else highlights.push(`${inP} ${money0(-kept)} more went out than came in.`);
+      highlights.push(
+        t('In {period} you kept {kept} of the {income} that came in: {pct}%.', {
+          period,
+          kept: money0(kept),
+          income: money0(f.income),
+          pct: keptPct,
+        }),
+      );
+      share.push(t('I kept {pct}% of what came in', { pct: keptPct }));
+    } else highlights.push(t('In {period} {amount} more went out than came in.', { period, amount: money0(-kept) }));
   }
   if (changePct !== null && f.previous && Math.abs(changePct) >= 3) {
+    const vars = { amount: money0(f.spent), pct: Math.abs(changePct), previous: f.previous.label };
     highlights.push(
-      `You spent ${money0(f.spent)}, ${Math.abs(changePct)}% ${changePct > 0 ? 'more' : 'less'} than in ${f.previous.label}.`,
+      changePct > 0
+        ? t('You spent {amount}, {pct}% more than in {previous}.', vars)
+        : t('You spent {amount}, {pct}% less than in {previous}.', vars),
     );
-    if (changePct < 0) share.push(`Spent ${-changePct}% less than in ${f.previous.label}`);
-  } else if (f.spent > 0) highlights.push(`You spent ${money0(f.spent)}.`);
+    if (changePct < 0) share.push(t('Spent {pct}% less than in {previous}', vars));
+  } else if (f.spent > 0) highlights.push(t('You spent {amount}.', { amount: money0(f.spent) }));
   const top = categories[0];
   if (top) {
-    highlights.push(`Most went to ${top.name}: ${money0(top.amount)}, ${top.sharePct}% of your spending.`);
-    share.push(`Most went to ${top.icon} ${top.name}: ${top.sharePct}%`);
+    highlights.push(
+      t('Most went to {category}: {amount}, {pct}% of your spending.', {
+        category: top.name,
+        amount: money0(top.amount),
+        pct: top.sharePct,
+      }),
+    );
+    share.push(t('Most went to {icon} {category}: {pct}%', { icon: top.icon, category: top.name, pct: top.sharePct }));
   }
   const shop = f.merchants[0];
   if (shop && shop.count > 1) {
-    highlights.push(`You paid ${shop.name} ${shop.count} times, ${money0(shop.amount)} together.`);
+    highlights.push(
+      t('You paid {name} {count} times, {amount} together.', {
+        name: shop.name,
+        count: shop.count,
+        amount: money0(shop.amount),
+      }),
+    );
     share.push(`${shop.count}× ${shop.name}`);
   }
   // A period without a payment has nothing to say about days without one.
   if (f.noSpendDays > 0 && f.payments > 0) {
-    const days = `${f.noSpendDays} ${f.noSpendDays === 1 ? 'day' : 'days'}`;
-    highlights.push(`On ${days} you spent nothing apart from fixed costs.`);
-    share.push(`${days} without spending`);
+    highlights.push(
+      plural(
+        f.noSpendDays,
+        'On {n} day you spent nothing apart from fixed costs.',
+        'On {n} days you spent nothing apart from fixed costs.',
+      ),
+    );
+    share.push(plural(f.noSpendDays, '{n} day without spending', '{n} days without spending'));
   }
   if (f.busiestDay)
-    highlights.push(`Your most expensive day was ${dayLabel(f.busiestDay.day)}: ${money0(f.busiestDay.amount)}.`);
-  if (f.biggest) highlights.push(`Your largest payment: ${money0(f.biggest.amount)} to ${f.biggest.name}.`);
+    highlights.push(
+      t('Your most expensive day was {day}: {amount}.', {
+        day: dayLabel(f.busiestDay.day),
+        amount: money0(f.busiestDay.amount),
+      }),
+    );
+  if (f.biggest)
+    highlights.push(
+      t('Your largest payment: {amount} to {name}.', { amount: money0(f.biggest.amount), name: f.biggest.name }),
+    );
   if (p.kind === 'year' && f.months.some((m) => m.spent > 0)) {
     // The month that is still running is not compared: it is not a whole month yet.
     const running = p.complete ? null : ((p.to.slice(0, 8) + '01') as Day);
@@ -125,16 +163,22 @@ export function tell(p: Period, f: Figures) {
     if (spending.length > 1 && high.month !== low.month) {
       const name = (m: Day) => monthLabel(m).split(' ')[0];
       highlights.push(
-        `${name(high.month)} was your most expensive month (${money0(high.spent)}), ${name(low.month)} the lightest (${money0(low.spent)}).`,
+        t('{high} was your most expensive month ({highAmount}), {low} the lightest ({lowAmount}).', {
+          high: name(high.month),
+          highAmount: money0(high.spent),
+          low: name(low.month),
+          lowAmount: money0(low.spent),
+        }),
       );
-      share.push(`Most expensive month: ${name(high.month)}`);
+      share.push(t('Most expensive month: {month}', { month: name(high.month) }));
     }
   }
-  for (const t of f.trips) {
-    highlights.push(`Your trip ${t.name} cost ${money0(t.total)}.`);
-    share.push(`✈️ ${t.name}`);
+  for (const trip of f.trips) {
+    highlights.push(t('Your trip {name} cost {amount}.', { name: trip.name, amount: money0(trip.total) }));
+    share.push(`✈️ ${trip.name}`);
   }
-  if (fixedPct !== null && fixedPct > 0) highlights.push(`${fixedPct}% of your spending was fixed costs.`);
+  if (fixedPct !== null && fixedPct > 0)
+    highlights.push(t('{pct}% of your spending was fixed costs.', { pct: fixedPct }));
   return {
     kept,
     keptPct,
@@ -193,7 +237,7 @@ export async function review(c: Db, userId: string, today: Day, p: Period) {
   for (const r of perCategory.rows) {
     const k = top(r.id);
     const key = k?.id ?? r.id;
-    const g = groups.get(key) ?? { name: k?.name ?? 'Other', icon: categoryIcon(key), amount: 0 };
+    const g = groups.get(key) ?? { name: k ? categoryName(k) : t('Other'), icon: categoryIcon(key), amount: 0 };
     g.amount += r.amount;
     groups.set(key, g);
   }

@@ -48,7 +48,7 @@ export default defineConfig(
     },
   },
   {
-    // The admin side loads when it is opened (`lazy` in main.tsx). A static import from a customer
+    // The admin side loads when it is opened (`lazy` in app.tsx). A static import from a customer
     // screen would put it back into the first load.
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/{calc,reporting,care,admin}.tsx'],

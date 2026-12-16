@@ -23,6 +23,8 @@ import { ingest } from './ledger.js';
 import { applyResult, EXPIRES_AFTER_DAYS, TRANSFER_TOPICS } from './transfers.js';
 import { dueDates, settleByReference, type Schedule } from './commitments.js';
 import { isUuid, money } from './values.js';
+import { msg, t } from './i18n.js';
+import { inLanguage, isLanguage, locale } from './language.js';
 
 /** The most one transfer may be, in cents: a guard against a typing error, not a bank limit. */
 export const MAX_AMOUNT = 99_999_999;
@@ -54,17 +56,27 @@ export const formatIban = (s: string) => normaliseIban(s).replace(/(.{4})(?=.)/g
 /** Pure: whether an account number is a well-formed IBAN with correct check digits; otherwise why not. */
 export function checkIban(input: string): { ok: true; iban: string } | { ok: false; error: string } {
   const iban = normaliseIban(input);
-  if (!iban) return { ok: false, error: 'Fill in the account number (IBAN)' };
+  if (!iban) return { ok: false, error: t('Fill in the account number (IBAN)') };
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{8,30}$/.test(iban))
-    return { ok: false, error: 'An IBAN starts with two letters and two digits, for example NL91 ABNA 0417 1643 00' };
+    return {
+      ok: false,
+      error: t('An IBAN starts with two letters and two digits, for example NL91 ABNA 0417 1643 00'),
+    };
   const want = IBAN_LENGTH[iban.slice(0, 2)];
   if (want && iban.length !== want)
-    return { ok: false, error: `An IBAN from ${iban.slice(0, 2)} has ${want} characters; this one has ${iban.length}` };
+    return {
+      ok: false,
+      error: t('An IBAN from {country} has {want} characters; this one has {has}', {
+        country: iban.slice(0, 2),
+        want,
+        has: iban.length,
+      }),
+    };
   let rest = 0;
   for (const ch of iban.slice(4) + iban.slice(0, 4)) rest = Number(`${rest}${parseInt(ch, 36)}`) % 97;
   return rest === 1
     ? { ok: true, iban }
-    : { ok: false, error: 'This account number is not right: one of the characters is probably mistyped' };
+    : { ok: false, error: t('This account number is not right: one of the characters is probably mistyped') };
 }
 
 // ---- Name check (verification of payee) ---------------------------------------------------------
@@ -86,9 +98,9 @@ function distance(a: string, b: string) {
     let prev = d[0];
     d[0] = i;
     for (let j = 1; j <= b.length; j++) {
-      const t = d[j];
+      const was = d[j];
       d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
-      prev = t;
+      prev = was;
     }
   }
   return d[b.length];
@@ -131,9 +143,9 @@ export function compareNames(given: string, holder: string): Exclude<NameCheck, 
  * have correct check digits and the DEMO bank code, so they are never real accounts.
  */
 export const EXAMPLE_PAYEES = [
-  { iban: 'NL18DEMO0123456781', holder: 'J. de Vries', hint: 'a person' },
-  { iban: 'NL42DEMO0234567812', holder: 'Sportclub De Kade', hint: 'a club' },
-  { iban: 'NL40DEMO0345678923', holder: 'Huisartsenpraktijk Oost B.V.', hint: 'a company' },
+  { iban: 'NL18DEMO0123456781', holder: 'J. de Vries', hint: msg('a person') },
+  { iban: 'NL42DEMO0234567812', holder: 'Sportclub De Kade', hint: msg('a club') },
+  { iban: 'NL40DEMO0345678923', holder: 'Huisartsenpraktijk Oost B.V.', hint: msg('a company') },
 ];
 
 /** What the receiving bank says about a name and an account number. Emulated: see the module comment. */
@@ -203,19 +215,20 @@ export async function readOrder(
   };
   const accounts = await ownAccounts(c, userId);
   const from = accounts.find((a) => a.id === b.fromId);
-  if (!from) return { error: 'Choose the account to pay from', field: 'from' };
-  if (from.type === 'credit_card') return { error: 'A credit card cannot be used to transfer money', field: 'from' };
+  if (!from) return { error: t('Choose the account to pay from'), field: 'from' };
+  if (from.type === 'credit_card') return { error: t('A credit card cannot be used to transfer money'), field: 'from' };
   if (!Number.isInteger(b.amount) || (b.amount as number) <= 0)
-    return { error: 'Fill in an amount above zero', field: 'amount' };
+    return { error: t('Fill in an amount above zero'), field: 'amount' };
   if ((b.amount as number) > MAX_AMOUNT)
-    return { error: `One transfer can be at most ${money(MAX_AMOUNT)}`, field: 'amount' };
+    return { error: t('One transfer can be at most {amount}', { amount: money(MAX_AMOUNT) }), field: 'amount' };
   const description = typeof b.description === 'string' ? b.description.trim().replace(/\s+/g, ' ') : '';
-  if (description.length > 140) return { error: 'The description can be 140 characters at most', field: 'description' };
+  if (description.length > 140)
+    return { error: t('The description can be 140 characters at most'), field: 'description' };
   let to: Order['to'];
   if (b.toAccountId !== undefined && b.toAccountId !== null) {
     const account = accounts.find((a) => a.id === b.toAccountId);
-    if (!account) return { error: 'Choose one of your accounts to transfer to', field: 'to' };
-    if (account.id === from.id) return { error: 'Choose another account than the one you pay from', field: 'to' };
+    if (!account) return { error: t('Choose one of your accounts to transfer to'), field: 'to' };
+    if (account.id === from.id) return { error: t('Choose another account than the one you pay from'), field: 'to' };
     to = { kind: 'own', account };
   } else {
     let name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : '',
@@ -226,23 +239,26 @@ export async function readOrder(
         ? (await c.query(`SELECT id, name, iban FROM payee WHERE user_id = $1 AND id = $2`, [userId, b.payeeId]))
             .rows[0]
         : undefined;
-      if (!p) return { error: 'That payee is no longer in your list', field: 'to' };
+      if (!p) return { error: t('That payee is no longer in your list'), field: 'to' };
       ({ name, iban } = p);
       payeeId = p.id;
     }
-    if (!name) return { error: 'Fill in the name of who you pay', field: 'name' };
-    if (name.length > 70) return { error: 'A name can be 70 characters at most', field: 'name' };
+    if (!name) return { error: t('Fill in the name of who you pay'), field: 'name' };
+    if (name.length > 70) return { error: t('A name can be 70 characters at most'), field: 'name' };
     const ib = checkIban(iban);
     if (!ib.ok) return { error: ib.error, field: 'iban' };
     const mine = accounts.find((a) => normaliseIban(a.ref) === ib.iban);
     if (mine) {
-      if (mine.id === from.id) return { error: 'That is the account you pay from', field: 'iban' };
+      if (mine.id === from.id) return { error: t('That is the account you pay from'), field: 'iban' };
       to = { kind: 'own', account: mine };
     } else to = { kind: 'other', name, iban: ib.iban, payeeId };
   }
   // A savings account only pays out to your own accounts, as with most banks.
   if (from.type === 'savings' && to.kind === 'other')
-    return { error: `${from.name} is a savings account: it can only transfer to your own accounts`, field: 'from' };
+    return {
+      error: t('{account} is a savings account: it can only transfer to your own accounts', { account: from.name }),
+      field: 'from',
+    };
   return { from, to, amount: b.amount as number, description };
 }
 
@@ -262,11 +278,21 @@ export async function review(c: Pick<Client, 'query'>, userId: string, o: Order,
   const warnings: string[] = [];
   if (o.amount > o.from.balance && !when)
     warnings.push(
-      `That is more than the ${money(o.from.balance)} in ${o.from.name}. The bank will probably refuse it.`,
+      t('That is more than the {balance} in {account}. The bank will probably refuse it.', {
+        balance: money(o.from.balance),
+        account: o.from.name,
+      }),
     );
   if (fts && ftsDelta < 0 && fts.amount + ftsDelta < 0 && o.amount <= o.from.balance)
     warnings.push(
-      `After this your free to spend is ${money(fts.amount + ftsDelta)} until ${new Date(`${fts.periodEnd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}: less than you need for what is still coming.`,
+      t('After this your free to spend is {amount} until {date}: less than you need for what is still coming.', {
+        amount: money(fts.amount + ftsDelta),
+        date: new Date(`${fts.periodEnd}T00:00:00Z`).toLocaleDateString(locale(), {
+          day: 'numeric',
+          month: 'short',
+          timeZone: 'UTC',
+        }),
+      }),
     );
   if (o.to.kind === 'other' && !when) {
     const same = (
@@ -277,7 +303,9 @@ export async function review(c: Pick<Client, 'query'>, userId: string, o: Order,
     ).rowCount;
     if (same)
       warnings.push(
-        `You sent ${money(o.amount)} to this account in the last 24 hours as well. Is this a second payment?`,
+        t('You sent {amount} to this account in the last 24 hours as well. Is this a second payment?', {
+          amount: money(o.amount),
+        }),
       );
   }
   return {
@@ -442,6 +470,15 @@ export async function emulatePaymentService(
   recompute: Recompute,
   steps = EMULATED_STEPS_MS,
 ) {
+  // It runs on after the request (or the daily run) that started it: what it writes for the user
+  // (why the bank refused, the nudge that follows) is in that user's language.
+  const lang = await pool
+    .query(`SELECT language FROM app_user WHERE id = $1`, [userId])
+    .then((r) => r.rows[0]?.language)
+    .catch(() => null);
+  return inLanguage(isLanguage(lang) ? lang : 'en', () => emulate(userId, requestId, recompute, steps));
+}
+async function emulate(userId: string, requestId: string, recompute: Recompute, steps: typeof EMULATED_STEPS_MS) {
   const load = (c: Client) =>
     c.query(
       `SELECT r.status, r.amount::float8 AS amount, r.description, r.creditor_name AS "creditorName", r.creditor_ref AS "creditorRef", r.currency,
@@ -485,13 +522,14 @@ export async function emulatePaymentService(
             eventId: `emu-${requestId}-rejected`,
             status: 'REJECTED',
             reasonCode: 'INSUFFICIENT_FUNDS',
-            reasonText: `There was not enough money in ${r.fromName}.`,
+            reasonText: t('There was not enough money in {account}.', { account: r.fromName }),
           },
           day,
         );
       } else {
         const text =
-          r.description || (r.creditorName ? `Payment to ${r.creditorName}` : 'Transfer between your accounts');
+          r.description ||
+          (r.creditorName ? t('Payment to {name}', { name: r.creditorName }) : t('Transfer between your accounts'));
         const items = [
           {
             externalId: `pay-${requestId}`,

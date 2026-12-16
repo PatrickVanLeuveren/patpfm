@@ -11,6 +11,8 @@ import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
 import { isDay, money0 } from './values.js';
+import { locale } from './language.js';
+import { t } from './i18n.js';
 
 export interface InvestmentFacts {
   /** What it was worth, in cents, as the user read it in the provider's app; null when not given. */
@@ -41,7 +43,7 @@ export const looksLikeInvestment = (s: { direction: string; categoryId?: string 
     /belegg|invest|indexfonds|broker/i.test(s.name ?? ''));
 
 /** Reads the facts: a value with the day it was read, or neither. The earlier value goes into the history. */
-export function readInvestmentFacts(v: unknown, t: Day, before?: InvestmentFacts | null): InvestmentFacts {
+export function readInvestmentFacts(v: unknown, today: Day, before?: InvestmentFacts | null): InvestmentFacts {
   const f = (v ?? {}) as Record<string, unknown>;
   const history = [...(before?.history ?? [])];
   if (before?.value != null && before.valueOn) history.unshift({ on: before.valueOn, value: before.value });
@@ -50,10 +52,11 @@ export function readInvestmentFacts(v: unknown, t: Day, before?: InvestmentFacts
   const funds = before?.funds ? { funds: before.funds } : {};
   if (f.value == null || f.value === '') return { value: null, valueOn: null, history: keep(history), ...funds };
   if (!Number.isInteger(f.value) || (f.value as number) < 0 || (f.value as number) > MAX)
-    throw new InvestmentError('Fill in what it is worth, in whole cents, from €0', 'value');
-  if (!isDay(f.valueOn)) throw new InvestmentError('Fill in the day you read the value', 'valueOn');
-  if (f.valueOn > t) throw new InvestmentError("The day you read the value can't be in the future", 'valueOn');
-  if (diffDays(t, f.valueOn) > 5 * 366) throw new InvestmentError('Use a value of the last five years', 'valueOn');
+    throw new InvestmentError(t('Fill in what it is worth, in whole cents, from €0'), 'value');
+  if (!isDay(f.valueOn)) throw new InvestmentError(t('Fill in the day you read the value'), 'valueOn');
+  if (f.valueOn > today) throw new InvestmentError(t("The day you read the value can't be in the future"), 'valueOn');
+  if (diffDays(today, f.valueOn) > 5 * 366)
+    throw new InvestmentError(t('Use a value of the last five years'), 'valueOn');
   return {
     value: f.value as number,
     valueOn: f.valueOn,
@@ -98,7 +101,7 @@ export async function investmentView(
   userId: string,
   seriesId: string,
   f: InvestmentFacts | null,
-  t: Day,
+  today: Day,
 ): Promise<InvestmentView> {
   const rows = await investmentDeposits(c, userId, seriesId);
   const out = rows.filter((r) => r.amount < 0),
@@ -119,7 +122,7 @@ export async function investmentView(
     netAtValue,
     difference: value != null && netAtValue != null ? value - netAtValue : null,
     sinceValue: valueOn ? sum(out.filter((r) => r.date > valueOn)) - sum(back.filter((r) => r.date > valueOn)) : 0,
-    stale: !!valueOn && diffDays(t, valueOn) > STALE_DAYS,
+    stale: !!valueOn && diffDays(today, valueOn) > STALE_DAYS,
   };
 }
 
@@ -128,10 +131,10 @@ export async function exampleInvestment(
   c: Pick<Client, 'query'>,
   userId: string,
   seriesId: string,
-  t: Day,
+  today: Day,
 ): Promise<InvestmentFacts> {
-  const on = monthStart(t),
-    v = await investmentView(c, userId, seriesId, { value: 0, valueOn: on, history: [] }, t);
+  const on = monthStart(today),
+    v = await investmentView(c, userId, seriesId, { value: 0, valueOn: on, history: [] }, today);
   return exampleFrom(v.netAtValue ?? 0, on);
 }
 export const exampleFrom = (net: number, on: Day): InvestmentFacts => ({
@@ -167,10 +170,10 @@ export const INVESTMENT_NEW_YEAR_RULE: RuleInput = {
  * Two nudges, each once: a value older than three months (once per value), and in the first two
  * weeks of January the value on 1 January (once per year, for a plan without a value of that day).
  */
-export async function warnInvestments(c: Client, userId: string, t: Day) {
+export async function warnInvestments(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT p.series_id, p.facts, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your investment plan') AS name
+      `SELECT p.series_id, p.facts, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'investment' AND p.status = 'active' AND s.status IN ('active','paused')`,
       [userId],
@@ -179,10 +182,11 @@ export async function warnInvestments(c: Client, userId: string, t: Day) {
   if (!rows.length) return 0;
   const old = [],
     year = [];
-  const jan1 = `${t.slice(0, 4)}-01-01` as Day;
+  const jan1 = `${today.slice(0, 4)}-01-01` as Day;
   for (const r of rows) {
     const f = r.facts as InvestmentFacts;
-    if (f.value != null && f.valueOn && diffDays(t, f.valueOn) > STALE_DAYS)
+    r.name ??= t('Your investment plan');
+    if (f.value != null && f.valueOn && diffDays(today, f.valueOn) > STALE_DAYS)
       old.push({
         id: r.series_id,
         name: r.name,
@@ -191,33 +195,33 @@ export async function warnInvestments(c: Client, userId: string, t: Day) {
         key: `old-${f.valueOn}`,
         vars: {
           value: money0(f.value),
-          value_on: new Date(`${f.valueOn}T00:00:00Z`).toLocaleDateString('en-GB', {
+          value_on: new Date(`${f.valueOn}T00:00:00Z`).toLocaleDateString(locale(), {
             day: 'numeric',
             month: 'long',
             year: 'numeric',
             timeZone: 'UTC',
           }),
-          months: String(Math.floor(diffDays(t, f.valueOn) / 30.4)),
+          months: String(Math.floor(diffDays(today, f.valueOn) / 30.4)),
         },
       });
-    if (t <= addDays(jan1, 13) && f.valueOn !== jan1 && !(f.history ?? []).some((h) => h.on === jan1))
+    if (today <= addDays(jan1, 13) && f.valueOn !== jan1 && !(f.history ?? []).some((h) => h.on === jan1))
       year.push({
         id: r.series_id,
         name: r.name,
         amount: f.value ?? 0,
         date: jan1,
-        key: `jan-${t.slice(0, 4)}`,
+        key: `jan-${today.slice(0, 4)}`,
         vars: {},
       });
   }
   let n = 0;
   if (old.length) {
     await ensureRule(c, userId, 'investment_value_old', INVESTMENT_STALE_RULE);
-    n += await evaluateRules(c, userId, t, 'investment_value_old', old);
+    n += await evaluateRules(c, userId, today, 'investment_value_old', old);
   }
   if (year.length) {
     await ensureRule(c, userId, 'investment_new_year', INVESTMENT_NEW_YEAR_RULE);
-    n += await evaluateRules(c, userId, t, 'investment_new_year', year);
+    n += await evaluateRules(c, userId, today, 'investment_new_year', year);
   }
   return n;
 }

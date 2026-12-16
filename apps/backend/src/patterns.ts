@@ -1,5 +1,6 @@
 import type { Client } from './db.js';
 import { addMonths, diffDays, type Day } from './dates.js';
+import { msg, t } from './i18n.js';
 import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { isDay, money } from './values.js';
@@ -23,18 +24,18 @@ export class DetailsError extends Error {
 }
 
 /** Reads the details from a request: only the fields that are sent; null clears one. */
-export function readDetails(b: Record<string, unknown>, t: Day): PatternDetails {
+export function readDetails(b: Record<string, unknown>, today: Day): PatternDetails {
   const out: PatternDetails = {};
   if (b.purpose !== undefined) {
     if (b.purpose !== null && typeof b.purpose !== 'string')
-      throw new DetailsError('What it is for must be text', 'purpose');
+      throw new DetailsError(t('What it is for must be text'), 'purpose');
     const p = (b.purpose ?? '').trim().replace(/\s+/g, ' ');
-    if (p.length > 60) throw new DetailsError('What it is for can be at most 60 characters', 'purpose');
+    if (p.length > 60) throw new DetailsError(t('What it is for can be at most 60 characters'), 'purpose');
     out.purpose = p || null;
   }
   if (b.endDate !== undefined) {
-    if (b.endDate !== null && (!isDay(b.endDate) || b.endDate < t || b.endDate > addMonths(t, 480)))
-      throw new DetailsError('The last payment must be a date from today up to 40 years ahead, or empty', 'endDate');
+    if (b.endDate !== null && (!isDay(b.endDate) || b.endDate < today || b.endDate > addMonths(today, 480)))
+      throw new DetailsError(t('The last payment must be a date from today up to 40 years ahead, or empty'), 'endDate');
     out.endDate = (b.endDate as Day | null) ?? null;
   }
   return out;
@@ -64,31 +65,32 @@ export const PATTERN_ENDING_RULE: RuleInput = {
   message: { title: '{{headline}} 🏁', body: '{{what}} {{after}}' },
 };
 const PER: Record<string, string> = {
-  weekly: 'a week',
-  four_weekly: 'every four weeks',
-  monthly: 'a month',
-  quarterly: 'a quarter',
-  half_yearly: 'every half year',
-  yearly: 'a year',
+  weekly: msg('a week'),
+  four_weekly: msg('every four weeks'),
+  monthly: msg('a month'),
+  quarterly: msg('a quarter'),
+  half_yearly: msg('every half year'),
+  yearly: msg('a year'),
 };
 
 /** A nudge in the month before the last payment of a pattern (or the last income), once. */
-export async function warnEndingPatterns(c: Client, userId: string, t: Day) {
+export async function warnEndingPatterns(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
       `SELECT s.id, s.direction, s.cadence, s.amount_expected::float8 AS amount, s.end_date, s.end_source, s.purpose,
             coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'A recurring payment') AS name
      FROM recurring_series s LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE s.user_id = $1 AND s.status = 'active' AND s.end_date IS NOT NULL AND s.end_date >= $2 AND s.end_date <= $2::date + 31`,
-      [userId, t],
+      [userId, today],
     )
   ).rows;
   if (!rows.length) return 0;
   const subjects = rows.map((r) => {
-    const who = r.purpose ? `${r.purpose} (${r.name})` : r.name,
+    // The name the query gives a pattern without one is a text of the app; the nudge is written in the user's language.
+    const name = r.name === 'A recurring payment' ? t('A recurring payment') : r.name;
+    const who = r.purpose ? `${r.purpose} (${name})` : name,
       amount = money(r.amount),
-      days = diffDays(r.end_date, t);
-    const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+      days = diffDays(r.end_date, today);
     return {
       id: r.id,
       name: who,
@@ -98,17 +100,33 @@ export async function warnEndingPatterns(c: Client, userId: string, t: Day) {
       vars:
         r.direction === 'out'
           ? {
-              headline: `Your last payment for ${who} is ${when}`,
-              what: `${amount}${r.end_source === 'bank' ? ', the last date of the payment order at your bank' : ''}.`,
-              after: `After that ${amount} ${PER[r.cadence] ?? ''} stays with you; your outlook already counts with it.`,
+              headline:
+                days === 0
+                  ? t('Your last payment for {who} is today', { who })
+                  : days === 1
+                    ? t('Your last payment for {who} is tomorrow', { who })
+                    : t('Your last payment for {who} is in {days} days', { who, days }),
+              what:
+                r.end_source === 'bank'
+                  ? t('{amount}, the last date of the payment order at your bank.', { amount })
+                  : `${amount}.`,
+              after: t('After that {amount} {per} stays with you; your outlook already counts with it.', {
+                amount,
+                per: PER[r.cadence] ? t(PER[r.cadence]) : '',
+              }),
             }
           : {
-              headline: `${who} comes for the last time ${when}`,
+              headline:
+                days === 0
+                  ? t('{who} comes for the last time today', { who })
+                  : days === 1
+                    ? t('{who} comes for the last time tomorrow', { who })
+                    : t('{who} comes for the last time in {days} days', { who, days }),
               what: `${amount}.`,
-              after: `After that it no longer comes in; your outlook already counts with it.`,
+              after: t('After that it no longer comes in; your outlook already counts with it.'),
             },
     };
   });
   await ensureRule(c, userId, 'pattern_ending', PATTERN_ENDING_RULE);
-  return evaluateRules(c, userId, t, 'pattern_ending', subjects);
+  return evaluateRules(c, userId, today, 'pattern_ending', subjects);
 }

@@ -8,6 +8,8 @@ import { dataResolver, loadGraph } from './calcdata.js';
 import { config } from './config.js';
 import { migrate, tx, upgrade, waitForDb } from './db.js';
 import { coverFollower } from './cover.js';
+import { translate } from './i18n.js';
+import { inLanguage } from './language.js';
 import { connectRuleData } from './nudges.js';
 import { scheduledFollower } from './scheduled.js';
 import { paydayFollower } from './setaside.js';
@@ -43,8 +45,21 @@ export async function buildApp(opts: { logger?: FastifyServerOptions['logger']; 
   // Answers go out as JSON.stringify writes them, with or without a schema. An error Fastify answers
   // itself (a body that is not JSON, say) keeps the shape it has on every route.
   app.setSerializerCompiler(() => (data) => JSON.stringify(data instanceof Error ? fastifyError(data) : data));
-  app.setErrorHandler((err: FastifyError, _req, reply) => {
-    if (err.validation) return reply.code(400).send(problemOf(err.validation as ErrorObject[]));
+  // Before a user is known the app speaks the language the browser asks for; the session sets the user's own.
+  app.decorateRequest('lang', 'en');
+  app.addHook('onRequest', async (req) => {
+    req.lang = /^nl\b/i.test(req.headers['accept-language'] ?? '') ? 'nl' : 'en';
+  });
+  // A problem is told in the reader's language, also one that was found before the route ran.
+  app.addHook('preSerialization', async (req, reply, payload) => {
+    const p = payload as { error?: unknown } | null;
+    return reply.statusCode >= 400 && p && typeof p.error === 'string' && req.lang !== 'en'
+      ? { ...p, error: translate(req.lang, p.error) }
+      : payload;
+  });
+  app.setErrorHandler((err: FastifyError, req, reply) => {
+    if (err.validation)
+      return reply.code(400).send(inLanguage(req.lang, () => problemOf(err.validation as ErrorObject[])));
     throw err;
   });
   if (opts.checkAnswers)

@@ -7,6 +7,7 @@
  * is timed under (the groups Reporting shows). A step only uses what earlier steps left in the run.
  * Add a step here, in the place its inputs are ready; the modules it calls never import this file.
  */
+import { inLanguage, isLanguage } from './language.js';
 import { evaluateGraph } from './calc.js';
 import { dataResolver } from './calcdata.js';
 import { periodEnd, trackIncomePattern } from './finmonth.js';
@@ -209,8 +210,12 @@ export const STEPS: Step[] = [
   },
 ];
 
-export function recompute(c: Client, userId: string, today: Day, cause: Cause): Promise<FreeToSpend> {
-  return logged(c, userId, cause, () => runSteps(c, userId, today, cause));
+export async function recompute(c: Client, userId: string, today: Day, cause: Cause): Promise<FreeToSpend> {
+  // In the language of the user it is for, whoever started it: what the steps write (a nudge) is for that user.
+  const lang = (await c.query(`SELECT language FROM app_user WHERE id = $1`, [userId])).rows[0]?.language;
+  return inLanguage(isLanguage(lang) ? lang : 'en', () =>
+    logged(c, userId, cause, () => runSteps(c, userId, today, cause)),
+  );
 }
 
 /**

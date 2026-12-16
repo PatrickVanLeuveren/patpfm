@@ -8,6 +8,7 @@
  * would run (an SVG, a page) can be stored as a receipt.
  */
 import type { Client } from './db.js';
+import { t } from './i18n.js';
 
 export const RECEIPT_MAX_BYTES = 800 * 1024;
 export const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -27,12 +28,12 @@ export function pictureType(b: Buffer): ReceiptType | null {
 /** Pure: the picture in a `data:` address, checked. */
 export function readPicture(address: string): { type: ReceiptType; bytes: Buffer } {
   const m = /^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/]+={0,2})$/.exec(address);
-  if (!m) throw new ReceiptError('Send the photo as a picture (JPEG, PNG or WebP)');
+  if (!m) throw new ReceiptError(t('Send the photo as a picture (JPEG, PNG or WebP)'));
   const bytes = Buffer.from(m[1], 'base64');
   if (bytes.length > RECEIPT_MAX_BYTES)
-    throw new ReceiptError(`The photo is too large: at most ${RECEIPT_MAX_BYTES / 1024} KB`);
+    throw new ReceiptError(t('The photo is too large: at most {kb} KB', { kb: RECEIPT_MAX_BYTES / 1024 }));
   const type = pictureType(bytes);
-  if (!type) throw new ReceiptError('That is not a photo the app can keep: use JPEG, PNG or WebP');
+  if (!type) throw new ReceiptError(t('That is not a photo the app can keep: use JPEG, PNG or WebP'));
   return { type, bytes };
 }
 

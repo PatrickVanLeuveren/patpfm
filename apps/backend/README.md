@@ -39,6 +39,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `ask.ts` | Ask: recognising a question in plain words (the days, the category or shop, what is asked) and answering it from the user's own data, or searching the transactions for its words |
 | `glossary.ts` | What a term means (a direct debit, a buffer, free to spend, …): one text for Ask and for the ? next to the term on a screen |
 | `pots.ts` | Savings pots: each savings account divided over the goals kept in it and pots without a target, what is free, adding a pot and moving money between them |
+| `language.ts`, `i18n.ts`, `nl/` | The language of the user a piece of work is for (`language()`, `inLanguage`), and `t`, `plural`, `translate` and `msg`, which give the Dutch text of an English one from `nl/<part>.ts`. See [docs/language.md](../../docs/language.md) |
 | `challenges.ts` | Challenges: the kinds and their days, where one stands on what was spent and saved, starting and stopping, and settling them with a nudge as a step of bringing a user up to date |
 | `review.ts` | The review of a month or a year: the period and the one before it, the figures, and what stood out, with amounts for the user and without for others |
 | `reminders.ts` | The student travel product (stop it when the student finance stops) and the tax return (1 March until 1 May) as lines of the check on Home |

@@ -7,6 +7,8 @@
 import type { Client } from './db.js';
 import { addDays, type Day } from './dates.js';
 import { PER_MONTH } from './finmonth.js';
+import { msg, t } from './i18n.js';
+import { locale } from './language.js';
 import { workOutPurchase, type PurchaseInput } from './homebuy.js';
 import { goalDate, LIFE_EVENT_KINDS, LIFE_PLANS, resolveChanges, type LifeEventKind } from './lifeplans.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
@@ -23,17 +25,17 @@ export const NOTARY_MIN = 50000;
 const NOTARY = /notari|notary/i;
 
 const day = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 /**
  * The notary a payment went to: the counterparty, the merchant or the description, whichever names
  * one; null when none does.
  */
-export function notaryName(t: { counterparty?: string | null; merchant?: string | null; description?: string | null }) {
-  const named = [t.counterparty, t.merchant].find((x) => x && NOTARY.test(x));
+export function notaryName(p: { counterparty?: string | null; merchant?: string | null; description?: string | null }) {
+  const named = [p.counterparty, p.merchant].find((x) => x && NOTARY.test(x));
   if (named) return named.trim();
-  if (!t.description || !NOTARY.test(t.description)) return null;
-  return (t.counterparty || t.merchant || 'a notary').trim();
+  if (!p.description || !NOTARY.test(p.description)) return null;
+  return (p.counterparty || p.merchant || t('a notary')).trim();
 }
 
 /** A sign of a bought home in the bank data, as one sentence. */
@@ -49,8 +51,8 @@ export interface HomeSign {
  * Signs of a bought home in the last four months: a payment to a notary (the transfer of a home goes
  * through one), or a new monthly payment that looks like a mortgage. The earliest sign comes first.
  */
-export async function homeSigns(c: Pick<Client, 'query'>, userId: string, t: Day): Promise<HomeSign[]> {
-  const from = addDays(t, -LOOK_BACK_DAYS);
+export async function homeSigns(c: Pick<Client, 'query'>, userId: string, today: Day): Promise<HomeSign[]> {
+  const from = addDays(today, -LOOK_BACK_DAYS);
   const notary = (
     await c.query(
       `SELECT t.id, t.booking_date::text AS on, -t.amount AS amount,
@@ -58,7 +60,7 @@ export async function homeSigns(c: Pick<Client, 'query'>, userId: string, t: Day
        FROM transaction t LEFT JOIN merchant m ON m.id = t.merchant_id
        WHERE t.user_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND t.amount <= -$4::bigint AND t.status = 'booked'
        ORDER BY t.booking_date, t.id`,
-      [userId, from, t, NOTARY_MIN],
+      [userId, from, today, NOTARY_MIN],
     )
   ).rows
     .map((r) => ({ ...r, name: notaryName(r) }))
@@ -80,14 +82,24 @@ export async function homeSigns(c: Pick<Client, 'query'>, userId: string, t: Day
       ref: r.id as string,
       name: r.name as string,
       amount: Number(r.amount),
-      evidence: `You paid ${money0(Number(r.amount))} to ${r.name}${NOTARY.test(r.name) ? '' : ', a notary,'} on ${day(r.on)}.`,
+      // Written once, in the language of that moment, and kept with the question.
+      evidence: t(
+        NOTARY.test(r.name)
+          ? 'You paid {amount} to {name} on {day}.'
+          : 'You paid {amount} to {name}, a notary, on {day}.',
+        { amount: money0(Number(r.amount)), name: r.name, day: day(r.on) },
+      ),
     })),
     ...lender.map((r) => ({
       on: r.on as Day,
       ref: r.id as string,
       name: r.name as string,
       amount: Number(r.amount),
-      evidence: `A new monthly payment of ${money0(Number(r.amount))} to ${r.name} started on ${day(r.on)}.`,
+      evidence: t('A new monthly payment of {amount} to {name} started on {day}.', {
+        amount: money0(Number(r.amount)),
+        name: r.name,
+        day: day(r.on),
+      }),
     })),
   ].sort((a, b) => a.on.localeCompare(b.on));
 }
@@ -99,8 +111,10 @@ export const HOME_BOUGHT_RULE: RuleInput = {
   firingMode: 'level',
   cooldownDays: 0,
   message: {
-    title: 'Did you buy a home? 🏡',
-    body: '{{evidence}} If you bought a home, say so under Goals and add your mortgage: the app then shows what is left to repay and warns you before your payment changes.',
+    title: msg('Did you buy a home? 🏡'),
+    body: msg(
+      '{{evidence}} If you bought a home, say so under Goals and add your mortgage: the app then shows what is left to repay and warns you before your payment changes.',
+    ),
   },
 };
 
@@ -109,7 +123,7 @@ export const HOME_BOUGHT_RULE: RuleInput = {
  * mortgage yet, and the user has not answered about a home bought around then. The question is kept
  * as a life event the app asks about, so Picture shows it until it is answered.
  */
-export async function detectLifeEvents(c: Client, userId: string, t: Day) {
+export async function detectLifeEvents(c: Client, userId: string, today: Day) {
   if (
     (
       await c.query(
@@ -119,7 +133,7 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
     ).rowCount
   )
     return 0;
-  const sign = (await homeSigns(c, userId, t))[0];
+  const sign = (await homeSigns(c, userId, today))[0];
   if (!sign) return 0;
   // Already told, answered or asked about a home in this time: no new question.
   const known = await c.query(
@@ -136,7 +150,7 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
   ).rows[0]?.id;
   if (!id) return 0;
   await ensureRule(c, userId, 'home_bought_seen', HOME_BOUGHT_RULE);
-  return evaluateRules(c, userId, t, 'home_bought_seen', [
+  return evaluateRules(c, userId, today, 'home_bought_seen', [
     {
       id,
       name: sign.name,
@@ -155,29 +169,42 @@ export async function detectLifeEvents(c: Client, userId: string, t: Day) {
 export function fromPurchase(input: PurchaseInput | null) {
   if (!input) return null;
   const r = workOutPurchase(input);
-  const above = r.priceAboveLoan ? ` and the part of the price above the mortgage (${money0(r.priceAboveLoan)})` : '';
-  const rate = `${input.ratePct.toLocaleString('en-GB', { maximumFractionDigits: 2 })}%`;
+  const rate = `${input.ratePct.toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
   return {
     input,
     result: r,
     goals: {
       buying_costs: {
         amount: r.ownMoney,
-        why: `Worked out under What you can borrow: the costs of buying (${money0(r.costs.total)})${above}.`,
+        why: r.priceAboveLoan
+          ? t(
+              'Worked out under What you can borrow: the costs of buying ({costs}) and the part of the price above the mortgage ({above}).',
+              { costs: money0(r.costs.total), above: money0(r.priceAboveLoan) },
+            )
+          : t('Worked out under What you can borrow: the costs of buying ({costs}).', { costs: money0(r.costs.total) }),
       },
     } as Record<string, { amount: number; why: string }>,
     changes: {
       mortgage: {
         amount: -r.monthly.net,
         why: r.loan
-          ? `Worked out under What you can borrow: ${money0(r.loan)} at ${rate} over 30 years, ${money0(r.monthly.gross)} a month before the interest back from the tax office.`
-          : 'Worked out under What you can borrow: with this income there is no mortgage to count.',
+          ? t(
+              'Worked out under What you can borrow: {loan} at {rate} over 30 years, {gross} a month before the interest back from the tax office.',
+              { loan: money0(r.loan), rate, gross: money0(r.monthly.gross) },
+            )
+          : t('Worked out under What you can borrow: with this income there is no mortgage to count.'),
       },
       life_insurance: {
         amount: -r.lifeInsurance.premium,
         why: r.lifeInsurance.example
-          ? `For ${money0(r.lifeInsurance.insured)}, falling with the mortgage over 30 years. The premium depends on your age, your health and the amount: an example, fill in a quote.`
-          : `The premium you filled in under What you can borrow, for ${money0(r.lifeInsurance.insured)} falling with the mortgage over 30 years.`,
+          ? t(
+              'For {insured}, falling with the mortgage over 30 years. The premium depends on your age, your health and the amount: an example, fill in a quote.',
+              { insured: money0(r.lifeInsurance.insured) },
+            )
+          : t(
+              'The premium you filled in under What you can borrow, for {insured} falling with the mortgage over 30 years.',
+              { insured: money0(r.lifeInsurance.insured) },
+            ),
       },
     } as Record<string, { amount: number; why: string }>,
   };
@@ -227,7 +254,7 @@ export async function changesAhead(c: Pick<Client, 'query'>, userId: string, tod
         ...ch,
         eventId: r.id as string,
         icon: plan.icon,
-        event: r.on > today ? plan.planned : plan.happened,
+        event: t(r.on > today ? plan.planned : plan.happened),
       }));
   });
 }
@@ -279,7 +306,7 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
       id: r.id as string,
       kind: r.kind as LifeEventKind,
       icon: plan.icon,
-      label: planned ? plan.planned : plan.happened,
+      label: t(planned ? plan.planned : plan.happened),
       on: r.on as Day,
       planned,
       source: r.source as 'told' | 'detected',
@@ -292,11 +319,11 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
             const worked = bought?.goals[g.key];
             return {
               key: g.key,
-              name: g.name,
+              name: t(g.name),
               amount: worked?.amount ?? g.amount,
               categoryId: g.category ? categoryByPath(g.category).id : null,
               targetDate: goalDate(r.on as Day, today),
-              why: worked?.why ?? g.why,
+              why: worked?.why ?? t(g.why),
               goal: goal
                 ? {
                     id: goal.id as string,
@@ -311,7 +338,7 @@ export async function lifeEvents(c: Pick<Client, 'query'>, userId: string, today
         ? []
         : plan.checks.map((k) => ({
             key: k.key,
-            text: k.text,
+            text: t(k.text),
             href: k.href ?? null,
             done: done.has(k.key) || (r.kind === 'home_bought' && !planned && inApp.has(k.key)),
           })),
@@ -331,6 +358,6 @@ export const lifeKinds = () =>
   LIFE_EVENT_KINDS.map((kind) => ({
     kind,
     icon: LIFE_PLANS[kind].icon,
-    planned: LIFE_PLANS[kind].planned,
-    happened: LIFE_PLANS[kind].happened,
+    planned: t(LIFE_PLANS[kind].planned),
+    happened: t(LIFE_PLANS[kind].happened),
   }));

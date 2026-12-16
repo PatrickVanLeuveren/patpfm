@@ -1,6 +1,7 @@
 import { addMonths, diffDays, monthStart, type Day } from './dates.js';
 import { exampleSavingsTax, kewView, readSavingsTax, TaxError, type KewView, type SavingsTax } from './kew.js';
 import { isDay } from './values.js';
+import { t } from './i18n.js';
 
 /**
  * The arithmetic of a mortgage: the facts from the user's own papers (or example figures), checked,
@@ -70,18 +71,18 @@ export class FactsError extends Error {
 }
 
 /** Reads the facts of a mortgage from a request; throws a FactsError naming the field that is wrong. */
-export function readMortgageFacts(v: unknown, t: Day): MortgageFacts {
+export function readMortgageFacts(v: unknown, today: Day): MortgageFacts {
   const b = (v ?? {}) as Record<string, unknown>;
   const cents = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= 5_000_000_000;
   const rate = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 15;
-  if (!cents(b.balance)) throw new FactsError('Still to repay must be more than €0', 'balance');
-  if (!rate(b.ratePct)) throw new FactsError('The interest rate must be between 0 and 15%', 'ratePct');
-  if (!isDay(b.fixedUntil) || b.fixedUntil > addMonths(t, 360))
-    throw new FactsError('Rate fixed until must be a date within 30 years', 'fixedUntil');
+  if (!cents(b.balance)) throw new FactsError(t('Still to repay must be more than €0'), 'balance');
+  if (!rate(b.ratePct)) throw new FactsError(t('The interest rate must be between 0 and 15%'), 'ratePct');
+  if (!isDay(b.fixedUntil) || b.fixedUntil > addMonths(today, 360))
+    throw new FactsError(t('Rate fixed until must be a date within 30 years'), 'fixedUntil');
   if (b.homeValue != null && !cents(b.homeValue))
-    throw new FactsError('The home value must be more than €0', 'homeValue');
+    throw new FactsError(t('The home value must be more than €0'), 'homeValue');
   if (b.newRatePct != null && !rate(b.newRatePct))
-    throw new FactsError('The rate after that must be between 0 and 15%', 'newRatePct');
+    throw new FactsError(t('The rate after that must be between 0 and 15%'), 'newRatePct');
   const base: MortgageFacts = {
     type: 'annuity',
     balance: b.balance as number,
@@ -92,11 +93,11 @@ export function readMortgageFacts(v: unknown, t: Day): MortgageFacts {
   };
   if (b.type === undefined || b.type === 'annuity') return base;
   if (!MORTGAGE_TYPES.includes(b.type as MortgageType))
-    throw new FactsError('How it is repaid must be annuity, linear, interest_only or savings', 'type');
+    throw new FactsError(t('How it is repaid must be annuity, linear, interest_only or savings'), 'type');
   if (b.type === 'linear') return { ...base, type: 'linear' };
   if (b.type === 'interest_only') {
-    if (b.endDate != null && (!isDay(b.endDate) || b.endDate <= t || b.endDate > addMonths(t, 480)))
-      throw new FactsError('Repaid at once on must be a date within 40 years from today, or empty', 'endDate');
+    if (b.endDate != null && (!isDay(b.endDate) || b.endDate <= today || b.endDate > addMonths(today, 480)))
+      throw new FactsError(t('Repaid at once on must be a date within 40 years from today, or empty'), 'endDate');
     return { ...base, type: 'interest_only', endDate: (b.endDate as Day | null | undefined) ?? null };
   }
   const v2 = (b.savings ?? {}) as Record<string, unknown>;
@@ -106,19 +107,19 @@ export function readMortgageFacts(v: unknown, t: Day): MortgageFacts {
     v2.balance >= 0 &&
     v2.balance <= 5_000_000_000
   ))
-    throw new FactsError('The savings now must be €0 or more', 'savings.balance');
-  if (!rate(v2.ratePct)) throw new FactsError('The savings rate must be between 0 and 15%', 'savings.ratePct');
-  if (!cents(v2.target)) throw new FactsError('The target amount must be more than €0', 'savings.target');
+    throw new FactsError(t('The savings now must be €0 or more'), 'savings.balance');
+  if (!rate(v2.ratePct)) throw new FactsError(t('The savings rate must be between 0 and 15%'), 'savings.ratePct');
+  if (!cents(v2.target)) throw new FactsError(t('The target amount must be more than €0'), 'savings.target');
   if ((v2.balance as number) > (v2.target as number))
     throw new FactsError(
-      'The savings now are more than the target: the loan would be paid off already',
+      t('The savings now are more than the target: the loan would be paid off already'),
       'savings.balance',
     );
-  if (!isDay(v2.targetDate) || v2.targetDate <= t || v2.targetDate > addMonths(t, 360))
-    throw new FactsError('The target date must be a date within 30 years from today', 'savings.targetDate');
+  if (!isDay(v2.targetDate) || v2.targetDate <= today || v2.targetDate > addMonths(today, 360))
+    throw new FactsError(t('The target date must be a date within 30 years from today'), 'savings.targetDate');
   let tax: SavingsTax | null;
   try {
-    tax = readSavingsTax(v2.tax, t);
+    tax = readSavingsTax(v2.tax, today);
   } catch (e) {
     if (e instanceof TaxError) throw new FactsError(e.message, e.field);
     throw e;
@@ -227,7 +228,7 @@ const paymentsUntil = (nextDue: Day, until: Day) => {
  * A savings mortgage (ROH + ROS): the loan is interest only, the rest of the payment goes into a
  * blocked savings account that earns interest. At the target date the savings pay off the loan.
  */
-export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: Day, t: Day): MortgageView {
+export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: Day, today: Day): MortgageView {
   const sv = f.savings!;
   const interest = Math.round((f.balance * f.ratePct) / 1200);
   const deposit = Math.max(0, payment - interest);
@@ -242,7 +243,7 @@ export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: 
   const paysOff = Math.min(f.balance, projected),
     loanLeft = f.balance - paysOff;
   const newRatePct = f.newRatePct ?? EXAMPLE_NEW_RATE;
-  const rateEnded = f.fixedUntil <= t;
+  const rateEnded = f.fixedUntil <= today;
   const rateAfter = (d: Day) => (d >= f.fixedUntil ? newRatePct : f.ratePct);
   const newPayment =
     rateEnded || f.fixedUntil >= sv.targetDate ? null : Math.round((f.balance * newRatePct) / 1200) + deposit;
@@ -257,7 +258,7 @@ export function savingsMortgageView(f: MortgageFacts, payment: number, nextDue: 
     monthsLeft: n,
     payoffDate: loanLeft === 0 ? sv.targetDate : null,
     rateEnded,
-    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, t) / 30.44)),
+    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, today) / 30.44)),
     newRatePct,
     newRateIsExample: f.newRatePct == null,
     balanceAtRateEnd: f.balance,
@@ -298,13 +299,13 @@ export const paymentsBefore = (nextDue: Day, until: Day) => {
  * A linear mortgage: the same repayment every month, so the balance falls evenly, the interest with
  * it, and the payment a little every month. The repayment follows from today's payment.
  */
-export function linearMortgageView(f: MortgageFacts, payment: number, nextDue: Day, t: Day): MortgageView {
+export function linearMortgageView(f: MortgageFacts, payment: number, nextDue: Day, today: Day): MortgageView {
   const r = f.ratePct / 1200;
   const interest = Math.round(f.balance * r);
   const repayment = Math.max(0, payment - interest);
   const monthsLeft = repayment > 0 ? Math.min(720, Math.ceil(f.balance / repayment)) : null;
   const newRatePct = f.newRatePct ?? EXAMPLE_NEW_RATE;
-  const rateEnded = f.fixedUntil <= t;
+  const rateEnded = f.fixedUntil <= today;
   const balAt = Math.max(0, f.balance - paymentsBefore(nextDue, f.fixedUntil) * repayment);
   const newPayment =
     rateEnded || balAt === 0 || repayment === 0 ? null : Math.round(repayment + (balAt * newRatePct) / 1200);
@@ -315,7 +316,7 @@ export function linearMortgageView(f: MortgageFacts, payment: number, nextDue: D
     monthsLeft,
     payoffDate: monthsLeft === null ? null : addMonths(nextDue, monthsLeft - 1),
     rateEnded,
-    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, t) / 30.44)),
+    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, today) / 30.44)),
     newRatePct,
     newRateIsExample: f.newRatePct == null,
     balanceAtRateEnd: Math.round(balAt),
@@ -327,10 +328,10 @@ export function linearMortgageView(f: MortgageFacts, payment: number, nextDue: D
   };
 }
 /** Interest only: nothing is repaid. With an end date the whole loan is due at once on that day. */
-export function interestOnlyView(f: MortgageFacts, payment: number, nextDue: Day, t: Day): MortgageView {
+export function interestOnlyView(f: MortgageFacts, payment: number, nextDue: Day, today: Day): MortgageView {
   const interest = Math.round((f.balance * f.ratePct) / 1200);
   const newRatePct = f.newRatePct ?? EXAMPLE_NEW_RATE;
-  const rateEnded = f.fixedUntil <= t;
+  const rateEnded = f.fixedUntil <= today;
   const end = f.endDate ?? null;
   const monthsToEnd = end ? paymentsUntil(nextDue, end) : null;
   const newPayment = rateEnded || (end && f.fixedUntil >= end) ? null : Math.round((f.balance * newRatePct) / 1200);
@@ -341,7 +342,7 @@ export function interestOnlyView(f: MortgageFacts, payment: number, nextDue: Day
     monthsLeft: monthsToEnd,
     payoffDate: end,
     rateEnded,
-    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, t) / 30.44)),
+    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, today) / 30.44)),
     newRatePct,
     newRateIsExample: f.newRatePct == null,
     balanceAtRateEnd: f.balance,
@@ -358,25 +359,25 @@ export function interestOnlyView(f: MortgageFacts, payment: number, nextDue: Day
   };
 }
 /** The view of any kind of mortgage. */
-export const viewOf = (f: MortgageFacts, payment: number, nextDue: Day, t: Day) =>
+export const viewOf = (f: MortgageFacts, payment: number, nextDue: Day, today: Day) =>
   f.type === 'savings' && f.savings
-    ? savingsMortgageView(f, payment, nextDue, t)
+    ? savingsMortgageView(f, payment, nextDue, today)
     : f.type === 'linear'
-      ? linearMortgageView(f, payment, nextDue, t)
+      ? linearMortgageView(f, payment, nextDue, today)
       : f.type === 'interest_only'
-        ? interestOnlyView(f, payment, nextDue, t)
-        : mortgageView(f, payment, nextDue, t);
+        ? interestOnlyView(f, payment, nextDue, today)
+        : mortgageView(f, payment, nextDue, today);
 /**
  * Works out a mortgage from its facts and the payment the bank data shows. The payment is taken as
  * an annuity: the same amount each month, with less interest and more repayment over time. The
  * next payment is due on nextDue; payments before fixedUntil are at today's rate, after it at the new one.
  */
-export function mortgageView(f: MortgageFacts, payment: number, nextDue: Day, t: Day): MortgageView {
+export function mortgageView(f: MortgageFacts, payment: number, nextDue: Day, today: Day): MortgageView {
   const r = f.ratePct / 1200;
   const interest = Math.round(f.balance * r);
   const monthsLeft = monthsToRepay(f.balance, f.ratePct, payment);
   const newRatePct = f.newRatePct ?? EXAMPLE_NEW_RATE;
-  const rateEnded = f.fixedUntil <= t;
+  const rateEnded = f.fixedUntil <= today;
   let before = 0,
     bal = f.balance;
   for (let d = nextDue; d < f.fixedUntil && before < 720; d = addMonths(nextDue, ++before))
@@ -390,7 +391,7 @@ export function mortgageView(f: MortgageFacts, payment: number, nextDue: Day, t:
     monthsLeft,
     payoffDate: monthsLeft === null ? null : addMonths(nextDue, monthsLeft - 1),
     rateEnded,
-    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, t) / 30.44)),
+    monthsToRateEnd: Math.max(0, Math.round(diffDays(f.fixedUntil, today) / 30.44)),
     newRatePct,
     newRateIsExample: f.newRatePct == null,
     balanceAtRateEnd: Math.round(bal),
@@ -401,12 +402,12 @@ export function mortgageView(f: MortgageFacts, payment: number, nextDue: Day, t:
   };
 }
 /** Example figures that fit the payment: 1.9% fixed until the first of the month three months ahead, 25½ years left. */
-export function exampleMortgage(payment: number, t: Day): MortgageFacts {
+export function exampleMortgage(payment: number, today: Day): MortgageFacts {
   const balance = Math.round(payment / annuity(1, 1.9, 306) / 100) * 100;
   return {
     balance,
     ratePct: 1.9,
-    fixedUntil: addMonths(monthStart(t), 3),
+    fixedUntil: addMonths(monthStart(today), 3),
     homeValue: Math.round((balance * 1.24) / 100_000) * 100_000,
     newRatePct: null,
   };
@@ -415,7 +416,7 @@ export function exampleMortgage(payment: number, t: Day): MortgageFacts {
  * Example figures for a savings mortgage that fit the payment: 3.9% on the loan and on the savings,
  * fixed for two more years, the savings at 45% of the loan and twelve years to go, on track.
  */
-export function exampleSavingsMortgage(payment: number, t: Day): MortgageFacts {
+export function exampleSavingsMortgage(payment: number, today: Day): MortgageFacts {
   const ratePct = 3.9,
     months = 144,
     r = ratePct / 1200,
@@ -426,12 +427,12 @@ export function exampleSavingsMortgage(payment: number, t: Day): MortgageFacts {
   // The savings now that reach the loan exactly, rounded up to whole hundreds of euros so the example is on track.
   const deposit = payment - Math.round(balance * r);
   const saved = Math.ceil((balance - (deposit * (g - 1)) / r) / g / 10_000) * 10_000;
-  const targetDate = addMonths(monthStart(t), months);
+  const targetDate = addMonths(monthStart(today), months);
   return {
     type: 'savings',
     balance,
     ratePct,
-    fixedUntil: addMonths(monthStart(t), 24),
+    fixedUntil: addMonths(monthStart(today), 24),
     homeValue: Math.round((balance * 1.6) / 100_000) * 100_000,
     newRatePct: null,
     savings: {
@@ -439,18 +440,18 @@ export function exampleSavingsMortgage(payment: number, t: Day): MortgageFacts {
       ratePct,
       target: balance,
       targetDate,
-      tax: exampleSavingsTax({ balance: saved, ratePct, targetDate }, t),
+      tax: exampleSavingsTax({ balance: saved, ratePct, targetDate }, today),
     },
   };
 }
 /** Example figures for a linear mortgage that fit the payment: 1.9% fixed for three more months, 25½ years left. */
-export function exampleLinearMortgage(payment: number, t: Day): MortgageFacts {
+export function exampleLinearMortgage(payment: number, today: Day): MortgageFacts {
   const balance = Math.round(payment / (1 / 306 + 1.9 / 1200) / 10_000) * 10_000;
   return {
     type: 'linear',
     balance,
     ratePct: 1.9,
-    fixedUntil: addMonths(monthStart(t), 3),
+    fixedUntil: addMonths(monthStart(today), 3),
     homeValue: Math.round((balance * 1.3) / 100_000) * 100_000,
     newRatePct: null,
   };
@@ -459,22 +460,22 @@ export function exampleLinearMortgage(payment: number, t: Day): MortgageFacts {
  * Example figures for an interest-only mortgage that fit the payment: 4.6% fixed in 2023 for ten years,
  * so seven more, above today's rates (breaking it is worth working out); repaid at once in 20 years.
  */
-export function exampleInterestOnlyMortgage(payment: number, t: Day): MortgageFacts {
+export function exampleInterestOnlyMortgage(payment: number, today: Day): MortgageFacts {
   const balance = Math.round((payment * 1200) / 4.6 / 10_000) * 10_000;
   return {
     type: 'interest_only',
     balance,
     ratePct: 4.6,
-    fixedUntil: addMonths(monthStart(t), 84),
+    fixedUntil: addMonths(monthStart(today), 84),
     homeValue: Math.round((balance * 2) / 100_000) * 100_000,
     newRatePct: null,
-    endDate: addMonths(monthStart(t), 240),
+    endDate: addMonths(monthStart(today), 240),
   };
 }
 /** Example figures for each way of repaying. */
-export const examplesFor = (payment: number, t: Day): Record<MortgageType, MortgageFacts> => ({
-  annuity: exampleMortgage(payment, t),
-  linear: exampleLinearMortgage(payment, t),
-  interest_only: exampleInterestOnlyMortgage(payment, t),
-  savings: exampleSavingsMortgage(payment, t),
+export const examplesFor = (payment: number, today: Day): Record<MortgageType, MortgageFacts> => ({
+  annuity: exampleMortgage(payment, today),
+  linear: exampleLinearMortgage(payment, today),
+  interest_only: exampleInterestOnlyMortgage(payment, today),
+  savings: exampleSavingsMortgage(payment, today),
 });

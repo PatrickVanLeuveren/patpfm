@@ -3,15 +3,22 @@
  * a calculation, a nudge rule with a condition on it, and a widget that shows on a screen
  * for as long as the rule's condition holds. The user can change or switch off every part
  * under Calculations and Nudges; the widget follows the rule.
+ *
+ * The name of a rule and its message are stored in English, as the rule is the user's to change. They
+ * are marked here, and the widget shows them in the user's language (`t(…)` in routes/measures.ts): a
+ * text the user changed has no Dutch one and shows as they wrote it. The calculations are the admin
+ * side and stay English.
  */
 import { evaluateGraph, type Graph, type Value } from './calc.js';
 import { dataResolver } from './calcdata.js';
 import { addDays, diffDays, monthStart, toDate, type Day } from './dates.js';
 import { periodEnd } from './finmonth.js';
+import { givenName } from './recurring.js';
 import { projectBalance } from './projection.js';
 import { transferAccounts } from './transfers.js';
 import { loadBudgets } from './budgets.js';
 import { type Client } from './db.js';
+import { msg, t } from './i18n.js';
 import { ensureDefaultRules, saveRule, type RuleInput } from './nudges.js';
 
 interface Measure {
@@ -51,14 +58,16 @@ export const MEASURES: Measure[] = [
       },
     },
     rule: (calculation) => ({
-      name: 'Balance dips below your buffer',
+      name: msg('Balance dips below your buffer'),
       trigger: { type: 'schedule', every: 'day' },
       condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 0 }] },
       firingMode: 'edge',
       cooldownDays: 7,
       message: {
-        title: 'Your balance is heading below your buffer 📉',
-        body: 'In the next 30 days it comes {{value}} short of the buffer you want to keep. Moving a payment or spending a little less now prevents it.',
+        title: msg('Your balance is heading below your buffer 📉'),
+        body: msg(
+          'In the next 30 days it comes {{value}} short of the buffer you want to keep. Moving a payment or spending a little less now prevents it.',
+        ),
       },
     }),
   },
@@ -81,14 +90,16 @@ export const MEASURES: Measure[] = [
       },
     },
     rule: (calculation) => ({
-      name: 'Spending faster than normal',
+      name: msg('Spending faster than normal'),
       trigger: { type: 'schedule', every: 'day' },
       condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 0 }] },
       firingMode: 'edge',
       cooldownDays: 7,
       message: {
-        title: 'This month is running expensive 🏃',
-        body: 'At this pace you end the month {{value}} above what is normal for you. Slowing down now is easier than catching up later.',
+        title: msg('This month is running expensive 🏃'),
+        body: msg(
+          'At this pace you end the month {{value}} above what is normal for you. Slowing down now is easier than catching up later.',
+        ),
       },
     }),
   },
@@ -102,14 +113,16 @@ export const MEASURES: Measure[] = [
       graph: { output: 'rate', nodes: [node('rate', 'savings_rate', 60, 60, { period: 'last_90_days' })], edges: [] },
     },
     rule: (calculation) => ({
-      name: 'Savings rate is low',
+      name: msg('Savings rate is low'),
       trigger: { type: 'schedule', every: 'month', dayOfMonth: 1 },
       condition: { match: 'all', checks: [{ calculation, op: 'lt', value: 10 }] },
       firingMode: 'level',
       cooldownDays: 25,
       message: {
-        title: 'Your savings rate is {{value}} 🪙',
-        body: 'That is the share of your income you kept over the last three months, below the {{threshold}}% you aim for. One fixed cost less or a monthly amount to a goal moves it most.',
+        title: msg('Your savings rate is {{value}} 🪙'),
+        body: msg(
+          'That is the share of your income you kept over the last three months, below the {{threshold}}% you aim for. One fixed cost less or a monthly amount to a goal moves it most.',
+        ),
       },
     }),
   },
@@ -148,14 +161,16 @@ export const MEASURES: Measure[] = [
       },
     },
     rule: (calculation) => ({
-      name: 'Goals ask more than is left over',
+      name: msg('Goals ask more than is left over'),
       trigger: { type: 'schedule', every: 'week', weekday: 1 },
       condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 0 }] },
       firingMode: 'edge',
       cooldownDays: 14,
       message: {
-        title: 'Your goals need {{value}} more a month 🎯',
-        body: 'That is on top of what you had left over lately. Move a target date, lower a target, or free up money each month.',
+        title: msg('Your goals need {{value}} more a month 🎯'),
+        body: msg(
+          'That is on top of what you had left over lately. Move a target date, lower a target, or free up money each month.',
+        ),
       },
     }),
   },
@@ -191,14 +206,16 @@ export const MEASURES: Measure[] = [
       },
     },
     rule: (calculation) => ({
-      name: 'Money left over before payday',
+      name: msg('Money left over before payday'),
       trigger: { type: 'schedule', every: 'day' },
       condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 25 }] },
       firingMode: 'edge',
       cooldownDays: 10,
       message: {
-        title: '{{value}} is left over before payday 💸',
-        body: 'Until your next income your balance stays that far above your buffer. Moved to savings now, it does not disappear into next month.',
+        title: msg('{{value}} is left over before payday 💸'),
+        body: msg(
+          'Until your next income your balance stays that far above your buffer. Moved to savings now, it does not disappear into next month.',
+        ),
       },
     }),
   },
@@ -216,14 +233,16 @@ export const MEASURES: Measure[] = [
       },
     },
     rule: (calculation) => ({
-      name: 'Round-ups to set aside',
+      name: msg('Round-ups to set aside'),
       trigger: { type: 'schedule', every: 'month', dayOfMonth: 1 },
       condition: { match: 'all', checks: [{ calculation, op: 'gte', value: 5 }] },
       firingMode: 'level',
       cooldownDays: 20,
       message: {
-        title: 'Your round-ups last month: {{value}} 🪙',
-        body: 'That is every everyday payment rounded up to the next euro. Small enough not to miss, and it adds up over a year.',
+        title: msg('Your round-ups last month: {{value}} 🪙'),
+        body: msg(
+          'That is every everyday payment rounded up to the next euro. Small enough not to miss, and it adds up over a year.',
+        ),
       },
     }),
   },
@@ -246,14 +265,16 @@ export const MEASURES: Measure[] = [
       },
     },
     rule: (calculation) => ({
-      name: 'Balance heads below zero',
+      name: msg('Balance heads below zero'),
       trigger: { type: 'schedule', every: 'day' },
       condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 0 }] },
       firingMode: 'edge',
       cooldownDays: 3,
       message: {
-        title: 'You are heading {{value}} below zero ⚠️',
-        body: 'That is where your balance goes in the next 30 days if nothing changes. These are the ways to prevent it, the cheapest first.',
+        title: msg('You are heading {{value}} below zero ⚠️'),
+        body: msg(
+          'That is where your balance goes in the next 30 days if nothing changes. These are the ways to prevent it, the cheapest first.',
+        ),
       },
     }),
   },
@@ -268,21 +289,26 @@ export const MEASURES: Measure[] = [
       graph: { output: 'fast', nodes: [node('fast', 'budgets_fast', 60, 60)], edges: [] },
     },
     rule: (calculation) => ({
-      name: 'A budget is going fast',
+      name: msg('A budget is going fast'),
       trigger: { type: 'schedule', every: 'day' },
       condition: { match: 'all', checks: [{ calculation, op: 'gt', value: 0 }] },
       firingMode: 'edge',
       cooldownDays: 5,
       message: {
-        title: 'A budget is going faster than the month 🧺',
-        body: 'At this pace it is used up before your next income. The amount per week shows what keeps it within the budget.',
+        title: msg('A budget is going faster than the month 🧺'),
+        body: msg(
+          'At this pace it is used up before your next income. The amount per week shows what keeps it within the budget.',
+        ),
       },
     }),
   },
 ];
 
-/** Measures that offer to move money: the amount comes from the numbers behind the widget, never from the browser. */
-export const MOVABLE: Record<string, string> = { sweep_spare: 'Left over before payday', round_ups: 'Round-ups' };
+/** Measures that offer to move money, and what the transfer is called: the amount comes from the numbers behind the widget, never from the browser. */
+export const MOVABLE: Record<string, string> = {
+  sweep_spare: msg('Left over before payday to savings'),
+  round_ups: msg('Round-ups to savings'),
+};
 /** Measures whose money can also be repaid extra on a debt, and the number in their data that is the amount. */
 export const REPAYABLE: Record<string, string> = { sweep_spare: 'spare' };
 
@@ -449,7 +475,13 @@ export async function visual(c: Client, userId: string, today: Day, key: string)
          WHERE f.user_id = $1 AND f.expected_date <= $2 AND f.source <> 'payment_request' ORDER BY f.expected_date`,
           [userId, addDays(today, 30)],
         )
-      ).rows as { date: Day; amount: number; status: string; seriesId: string | null; name: string }[];
+      ).rows.map((r) => ({ ...r, name: givenName(r.name) })) as {
+        date: Day;
+        amount: number;
+        status: string;
+        seriesId: string | null;
+        name: string;
+      }[];
       const usual = (await val('day_to_day')) ?? 0;
       const line = projectBalance(today, balance, items, usual, 30);
       const low = line.reduce((a, b) => (b.balance < a.balance ? b : a));
@@ -471,7 +503,7 @@ export async function visual(c: Client, userId: string, today: Day, key: string)
           days: diffDays(low.date, today),
           usualPerDay: usual,
           savings: savings.v,
-          savingsName: savings.n === 1 ? savings.name : 'your savings',
+          savingsName: savings.n === 1 ? savings.name : t('your savings'),
           payments: items.filter(
             (i) => i.status === 'expected' && i.amount < 0 && i.date >= today && i.date <= low.date,
           ),

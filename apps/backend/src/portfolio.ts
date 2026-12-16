@@ -9,15 +9,20 @@
 import { type Client } from './db.js';
 import { addDays, diffDays, type Day } from './dates.js';
 import { investmentDeposits, type InvestmentFacts } from './investments.js';
+import { msg, t } from './i18n.js';
 
 export type AssetClass = 'shares' | 'bonds' | 'property';
 export type Region = 'north_america' | 'europe' | 'asia_pacific' | 'emerging';
-export const ASSET_CLASSES: Record<AssetClass, string> = { shares: 'Shares', bonds: 'Bonds', property: 'Property' };
+export const ASSET_CLASSES: Record<AssetClass, string> = {
+  shares: msg('Shares'),
+  bonds: msg('Bonds'),
+  property: msg('Property'),
+};
 export const REGIONS: Record<Region, string> = {
-  north_america: 'North America',
-  europe: 'Europe',
-  asia_pacific: 'Asia-Pacific',
-  emerging: 'Emerging markets',
+  north_america: msg('North America'),
+  europe: msg('Europe'),
+  asia_pacific: msg('Asia-Pacific'),
+  emerging: msg('Emerging markets'),
 };
 
 export interface Fund {
@@ -181,16 +186,16 @@ export class FundsError extends Error {
 /** Reads the split: up to six different funds of the list, whole percentages that add up to 100. */
 export function readFunds(v: unknown): FundSplit[] | null {
   if (v == null || (Array.isArray(v) && v.length === 0)) return null;
-  if (!Array.isArray(v) || v.length > 6) throw new FundsError('Choose one to six funds');
+  if (!Array.isArray(v) || v.length > 6) throw new FundsError(t('Choose one to six funds'));
   const out: FundSplit[] = [];
   for (const x of v as Record<string, unknown>[]) {
-    if (typeof x?.fund !== 'string' || !FUND.has(x.fund)) throw new FundsError('Choose funds from the list');
-    if (out.some((o) => o.fund === x.fund)) throw new FundsError('Each fund once');
+    if (typeof x?.fund !== 'string' || !FUND.has(x.fund)) throw new FundsError(t('Choose funds from the list'));
+    if (out.some((o) => o.fund === x.fund)) throw new FundsError(t('Each fund once'));
     if (!(Number.isInteger(x.weight) && (x.weight as number) >= 1 && (x.weight as number) <= 100))
-      throw new FundsError('Each share is a whole percentage from 1 to 100');
+      throw new FundsError(t('Each share is a whole percentage from 1 to 100'));
     out.push({ fund: x.fund, weight: x.weight as number });
   }
-  if (out.reduce((s, o) => s + o.weight, 0) !== 100) throw new FundsError('The shares must add up to 100%');
+  if (out.reduce((s, o) => s + o.weight, 0) !== 100) throw new FundsError(t('The shares must add up to 100%'));
   return out;
 }
 
@@ -232,7 +237,7 @@ export function shares<K extends string>(parts: { key: K; label: string; value: 
   const sorted = parts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
   const head = sorted.length > max ? sorted.slice(0, max - 1) : sorted;
   const rest = sorted.length > max ? sorted.slice(max - 1).reduce((s, p) => s + p.value, 0) : 0;
-  const rows = [...head, ...(rest ? [{ key: 'other' as K, label: 'Other', value: rest }] : [])];
+  const rows = [...head, ...(rest ? [{ key: 'other' as K, label: t('Other'), value: rest }] : [])];
   return rows.map((p) => ({
     ...p,
     value: Math.round(p.value),
@@ -250,12 +255,12 @@ export interface ValuePoint {
 /** Weekly points back from today to the first deposit, oldest first. */
 export function valueHistory(
   plans: { deposits: { date: Day; amount: number }[]; split: FundSplit[] }[],
-  t: Day,
+  today: Day,
 ): ValuePoint[] {
   const first = plans.flatMap((p) => p.deposits.filter((d) => d.amount < 0).map((d) => d.date)).sort()[0];
   if (!first) return [];
   const dates: Day[] = [];
-  for (let d = t; d >= first && dates.length < 52 * 30; d = addDays(d, -7)) dates.unshift(d);
+  for (let d = today; d >= first && dates.length < 52 * 30; d = addDays(d, -7)) dates.unshift(d);
   if (dates[0] > first) dates.unshift(first);
   return dates.map((date) => {
     let value = 0,
@@ -273,10 +278,10 @@ export function valueHistory(
  * The money-weighted return a year (as XIRR): the rate at which the deposits, grown to today, are
  * worth what the funds are worth now. Null for less than a year: annualising a few months misleads.
  */
-export function moneyWeighted(flows: { date: Day; amount: number }[], value: number, t: Day): number | null {
+export function moneyWeighted(flows: { date: Day; amount: number }[], value: number, today: Day): number | null {
   const out = flows.filter((f) => f.amount !== 0);
-  if (!out.length || diffDays(t, out[0].date) < 365) return null;
-  const fv = (r: number) => out.reduce((s, f) => s - f.amount * (1 + r) ** (diffDays(t, f.date) / 365), 0) - value;
+  if (!out.length || diffDays(today, out[0].date) < 365) return null;
+  const fv = (r: number) => out.reduce((s, f) => s - f.amount * (1 + r) ** (diffDays(today, f.date) / 365), 0) - value;
   let lo = -0.99,
     hi = 1;
   if (fv(lo) * fv(hi) > 0) return null;
@@ -288,10 +293,10 @@ export function moneyWeighted(flows: { date: Day; amount: number }[], value: num
   return Math.round(((lo + hi) / 2) * 1000) / 10;
 }
 
-export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day) {
+export async function portfolio(c: Pick<Client, 'query'>, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT p.series_id AS id, p.facts, p.example, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Investment plan') AS name, s.amount_expected::float8 AS amount
+      `SELECT p.series_id AS id, p.facts, p.example, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name, s.amount_expected::float8 AS amount
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'investment' AND p.status = 'active' ORDER BY s.created_at, p.series_id`,
       [userId],
@@ -307,9 +312,9 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
     const split = f.funds ?? null;
     if (split) withSplit.push({ deposits, split });
     const funds = split
-      ? holdingsOn(deposits, split, t).map((h) => {
+      ? holdingsOn(deposits, split, today).map((h) => {
           const fund = FUND.get(h.fund)!,
-            price = priceOn(h.fund, t),
+            price = priceOn(h.fund, today),
             value = Math.round(h.units * price);
           const e = all.get(h.fund) ?? { value: 0, putIn: 0 };
           all.set(h.fund, { value: e.value + value, putIn: e.putIn + h.putIn });
@@ -329,7 +334,7 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
     const value = funds ? funds.reduce((s, x) => s + x.value, 0) : null;
     plans.push({
       id: r.id,
-      name: r.name,
+      name: r.name ?? t('Investment plan'),
       example: r.example,
       monthly: Math.abs(r.amount),
       putIn: Math.round(putIn),
@@ -351,9 +356,9 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
       byRegion.set(k, (byRegion.get(k) ?? 0) + (h.value * w) / 100);
   }
   // Value over time and returns, for the plans with a split. Deposits are negative, money back positive.
-  const history = valueHistory(withSplit, t);
+  const history = valueHistory(withSplit, today);
   const flows = withSplit.flatMap((x) => x.deposits).sort((a, b) => (a.date < b.date ? -1 : 1));
-  const yearAgo = addDays(t, -365),
+  const yearAgo = addDays(today, -365),
     then = history.find((h) => h.date >= yearAgo);
   const year =
     history.length && history[0].date <= yearAgo && then
@@ -368,13 +373,13 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
         })()
       : null;
   return {
-    today: t,
-    pricesOn: t,
+    today: today,
+    pricesOn: today,
     emulated: true,
     plans,
     history,
     returns: held.length
-      ? { since: history[0]?.date ?? null, moneyWeightedPct: moneyWeighted(flows, value, t), year }
+      ? { since: history[0]?.date ?? null, moneyWeightedPct: moneyWeighted(flows, value, today), year }
       : null,
     totals: held.length
       ? {
@@ -387,8 +392,8 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
     composition: held.length
       ? {
           byFund: shares(held.map((h) => ({ key: h.fund.id, label: h.fund.name, value: h.value }))),
-          byAsset: shares([...byAsset].map(([k, v]) => ({ key: k, label: ASSET_CLASSES[k], value: v }))),
-          byRegion: shares([...byRegion].map(([k, v]) => ({ key: k, label: REGIONS[k], value: v }))),
+          byAsset: shares([...byAsset].map(([k, v]) => ({ key: k, label: t(ASSET_CLASSES[k]), value: v }))),
+          byRegion: shares([...byRegion].map(([k, v]) => ({ key: k, label: t(REGIONS[k]), value: v }))),
         }
       : null,
     funds: FUNDS.map((f) => ({
@@ -397,8 +402,8 @@ export async function portfolio(c: Pick<Client, 'query'>, userId: string, t: Day
       asset: f.asset,
       regions: f.regions,
       ter: f.ter,
-      price: priceOn(f.id, t),
-      yearAgo: priceOn(f.id, addDays(t, -365)),
+      price: priceOn(f.id, today),
+      yearAgo: priceOn(f.id, addDays(today, -365)),
     })),
   };
 }

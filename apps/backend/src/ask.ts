@@ -4,14 +4,20 @@
  * their words (what was spent on what and when, what came in, free to spend, whether something
  * fits, balances, what is coming, fixed costs, goals, what a term means), and whatever it does
  * not recognise becomes a search in the transactions. Questions are not stored.
+ *
+ * A question can be asked in English or in Dutch, whatever language the app speaks to the user: the
+ * Dutch words stand next to the English ones. The answer is written in the user's language.
  */
 import { AFFORD_DAYS, afford } from './afford.js';
 import { addDays, addMonths, diffDays, monthStart, toDate, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { SERIES } from './explain.js';
 import { GLOSSARY } from './glossary.js';
+import { msg, plural, t, translate } from './i18n.js';
+import { locale } from './language.js';
+import { givenName } from './recurring.js';
 import type { FreeToSpend } from './recompute-types.js';
-import { allCategories, type Category } from './reference.js';
+import { allCategories, categoryName, type Category } from './reference.js';
 import { money, money0 } from './values.js';
 
 type Db = Pick<Client, 'query'>;
@@ -46,13 +52,14 @@ export interface AskAnswer {
   more: string[];
 }
 
+/** Questions to start from; shown in the user's language (`t(example)`), and understood in both. */
 export const EXAMPLES = [
-  'What did I spend on groceries last month?',
-  'How much can I still spend?',
-  'Can I afford €200?',
-  'What is coming up?',
-  'What are my fixed costs?',
-  'What is a direct debit?',
+  msg('What did I spend on groceries last month?'),
+  msg('How much can I still spend?'),
+  msg('Can I afford €200?'),
+  msg('What is coming up?'),
+  msg('What are my fixed costs?'),
+  msg('What is a direct debit?'),
 ];
 
 const MONTHS = [
@@ -66,6 +73,21 @@ const MONTHS = [
   'august',
   'september',
   'october',
+  'november',
+  'december',
+];
+/** The same months in Dutch; april, september, november and december are written the same. */
+const MAANDEN = [
+  'januari',
+  'februari',
+  'maart',
+  'april',
+  'mei',
+  'juni',
+  'juli',
+  'augustus',
+  'september',
+  'oktober',
   'november',
   'december',
 ];
@@ -91,6 +113,26 @@ const ALSO: Record<string, string> = {
   drinks: 'leisure.going_out',
   bars: 'leisure.going_out',
   tax: 'finance.taxes',
+  // In Dutch, next to the Dutch names of the categories themselves.
+  eten: 'living.groceries',
+  supermarkt: 'living.groceries',
+  supermarkten: 'living.groceries',
+  afhaal: 'leisure.eating_out',
+  bezorgen: 'leisure.eating_out',
+  kleren: 'shopping.clothing',
+  vakanties: 'leisure.holidays',
+  reizen: 'leisure.holidays',
+  sportschool: 'leisure.hobbies',
+  dokter: 'living.health',
+  huisarts: 'living.health',
+  tandarts: 'living.health',
+  trein: 'transport.public',
+  ov: 'transport.public',
+  drankjes: 'leisure.going_out',
+  kroeg: 'leisure.going_out',
+  belasting: 'finance.taxes',
+  benzine: 'transport.car.fuel',
+  tanken: 'transport.car.fuel',
 };
 /** Words that say nothing about what is searched for. */
 const NOISE = new Set(
@@ -99,8 +141,20 @@ const NOISE = new Set(
   ),
 );
 
+/** The same in Dutch. They are only left out of a question that has Dutch words in it, so a shop named "De Bijenkorf" in an English one is searched as before. */
+const NOISE_NL = new Set(
+  'de het een ik me mij mijn heb hebt heeft had hadden ben bent is zijn was waren wordt wat welke hoe hoeveel veel vaak wanneer waar wie kan kun kunt kon zou zal moet mag wil dit dat deze die van op aan naar voor in met door bij om te en of dus dan er daar hier uitgeven uitgegeven uitgaven besteed besteden betaal betaald betalen betaling betalingen kost kosten gekost koop kopen gekocht ga ging gegaan krijg kreeg gekregen geld euro totaal alle alles nog nu over per uit toon zoek vind laat zien geef vertel alsjeblieft graag transacties transactie ooit elke elk keer keren tot al ook'.split(
+    ' ',
+  ),
+);
+/** Words only a Dutch question has. */
+const DUTCH =
+  / (ik|mijn|heb|hoeveel|wat|wanneer|welke|hoe|waar|het|een|aan|bij|deze|dit|vorige|vorig|afgelopen|uitgegeven|betaald|gekocht) /;
+
 const UPCOMING_WORDS = new Set(
-  'when due coming upcoming next expected bill bills salary wage wages income payday come paid'.split(' '),
+  'when due coming upcoming next expected bill bills salary wage wages income payday come paid wanneer verwacht verwachte volgende aankomend aankomende eraan komt komen rekening rekeningen salaris loon inkomen betaaldag uitbetaald binnen binnenkort gepland staat'.split(
+    ' ',
+  ),
 );
 
 const tidy = (q: string) =>
@@ -114,11 +168,22 @@ const tidy = (q: string) =>
     .replace(/\s+/g, ' ')
     .trim()} `;
 
-const monthLabel = (first: Day) =>
-  toDate(first).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthLabel = (first: Day, where: string) =>
+  toDate(first).toLocaleDateString(where, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+// A span's label is not shown: it says in English which days are meant, and `whenText` writes them in the user's language.
 const monthOf = (first: Day, today: Day): Span => {
   const end = addDays(addMonths(first, 1), -1);
-  return { label: `in ${monthLabel(first)}`, from: first, to: end < today ? end : today };
+  return { label: `in ${monthLabel(first, 'en-GB')}`, from: first, to: end < today ? end : today };
+};
+const UNITS: Record<string, 'day' | 'week' | 'month'> = {
+  day: 'day',
+  dag: 'day',
+  dagen: 'day',
+  week: 'week',
+  weken: 'week',
+  month: 'month',
+  maand: 'month',
+  maanden: 'month',
 };
 
 /** The days a question is about, and the question without the words that said so. Null when it names none. */
@@ -132,32 +197,51 @@ export function spanOf(text: string, today: Day): { span: Span; rest: string } |
     return s ? { span: s, rest: text.replace(re, ' ') } : null;
   };
   return (
-    take(/ (?:so far )?today /, () => ({ label: 'today', from: today, to: today })) ??
-    take(/ yesterday /, () => ({ label: 'yesterday', from: addDays(today, -1), to: addDays(today, -1) })) ??
-    take(/ (?:in |over |during )?(?:the )?(?:last|past) (\d{1,3}) (day|week|month)s? /, (m) => {
-      const n = Number(m[1]);
-      if (!n) return null;
-      const from =
-        m[2] === 'month' ? addDays(addMonths(today, -n), 1) : addDays(today, -n * (m[2] === 'week' ? 7 : 1) + 1);
-      return { label: `in the last ${n} ${m[2]}${n === 1 ? '' : 's'}`, from, to: today };
-    }) ??
-    take(/ (?:so far )?this week /, () => ({ label: 'this week', from: monday, to: today })) ??
-    take(/ last week /, () => ({ label: 'last week', from: addDays(monday, -7), to: addDays(monday, -1) })) ??
-    take(/ (?:so far )?this month /, () => ({ label: 'this month', from: first, to: today })) ??
-    take(/ (?:last|previous) month /, () => ({ ...monthOf(addMonths(first, -1), today), label: 'last month' })) ??
-    take(/ (?:so far )?this year /, () => ({ label: 'this year', from: `${year}-01-01`, to: today })) ??
-    take(/ (?:last|previous) year /, () => ({
-      label: 'last year',
+    take(/ (?:so far )?today | vandaag /, () => ({ label: msg('today'), from: today, to: today })) ??
+    take(/ yesterday | gisteren /, () => ({
+      label: msg('yesterday'),
+      from: addDays(today, -1),
+      to: addDays(today, -1),
+    })) ??
+    take(
+      / (?:in |over |during )?(?:the )?(?:last|past) (\d{1,3}) (day|week|month)s? | (?:in |over )?(?:de )?(?:afgelopen|laatste) (\d{1,3}) (dag|dagen|week|weken|maand|maanden) /,
+      (m) => {
+        const n = Number(m[1] ?? m[3]);
+        const unit = UNITS[m[2] ?? m[4]];
+        if (!n) return null;
+        const from =
+          unit === 'month' ? addDays(addMonths(today, -n), 1) : addDays(today, -n * (unit === 'week' ? 7 : 1) + 1);
+        return { label: `in the last ${n} ${unit}${n === 1 ? '' : 's'}`, from, to: today };
+      },
+    ) ??
+    take(/ (?:so far )?this week | deze week /, () => ({ label: msg('this week'), from: monday, to: today })) ??
+    take(/ last week | (?:vorige|afgelopen) week /, () => ({
+      label: msg('last week'),
+      from: addDays(monday, -7),
+      to: addDays(monday, -1),
+    })) ??
+    take(/ (?:so far )?this month | deze maand /, () => ({ label: msg('this month'), from: first, to: today })) ??
+    take(/ (?:last|previous) month | (?:vorige|afgelopen) maand /, () => ({
+      ...monthOf(addMonths(first, -1), today),
+      label: msg('last month'),
+    })) ??
+    take(/ (?:so far )?this year | dit jaar /, () => ({ label: msg('this year'), from: `${year}-01-01`, to: today })) ??
+    take(/ (?:last|previous) year | (?:vorig|afgelopen) jaar /, () => ({
+      label: msg('last year'),
       from: `${year - 1}-01-01`,
       to: `${year - 1}-12-31`,
     })) ??
-    take(new RegExp(` (?:in |during |for )?(${MONTHS.join('|')})(?: (20\\d\\d))? `), (m) => {
-      const month = String(MONTHS.indexOf(m[1]) + 1).padStart(2, '0');
-      // Without a year: the last time that month was, this year's when it has started.
-      const y = m[2] ? Number(m[2]) : `${year}-${month}-01` <= today ? year : year - 1;
-      const from = `${y}-${month}-01`;
-      return from <= today ? monthOf(from, today) : null;
-    }) ??
+    take(
+      new RegExp(` (?:in |during |for )?(${[...new Set([...MONTHS, ...MAANDEN])].join('|')})(?: (20\\d\\d))? `),
+      (m) => {
+        const index = MONTHS.indexOf(m[1]) >= 0 ? MONTHS.indexOf(m[1]) : MAANDEN.indexOf(m[1]);
+        const month = String(index + 1).padStart(2, '0');
+        // Without a year: the last time that month was, this year's when it has started.
+        const y = m[2] ? Number(m[2]) : `${year}-${month}-01` <= today ? year : year - 1;
+        const from = `${y}-${month}-01`;
+        return from <= today ? monthOf(from, today) : null;
+      },
+    ) ??
     take(/ (?:in |during |for )?(20\d\d) /, (m) => {
       const y = Number(m[1]);
       if (y > year) return null;
@@ -184,6 +268,9 @@ function categoryIn(text: string, categories: Named[]): { category: Named; rest:
     const name = tidy(k.name).trim();
     names.push([name, k]);
     if (name.endsWith('s')) names.push([name.slice(0, -1), k]);
+    // The Dutch name, whatever language is running: a question is understood in both.
+    const dutch = tidy(translate('nl', k.name)).trim();
+    if (dutch !== name) names.push([dutch, k]);
   }
   for (const [word, path] of Object.entries(ALSO)) {
     const k = categories.find((c) => c.path === path);
@@ -195,11 +282,11 @@ function categoryIn(text: string, categories: Named[]): { category: Named; rest:
   return null;
 }
 
-const wordsOf = (text: string) =>
+const wordsOf = (text: string, dutch = false) =>
   text
     .replace(/[€.,]/g, ' ')
     .split(' ')
-    .filter((w) => w.length > 1 && !NOISE.has(w) && !/^\d+$/.test(w))
+    .filter((w) => w.length > 1 && !NOISE.has(w) && !(dutch && NOISE_NL.has(w)) && !/^\d+$/.test(w))
     .join(' ');
 
 /** What a question asks. Pure: the words, today and the categories there are. */
@@ -207,62 +294,89 @@ export function understand(question: string, today: Day, categories: Named[]): I
   const text = tidy(question);
   if (!text.trim()) return { kind: 'unknown' };
   const has = (re: RegExp) => re.test(text);
+  const dutch = DUTCH.test(text);
 
   // What a term means: asked as a meaning, and not about the user's own ("what is my buffer").
-  if (has(/^ (what is|what are|whats|what does|explain|how does|how do|why|meaning of|define) /) && !has(/ (my|i) /)) {
+  if (
+    has(
+      /^ (what is|what are|whats|what does|explain|how does|how do|why|meaning of|define|wat is|wat zijn|wat betekent|wat betekenen|leg uit|uitleg|hoe werkt|hoe werken|waarom|betekenis van) /,
+    ) &&
+    !has(/ (my|i|mijn|ik) /)
+  ) {
     const hit = GLOSSARY.flatMap((g) => g.words.map((w) => [w, g.topic] as const))
       .sort((a, b) => b[0].length - a[0].length)
       .find(([w]) => text.includes(` ${w} `) || text.includes(` ${w}s `));
     if (hit) return { kind: 'explain', topic: hit[1] };
   }
-  if (has(/ afford | can i (buy|pay|spend) .*\d| is there room for /)) {
+  if (
+    has(
+      / afford | can i (buy|pay|spend) .*\d| is there room for | veroorloven | kan ik .*\d.* (kopen|betalen|uitgeven|missen) | is er ruimte voor /,
+    )
+  ) {
     const amount = amountOf(text);
     return amount ? { kind: 'afford', amount } : { kind: 'free' };
   }
   if (
     has(
-      / my (safety )?buffer | free to spend | left to spend | (can|may) i (still )?spend | (do i have|have i|is|is there|have i got) (still )?(anything |something |much )?left | how much .* left /,
+      / my (safety )?buffer | free to spend | left to spend | (can|may) i (still )?spend | (do i have|have i|is|is there|have i got) (still )?(anything |something |much )?left | how much .* left | mijn buffer | vrij te besteden | vrij besteedbaar | (kan|mag) ik (nog )?(uitgeven|besteden) | (heb ik|is er|houd ik|hou ik|blijft er) (nog )?(iets |wat |veel |geld )?over | hoeveel (geld )?(heb|houd|hou) ik (nog )?over /,
     )
   )
     return { kind: 'free' };
   if (
     has(
-      / balance| how much (money )?(do i have|have i|is)( got)?( in| on| saved| now|$| )| (in|on) my (savings|account)| my savings | saved up /,
+      / balance| how much (money )?(do i have|have i|is)( got)?( in| on| saved| now|$| )| (in|on) my (savings|account)| my savings | saved up | saldo | hoeveel (geld )?(heb ik|staat er|is er|staat)( nu)? (op|gespaard|in totaal) | op mijn (spaarrekening|betaalrekening|rekening|rekeningen) | mijn spaargeld | gespaard /,
     )
   )
-    return { kind: 'balance', savings: has(/ sav(ings|ed) /) };
+    return { kind: 'balance', savings: has(/ (sav(ings|ed)|spaar[a-z]*|gespaard) /) };
 
   const when = spanOf(text, today);
   const rest = when?.rest ?? text;
   if (
     !when &&
     has(
-      / when | due | coming up | upcoming | next (bill|payment|salary|income|rent)| expected | still to (come|pay) | bills? this /,
+      / when | due | coming up | upcoming | next (bill|payment|salary|income|rent)| expected | still to (come|pay) | bills? this | wanneer | (komt|komen) (er )?(nog )?(eraan|aan) | aankomende? | volgende (rekening|betaling|salaris|inkomen|huur)| verwachte? | nog te (komen|betalen) | binnenkort /,
     )
   ) {
     const income =
-      has(/ (salary|wage|wages|income|payday|paid|get paid|come in|coming in) /) && !has(/ (bill|rent|pay for) /);
+      has(
+        / (salary|wage|wages|income|payday|paid|get paid|come in|coming in|salaris|loon|inkomen|betaaldag|uitbetaald|binnen) /,
+      ) && !has(/ (bill|rent|pay for|rekening|huur) /);
     return {
       kind: 'upcoming',
       income,
-      about: wordsOf(text)
+      about: wordsOf(text, dutch)
         .split(' ')
         .filter((w) => !UPCOMING_WORDS.has(w))
         .join(' '),
     };
   }
-  if (has(/ subscriptions? | fixed costs? | recurring | direct debits | monthly (costs|bills|payments) /) && !when)
+  if (
+    has(
+      / subscriptions? | fixed costs? | recurring | direct debits | monthly (costs|bills|payments) | abonnement(en)? | vaste (lasten|kosten) | terugkerende? | automatische incassos? | maandelijkse (kosten|lasten|rekeningen|betalingen) | maandlasten /,
+    ) &&
+    !when
+  )
     return { kind: 'fixed' };
-  if (has(/ goals? | saving for | savings? targets? /)) return { kind: 'goals' };
+  if (has(/ goals? | saving for | savings? targets? | doel(en)? | sparen voor | spaardoel(en)? /))
+    return { kind: 'goals' };
 
   const span: Span = when?.span ?? { label: 'this month', from: monthStart(today), to: today };
-  if (has(/ income | came in | come in | earn(ed)? | salary | wages? | receive(d)? | got paid /))
+  if (
+    has(
+      / income | came in | come in | earn(ed)? | salary | wages? | receive(d)? | got paid | inkomen | inkomsten | binnengekomen | kwam (er )?binnen | verdien | verdiend | salaris | loon | ontvangen | ontving /,
+    )
+  )
     return { kind: 'income', span };
-  if (has(/ (biggest|largest|most expensive|highest) /)) return { kind: 'biggest', span };
+  if (has(/ (biggest|largest|most expensive|highest|grootste|duurste|hoogste) /)) return { kind: 'biggest', span };
 
   const named = categoryIn(rest, categories);
-  const about = wordsOf(named ? '' : rest);
-  if (named || has(/ spen[dt]| pa(y|id) | cost| how much | how often | what did | bought | buy /)) {
+  const about = wordsOf(named ? '' : rest, dutch);
+  if (
+    named ||
+    has(
+      / spen[dt]| pa(y|id) | cost| how much | how often | what did | bought | buy | uitgegeven | uitgeef | uitgaven | besteed | betaald | betaal | gekost | hoeveel | hoe vaak | wat heb ik | gekocht | koop /,
+    )
+  ) {
     if (named) return { kind: 'spent', span, categoryId: named.category.id, about: '' };
     return { kind: 'spent', span, categoryId: null, about };
   }
@@ -276,25 +390,49 @@ const WHO = `coalesce(nullif(m.display_name, 'Unknown'), nullif(t.counterparty_n
 const SPENT = `s.spent > 0 AND NOT s.is_internal_transfer AND s.status <> 'reversed'`;
 const like = (about: string) => `%${about.replace(/[%_\\]/g, '\\$&').replace(/ /g, '%')}%`;
 const dayName = (d: Day) =>
-  toDate(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-const times = (n: number, what = 'payment') => `${n} ${what}${n === 1 ? '' : 's'}`;
+  toDate(d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const range = (s: Span) => `from=${s.from}&to=${s.to}`;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The days to compare a span with: the month, the same stretch of the year or the same number of days before. Null for other long spans. */
 export const earlier = (s: Span): Span | null => {
   const days = diffDays(s.to, s.from) + 1;
   if (s.from.endsWith('-01-01') && days > 31)
-    return { label: 'the same days the year before', from: addMonths(s.from, -12), to: addMonths(s.to, -12) };
+    return { label: msg('the same days the year before'), from: addMonths(s.from, -12), to: addMonths(s.to, -12) };
   if (s.from.endsWith('-01') && days <= 31) {
     const to = addMonths(s.to, -1);
-    return { label: 'the month before', from: addMonths(s.from, -1), to: to < s.from ? to : addDays(s.from, -1) };
+    return { label: msg('the month before'), from: addMonths(s.from, -1), to: to < s.from ? to : addDays(s.from, -1) };
   }
   if (days > 62) return null;
   return {
-    label: days === 1 ? 'the day before' : days === 7 ? 'the week before' : `the ${days} days before`,
+    label: days === 1 ? msg('the day before') : days === 7 ? msg('the week before') : `the ${days} days before`,
     from: addDays(s.from, -days),
     to: addDays(s.from, -1),
   };
 };
+
+/**
+ * The days of a question as an answer says them, in the running language. A span's `label` is the
+ * English one, whatever language the question was in: it is the key of the Dutch text.
+ */
+function whenText(s: Span): string {
+  const last = /^in the last (\d+) (day|week|month)s?$/.exec(s.label);
+  if (last) {
+    const n = Number(last[1]);
+    return last[2] === 'day'
+      ? plural(n, 'in the last {n} day', 'in the last {n} days')
+      : last[2] === 'week'
+        ? plural(n, 'in the last {n} week', 'in the last {n} weeks')
+        : plural(n, 'in the last {n} month', 'in the last {n} months');
+  }
+  if (/^in \d{4}$/.test(s.label)) return t('in {year}', { year: s.label.slice(3) });
+  if (s.label.startsWith('in ')) return t('in {month}', { month: monthLabel(s.from, locale()) });
+  return t(s.label);
+}
+/** The days a span is compared with, as an answer says them. */
+function earlierText(b: Span): string {
+  const days = /^the (\d+) days before$/.exec(b.label);
+  return days ? t('the {n} days before', { n: days[1] }) : t(b.label);
+}
 
 type Reply = Omit<AskAnswer, 'question'>;
 const reply = (text: string, o: Partial<Reply> = {}): Reply => ({
@@ -331,37 +469,65 @@ async function spent(c: Db, userId: string, i: Extract<Intent, { kind: 'spent' }
     ).rows[0];
   };
   const now = await sum(i.span);
-  const on = category ? ` on ${category.name.toLowerCase()}` : i.about ? ` at “${i.about}”` : '';
+  const when = whenText(i.span);
+  const name = category ? categoryName(category).toLowerCase() : '';
   const href = `#transactions?${category ? `category=${category.id}&` : i.about ? `q=${encodeURIComponent(i.about)}&` : ''}${range(i.span)}${category || i.about ? '' : '&direction=out'}`;
+  const thisYear = category
+    ? t('What did I spend on {category} this year?', { category: name })
+    : t('What did I spend this year?');
   if (!now.n)
-    return reply(`You spent nothing${on} ${i.span.label}${i.about ? ': I found no payments with those words' : ''}.`, {
-      links: i.about
-        ? [{ label: 'Search all your transactions', href: `#transactions?q=${encodeURIComponent(i.about)}` }]
-        : [],
-      more: [
-        category ? `What did I spend on ${category.name.toLowerCase()} this year?` : 'What did I spend this year?',
-      ],
-    });
+    return reply(
+      category
+        ? t('You spent nothing on {category} {when}.', { category: name, when })
+        : i.about
+          ? t('You spent nothing at “{about}” {when}: I found no payments with those words.', { about: i.about, when })
+          : t('You spent nothing {when}.', { when }),
+      {
+        links: i.about
+          ? [{ label: t('Search all your transactions'), href: `#transactions?q=${encodeURIComponent(i.about)}` }]
+          : [],
+        more: [thisYear],
+      },
+    );
   const b = earlier(i.span);
   const then = b && (await sum(b));
   const facts = [
-    { label: 'Payments', value: String(now.n) },
-    { label: 'On average', value: money(Math.round(now.spent / now.n)) },
-    ...(b && then ? [{ label: b.label.replace(/^the /, 'The '), value: money(then.spent) }] : []),
+    { label: t('Payments'), value: String(now.n) },
+    { label: t('On average'), value: money(Math.round(now.spent / now.n)) },
+    ...(b && then ? [{ label: capital(earlierText(b)), value: money(then.spent) }] : []),
   ];
   const diff = now.spent - (then?.spent ?? 0);
   const compare =
     !b || !then || then.spent === 0
       ? ''
       : Math.abs(diff) < Math.max(100, then.spent * 0.02)
-        ? ` About the same as ${b.label}.`
-        : ` That is ${money0(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${b.label}.`;
-  return reply(`You spent ${money(now.spent)}${on} ${i.span.label}, in ${times(now.n)}.${compare}`, {
+        ? t('About the same as {earlier}.', { earlier: earlierText(b) })
+        : diff > 0
+          ? t('That is {amount} more than {earlier}.', { amount: money0(Math.abs(diff)), earlier: earlierText(b) })
+          : t('That is {amount} less than {earlier}.', { amount: money0(Math.abs(diff)), earlier: earlierText(b) });
+  const amount = money(now.spent);
+  const text = category
+    ? plural(
+        now.n,
+        'You spent {amount} on {category} {when}, in {n} payment.',
+        'You spent {amount} on {category} {when}, in {n} payments.',
+        { amount, category: name, when },
+      )
+    : i.about
+      ? plural(
+          now.n,
+          'You spent {amount} at “{about}” {when}, in {n} payment.',
+          'You spent {amount} at “{about}” {when}, in {n} payments.',
+          { amount, about: i.about, when },
+        )
+      : plural(now.n, 'You spent {amount} {when}, in {n} payment.', 'You spent {amount} {when}, in {n} payments.', {
+          amount,
+          when,
+        });
+  return reply(compare ? `${text} ${compare}` : text, {
     facts,
-    links: [{ label: 'See these payments', href }],
-    more: category
-      ? [`What did I spend on ${category.name.toLowerCase()} this year?`]
-      : ['What was my biggest payment this month?'],
+    links: [{ label: t('See these payments'), href }],
+    more: category ? [thisYear] : [t('What was my biggest payment this month?')],
   });
 }
 
@@ -373,13 +539,17 @@ async function income(c: Db, userId: string, span: Span): Promise<Reply> {
     [userId, span.from, span.to],
   );
   const total = rows.reduce((a, r) => a + r.amount, 0);
-  if (!rows.length) return reply(`Nothing came in ${span.label}.`, { more: ['When is my salary due?'] });
+  const when = whenText(span);
+  if (!rows.length) return reply(t('Nothing came in {when}.', { when }), { more: [t('When is my salary due?')] });
+  const vars = { amount: money(total), when, name: givenName(rows[0].name) };
   return reply(
-    `${money(total)} came in ${span.label}${rows.length > 1 ? `, most of it from ${rows[0].name}` : `, from ${rows[0].name}`}.`,
+    rows.length > 1
+      ? t('{amount} came in {when}, most of it from {name}.', vars)
+      : t('{amount} came in {when}, from {name}.', vars),
     {
-      facts: rows.slice(0, 4).map((r) => ({ label: r.name, value: money(r.amount) })),
-      links: [{ label: 'See what came in', href: `#transactions?direction=in&${range(span)}` }],
-      more: ['When is my salary due?'],
+      facts: rows.slice(0, 4).map((r) => ({ label: givenName(r.name), value: money(r.amount) })),
+      links: [{ label: t('See what came in'), href: `#transactions?direction=in&${range(span)}` }],
+      more: [t('When is my salary due?')],
     },
   );
 }
@@ -392,57 +562,85 @@ async function biggest(c: Db, userId: string, span: Span): Promise<Reply> {
       ORDER BY 4 DESC, t.booking_date, t.id LIMIT 3`,
     [userId, span.from, span.to],
   );
-  if (!rows.length) return reply(`You paid nothing ${span.label}.`);
+  const when = whenText(span);
+  if (!rows.length) return reply(t('You paid nothing {when}.', { when }));
   return reply(
-    `Your largest payment ${span.label} was ${money(rows[0].amount)} to ${rows[0].name}, on ${dayName(rows[0].day)}.`,
+    t('Your largest payment {when} was {amount} to {name}, on {day}.', {
+      when,
+      amount: money(rows[0].amount),
+      name: givenName(rows[0].name),
+      day: dayName(rows[0].day),
+    }),
     {
-      facts: rows.slice(1).map((r) => ({ label: `Then: ${r.name}`, value: money(r.amount) })),
-      links: [{ label: 'Open the payment', href: `#transactions/${rows[0].id}` }],
+      facts: rows
+        .slice(1)
+        .map((r) => ({ label: t('Then: {name}', { name: givenName(r.name) }), value: money(r.amount) })),
+      links: [{ label: t('Open the payment'), href: `#transactions/${rows[0].id}` }],
     },
   );
 }
 
 function free(fts: FreeToSpend | null): Reply {
   if (!fts)
-    return reply('I cannot say yet: free to spend is worked out once your accounts have transactions.', {
+    return reply(t('I cannot say yet: free to spend is worked out once your accounts have transactions.'), {
       understood: true,
     });
   const b = fts.breakdown;
-  const until = `until ${dayName(fts.periodEnd)}`;
+  const day = dayName(fts.periodEnd);
   return reply(
     fts.amount > 0
-      ? `You can still spend ${money(fts.amount)} ${until}: about ${money(fts.perDay)} a day for ${fts.daysLeft} ${fts.daysLeft === 1 ? 'day' : 'days'}.`
-      : `There is nothing free to spend ${until}: you are ${money(-fts.amount)} short of what is already spoken for.`,
+      ? plural(
+          fts.daysLeft,
+          'You can still spend {amount} until {day}: about {perDay} a day for {n} day.',
+          'You can still spend {amount} until {day}: about {perDay} a day for {n} days.',
+          { amount: money(fts.amount), day, perDay: money(fts.perDay) },
+        )
+      : t('There is nothing free to spend until {day}: you are {amount} short of what is already spoken for.', {
+          day,
+          amount: money(-fts.amount),
+        }),
     {
       facts: [
-        { label: 'On your accounts', value: money(b.balance) },
-        { label: 'Income still expected', value: money(b.expectedIncome) },
-        { label: 'Payments still to come', value: money(b.expectedPayments) },
-        { label: 'Kept as buffer', value: money(b.buffer) },
+        { label: t('On your accounts'), value: money(b.balance) },
+        { label: t('Income still expected'), value: money(b.expectedIncome) },
+        { label: t('Payments still to come'), value: money(b.expectedPayments) },
+        { label: t('Kept as buffer'), value: money(b.buffer) },
       ],
-      links: [{ label: 'See how it adds up', href: '#home' }],
-      more: ['Can I afford €100?', 'What is coming up?'],
+      links: [{ label: t('See how it adds up'), href: '#home' }],
+      more: [t('Can I afford €100?'), t('What is coming up?')],
     },
   );
 }
 
 async function fits(c: Db, userId: string, today: Day, amount: number, fts: FreeToSpend | null): Promise<Reply> {
   const a = await afford(c, userId, today, { amount, on: today }, fts);
-  const low = `your balance would be lowest on ${dayName(a.lowest.date)}, at ${money(a.lowest.balance)}`;
+  const vars = {
+    amount: money(amount),
+    day: dayName(a.lowest.date),
+    low: money(a.lowest.balance),
+    buffer: money0(a.buffer),
+  };
   const text =
     a.verdict === 'yes'
-      ? `Yes, ${money(amount)} fits today: ${low}, above your buffer of ${money0(a.buffer)}.`
+      ? t(
+          'Yes, {amount} fits today: your balance would be lowest on {day}, at {low}, above your buffer of {buffer}.',
+          vars,
+        )
       : a.verdict === 'tight'
-        ? `It is tight. With ${money(amount)} today, ${low}, into your buffer of ${money0(a.buffer)}.`
-        : `Not without running short: with ${money(amount)} today, ${low}.`;
-  return reply(a.room > 0 && a.verdict !== 'yes' ? `${text} Up to ${money0(a.room)} would fit.` : text, {
+        ? t(
+            'It is tight. With {amount} today, your balance would be lowest on {day}, at {low}, into your buffer of {buffer}.',
+            vars,
+          )
+        : t('Not without running short: with {amount} today, your balance would be lowest on {day}, at {low}.', vars);
+  const room = t('Up to {room} would fit.', { room: money0(a.room) });
+  return reply(a.room > 0 && a.verdict !== 'yes' ? `${text} ${room}` : text, {
     facts: [
-      ...(a.freeToSpend === null ? [] : [{ label: 'Free to spend now', value: money(a.freeToSpend) }]),
-      { label: 'The most that fits today', value: money(a.room) },
-      { label: 'Looked ahead until', value: dayName(a.until) },
+      ...(a.freeToSpend === null ? [] : [{ label: t('Free to spend now'), value: money(a.freeToSpend) }]),
+      { label: t('The most that fits today'), value: money(a.room) },
+      { label: t('Looked ahead until'), value: dayName(a.until) },
     ],
-    links: [{ label: 'Try another day or amount', href: '#home' }],
-    more: ['How much can I still spend?'],
+    links: [{ label: t('Try another day or amount'), href: '#home' }],
+    more: [t('How much can I still spend?')],
   });
 }
 
@@ -453,16 +651,18 @@ async function balances(c: Db, userId: string, savings: boolean): Promise<Reply>
     [userId],
   );
   if (!rows.length)
-    return reply(savings ? 'You have no savings account in the app.' : 'You have no accounts in the app yet.');
+    return reply(savings ? t('You have no savings account in the app.') : t('You have no accounts in the app yet.'));
   const total = rows.reduce((a, r) => a + r.balance, 0);
   return reply(
     rows.length === 1
-      ? `There is ${money(total)} on ${rows[0].name}.`
-      : `You have ${money(total)} ${savings ? 'in savings' : 'in all'}, on ${rows.length} accounts.`,
+      ? t('There is {amount} on {account}.', { amount: money(total), account: rows[0].name })
+      : savings
+        ? t('You have {amount} in savings, on {n} accounts.', { amount: money(total), n: rows.length })
+        : t('You have {amount} in all, on {n} accounts.', { amount: money(total), n: rows.length }),
     {
       facts: rows.length > 1 ? rows.map((r) => ({ label: r.name, value: money(r.balance) })) : [],
-      links: [{ label: 'See what you own and owe', href: '#picture' }],
-      more: ['How much can I still spend?'],
+      links: [{ label: t('See what you own and owe'), href: '#picture' }],
+      more: [t('How much can I still spend?')],
     },
   );
 }
@@ -485,25 +685,42 @@ async function upcoming(c: Db, userId: string, today: Day, i: Extract<Intent, { 
       ORDER BY f.expected_date, f.amount_expected LIMIT 6`,
     [...args],
   );
-  const what = i.about ? `for “${i.about}”` : i.income ? 'to come in' : 'to pay';
   if (!rows.length)
-    return reply(`I see nothing expected ${what} in the coming three months.`, {
-      links: [{ label: 'See your outlook', href: '#outlook' }],
-    });
+    return reply(
+      i.about
+        ? t('I see nothing expected for “{about}” in the coming three months.', { about: i.about })
+        : i.income
+          ? t('I see nothing expected to come in in the coming three months.')
+          : t('I see nothing expected to pay in the coming three months.'),
+      { links: [{ label: t('See your outlook'), href: '#outlook' }] },
+    );
   const [next] = rows;
   const inDays = diffDays(next.day, today);
-  const whenText = inDays === 0 ? 'today' : inDays === 1 ? 'tomorrow' : `on ${dayName(next.day)}, in ${inDays} days`;
+  const vars = {
+    name: givenName(next.name),
+    amount: money(Math.abs(next.amount)),
+    day: dayName(next.day),
+    days: inDays,
+  };
   return reply(
     next.amount > 0
-      ? `${next.name} is expected ${whenText}: about ${money(next.amount)}.`
-      : `${next.name} is due ${whenText}: about ${money(-next.amount)}.`,
+      ? inDays === 0
+        ? t('{name} is expected today: about {amount}.', vars)
+        : inDays === 1
+          ? t('{name} is expected tomorrow: about {amount}.', vars)
+          : t('{name} is expected on {day}, in {days} days: about {amount}.', vars)
+      : inDays === 0
+        ? t('{name} is due today: about {amount}.', vars)
+        : inDays === 1
+          ? t('{name} is due tomorrow: about {amount}.', vars)
+          : t('{name} is due on {day}, in {days} days: about {amount}.', vars),
     {
       facts: rows.slice(1).map((r) => ({
-        label: `${dayName(r.day).replace(/^\w+ /, '')} · ${r.name}`,
+        label: `${dayName(r.day).replace(/^\w+ /, '')} · ${givenName(r.name)}`,
         value: money(Math.abs(r.amount)),
       })),
-      links: [{ label: 'See everything that is coming', href: '#outlook' }],
-      more: ['How much can I still spend?'],
+      links: [{ label: t('See everything that is coming'), href: '#outlook' }],
+      more: [t('How much can I still spend?')],
     },
   );
 }
@@ -524,19 +741,26 @@ async function fixed(c: Db, userId: string): Promise<Reply> {
     [userId],
   );
   if (!rows.length)
-    return reply('The app has not recognised any fixed costs yet.', {
-      links: [{ label: 'See Recurring', href: '#recurring' }],
+    return reply(t('The app has not recognised any fixed costs yet.'), {
+      links: [{ label: t('See Recurring'), href: '#recurring' }],
     });
   const perMonth = rows
-    .map((r) => ({ name: r.name, month: Math.round(r.amount * (PER_MONTH[r.cadence] ?? 1)) }))
+    .map((r) => ({ name: givenName(r.name), month: Math.round(r.amount * (PER_MONTH[r.cadence] ?? 1)) }))
     .sort((a, b) => b.month - a.month);
   const total = perMonth.reduce((a, r) => a + r.month, 0);
   return reply(
-    `Your fixed costs come to about ${money0(total)} a month, over ${times(rows.length, 'recurring payment')}. The largest is ${perMonth[0].name}.`,
+    plural(
+      rows.length,
+      'Your fixed costs come to about {amount} a month, over {n} recurring payment. The largest is {name}.',
+      'Your fixed costs come to about {amount} a month, over {n} recurring payments. The largest is {name}.',
+      { amount: money0(total), name: perMonth[0].name },
+    ),
     {
-      facts: perMonth.slice(0, 5).map((r) => ({ label: r.name, value: `${money0(r.month)} a month` })),
-      links: [{ label: 'See them all', href: '#recurring' }],
-      more: ['What is coming up?'],
+      facts: perMonth
+        .slice(0, 5)
+        .map((r) => ({ label: r.name, value: t('{amount} a month', { amount: money0(r.month) }) })),
+      links: [{ label: t('See them all'), href: '#recurring' }],
+      more: [t('What is coming up?')],
     },
   );
 }
@@ -548,18 +772,24 @@ async function goals(c: Db, userId: string): Promise<Reply> {
     [userId],
   );
   if (!rows.length)
-    return reply('You have no goals yet. Add one under Goals and the app helps you save for it.', {
-      links: [{ label: 'Add a goal', href: '#goals' }],
+    return reply(t('You have no goals yet. Add one under Goals and the app helps you save for it.'), {
+      links: [{ label: t('Add a goal'), href: '#goals' }],
     });
   const saved = rows.reduce((a, r) => a + r.balance, 0);
   return reply(
-    `You saved ${money0(saved)} towards ${rows.length === 1 ? `your goal ${rows[0].name}` : `your ${rows.length} goals`}.`,
+    rows.length === 1
+      ? t('You saved {amount} towards your goal {name}.', { amount: money0(saved), name: rows[0].name })
+      : t('You saved {amount} towards your {n} goals.', { amount: money0(saved), n: rows.length }),
     {
       facts: rows.slice(0, 6).map((r) => ({
         label: r.name,
-        value: `${money0(r.balance)} of ${money0(r.target)} (${Math.min(100, Math.round((r.balance / Math.max(1, r.target)) * 100))}%)`,
+        value: t('{balance} of {target} ({pct}%)', {
+          balance: money0(r.balance),
+          target: money0(r.target),
+          pct: Math.min(100, Math.round((r.balance / Math.max(1, r.target)) * 100)),
+        }),
       })),
-      links: [{ label: 'See your goals', href: '#goals' }],
+      links: [{ label: t('See your goals'), href: '#goals' }],
     },
   );
 }
@@ -579,17 +809,32 @@ async function search(c: Db, userId: string, about: string, span: Span | null): 
   ).rows[0];
   if (!r.n)
     return {
-      ...reply(`I do not know that one, and found no transactions with “${about}”.`, { more: EXAMPLES.slice(0, 4) }),
+      ...reply(t('I do not know that one, and found no transactions with “{about}”.', { about }), {
+        more: EXAMPLES.slice(0, 4).map((e) => t(e)),
+      }),
       understood: false,
     };
-  return reply(
-    `I found ${times(r.n, 'transaction')} with “${about}”${span ? ` ${span.label}` : ''}${r.out ? `: ${money(r.out)} paid` : ''}${r.came ? `${r.out ? ' and' : ':'} ${money(r.came)} received` : ''}. The last one was on ${dayName(r.last!)}.`,
-    {
-      links: [
-        { label: 'See them', href: `#transactions?q=${encodeURIComponent(about)}${span ? `&${range(span)}` : ''}` },
-      ],
-    },
-  );
+  // What was found, and then what was paid and received in it: the sentence ends after either.
+  const found = span
+    ? plural(r.n, 'I found {n} transaction with “{about}” {when}', 'I found {n} transactions with “{about}” {when}', {
+        about,
+        when: whenText(span),
+      })
+    : plural(r.n, 'I found {n} transaction with “{about}”', 'I found {n} transactions with “{about}”', { about });
+  const sums = { found, paid: money(r.out), received: money(r.came) };
+  const text =
+    r.out && r.came
+      ? t('{found}: {paid} paid and {received} received.', sums)
+      : r.out
+        ? t('{found}: {paid} paid.', sums)
+        : r.came
+          ? t('{found}: {received} received.', sums)
+          : `${found}.`;
+  return reply(`${text} ${t('The last one was on {day}.', { day: dayName(r.last!) })}`, {
+    links: [
+      { label: t('See them'), href: `#transactions?q=${encodeURIComponent(about)}${span ? `&${range(span)}` : ''}` },
+    ],
+  });
 }
 
 /** Answers a question from the user's own data. `fts` is free to spend as it was last worked out. */
@@ -605,7 +850,7 @@ export async function ask(
     switch (i.kind) {
       case 'explain': {
         const g = GLOSSARY.find((x) => x.topic === i.topic)!;
-        return reply(g.text, { links: g.link ? [g.link] : [] });
+        return reply(t(g.text), { links: g.link ? [{ label: t(g.link.label), href: g.link.href }] : [] });
       }
       case 'afford':
         return fits(c, userId, today, i.amount, fts);
@@ -630,8 +875,8 @@ export async function ask(
       default:
         return {
           ...reply(
-            'I did not understand that. Try one of these, or type a shop or a word to search your transactions.',
-            { more: EXAMPLES },
+            t('I did not understand that. Try one of these, or type a shop or a word to search your transactions.'),
+            { more: EXAMPLES.map((e) => t(e)) },
           ),
           understood: false,
         };

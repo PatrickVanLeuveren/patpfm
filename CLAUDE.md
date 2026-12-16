@@ -39,7 +39,12 @@ Without "ship it", stop after step 3 and ask whether to merge.
   API, `apps/web/src/manual.md` for what users see, `apps/web/README.md` for new web files.
   The guide shows only the Markdown that `apps/web/src/guide.ts` reads;
   `apps/backend/test/guide.test.ts` checks it and its `#help/<chapter>` links.
-- The app's text is in English.
+- The app speaks English and Dutch. The text in the code is English and goes through `t`, `plural`
+  or `rich` (web: `apps/web/src/i18n.tsx`; backend: `apps/backend/src/i18n.ts`), with its Dutch text
+  under that same English text in `nl/` on that side. A new text for a customer gets its Dutch one in
+  the same change; the admin side and the manual are English only. In the backend never call `t` at
+  the top of a module (mark the text with `msg` and call `t` where it is answered). The rules and the
+  glossary are in `docs/language.md`; `apps/backend/test/language.test.ts` checks them.
 - Everything a user has belongs to that user, also what comes from outside: a unique key or a
   lookup on an account number (`account.external_ref`) or a feed's transaction id
   (`transaction_key`) includes `user_id`. Two users can hold the same account (a joint account),

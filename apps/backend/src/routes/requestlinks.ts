@@ -6,6 +6,8 @@ import { pool, tx } from '../db.js';
 import { checkIban, formatIban } from '../payments.js';
 import { readLinkToken, readSession } from '../auth.js';
 import { isUuid, money } from '../values.js';
+import { msg, t } from '../i18n.js';
+import { inLanguage, language } from '../language.js';
 
 /** The public page and the add action: outside the signed-in API, so the person asked needs no account. */
 export function requestPageRoutes(app: FastifyInstance) {
@@ -68,7 +70,7 @@ export function requestLinkRoutes(api: FastifyInstance) {
 
   /** Requests to you that you added: open ones, the ones settled in the last 60 days, and who you muted. */
   api.get('/api/incoming-requests', async (req) => {
-    const t = today();
+    const day = today();
     const rows = (
       await pool.query(
         `SELECT r.id, r.from_name AS "fromName", r.iban, r.amount::float8 AS amount, r.what, r.due_on AS "dueOn", r.status, r.paid_on AS "paidOn",
@@ -94,8 +96,8 @@ export function requestLinkRoutes(api: FastifyInstance) {
         addedAt: r.addedAt,
         muted: r.muted,
         closed,
-        late: r.status === 'open' && !closed ? Math.max(0, diffDays(t, r.dueOn)) : 0,
-        description: `Share of ${r.what}`,
+        late: r.status === 'open' && !closed ? Math.max(0, diffDays(day, r.dueOn)) : 0,
+        description: t('Share of {what}', { what: r.what }),
       };
     });
     const muted = (
@@ -105,7 +107,7 @@ export function requestLinkRoutes(api: FastifyInstance) {
       )
     ).rows;
     return {
-      today: t,
+      today: day,
       open: view.filter((r) => r.status === 'open' && !r.closed),
       done: view.filter((r) => r.status !== 'open' || r.closed),
       muted,
@@ -178,21 +180,32 @@ export function requestLinkRoutes(api: FastifyInstance) {
     return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Not muted' });
   });
 }
+/**
+ * The public page is outside the signed-in API, so no language is running yet: it is written in the
+ * language the browser asks for.
+ */
+export const addRequest = (req: FastifyRequest, reply: FastifyReply) =>
+  inLanguage(req.lang, () => addRequestIn(req, reply));
+export const requestPage = (req: FastifyRequest, reply: FastifyReply) =>
+  inLanguage(req.lang, () => requestPageIn(req, reply));
+
 /** Adds a request to the signed-in user's own app: only on their own action. */
-export async function addRequest(req: FastifyRequest, reply: FastifyReply) {
+async function addRequestIn(req: FastifyRequest, reply: FastifyReply) {
   const { token } = req.params as { token: string };
   // A form from this site only: the session cookie is SameSite=Lax, and the origin must be ours.
   const origin = req.headers.origin;
-  if (origin && origin !== baseOf(req)) return send(reply, 403, page('Payment request', '<h1>Not allowed</h1>'));
+  if (origin && origin !== baseOf(req))
+    return send(reply, 403, page(t('Payment request'), `<h1>${t('Not allowed')}</h1>`));
   const id = readLinkToken(token);
   const r = id ? await requestOf(pool, id) : undefined;
   if (!r) return send(reply, 404, NOT_WORKING());
   if (!isOpen(r)) return send(reply, 410, CLOSED());
   const me = await visitor(req);
   if (!me) return reply.redirect(`/?r=${token}`, 303);
-  if (me === r.fromUser) return requestPage(req, reply, 'This is your own request: it is not added to your app.');
+  if (me === r.fromUser)
+    return requestPageIn(req, reply, msg('This is your own request: it is not added to your app.'));
   if ((await pool.query(`SELECT 1 FROM request_mute WHERE user_id = $1 AND from_user = $2`, [me, r.fromUser])).rowCount)
-    return requestPage(req, reply);
+    return requestPageIn(req, reply);
   const tell = ((req.body ?? {}) as Record<string, string>).tell === '1';
   await tx(async (c) => {
     await c.query(
@@ -205,17 +218,18 @@ export async function addRequest(req: FastifyRequest, reply: FastifyReply) {
   return reply.redirect('/#pay', 303);
 }
 /** What the person asked sees: the request, and for someone who uses the app the choice to add it. */
-export async function requestPage(req: FastifyRequest, reply: FastifyReply, notice?: string) {
+async function requestPageIn(req: FastifyRequest, reply: FastifyReply, notice?: string) {
   const { token } = req.params as { token: string };
   const id = readLinkToken(token);
   const r = id ? await requestOf(pool, id) : undefined;
   if (!r) return send(reply, 404, NOT_WORKING());
   if (!isOpen(r)) return send(reply, 410, CLOSED());
   const me = await visitor(req);
-  const desc = `Share of ${r.what}`;
+  const desc = t('Share of {what}', { what: r.what });
+  const name = esc(r.fromName);
   let action: string;
   if (me === r.fromUser)
-    action = `<p class="muted">This is your own request. Send the link to the person you asked; they see this page without your notes or anything else from your app.</p>`;
+    action = `<p class="muted">${t('This is your own request. Send the link to the person you asked; they see this page without your notes or anything else from your app.')}</p>`;
   else if (me) {
     const had = (await pool.query(`SELECT id FROM incoming_request WHERE user_id = $1 AND link_id = $2`, [me, r.id]))
       .rows[0];
@@ -223,23 +237,29 @@ export async function requestPage(req: FastifyRequest, reply: FastifyReply, noti
       await pool.query(`SELECT 1 FROM request_mute WHERE user_id = $1 AND from_user = $2`, [me, r.fromUser])
     ).rowCount;
     action = had
-      ? `<p class="done">It is in your app, under Pay → Asked of you. <a href="/#pay">Open it</a></p>`
+      ? `<p class="done">${t('It is in your app, under Pay → Asked of you.')} <a href="/#pay">${t('Open it')}</a></p>`
       : muted
-        ? `<p class="muted">You muted requests from ${esc(r.fromName)}, so adding it is not offered. You can unmute them under Pay → Asked of you.</p>`
-        : `<form method="post" action="/r/${esc(token)}/add"><label><input type="checkbox" name="tell" value="1"> Let ${esc(r.fromName)} see that it is in my app</label>
-<button type="submit">Add to my app</button><p class="muted">Your outlook then counts with it, you get a reminder on the day, and Pay fills in the payment. Nothing else about you is shared.</p></form>`;
+        ? `<p class="muted">${t('You muted requests from {name}, so adding it is not offered. You can unmute them under Pay → Asked of you.', { name })}</p>`
+        : `<form method="post" action="/r/${esc(token)}/add"><label><input type="checkbox" name="tell" value="1"> ${t('Let {name} see that it is in my app', { name })}</label>
+<button type="submit">${t('Add to my app')}</button><p class="muted">${t('Your outlook then counts with it, you get a reminder on the day, and Pay fills in the payment. Nothing else about you is shared.')}</p></form>`;
   } else
-    action = `<p class="muted">Do you use this app yourself? <a href="/?r=${esc(token)}">Sign in</a> to add it to yours, with a reminder.</p>`;
+    action = `<p class="muted">${t('Do you use this app yourself? <a>Sign in</a> to add it to yours, with a reminder.').replace('<a>', `<a href="/?r=${esc(token)}">`)}</p>`;
+  const amount = esc(money(r.amount));
+  const heading = t('{name} asks you to pay back {amount}', { name, amount });
   return send(
     reply,
     200,
     page(
-      `${r.fromName} asks you to pay back ${money(r.amount)}`,
-      `${notice ? `<p class="done">${esc(notice)}</p>` : ''}
-<h1>${esc(r.fromName)} asks you to pay back ${esc(money(r.amount))}</h1>
-<p>Your share of ${esc(r.what)}, paid on ${esc(longDay(r.paidOn))}. ${r.dueOn >= today() ? `By ${esc(longDay(r.dueOn))}, please.` : `It was due on ${esc(longDay(r.dueOn))}.`}</p>
-<dl><dt>Amount</dt><dd>${esc(money(r.amount))}</dd><dt>To</dt><dd>${esc(r.fromName)}</dd><dt>Account</dt><dd class="iban">${esc(formatIban(r.iban))}</dd><dt>Description</dt><dd>${esc(desc)}</dd></dl>
-<p class="muted">Pay from your own bank app. This page takes no payments, and opening it tells ${esc(r.fromName)} nothing.</p>${action}`,
+      t('{name} asks you to pay back {amount}', { name: r.fromName, amount: money(r.amount) }),
+      `${notice ? `<p class="done">${esc(t(notice))}</p>` : ''}
+<h1>${heading}</h1>
+<p>${t('Your share of {what}, paid on {date}.', { what: esc(r.what), date: esc(longDay(r.paidOn)) })} ${
+        r.dueOn >= today()
+          ? t('By {date}, please.', { date: esc(longDay(r.dueOn)) })
+          : t('It was due on {date}.', { date: esc(longDay(r.dueOn)) })
+      }</p>
+<dl><dt>${t('Amount')}</dt><dd>${amount}</dd><dt>${t('To')}</dt><dd>${name}</dd><dt>${t('Account')}</dt><dd class="iban">${esc(formatIban(r.iban))}</dd><dt>${t('Description')}</dt><dd>${esc(desc)}</dd></dl>
+<p class="muted">${t('Pay from your own bank app. This page takes no payments, and opening it tells {name} nothing.', { name })}</p>${action}`,
     ),
   );
 }
@@ -258,16 +278,16 @@ export function send(reply: FastifyReply, code: number, html: string) {
 }
 export const NOT_WORKING = () =>
   page(
-    'Payment request',
-    `<h1>This link does not work</h1><p>It may be incomplete. Ask the person who sent it for the link again.</p>`,
+    t('Payment request'),
+    `<h1>${t('This link does not work')}</h1><p>${t('It may be incomplete. Ask the person who sent it for the link again.')}</p>`,
   );
 export const CLOSED = () =>
   page(
-    'Payment request',
-    `<h1>This request is no longer open</h1><p>It was paid, withdrawn or let go. Nothing more to do.</p>`,
+    t('Payment request'),
+    `<h1>${t('This request is no longer open')}</h1><p>${t('It was paid, withdrawn or let go. Nothing more to do.')}</p>`,
   );
 export function page(title: string, body: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="${language()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title><style>${PAGE_CSS}</style></head><body><main><div class="card">${body}</div></main></body></html>`;
 }
 // ---------------------------------------------------------------- the public page

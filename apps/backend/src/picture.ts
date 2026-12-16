@@ -6,11 +6,13 @@
 import { addMonths, monthStart, toDate, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { goalStatus, loadGoals } from './goals.js';
-import { categoryById, categoryIcon } from './reference.js';
+import { t } from './i18n.js';
+import { locale } from './language.js';
+import { categoryById, categoryIcon, categoryName } from './reference.js';
 import { money0 } from './values.js';
 
 const monthName = (m: Day) =>
-  toDate(m).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  toDate(m).toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 const GROUPS: Record<string, 'payment' | 'savings' | 'other'> = {
@@ -53,10 +55,6 @@ export interface Picture {
   facts: string[];
 }
 
-/** "about €85 a month more than" / "less than", from two monthly averages. */
-const versus = (now: number, before: number) =>
-  `${money0(Math.abs(now - before))} a month ${now >= before ? 'more' : 'less'} than`;
-
 /**
  * Plain observations from the series. `full` is the number of complete months (the current one is
  * left out); the comparisons take the last `n` complete months against the same months a year
@@ -65,65 +63,137 @@ const versus = (now: number, before: number) =>
 export function observations(p: Omit<Picture, 'facts'>, sub: { name: string; spending: number[] }[]): string[] {
   const full = p.months.length - 1;
   const out: string[] = [];
-  if (full < 2) return ['There is less than two months of history: trends appear once more months are in.'];
+  if (full < 2) return [t('There is less than two months of history: trends appear once more months are in.')];
   const n = Math.min(6, Math.floor(full / 2));
   // With enough history the same months a year earlier are the fair comparison: holiday pay and holidays fall in the same place.
   const back = full >= n + 12 ? 12 : n;
   const recent = (xs: number[]) => xs.slice(full - n, full),
     before = (xs: number[]) => xs.slice(full - n - back, full - back);
-  const span = n === 1 ? 'last month' : `the last ${n} months`,
-    prior = back === 12 ? 'the same months a year earlier' : n === 1 ? 'the month before' : `the ${n} months before`;
+  // The stretches a sentence names, in the user's language.
+  const span = n === 1 ? t('last month') : t('the last {n} months', { n }),
+    prior =
+      back === 12
+        ? t('the same months a year earlier')
+        : n === 1
+          ? t('the month before')
+          : t('the {n} months before', { n });
   const last = p.worth.total.length - 1;
 
   // What there is
   const yearAgo = last - 12 >= 0 ? last - 12 : 0;
-  const since = last - 12 >= 0 ? 'A year ago' : `At the end of ${monthName(p.months[0])}`;
+  const since = last - 12 >= 0 ? t('A year ago') : t('At the end of {month}', { month: monthName(p.months[0]) });
   const dw = p.worth.total[last] - p.worth.total[yearAgo];
+  const hold = { amount: money0(p.worth.total[last]) };
+  const was = { since, amount: money0(p.worth.total[yearAgo]), difference: money0(Math.abs(dw)) };
   out.push(
-    `Together ${p.worth.invested[last] > 0 ? 'your accounts and investments' : 'your accounts'} hold ${money0(p.worth.total[last])} today. ${since} that was ${money0(p.worth.total[yearAgo])}: ${money0(Math.abs(dw))} ${dw >= 0 ? 'more' : 'less'} now.`,
+    `${
+      p.worth.invested[last] > 0
+        ? t('Together your accounts and investments hold {amount} today.', hold)
+        : t('Together your accounts hold {amount} today.', hold)
+    } ${
+      dw >= 0
+        ? t('{since} that was {amount}: {difference} more now.', was)
+        : t('{since} that was {amount}: {difference} less now.', was)
+    }`,
   );
   if (p.worth.invested[last] > 0) {
-    const values = p.investments.map(
-      (x) =>
-        `${x.name} was worth ${money0(x.value)} on ${new Date(`${x.valueOn}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}, by your own figure`,
+    const values = p.investments.map((x) =>
+      t('{name} was worth {value} on {day}, by your own figure.', {
+        name: x.name,
+        value: money0(x.value),
+        day: new Date(`${x.valueOn}T00:00:00Z`).toLocaleDateString(locale(), {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }),
+      }),
     );
     out.push(
-      `You have put ${money0(p.worth.invested[last])} into investments, after what came back; ${since.toLowerCase()} that was ${money0(p.worth.invested[yearAgo])}. What you have counts it at what you put in, because the bank does not show its value${values.length ? `. ${values.join('. ')}` : ''}.`,
+      [
+        t('You have put {amount} into investments, after what came back; {since} that was {before}.', {
+          amount: money0(p.worth.invested[last]),
+          since: since.toLowerCase(),
+          before: money0(p.worth.invested[yearAgo]),
+        }),
+        t('What you have counts it at what you put in, because the bank does not show its value.'),
+        ...values,
+      ].join(' '),
     );
   }
   if (p.worth.savings.some((v) => v !== 0)) {
+    const vars = {
+      from: money0(p.worth.savings[yearAgo]),
+      to: money0(p.worth.savings[last]),
+      amount: money0(Math.abs(avg(recent(p.saved)))),
+      span,
+    };
     out.push(
-      `Savings went from ${money0(p.worth.savings[yearAgo])} to ${money0(p.worth.savings[last])} in that time; about ${money0(Math.abs(avg(recent(p.saved))))} a month ${avg(recent(p.saved)) >= 0 ? 'went into' : 'came out of'} savings over ${span}.`,
+      avg(recent(p.saved)) >= 0
+        ? t(
+            'Savings went from {from} to {to} in that time; about {amount} a month went into savings over {span}.',
+            vars,
+          )
+        : t(
+            'Savings went from {from} to {to} in that time; about {amount} a month came out of savings over {span}.',
+            vars,
+          ),
     );
   }
 
   // What comes in and goes out
-  const flow = (label: string, xs: number[], verb: string) => {
+  const flow = (xs: number[], income: boolean) => {
     const a = avg(recent(xs)),
       b = avg(before(xs));
     if (!a && !b) return;
     const pct = b ? Math.round(((a - b) / b) * 100) : null;
+    const vars = {
+      amount: money0(a),
+      before: money0(b),
+      span,
+      prior,
+      pct: pct === null ? '' : `${pct > 0 ? '+' : ''}${pct}%`,
+    };
     out.push(
       pct !== null && Math.abs(pct) < 3
-        ? `${label} has been steady: about ${money0(a)} a month ${verb} over ${span}, as in ${prior}.`
-        : `About ${money0(a)} a month ${verb} over ${span}, against ${money0(b)} in ${prior}${pct === null ? '' : ` (${pct > 0 ? '+' : ''}${pct}%)`}.`,
+        ? income
+          ? t('Income has been steady: about {amount} a month came in over {span}, as in {prior}.', vars)
+          : t('Spending has been steady: about {amount} a month went out over {span}, as in {prior}.', vars)
+        : pct === null
+          ? income
+            ? t('About {amount} a month came in over {span}, against {before} in {prior}.', vars)
+            : t('About {amount} a month went out over {span}, against {before} in {prior}.', vars)
+          : income
+            ? t('About {amount} a month came in over {span}, against {before} in {prior} ({pct}).', vars)
+            : t('About {amount} a month went out over {span}, against {before} in {prior} ({pct}).', vars),
     );
   };
-  flow('Income', p.income, 'came in');
-  flow('Spending', p.spending, 'went out');
+  flow(p.income, true);
+  flow(p.spending, false);
   const m = Math.min(12, full);
   const inc = sum(p.income.slice(full - m, full)),
     spent = sum(p.spending.slice(full - m, full));
   const moreIn = p.income.slice(full - m, full).filter((v, i) => v > p.spending[full - m + i]).length;
   if (inc > 0)
     out.push(
-      `Over the last ${m} months ${Math.round(((inc - spent) / inc) * 100)}% of what came in was not spent: ${money0((inc - spent) / m)} a month on average. In ${moreIn} of those ${m} months more came in than went out.`,
+      t(
+        'Over the last {months} months {pct}% of what came in was not spent: {amount} a month on average. In {more} of those {months} months more came in than went out.',
+        {
+          months: m,
+          pct: Math.round(((inc - spent) / inc) * 100),
+          amount: money0((inc - spent) / m),
+          more: moreIn,
+        },
+      ),
     );
   const fixed = avg(recent(p.fixed)),
     going = avg(recent(p.spending));
   if (fixed > 0 && going > 0)
     out.push(
-      `Payments that return, such as rent, insurance and subscriptions, were about ${money0(fixed)} a month: ${Math.round((fixed / going) * 100)}% of what went out.`,
+      t(
+        'Payments that return, such as rent, insurance and subscriptions, were about {amount} a month: {pct}% of what went out.',
+        { amount: money0(fixed), pct: Math.round((fixed / going) * 100) },
+      ),
     );
 
   // Where it goes: the largest moves
@@ -137,14 +207,25 @@ export function observations(p: Omit<Picture, 'facts'>, sub: { name: string; spe
     .filter((c) => Math.abs(c.now - c.was) >= 2500)
     .sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was))
     .slice(0, 3);
-  for (const c of moves)
+  for (const c of moves) {
+    const vars = {
+      name: c.name,
+      month: c.first >= 0 ? monthName(p.months[c.first]) : '',
+      now: money0(c.now),
+      was: money0(c.was),
+      difference: money0(Math.abs(c.now - c.was)),
+      prior,
+    };
     out.push(
       c.was < 500 && c.first >= full - n
-        ? `${c.name} first appears in ${monthName(p.months[c.first])} and is now about ${money0(c.now)} a month.`
+        ? t('{name} first appears in {month} and is now about {now} a month.', vars)
         : c.now < 500
-          ? `${c.name} was about ${money0(c.was)} a month in ${prior} and has all but stopped.`
-          : `${c.name} is ${versus(c.now, c.was)} in ${prior}: ${money0(c.now)} against ${money0(c.was)}.`,
+          ? t('{name} was about {was} a month in {prior} and has all but stopped.', vars)
+          : c.now >= c.was
+            ? t('{name} is {difference} a month more than in {prior}: {now} against {was}.', vars)
+            : t('{name} is {difference} a month less than in {prior}: {now} against {was}.', vars),
     );
+  }
 
   // The months that stand out
   if (full >= 12) {
@@ -154,20 +235,46 @@ export function observations(p: Omit<Picture, 'facts'>, sub: { name: string; spe
       .sort((a, b) => b.v - a.v)
       .slice(0, 2);
     const usual = [...p.spending.slice(0, full)].sort((a, b) => a - b)[Math.floor(full / 2)];
+    const vars = {
+      first: monthName(p.months[top[0].i]),
+      firstAmount: money0(top[0].v),
+      second: monthName(p.months[top[1].i]),
+      secondAmount: money0(top[1].v),
+      usual: money0(usual),
+    };
     if (top[0].v > usual * 1.15)
       out.push(
         top[1].v > usual * 1.15
-          ? `The months in which most went out were ${monthName(p.months[top[0].i])} (${money0(top[0].v)}) and ${monthName(p.months[top[1].i])} (${money0(top[1].v)}); a usual month is around ${money0(usual)}.`
-          : `The month in which most went out was ${monthName(p.months[top[0].i])} (${money0(top[0].v)}); a usual month is around ${money0(usual)}.`,
+          ? t(
+              'The months in which most went out were {first} ({firstAmount}) and {second} ({secondAmount}); a usual month is around {usual}.',
+              vars,
+            )
+          : t('The month in which most went out was {first} ({firstAmount}); a usual month is around {usual}.', vars),
       );
   }
 
   // Goals next to it
   if (p.goals.length) {
     const g = p.goalTotals;
+    const vars = {
+      n: p.goals.length,
+      target: money0(g.target),
+      balance: money0(g.balance),
+      pct: Math.round((g.balance / Math.max(1, g.target)) * 100),
+      needed: money0(g.neededPerMonth),
+      span,
+      saved: money0(avg(recent(p.saved))),
+    };
     out.push(
-      `Your ${p.goals.length === 1 ? 'goal' : `${p.goals.length} goals`} add${p.goals.length === 1 ? 's' : ''} up to ${money0(g.target)}, of which ${money0(g.balance)} is there (${Math.round((g.balance / Math.max(1, g.target)) * 100)}%). ` +
-        `Reaching ${p.goals.length === 1 ? 'it' : 'them'} by ${p.goals.length === 1 ? 'its date' : 'their dates'} takes ${money0(g.neededPerMonth)} a month from here; over ${span} about ${money0(avg(recent(p.saved)))} a month went into savings.`,
+      p.goals.length === 1
+        ? t(
+            'Your goal adds up to {target}, of which {balance} is there ({pct}%). Reaching it by its date takes {needed} a month from here; over {span} about {saved} a month went into savings.',
+            vars,
+          )
+        : t(
+            'Your {n} goals add up to {target}, of which {balance} is there ({pct}%). Reaching them by their dates takes {needed} a month from here; over {span} about {saved} a month went into savings.',
+            vars,
+          ),
     );
   }
   return out;
@@ -280,7 +387,7 @@ export async function loadPicture(c: Pick<Client, 'query'>, userId: string, day:
     [...map]
       .map(([id, series]) => ({
         id,
-        name: categoryById(id)?.name ?? 'Other',
+        name: ((k) => (k ? categoryName(k) : t('Other')))(categoryById(id)),
         icon: categoryIcon(id),
         spending: series,
       }))

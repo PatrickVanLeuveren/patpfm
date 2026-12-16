@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { t } from './i18n.js';
 
 // Business dates are plain 'YYYY-MM-DD' strings; arithmetic is done in UTC.
 export type Day = string;
@@ -6,10 +7,10 @@ export type Day = string;
 /** The date as a Date at midnight UTC, for date arithmetic. */
 export const toDate = (d: Day) => new Date(d + 'T00:00:00Z');
 
-/** Why a date is not a banking day, in words. */
+/** Why a date is not a banking day, in words in the running language. */
 export const whyNoBanking = (d: Day) => {
   const w = toDate(d).getUTCDay();
-  return w === 6 ? 'a Saturday' : w === 0 ? 'a Sunday' : 'a bank holiday';
+  return w === 6 ? t('a Saturday') : w === 0 ? t('a Sunday') : t('a bank holiday');
 };
 /** Back from date arithmetic: a Date made by `toDate` (midnight UTC) to its day. Not for a moment in time: use `dayIn`. */
 export const toDay = (d: Date): Day => d.toISOString().slice(0, 10);

@@ -25,6 +25,7 @@ CREATE TABLE app_user (
     base_currency  char(3) NOT NULL DEFAULT 'EUR',
     color_theme    text NOT NULL DEFAULT 'violet',     -- how the app looks for this user; the themes are in the web app
     color_mode     text NOT NULL DEFAULT 'system' CHECK (color_mode IN ('system','light','dark')),
+    language       text NOT NULL DEFAULT 'en' CHECK (language IN ('en','nl')),   -- the language the app speaks to this user
     data_version   bigint NOT NULL DEFAULT 0,          -- bumped on every data change; drives ETags and caches
     refreshed_on   date,                               -- the day the once-a-day work last ran for this user
     created_at     timestamptz NOT NULL DEFAULT now(),

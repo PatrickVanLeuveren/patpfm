@@ -7,7 +7,8 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 
 | Files in `src/` | Screens |
 |---|---|
-| `main.tsx`, `api.ts`, `style.css` | Shell, navigation, sign-in, theme; the fetch helper, dates and amounts; all styling |
+| `main.tsx`, `app.tsx`, `api.ts`, `style.css` | The start (loads the texts of the user's language, then the app); shell, navigation, sign-in, theme and the language switch; the fetch helper, dates and amounts; all styling |
+| `i18n.tsx`, `nl/` | The app in English or Dutch: `t`, `plural` and `rich` give the Dutch text of an English one from `nl/<part>.ts`. See [docs/language.md](../../docs/language.md) |
 | `usedata.ts`, `paylink.ts` | `useData` (load from the API, reload, sign out on a 401) and `useAction` (a button that calls the API); the link that opens Pay filled in, and where a nudge's action goes |
 | `pages.tsx`, `widgets.tsx`, `charts.tsx`, `explain.tsx` | Home, Insights, Outlook, Transactions, Recurring; widgets and the tiles of pinned calculations; charts; free to spend explained |
 | `picture.tsx` | Picture: the financial situation over time |
@@ -39,7 +40,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `manual.tsx`, `guide.ts`, `manual.md`, `manual-admin.md` | The user guide behind **?**: the page with its contents and search; how the text is read (chapters, blocks, bold, italic, code and links), without React so a test can load it; the text itself. The guide may use only the Markdown `guide.ts` reads: `apps/backend/test/guide.test.ts` checks that, and that its links go to a chapter |
 | `calc.tsx`, `reporting.tsx`, `care.tsx`, `admin.tsx`, `adminmark.tsx` | The admin side: the visual calculation editor (React Flow), Reporting, Care, users, accounts and data feeds |
 
-The admin side is loaded when it is opened (`lazy` in `main.tsx`), so a customer's first load does
+The admin side is loaded when it is opened (`lazy` in `app.tsx`), so a customer's first load does
 not carry it. A customer screen therefore never imports from `calc.tsx`, `reporting.tsx`, `care.tsx`
 or `admin.tsx`: what both sides use goes into a file of its own, as `usedata.ts` and `paylink.ts`.
 

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import type { BudgetProposal } from '@patpfm/api-contract';
 import { api, day, money0 } from './api';
+import { plural, rich, t } from './i18n';
 import { useData } from './usedata';
 import { Empty } from './art';
 
 const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
 const STATUS: Record<string, [string, string]> = {
-  on_track: ['on track', 'good'],
-  fast: ['going fast', 'warn'],
-  over: ['used up', 'bad'],
+  on_track: [t('on track'), 'good'],
+  fast: [t('going fast'), 'warn'],
+  over: [t('used up'), 'bad'],
 };
 
 /**
@@ -22,11 +23,21 @@ export function BudgetBar({ b }: { b: any }) {
     <div
       className="budget-track"
       role="img"
-      aria-label={`${b.name}: ${money0(b.spent)} of ${money0(b.amount)} spent; an even pace would be at ${money0(b.expected)} today`}
+      aria-label={t('{name}: {spent} of {budget} spent; an even pace would be at {expected} today', {
+        name: b.name,
+        spent: money0(b.spent),
+        budget: money0(b.amount),
+        expected: money0(b.expected),
+      })}
     >
       <i className={b.status} style={{ width: pct(b.spent) }} />
-      {b.spent > b.amount && <u style={{ left: pct(b.amount) }} title={`Budget ${money0(b.amount)}`} />}
-      <s style={{ left: pct(b.expected) }} title={`An even pace would be at ${money0(b.expected)} today`} />
+      {b.spent > b.amount && (
+        <u style={{ left: pct(b.amount) }} title={t('Budget {amount}', { amount: money0(b.amount) })} />
+      )}
+      <s
+        style={{ left: pct(b.expected) }}
+        title={t('An even pace would be at {amount} today', { amount: money0(b.expected) })}
+      />
     </div>
   );
 }
@@ -59,18 +70,21 @@ export function Budgets() {
   return (
     <section className="card budgets" data-budgets>
       <div className="row between">
-        <h2>Budgets</h2>
-        {!form && data.options.length > 0 && <button onClick={start}>+ Add budget</button>}
+        <h2>{t('Budgets')}</h2>
+        {!form && data.options.length > 0 && <button onClick={start}>{t('+ Add budget')}</button>}
       </div>
       <p className="muted small">
-        An amount per category for your financial month ({day(data.period.start)} to {day(data.period.end)},{' '}
-        {data.period.daysLeft} {data.period.daysLeft === 1 ? 'day' : 'days'} left). "Per week" is what is left, spread
-        over those days.
+        {plural(
+          data.period.daysLeft,
+          'An amount per category for your financial month ({start} to {end}, {n} day left). "Per week" is what is left, spread over those days.',
+          'An amount per category for your financial month ({start} to {end}, {n} days left). "Per week" is what is left, spread over those days.',
+          { start: day(data.period.start), end: day(data.period.end) },
+        )}
       </p>
       {form && (
         <div className="row form-row">
           <select
-            aria-label="Category"
+            aria-label={t('Category')}
             value={form.category}
             onChange={(e) => {
               const o = data.options.find((x: any) => x.id === e.target.value);
@@ -86,7 +100,7 @@ export function Budgets() {
           <span className="unit-input">
             <span>€</span>
             <input
-              aria-label="Budget per month"
+              aria-label={t('Budget per month')}
               inputMode="decimal"
               value={form.amount}
               onChange={(e) => setForm({ ...form, amount: e.target.value })}
@@ -97,10 +111,14 @@ export function Budgets() {
             disabled={!form.category || !(euros(form.amount) > 0)}
             onClick={() => save(form.category, euros(form.amount))}
           >
-            Set budget
+            {t('Set budget')}
           </button>
-          <button onClick={() => setForm(null)}>Cancel</button>
-          {usual ? <span className="muted small">You usually spend about {money0(usual)} a month here.</span> : null}
+          <button onClick={() => setForm(null)}>{t('Cancel')}</button>
+          {usual ? (
+            <span className="muted small">
+              {t('You usually spend about {amount} a month here.', { amount: money0(usual) })}
+            </span>
+          ) : null}
         </div>
       )}
       {error && (
@@ -110,10 +128,11 @@ export function Budgets() {
       )}
       {!data.budgets.length && !form && proposed.length > 0 && (
         <div className="budget-proposal" data-budget-proposal>
-          <b>Start from what you usually spend</b>
+          <b>{t('Start from what you usually spend')}</b>
           <p className="muted small">
-            The categories of everyday spending where most goes out, each at your usual amount per month. You can change
-            or remove every one of them afterwards.
+            {t(
+              'The categories of everyday spending where most goes out, each at your usual amount per month. You can change or remove every one of them afterwards.',
+            )}
           </p>
           <ul>
             {proposed.map((b) => (
@@ -130,13 +149,13 @@ export function Budgets() {
             onClick={() => run(api('/budgets/proposal', { method: 'POST' }))}
             data-budget-proposal-set
           >
-            Set these {proposed.length === 1 ? 'budget' : `${proposed.length} budgets`}
+            {plural(proposed.length, 'Set this budget', 'Set these {n} budgets')}
           </button>
         </div>
       )}
       {!data.budgets.length && !form && !proposed.length && (
         <Empty art="spending-insights">
-          No budgets yet. A budget for one or two categories you want to keep an eye on is enough to start.
+          {t('No budgets yet. A budget for one or two categories you want to keep an eye on is enough to start.')}
         </Empty>
       )}
       {data.budgets.map((b: any) => (
@@ -150,36 +169,38 @@ export function Budgets() {
           <BudgetBar b={b} />
           <div className="row between small">
             <span>
-              {money0(b.spent)} of{' '}
-              <span className="unit-input bare">
-                <span>€</span>
-                <input
-                  className="bare"
-                  aria-label={`Budget for ${b.name}`}
-                  inputMode="decimal"
-                  key={b.amount}
-                  defaultValue={Math.round(b.amount / 100)}
-                  onBlur={(e) => {
-                    const v = euros(e.target.value);
-                    if (v > 0 && v !== b.amount) save(b.categoryId, v);
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                />
-              </span>
+              {rich('{spent} of {budget}', {
+                spent: money0(b.spent),
+                budget: (
+                  <span className="unit-input bare">
+                    <span>€</span>
+                    <input
+                      className="bare"
+                      aria-label={t('Budget for {name}', { name: b.name })}
+                      inputMode="decimal"
+                      key={b.amount}
+                      defaultValue={Math.round(b.amount / 100)}
+                      onBlur={(e) => {
+                        const v = euros(e.target.value);
+                        if (v > 0 && v !== b.amount) save(b.categoryId, v);
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                    />
+                  </span>
+                ),
+              })}
             </span>
             <span>
-              {b.left >= 0 ? (
-                <>
-                  <b>{money0(b.left)}</b> left · <b>{money0(b.weekly)}</b> per week
-                </>
-              ) : (
-                <>
-                  <b>{money0(-b.left)}</b> over
-                </>
-              )}
+              {b.left >= 0
+                ? rich('<b>{left}</b> left · <b>{weekly}</b> per week', {
+                    b: (text) => <b>{text}</b>,
+                    left: money0(b.left),
+                    weekly: money0(b.weekly),
+                  })
+                : rich('<b>{amount}</b> over', { b: (text) => <b>{text}</b>, amount: money0(-b.left) })}
             </span>
             <button className="link" onClick={() => run(api(`/budgets/${b.categoryId}`, { method: 'DELETE' }))}>
-              Remove
+              {t('Remove')}
             </button>
           </div>
         </div>

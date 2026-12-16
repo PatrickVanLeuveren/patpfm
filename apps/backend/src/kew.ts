@@ -10,6 +10,8 @@
  */
 import { addMonths, diffDays, type Day } from './dates.js';
 import { isDay, money0 } from './values.js';
+import { locale } from './language.js';
+import { t } from './i18n.js';
 
 export const KEW_PRODUCTS = ['kew', 'sew', 'bew'] as const;
 export type KewProduct = (typeof KEW_PRODUCTS)[number];
@@ -43,21 +45,21 @@ export class TaxError extends Error {
 }
 
 /** Reads the tax facts of the savings part; null when left out. Each wrong one gives an error naming its field. */
-export function readSavingsTax(v: unknown, t: Day): SavingsTax | null {
+export function readSavingsTax(v: unknown, today: Day): SavingsTax | null {
   if (v == null) return null;
   const f = v as Record<string, unknown>;
   if (!KEW_PRODUCTS.includes(f.product as KewProduct))
-    throw new TaxError('Pick KEW, SEW or BEW', 'savings.tax.product');
-  if (!isDay(f.startedOn) || f.startedOn > t || f.startedOn < '1970-01-01')
-    throw new TaxError('Fill in the day it started, as on the policy or the account', 'savings.tax.startedOn');
+    throw new TaxError(t('Pick KEW, SEW or BEW'), 'savings.tax.product');
+  if (!isDay(f.startedOn) || f.startedOn > today || f.startedOn < '1970-01-01')
+    throw new TaxError(t('Fill in the day it started, as on the policy or the account'), 'savings.tax.startedOn');
   const paid = f.premiumsPaid == null || f.premiumsPaid === '' ? null : f.premiumsPaid;
   if (paid !== null && (!Number.isInteger(paid) || (paid as number) < 0 || (paid as number) > 5_000_000_000))
-    throw new TaxError('Premiums paid is an amount in whole cents', 'savings.tax.premiumsPaid');
+    throw new TaxError(t('Premiums paid is an amount in whole cents'), 'savings.tax.premiumsPaid');
   const used = f.exemptionUsed == null || f.exemptionUsed === '' ? 0 : f.exemptionUsed;
-  const most = exemptionFor(Number(t.slice(0, 4))) * (f.partner ? 2 : 1);
+  const most = exemptionFor(Number(today.slice(0, 4))) * (f.partner ? 2 : 1);
   if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > most)
     throw new TaxError(
-      `Exemption used before is an amount in whole cents, up to the exemption of ${money0(most)}`,
+      t('Exemption used before is an amount in whole cents, up to the exemption of {amount}', { amount: money0(most) }),
       'savings.tax.exemptionUsed',
     );
   return {
@@ -128,26 +130,45 @@ export function kewView(
       key: 'started',
       ok: eligible,
       text: eligible
-        ? `Started on ${long(tax.startedOn)}, before 2013`
-        : `Started on ${long(tax.startedOn)}: since 2013 no new ${tax.product.toUpperCase()} can be taken out, so this savings counts in box 3`,
+        ? t('Started on {date}, before 2013', { date: long(tax.startedOn) })
+        : t('Started on {date}: since 2013 no new {product} can be taken out, so this savings counts in box 3', {
+            date: long(tax.startedOn),
+            product: tax.product.toUpperCase(),
+          }),
     },
     {
       key: 'yearly',
       ok: null,
-      text: `Premiums paid every year until the payout: ${Math.round(years)} years in all. Your bank shows ${sv.deposit > 0 ? 'the deposit every month' : 'no deposit now'}; the years before are on your yearly statement`,
+      text: t(
+        sv.deposit > 0
+          ? 'Premiums paid every year until the payout: {years} years in all. Your bank shows the deposit every month; the years before are on your yearly statement'
+          : 'Premiums paid every year until the payout: {years} years in all. Your bank shows no deposit now; the years before are on your yearly statement',
+        { years: Math.round(years) },
+      ),
     },
     {
       key: 'band',
       ok: null,
-      text: `The highest premium in a policy year at most 10 times the lowest. Now ${money0(sv.deposit * 12)} a year; your yearly statement shows the highest and the lowest`,
+      text: t(
+        'The highest premium in a policy year at most 10 times the lowest. Now {amount} a year; your yearly statement shows the highest and the lowest',
+        { amount: money0(sv.deposit * 12) },
+      ),
     },
     {
       key: 'repays',
       ok: payout <= repays,
       text:
         payout <= repays
-          ? `The whole payout repays the mortgage${rounding ? ` (the projection is ${money0(surplus)} over the loan: the rounding of the deposit)` : ''}`
-          : `The payout is ${money0(payout - repays)} more than the loan it repays: that part is paid out to you and the exemption does not cover it`,
+          ? rounding
+            ? t(
+                'The whole payout repays the mortgage (the projection is {amount} over the loan: the rounding of the deposit)',
+                { amount: money0(surplus) },
+              )
+            : t('The whole payout repays the mortgage')
+          : t(
+              'The payout is {amount} more than the loan it repays: that part is paid out to you and the exemption does not cover it',
+              { amount: money0(payout - repays) },
+            ),
     },
   ];
   return {
@@ -169,7 +190,7 @@ export function kewView(
   };
 }
 const long = (d: Day) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -180,10 +201,10 @@ const long = (d: Day) =>
  * Example tax facts that fit the savings: a KEW started 30 years before the target date (but before 2013), both partners
  * beneficiaries, and the premiums that a steady deposit would have paid to reach today's savings at its rate.
  */
-export function exampleSavingsTax(sv: { balance: number; ratePct: number; targetDate: Day }, t: Day): SavingsTax {
+export function exampleSavingsTax(sv: { balance: number; ratePct: number; targetDate: Day }, today: Day): SavingsTax {
   let startedOn = addMonths(sv.targetDate, -360);
   if (startedOn >= '2013-01-01') startedOn = '2012-12-01' as Day;
-  const months = Math.max(1, Math.round(diffDays(t, startedOn) / 30.44)),
+  const months = Math.max(1, Math.round(diffDays(today, startedOn) / 30.44)),
     r = sv.ratePct / 1200;
   const premiumsPaid =
     r === 0 ? sv.balance : Math.round((sv.balance * r * months) / ((1 + r) ** months - 1) / 100) * 100;

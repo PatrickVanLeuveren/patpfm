@@ -6,6 +6,8 @@ import { addDays, diffDays, toDate, type Day } from './dates.js';
 import { type Client } from './db.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput, type Subject } from './nudges.js';
 import type { Graph } from './calc.js';
+import { msg } from './i18n.js';
+import { locale } from './language.js';
 import { money } from './values.js';
 
 export const MILESTONES = [25, 50, 75, 100];
@@ -111,7 +113,7 @@ export async function loadGoals(c: Pick<Client, 'query'>, userId: string, id?: s
 }
 
 const longDay = (d: Day) =>
-  toDate(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  toDate(d).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** A goal as the subject of a nudge, with everything a message may want to mention. */
 export function goalSubject(g: Goal, today: Day, milestone?: number): Subject {
@@ -181,8 +183,8 @@ export const exampleRules = (paceCalculation: string): RuleInput[] => [
     firingMode: 'level',
     cooldownDays: 0,
     message: {
-      title: '{{goal}}: {{milestone}} saved 🎉',
-      body: "That's {{balance}} of your {{target}} target. Keep it up!",
+      title: msg('{{goal}}: {{milestone}} saved 🎉'),
+      body: msg("That's {{balance}} of your {{target}} target. Keep it up!"),
     },
   },
   {
@@ -192,8 +194,10 @@ export const exampleRules = (paceCalculation: string): RuleInput[] => [
     firingMode: 'edge',
     cooldownDays: 14,
     message: {
-      title: '{{goal}} is falling behind 🐢',
-      body: "You're at {{value}} of where you should be by now. Setting aside {{needed_per_month}} a month gets you to {{target}} by {{target_date}}.",
+      title: msg('{{goal}} is falling behind 🐢'),
+      body: msg(
+        "You're at {{value}} of where you should be by now. Setting aside {{needed_per_month}} a month gets you to {{target}} by {{target_date}}.",
+      ),
     },
   },
 ];

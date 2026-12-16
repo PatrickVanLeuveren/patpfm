@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Receipt } from '@patpfm/api-contract';
 import { api, day, dayOf } from './api';
+import { t } from './i18n';
 
 /** The longest side of the photo that is kept, and how large it may be. */
 const MAX_SIDE = 1600;
@@ -15,14 +16,14 @@ const bytesOf = (address: string) => Math.floor(((address.length - address.index
  */
 async function smaller(file: File): Promise<string> {
   const picture = await createImageBitmap(file).catch(() => {
-    throw new Error('That file is not a photo the app can read');
+    throw new Error(t('That file is not a photo the app can read'));
   });
   const scale = Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(picture.width * scale);
   canvas.height = Math.round(picture.height * scale);
   const pen = canvas.getContext('2d');
-  if (!pen) throw new Error('This browser cannot read the photo');
+  if (!pen) throw new Error(t('This browser cannot read the photo'));
   // White behind it: a picture with see-through parts would turn black as JPEG.
   pen.fillStyle = '#fff';
   pen.fillRect(0, 0, canvas.width, canvas.height);
@@ -31,7 +32,7 @@ async function smaller(file: File): Promise<string> {
     const address = canvas.toDataURL('image/jpeg', quality);
     if (bytesOf(address) <= MAX_BYTES) return address;
   }
-  throw new Error('The photo stays too large; try one with less in it');
+  throw new Error(t('The photo stays too large; try one with less in it'));
 }
 
 /**
@@ -63,14 +64,14 @@ export function ReceiptCard({ id, has, reload }: { id: string; has: boolean; rel
       setAsked(true);
       reload();
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'That file is not a photo the app can read');
+      setError(e instanceof Error && e.message ? e.message : t('That file is not a photo the app can read'));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
     }
   };
   const remove = () =>
-    confirm('Remove the photo of this receipt?') &&
+    confirm(t('Remove the photo of this receipt?')) &&
     api(`/transactions/${id}/receipt`, { method: 'DELETE' })
       .then(() => {
         setPhoto(null);
@@ -80,24 +81,25 @@ export function ReceiptCard({ id, has, reload }: { id: string; has: boolean; rel
   const added = photo ? dayOf(new Date(photo.addedAt)) : '';
   return (
     <section className="card receipt-card" data-receipt={photo ? 'kept' : 'none'}>
-      <h2>Receipt</h2>
+      <h2>{t('Receipt')}</h2>
       {photo ? (
         <button
           className="receipt-open"
-          title={large ? 'Make it smaller' : 'See it large'}
+          title={large ? t('Make it smaller') : t('See it large')}
           aria-pressed={large}
           onClick={() => setLarge(!large)}
         >
           <img
             className={large ? 'receipt-photo large' : 'receipt-photo'}
             src={photo.image}
-            alt="Photo of the receipt"
+            alt={t('Photo of the receipt')}
           />
         </button>
       ) : (
         <p className="muted small">
-          Keep a photo of the receipt with this payment: for a warranty, to bring something back, or to know later what
-          it was.
+          {t(
+            'Keep a photo of the receipt with this payment: for a warranty, to bring something back, or to know later what it was.',
+          )}
         </p>
       )}
       <input
@@ -105,22 +107,25 @@ export function ReceiptCard({ id, has, reload }: { id: string; has: boolean; rel
         type="file"
         accept="image/*"
         hidden
-        aria-label="Photo of the receipt"
+        aria-label={t('Photo of the receipt')}
         onChange={(e) => chosen(e.target.files?.[0])}
       />
       <div className="row">
         <button disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? 'Keeping it…' : photo ? 'Replace the photo' : 'Add a photo'}
+          {busy ? t('Keeping it…') : photo ? t('Replace the photo') : t('Add a photo')}
         </button>
         {photo && (
           <button className="link" onClick={remove}>
-            Remove
+            {t('Remove')}
           </button>
         )}
       </div>
       {photo && (
         <p className="muted small">
-          {Math.round(photo.bytes / 1024)} KB, added {day(added)} {added.slice(0, 4)}
+          {t('{size} KB, added {date}', {
+            size: Math.round(photo.bytes / 1024),
+            date: `${day(added)} ${added.slice(0, 4)}`,
+          })}
         </p>
       )}
       {error && <p className="error">{error}</p>}

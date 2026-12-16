@@ -1,5 +1,6 @@
 import type { AllowanceCheck, AllowanceItem } from '@patpfm/api-contract';
 import { api, money0 } from './api';
+import { t } from './i18n';
 import { useAction, useData } from './usedata';
 
 const MARK: Record<AllowanceItem['status'], string> = {
@@ -12,11 +13,11 @@ const MARK: Record<AllowanceItem['status'], string> = {
 /** The lines that are a date to keep, not an allowance. */
 const REMINDERS: AllowanceItem['kind'][] = ['student_travel', 'tax_return'];
 const LABEL: Record<AllowanceItem['status'], string> = {
-  received: 'You get it',
-  possible: 'You may be missing out',
-  check: 'Worth checking',
-  unlikely: 'Probably not',
-  not_applicable: 'Not for you now',
+  received: t('You get it'),
+  possible: t('You may be missing out'),
+  check: t('Worth checking'),
+  unlikely: t('Probably not'),
+  not_applicable: t('Not for you now'),
 };
 
 /**
@@ -45,28 +46,30 @@ export function AllowancesCard() {
               <span className="small">
                 ·{' '}
                 {i.answer === 'applied'
-                  ? 'Done'
+                  ? t('Done')
                   : i.answer === 'not_for_me'
-                    ? 'Not for you'
+                    ? t('Not for you')
                     : (i.label ?? LABEL[i.status])}
               </span>
             </div>
             <div className="small">{i.why}</div>
             {open && (
               <>
-                <div className="muted small">It also depends on what the app cannot see: {i.conditions}</div>
+                <div className="muted small">
+                  {t('It also depends on what the app cannot see: {conditions}', { conditions: i.conditions })}
+                </div>
                 <div className="row">
                   <a className="button primary" href={i.url} target="_blank" rel="noreferrer">
                     {i.actionLabel}
                   </a>
                   <button onClick={() => say(i, 'applied')}>{i.doneLabel}</button>
-                  <button onClick={() => say(i, 'not_for_me')}>Not for me</button>
+                  <button onClick={() => say(i, 'not_for_me')}>{t('Not for me')}</button>
                 </div>
               </>
             )}
             {i.answer && i.status !== 'received' && (
               <button className="link small" onClick={() => say(i, null)}>
-                Ask me again
+                {t('Ask me again')}
               </button>
             )}
           </li>
@@ -76,28 +79,44 @@ export function AllowancesCard() {
   );
   const foot = shown.some((i) => !REMINDERS.includes(i.kind)) ? (
     <p className="muted small">
-      A signal, not a decision: the app sees what comes in after tax
-      {data.incomePerYear === null ? '' : ` (about ${money0(data.incomePerYear)} a year)`}, what is on your accounts and
-      what you pay, and compares it with the limits of {data.year}
-      {data.partner ? ' for two people' : ' for one person'}. The Tax Office (Dienst Toeslagen) decides.
+      {data.incomePerYear === null
+        ? data.partner
+          ? t(
+              'A signal, not a decision: the app sees what comes in after tax, what is on your accounts and what you pay, and compares it with the limits of {year} for two people. The Tax Office (Dienst Toeslagen) decides.',
+              { year: data.year },
+            )
+          : t(
+              'A signal, not a decision: the app sees what comes in after tax, what is on your accounts and what you pay, and compares it with the limits of {year} for one person. The Tax Office (Dienst Toeslagen) decides.',
+              { year: data.year },
+            )
+        : data.partner
+          ? t(
+              'A signal, not a decision: the app sees what comes in after tax (about {income} a year), what is on your accounts and what you pay, and compares it with the limits of {year} for two people. The Tax Office (Dienst Toeslagen) decides.',
+              { income: money0(data.incomePerYear), year: data.year },
+            )
+          : t(
+              'A signal, not a decision: the app sees what comes in after tax (about {income} a year), what is on your accounts and what you pay, and compares it with the limits of {year} for one person. The Tax Office (Dienst Toeslagen) decides.',
+              { income: money0(data.incomePerYear), year: data.year },
+            )}
     </p>
   ) : (
-    <p className="muted small">A signal from your bank data, not a decision: the app cannot see everything.</p>
+    <p className="muted small">{t('A signal from your bank data, not a decision: the app cannot see everything.')}</p>
   );
   if (!data.open)
     return (
       <details className="card allowances-card" data-allowances="quiet">
-        <summary>Allowances and reminders: nothing to check now</summary>
+        <summary>{t('Allowances and reminders: nothing to check now')}</summary>
         {list}
         {foot}
       </details>
     );
   return (
     <section className="card allowances-card next-step" data-allowances="open">
-      <h2>Money you may be missing</h2>
+      <h2>{t('Money you may be missing')}</h2>
       <p>
-        Many people never apply for an allowance they have a right to, or miss a date that costs money. This is what
-        your bank data says about yours.
+        {t(
+          'Many people never apply for an allowance they have a right to, or miss a date that costs money. This is what your bank data says about yours.',
+        )}
       </p>
       {list}
       {error && <p className="error">{error}</p>}

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { today as todayIs, diffDays } from '../dates.js';
 import { pool, txAnswer } from '../db.js';
 import { loadFinancialMonths, ordinal, type Review } from '../finmonth.js';
+import { t } from '../i18n.js';
 import { changePreferences } from '../preferences.js';
 import { recompute } from '../recompute.js';
 
@@ -20,7 +21,7 @@ export async function financialMonthRoutes(api: FastifyInstance) {
     ).rows;
     const months = f.months.map((m) => {
       const inside = sums.filter((r) => r.day >= m.start && r.day <= m.end);
-      const total = (dir: string) => inside.filter((r) => r.direction === dir).reduce((t, r) => t + r.amount, 0);
+      const total = (dir: string) => inside.filter((r) => r.direction === dir).reduce((sum, r) => sum + r.amount, 0);
       return { ...m, days: diffDays(m.end, m.start) + 1, spent: total('out'), income: total('in') };
     });
     return {
@@ -34,7 +35,10 @@ export async function financialMonthRoutes(api: FastifyInstance) {
       // By income was asked for but is not possible now: say why the fixed day is used.
       fallback:
         f.mode === 'income' && f.effectiveMode !== 'income'
-          ? `Your financial month cannot follow your income now: ${f.pattern.description}. It starts on the ${ordinal(f.day)} instead.`
+          ? t('Your financial month cannot follow your income now: {why}. It starts on the {day} instead.', {
+              why: f.pattern.description,
+              day: ordinal(f.day),
+            })
           : null,
     };
   });

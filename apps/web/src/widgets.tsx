@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { api, day, money, money0, monthYear, todayIs } from './api';
+import { locale, plural, rich, t } from './i18n';
 import { Art } from './art';
 import { InlineMoney } from './inline';
 import { useData } from './usedata';
@@ -35,7 +36,11 @@ function BalanceDip({ d }: { d: any }) {
       className="viz"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Predicted balance for 30 days. Lowest ${money0(low.p.balance)} on ${day(low.p.date)}; your buffer is ${money0(d.buffer)}.`}
+      aria-label={t('Predicted balance for 30 days. Lowest {lowest} on {date}; your buffer is {buffer}.', {
+        lowest: money0(low.p.balance),
+        date: day(low.p.date),
+        buffer: money0(d.buffer),
+      })}
     >
       <defs>
         <clipPath id="below-buffer">
@@ -49,7 +54,7 @@ function BalanceDip({ d }: { d: any }) {
       <path d={`${line}L${W},${by}L0,${by}Z`} fill="url(#dip-fill)" clipPath="url(#below-buffer)" />
       <line x1="0" x2={W} y1={by} y2={by} className="viz-ref" />
       <text x={right ? 0 : W} y={by - 5} textAnchor={right ? 'start' : 'end'} className="viz-label">
-        Buffer {money0(d.buffer)}
+        {t('Buffer {amount}', { amount: money0(d.buffer) })}
       </text>
       <path d={line} className="viz-line" />
       <circle cx={x(low.i)} cy={y(low.p.balance)} r="5" className="viz-dot bad" />
@@ -59,10 +64,10 @@ function BalanceDip({ d }: { d: any }) {
         textAnchor={right ? 'end' : 'start'}
         className="viz-value"
       >
-        {money0(low.p.balance)} on {day(low.p.date)}
+        {t('{amount} on {date}', { amount: money0(low.p.balance), date: day(low.p.date) })}
       </text>
       <text x="0" y={H - 2} className="viz-label">
-        Today
+        {t('Today')}
       </text>
       <text x={W} y={H - 2} textAnchor="end" className="viz-label">
         {day(pts[pts.length - 1].date)}
@@ -83,7 +88,14 @@ function PaceTrack({ d }: { d: any }) {
       className="viz"
       viewBox={`0 0 ${W} 96`}
       role="img"
-      aria-label={`Spent ${money0(d.spent)} by day ${d.day} of ${d.days}. Heading for ${money0(d.projected)}; normal is ${money0(d.low)} to ${money0(d.high)}.`}
+      aria-label={t('Spent {spent} by day {day} of {days}. Heading for {projected}; normal is {low} to {high}.', {
+        spent: money0(d.spent),
+        day: d.day,
+        days: d.days,
+        projected: money0(d.projected),
+        low: money0(d.low),
+        high: money0(d.high),
+      })}
     >
       <rect x="0" y={y} width={W} height={h} rx="7" className="viz-track" />
       <rect
@@ -110,13 +122,13 @@ function PaceTrack({ d }: { d: any }) {
         textAnchor={overRight ? 'end' : 'start'}
         className="viz-value"
       >
-        Heading for {money0(d.projected)}
+        {t('Heading for {amount}', { amount: money0(d.projected) })}
       </text>
       <text x="0" y={y + h + 22} className="viz-label">
-        Spent {money0(d.spent)} · day {d.day} of {d.days}
+        {t('Spent {amount} · day {day} of {days}', { amount: money0(d.spent), day: d.day, days: d.days })}
       </text>
       <text x={Math.min(W, x(d.high))} y={y + h + 38} textAnchor="end" className="viz-label">
-        Normal {money0(d.low)} – {money0(d.high)}
+        {t('Normal {low} – {high}', { low: money0(d.low), high: money0(d.high) })}
       </text>
     </svg>
   );
@@ -136,7 +148,10 @@ function RateRing({ d, target }: { d: any; target: number | null }) {
         className="viz ring"
         viewBox="0 0 120 120"
         role="img"
-        aria-label={`Savings rate ${Math.round(rate)}% over the last three months; you aim for ${aim}%.`}
+        aria-label={t('Savings rate {rate}% over the last three months; you aim for {aim}%.', {
+          rate: Math.round(rate),
+          aim,
+        })}
       >
         <circle cx="60" cy="60" r={r} className="viz-track ring" />
         {share > 0 && (
@@ -160,20 +175,20 @@ function RateRing({ d, target }: { d: any; target: number | null }) {
           {Math.round(rate)}%
         </text>
         <text x="60" y="82" textAnchor="middle" className="viz-label">
-          aim {aim}%
+          {t('aim {aim}%', { aim })}
         </text>
       </svg>
       <dl className="viz-facts">
         <div>
-          <dt>In per month</dt>
+          <dt>{t('In per month')}</dt>
           <dd>{money0(d.income / 3)}</dd>
         </div>
         <div>
-          <dt>Out per month</dt>
+          <dt>{t('Out per month')}</dt>
           <dd>{money0(d.spending / 3)}</dd>
         </div>
         <div>
-          <dt>{d.income >= d.spending ? 'Kept' : 'Short'}</dt>
+          <dt>{d.income >= d.spending ? t('Kept') : t('Short')}</dt>
           <dd>{money0(Math.abs(d.income - d.spending) / 3)}</dd>
         </div>
       </dl>
@@ -189,23 +204,26 @@ function GoalGap({ d }: { d: any }) {
     <div
       className="viz-bars"
       role="img"
-      aria-label={`Your goals need ${money0(d.needed)} a month; you had ${money0(d.leftOver)} left over a month.`}
+      aria-label={t('Your goals need {needed} a month; you had {leftOver} left over a month.', {
+        needed: money0(d.needed),
+        leftOver: money0(d.leftOver),
+      })}
     >
       <div>
-        <span>Goals need</span>
+        <span>{t('Goals need')}</span>
         <i>
           <b className="need" style={{ width: bar(d.needed) }} />
         </i>
         <em>{money0(d.needed)}</em>
       </div>
       <div>
-        <span>Left over</span>
+        <span>{t('Left over')}</span>
         <i>
           <b className="have" style={{ width: bar(d.leftOver) }} />
         </i>
         <em>{money0(d.leftOver)}</em>
       </div>
-      <p className="muted small">Per month, from the last 90 days.</p>
+      <p className="muted small">{t('Per month, from the last 90 days.')}</p>
     </div>
   );
 }
@@ -213,14 +231,18 @@ function GoalGap({ d }: { d: any }) {
 /** What changed in the income pattern: how it was, how it is now. */
 function PatternChange({ d }: { d: any }) {
   return (
-    <div className="viz-change" role="img" aria-label={`Before: ${d.before} Now: ${d.now}`}>
+    <div
+      className="viz-change"
+      role="img"
+      aria-label={t('Before: {before} Now: {now}', { before: d.before, now: d.now })}
+    >
       <div>
-        <span>Before</span>
+        <span>{t('Before')}</span>
         <p>{d.before}</p>
       </div>
       <i aria-hidden="true">↓</i>
       <div className="now">
-        <span>Now</span>
+        <span>{t('Now')}</span>
         <p>{d.now}</p>
       </div>
     </div>
@@ -232,22 +254,29 @@ function Spare({ d }: { d: any }) {
     <div
       className="viz-number"
       role="img"
-      aria-label={`${money0(d.spare)} above your buffer of ${money0(d.buffer)}, ${d.daysLeft} days before your next income`}
+      aria-label={plural(
+        d.daysLeft,
+        '{amount} above your buffer of {buffer}, {n} day before your next income',
+        '{amount} above your buffer of {buffer}, {n} days before your next income',
+        { amount: money0(d.spare), buffer: money0(d.buffer) },
+      )}
     >
       <b>{money0(d.spare)}</b>
-      <span>above your buffer of {money0(d.buffer)}</span>
-      <span>
-        {d.daysLeft} {d.daysLeft === 1 ? 'day' : 'days'} until your next income
-      </span>
+      <span>{t('above your buffer of {buffer}', { buffer: money0(d.buffer) })}</span>
+      <span>{plural(d.daysLeft, '{n} day until your next income', '{n} days until your next income')}</span>
     </div>
   );
 }
 function RoundUps({ d }: { d: any }) {
   return (
     <div className="viz-art">
-      <div className="viz-number" role="img" aria-label={`Round-ups in ${monthYear(d.month)}: ${money(d.amount)}`}>
+      <div
+        className="viz-number"
+        role="img"
+        aria-label={t('Round-ups in {month}: {amount}', { month: monthYear(d.month), amount: money(d.amount) })}
+      >
         <b>{money(d.amount)}</b>
-        <span>rounded up in {monthYear(d.month)}</span>
+        <span>{t('rounded up in {month}', { month: monthYear(d.month) })}</span>
       </div>
       <Art name="round-ups" />
     </div>
@@ -255,35 +284,51 @@ function RoundUps({ d }: { d: any }) {
 }
 /** Ways to stay above zero, the cheapest first. */
 function Fixes({ d }: { d: any }) {
+  const b = (text: ReactNode) => <b>{text}</b>;
   const text = (f: any) =>
-    f.kind === 'spend_less' ? (
-      <>
-        Spend <b>{money0(f.perDay)} less a day</b> for {f.days} {f.days === 1 ? 'day' : 'days'}
-      </>
-    ) : f.kind === 'savings' ? (
-      <>
-        Move <b>{money0(f.amount)}</b> from {f.name}
-      </>
-    ) : (
-      <>
-        Pay <b>{f.name}</b> ({money0(f.amount)}, due {day(f.date)}) after{' '}
-        {d.recoversOn ? day(d.recoversOn) : 'your next income'}
-      </>
-    );
+    f.kind === 'spend_less'
+      ? rich(
+          f.days === 1
+            ? 'Spend <b>{amount} less a day</b> for {days} day'
+            : 'Spend <b>{amount} less a day</b> for {days} days',
+          { b, amount: money0(f.perDay), days: f.days },
+        )
+      : f.kind === 'savings'
+        ? rich('Move <b>{amount}</b> from {account}', { b, amount: money0(f.amount), account: f.name })
+        : d.recoversOn
+          ? rich('Pay <b>{name}</b> ({amount}, due {due}) after {date}', {
+              b,
+              name: f.name,
+              amount: money0(f.amount),
+              due: day(f.date),
+              date: day(d.recoversOn),
+            })
+          : rich('Pay <b>{name}</b> ({amount}, due {due}) after your next income', {
+              b,
+              name: f.name,
+              amount: money0(f.amount),
+              due: day(f.date),
+            });
   const note = (f: any) =>
     f.kind === 'spend_less'
-      ? 'costs nothing'
+      ? t('costs nothing')
       : f.kind === 'savings'
-        ? 'costs nothing, shrinks your cushion'
-        : 'ask first: a late payment can cost a fee';
+        ? t('costs nothing, shrinks your cushion')
+        : t('ask first: a late payment can cost a fee');
   return (
     <div className="viz-fixes">
       <p className="viz-fixes-head">
-        Lowest point <b>{money0(d.lowest)}</b> on {day(d.date)}
-        {d.recoversOn && <> · income on {day(d.recoversOn)}</>}
+        {d.recoversOn
+          ? rich('Lowest point <b>{amount}</b> on {date} · income on {incomeDate}', {
+              b,
+              amount: money0(d.lowest),
+              date: day(d.date),
+              incomeDate: day(d.recoversOn),
+            })
+          : rich('Lowest point <b>{amount}</b> on {date}', { b, amount: money0(d.lowest), date: day(d.date) })}
       </p>
       {!d.fixes.length ? (
-        <p className="muted small">No simple way out was found. Look at Outlook for what is coming.</p>
+        <p className="muted small">{t('No simple way out was found. Look at Outlook for what is coming.')}</p>
       ) : (
         <ol>
           {d.fixes.map((f: any, i: number) => (
@@ -299,7 +344,7 @@ function Fixes({ d }: { d: any }) {
                 <span className="muted small">{note(f)}</span>
               </div>
               <span className={`status ${f.covers ? 'good' : ''}`}>
-                {f.covers ? 'enough on its own' : 'part of it'}
+                {f.covers ? t('enough on its own') : t('part of it')}
               </span>
             </li>
           ))}
@@ -318,13 +363,13 @@ function FastBudgets({ d }: { d: any }) {
             <b>
               {b.icon} {b.name}
             </b>
-            <span>
-              {money0(b.spent)} of {money0(b.amount)}
-            </span>
+            <span>{t('{value} of {target}', { value: money0(b.spent), target: money0(b.amount) })}</span>
           </div>
           <BudgetBar b={b} />
           <span className="muted small">
-            {b.left > 0 ? `${money0(b.weekly)} per week keeps it within budget` : `${money0(-b.left)} over`}
+            {b.left > 0
+              ? t('{amount} per week keeps it within budget', { amount: money0(b.weekly) })
+              : t('{amount} over', { amount: money0(-b.left) })}
           </span>
         </div>
       ))}
@@ -337,53 +382,67 @@ function Windfall({ d }: { d: any }) {
     <div
       className="viz-number"
       role="img"
-      aria-label={`${money0(d.amount)} from ${d.name} on ${day(d.date)}; ${d.share}% of it is ${money0(d.move)}`}
+      aria-label={t('{amount} from {name} on {date}; {share}% of it is {move}', {
+        amount: money0(d.amount),
+        name: d.name,
+        date: day(d.date),
+        share: d.share,
+        move: money0(d.move),
+      })}
     >
       <b>{money0(d.amount)}</b>
-      <span>
-        from {d.name} on {day(d.date)}
-      </span>
-      <span>
-        {d.share}% of it is {money0(d.move)}
-      </span>
+      <span>{t('from {name} on {date}', { name: d.name, date: day(d.date) })}</span>
+      <span>{t('{share}% of it is {move}', { share: d.share, move: money0(d.move) })}</span>
     </div>
   );
 }
 /** How long sooner, in words: 7 months, 2 years and 3 months. */
-const sooner = (n: number) =>
-  n >= 12
-    ? `${Math.floor(n / 12)} year${n >= 24 ? 's' : ''}${n % 12 ? ` and ${n % 12} month${n % 12 > 1 ? 's' : ''}` : ''}`
-    : `${n} month${n > 1 ? 's' : ''}`;
+const months = (n: number) => plural(n, '{n} month', '{n} months');
+const sooner = (n: number) => {
+  if (n < 12) return months(n);
+  const years = plural(Math.floor(n / 12), '{n} year', '{n} years');
+  return n % 12 ? t('{years} and {months}', { years, months: months(n % 12) }) : years;
+};
+/** A percentage as the language writes it: 4.5 or 4,5. */
+const pct = (v: number | string) => Number(v).toLocaleString(locale, { maximumFractionDigits: 2 });
 /**
  * The other way to use money that is offered to savings: repay it extra on the debt that costs the most
  * interest, with what that saves. The app works it out; the user pays it.
  */
 const SAVINGS_FROM: Record<string, string> = {
-  yours: 'the rate you filled in',
-  bank: 'worked out from the interest your bank paid last year',
-  assumed: 'an assumed rate: fill in yours',
+  yours: t('the rate you filled in'),
+  bank: t('worked out from the interest your bank paid last year'),
+  assumed: t('an assumed rate: fill in yours'),
 };
 function RepayChoice({ r, onRepay, onSaved }: { r: any; onRepay: () => void; onSaved: () => void }) {
-  const what = [
-    r.interestSaved ? `${money0(r.interestSaved)} less interest` : `${money0(r.monthlyLess)} less interest a month`,
-    r.paymentsSooner ? `paid off ${sooner(r.paymentsSooner)} sooner` : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const time = r.paymentsSooner ? sooner(r.paymentsSooner) : '';
+  const what = r.interestSaved
+    ? r.paymentsSooner
+      ? r.product === 'loan'
+        ? t('{amount} less interest, paid off {time} sooner, with the same payment', {
+            amount: money0(r.interestSaved),
+            time,
+          })
+        : t('{amount} less interest, paid off {time} sooner', { amount: money0(r.interestSaved), time })
+      : t('{amount} less interest', { amount: money0(r.interestSaved) })
+    : r.paymentsSooner
+      ? t('{amount} less interest a month, paid off {time} sooner', { amount: money0(r.monthlyLess), time })
+      : t('{amount} less interest a month', { amount: money0(r.monthlyLess) });
   return (
     <div className="repay-choice" data-repay>
       <p className="small">
-        <b>
-          Or repay {money0(r.amount)} extra on {r.name}.
-        </b>{' '}
-        It costs {String(r.ratePct).replace(/\.0+$/, '')}% interest, while your savings earn {r.savingsPct}%: {what}
-        {r.product === 'loan' && r.interestSaved && r.paymentsSooner ? ', with the same payment' : ''}.
+        <b>{t('Or repay {amount} extra on {name}.', { amount: money0(r.amount), name: r.name })}</b>{' '}
+        {t('It costs {rate}% interest, while your savings earn {savings}%: {what}.', {
+          rate: pct(r.ratePct),
+          savings: pct(r.savingsPct),
+          what,
+        })}
       </p>
       <p className="small inline-line" data-repay-savings>
-        Your savings earn:{' '}
+        {t('Your savings earn:')}{' '}
         <InlineMoney
           prefKey="savingsInterestPct"
-          label="the interest your savings earn"
+          label={t('the interest your savings earn')}
           kind="rate"
           value={r.savingsPct}
           onSaved={onSaved}
@@ -395,16 +454,16 @@ function RepayChoice({ r, onRepay, onSaved }: { r: any; onRepay: () => void; onS
       </p>
       <div className="row">
         <button className="small" onClick={onRepay} data-repay-go>
-          Repay {money0(r.amount)} extra
+          {t('Repay {amount} extra', { amount: money0(r.amount) })}
         </button>
       </div>
     </div>
   );
 }
 const SUGGEST: Record<string, (s: any) => string> = {
-  income: () => 'Follow my income',
-  fixed_day: (s) => `Start on day ${s.financialMonthDay}`,
-  calendar: () => 'Use calendar months',
+  income: () => t('Follow my income'),
+  fixed_day: (s) => t('Start on day {day}', { day: s.financialMonthDay }),
+  calendar: () => t('Use calendar months'),
 };
 
 // ───────────── Widgets made from your own calculations ─────────────
@@ -414,8 +473,8 @@ const val = (v: any) =>
   v.type === 'money'
     ? money0(v.value)
     : v.type === 'percentage'
-      ? `${Math.round(v.value * 10) / 10}%`
-      : String(Math.round(v.value * 10) / 10);
+      ? `${(Math.round(v.value * 10) / 10).toLocaleString(locale)}%`
+      : (Math.round(v.value * 10) / 10).toLocaleString(locale);
 
 function CustomNumber({ d }: { d: any }) {
   return (
@@ -431,11 +490,14 @@ function CustomProgress({ d }: { d: any }) {
     <div
       className="viz-progress"
       role="img"
-      aria-label={`${d.value.label} ${val(d.value)} of ${d.target.label} ${val(d.target)}`}
+      aria-label={t('{value} of {target}', {
+        value: `${d.value.label} ${val(d.value)}`,
+        target: `${d.target.label} ${val(d.target)}`,
+      })}
     >
       <div className="row between">
         <b>{val(d.value)}</b>
-        <span className="muted small">of {val(d.target)}</span>
+        <span className="muted small">{t('of {target}', { target: val(d.target) })}</span>
       </div>
       <i>
         <b style={{ width: `${share * 100}%` }} />
@@ -443,7 +505,7 @@ function CustomProgress({ d }: { d: any }) {
       <div className="row between muted small">
         <span>{d.value.label}</span>
         <span>
-          {Math.round(share * 100)}% of {d.target.label.toLowerCase()}
+          {t('{share}% of {target}', { share: Math.round(share * 100), target: d.target.label.toLowerCase() })}
         </span>
       </div>
     </div>
@@ -484,7 +546,12 @@ function CustomBand({ d }: { d: any }) {
       className="viz"
       viewBox={`0 0 ${W} 84`}
       role="img"
-      aria-label={`${d.value.label} ${val(d.value)}; the range is ${val(d.low)} to ${val(d.high)}.`}
+      aria-label={t('{label} {value}; the range is {low} to {high}.', {
+        label: d.value.label,
+        value: val(d.value),
+        low: val(d.low),
+        high: val(d.high),
+      })}
     >
       <rect x="0" y={y} width={W} height={h} rx="7" className="viz-track" />
       <rect x={x(lo)} y={y - 6} width={Math.max(2, x(hi) - x(lo))} height={h + 12} rx="6" className="viz-band" />
@@ -551,7 +618,10 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
         else {
           setNote((n) => ({
             ...n,
-            [key]: `Noted. Pay ${money0(r.amount)} to ${r.pay.name} at your lender: the bank data does not show their account.`,
+            [key]: t('Noted. Pay {amount} to {name} at your lender: the bank data does not show their account.', {
+              amount: money0(r.amount),
+              name: r.pay.name,
+            }),
           }));
           reload();
           onChange?.();
@@ -582,20 +652,20 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
                 )}
                 {screen !== 'preferences' && (
                   <a className="button small" href="#preferences">
-                    Open preferences
+                    {t('Open preferences')}
                   </a>
                 )}
                 <button className="small" onClick={() => answer('dismiss')}>
-                  Got it
+                  {t('Got it')}
                 </button>
               </div>
             )}
             {w.key === 'windfall' && (
               <p className="small inline-line" data-windfall-share>
-                Share of extra money you set aside:{' '}
+                {t('Share of extra money you set aside:')}{' '}
                 <InlineMoney
                   prefKey="windfallShare"
-                  label="the share of extra money to set aside"
+                  label={t('the share of extra money to set aside')}
                   kind="percentage"
                   value={w.data.share}
                   onSaved={() => {
@@ -608,18 +678,22 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
             {w.movable && (
               <div className="row wrap">
                 <button className="primary small" disabled={!w.data.to} onClick={() => move(w.key, 'transfer')}>
-                  {w.data.to
-                    ? `Move ${w.data.move ? money0(w.data.move) : 'it'} to ${w.data.to}`
-                    : 'Move it to savings'}
+                  {!w.data.to
+                    ? t('Move it to savings')
+                    : w.data.move
+                      ? t('Move {amount} to {account}', { amount: money0(w.data.move), account: w.data.to })
+                      : t('Move it to {account}', { account: w.data.to })}
                 </button>
                 <button className="small" onClick={() => move(w.key, 'skip')}>
-                  Not this time
+                  {t('Not this time')}
                 </button>
               </div>
             )}
             {w.movable && !w.data.to && (
               <p className="small">
-                Add a savings account under <a href="#preferences">Preferences</a> first: that is where it goes.
+                {rich('Add a savings account under <a>Preferences</a> first: that is where it goes.', {
+                  a: (text) => <a href="#preferences">{text}</a>,
+                })}
               </p>
             )}
             {w.data?.repay && (
@@ -642,13 +716,17 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
                 <a
                   className="link small"
                   href={`#calculations/${w.calculationId}`}
-                  title={`Made from your calculation "${w.calculation}"`}
+                  title={t('Made from your calculation "{name}"', { name: w.calculation })}
                 >
-                  Change this widget
+                  {t('Change this widget')}
                 </a>
               ) : (
-                <a className="link small" href={`#nudges/rule-${w.ruleId}`} title={`Shown by your rule "${w.rule}"`}>
-                  Change this rule
+                <a
+                  className="link small"
+                  href={`#nudges/rule-${w.ruleId}`}
+                  title={t('Shown by your rule "{name}"', { name: w.rule })}
+                >
+                  {t('Change this rule')}
                 </a>
               )}
               <button
@@ -658,7 +736,7 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
                   bump((n) => n + 1);
                 }}
               >
-                Hide for today
+                {t('Hide for today')}
               </button>
             </div>
           </div>
@@ -679,10 +757,10 @@ export function Tiles({ slot }: { slot: string }) {
           key={p.id}
           className="card tile"
           href={`#calculations/${p.calculationId}`}
-          title={p.description ?? 'Open the calculation'}
+          title={p.description ?? t('Open the calculation')}
         >
           <span className="muted small">{p.name}</span>
-          <b className={p.error ? 'error' : ''}>{p.error ? 'Needs fixing' : p.text}</b>
+          <b className={p.error ? 'error' : ''}>{p.error ? t('Needs fixing') : p.text}</b>
         </a>
       ))}
     </div>

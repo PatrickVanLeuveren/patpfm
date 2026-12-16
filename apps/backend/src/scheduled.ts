@@ -26,6 +26,8 @@ import { nextDate, type Cadence } from './recurring.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
 import { isDay, money } from './values.js';
+import { t } from './i18n.js';
+import { locale } from './language.js';
 
 export const SCHEDULED_SOON_RULE: RuleInput = {
   name: "A scheduled payment won't fit",
@@ -58,7 +60,7 @@ export const SCHEDULED_FAILED_RULE: RuleInput = {
   },
 };
 const longDay = (d: Day) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -75,17 +77,20 @@ export const dom = (d: Day, cadence: Cadence) =>
 export function readSchedule(v: unknown, today: Day): Schedule | null | { error: string; field: string } {
   if (v === undefined || v === null) return null;
   const b = v as { start?: unknown; cadence?: unknown; end?: unknown };
-  if (!isDay(b.start)) return { error: 'Choose the date to pay on', field: 'when' };
-  if (b.start < today) return { error: 'The date to pay on cannot be in the past', field: 'when' };
+  if (!isDay(b.start)) return { error: t('Choose the date to pay on'), field: 'when' };
+  if (b.start < today) return { error: t('The date to pay on cannot be in the past'), field: 'when' };
   if (b.start > addDays(today, MAX_AHEAD_DAYS))
-    return { error: 'You can schedule at most a year ahead', field: 'when' };
+    return { error: t('You can schedule at most a year ahead'), field: 'when' };
   const cadence = b.cadence === undefined || b.cadence === null || b.cadence === 'once' ? null : b.cadence;
   if (cadence !== null && !(CADENCES as unknown[]).includes(cadence))
-    return { error: `How often is one of: once, ${CADENCES.join(', ').replace(/_/g, ' ')}`, field: 'when' };
+    return {
+      error: t('How often is one of: once, {list}', { list: CADENCES.join(', ').replace(/_/g, ' ') }),
+      field: 'when',
+    };
   let end: Day | null = null;
   if (cadence && b.end !== undefined && b.end !== null && b.end !== '') {
-    if (!isDay(b.end)) return { error: 'Choose a valid last date', field: 'when' };
-    if (b.end < b.start) return { error: 'The last date cannot be before the first', field: 'when' };
+    if (!isDay(b.end)) return { error: t('Choose a valid last date'), field: 'when' };
+    if (b.end < b.start) return { error: t('The last date cannot be before the first'), field: 'when' };
     end = b.end;
   }
   if (b.start === today && !cadence) return null;
@@ -272,11 +277,15 @@ export async function warnScheduled(c: Client, userId: string, today: Day) {
         // Money into the account, of exactly what is missing; or the order itself, to pause or move.
         actions: [
           {
-            label: `Add ${money(missing)}`,
+            label: t('Add {amount}', { amount: money(missing) }),
             screen: 'pay' as const,
-            payment: { iban: k.account_ref, amount: missing, description: `For ${k.to_name ?? k.name} tomorrow` },
+            payment: {
+              iban: k.account_ref,
+              amount: missing,
+              description: t('For {name} tomorrow', { name: k.to_name ?? k.name }),
+            },
           },
-          { label: 'Pause or move it', screen: 'pay' as const, item: 'scheduled' },
+          { label: t('Pause or move it'), screen: 'pay' as const, item: 'scheduled' },
         ],
       });
   }
@@ -290,21 +299,23 @@ export async function warnScheduled(c: Client, userId: string, today: Day) {
  * reported as paid; one that did not go through moves the order on to its next date at once, so
  * the outlook stops counting it, and is reported as not paid.
  */
-export const scheduledFollower: TransferFollower = async (c, userId, t, today) => {
-  if (!t.commitmentId) return false;
-  if (t.status === 'executed') {
-    await scheduledOutcome(c, userId, t.requestId, today, 'done');
+export const scheduledFollower: TransferFollower = async (c, userId, outcome, today) => {
+  if (!outcome.commitmentId) return false;
+  if (outcome.status === 'executed') {
+    await scheduledOutcome(c, userId, outcome.requestId, today, 'done');
     return false;
   }
-  await skipScheduledDate(c, t.requestId);
+  await skipScheduledDate(c, outcome.requestId);
   await scheduledOutcome(
     c,
     userId,
-    t.requestId,
+    outcome.requestId,
     today,
     'failed',
-    t.reason ||
-      (t.status === 'expired' ? `The bank did not answer within ${EXPIRES_AFTER_DAYS} days.` : 'The bank refused it.'),
+    outcome.reason ||
+      (outcome.status === 'expired'
+        ? t('The bank did not answer within {days} days.', { days: EXPIRES_AFTER_DAYS })
+        : t('The bank refused it.')),
   );
   return true;
 };
@@ -338,7 +349,11 @@ export async function scheduledOutcome(
     name: r.name,
     account: r.account,
     reason: reason ? (/[.!?]$/.test(reason) ? reason : `${reason}.`) : '',
-    next: next ? `The next one is on ${longDay(next)}.` : r.cadence ? 'That was the last one.' : '',
+    next: next
+      ? t('The next one is on {date}.', { date: longDay(next) })
+      : r.cadence
+        ? t('That was the last one.')
+        : '',
   };
   const rule = outcome === 'done' ? SCHEDULED_DONE_RULE : SCHEDULED_FAILED_RULE,
     event = outcome === 'done' ? 'scheduled_payment_done' : 'scheduled_payment_failed';
@@ -346,7 +361,7 @@ export async function scheduledOutcome(
   // One that did not go through can be paid by hand: the same payment, filled in on Pay.
   const actions =
     outcome === 'failed'
-      ? [{ label: 'Pay it now', screen: 'pay' as const, payment: await retryPayment(c, userId, requestId) }]
+      ? [{ label: t('Pay it now'), screen: 'pay' as const, payment: await retryPayment(c, userId, requestId) }]
       : [];
   await evaluateRules(c, userId, today, event, [
     { id: r.order_id, name: r.name, amount: r.amount, date: r.due_on, key: outcome, vars, actions },

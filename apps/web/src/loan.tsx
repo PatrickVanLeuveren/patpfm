@@ -1,30 +1,34 @@
 import { Term } from './term';
 import { useState } from 'react';
-import { api, day, money, money0 } from './api';
+import { api, day, money, money0, monthYear } from './api';
 import { useData } from './usedata';
 import { euros } from './mortgage';
+import { locale, plural, rich, t } from './i18n';
 
 const dateYear = (s: string) =>
-  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
   });
-const monthYear = (s: string) =>
-  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const asEuros = (cents?: number | null) => (cents == null ? '' : (cents / 100).toFixed(cents % 100 ? 2 : 0));
 
 /** The kinds of debt the form offers, with a line on each. */
 export const LOAN_KINDS: [string, string, string][] = [
-  ['personal', 'Personal loan', 'A fixed amount, repaid in fixed monthly payments'],
-  ['revolving', 'Revolving credit', 'A credit limit you can draw on again'],
-  ['energy', 'Energy-saving loan', 'For example from the Warmtefonds, for solar panels or insulation'],
-  ['study', 'Study debt', 'At DUO, repaid from your income'],
-  ['family', 'From family or friends', 'Money you borrowed privately'],
-  ['other', 'Something else', 'Another debt you pay off'],
+  ['personal', t('Personal loan'), t('A fixed amount, repaid in fixed monthly payments')],
+  ['revolving', t('Revolving credit'), t('A credit limit you can draw on again')],
+  ['energy', t('Energy-saving loan'), t('For example from the Warmtefonds, for solar panels or insulation')],
+  ['study', t('Study debt'), t('At DUO, repaid from your income')],
+  ['family', t('From family or friends'), t('Money you borrowed privately')],
+  ['other', t('Something else'), t('Another debt you pay off')],
 ];
-export const loanKindName = (k: string) => LOAN_KINDS.find(([c]) => c === k)?.[1] ?? 'Loan';
+export const loanKindName = (k: string) => LOAN_KINDS.find(([c]) => c === k)?.[1] ?? t('Loan');
+/** "€ 120 goes to Lender every month", the start of the question about a payment. */
+const goesTo = (s: { amount: number; name: string; cadence: string }) =>
+  s.cadence === 'monthly'
+    ? t('{amount} goes to {name} every month', { amount: money(s.amount), name: s.name })
+    : t('{amount} goes to {name} regularly', { amount: money(s.amount), name: s.name });
 
 /**
  * A debt paid off from outside, behind a recurring repayment: a loan from another lender, study debt,
@@ -53,26 +57,29 @@ export function LoanPanel({ s, reload }: { s: any; reload: () => void }) {
   if (s.dismissed && s.dismissedKind === 'loan')
     return (
       <p className="muted small" data-loan="dismissed">
-        You said this is not a debt you pay off, so it stays an ordinary recurring payment.{' '}
+        {t('You said this is not a debt you pay off, so it stays an ordinary recurring payment.')}{' '}
         <button className="link" onClick={forget}>
-          Undo
+          {t('Undo')}
         </button>
       </p>
     );
   if (s.suggest === 'loan')
     return (
       <section className="card mortgage-ask" data-loan="ask">
-        <h2>🧾 Is this a debt you are paying off?</h2>
+        <h2>{t('🧾 Is this a debt you are paying off?')}</h2>
         <p>
-          {money(s.amount)} goes to {s.name} {s.cadence === 'monthly' ? 'every month' : 'regularly'}
-          {s.purpose ? `, for ${s.purpose.toLowerCase()}` : ''}. Fill in what is still to repay from your statement, and
-          the app shows what is left after each payment, how much of it is interest, and when you make the last one.
+          {s.purpose
+            ? t('{start}, for {purpose}.', { start: goesTo(s), purpose: s.purpose.toLowerCase() })
+            : `${goesTo(s)}.`}{' '}
+          {t(
+            'Fill in what is still to repay from your statement, and the app shows what is left after each payment, how much of it is interest, and when you make the last one.',
+          )}
         </p>
         <div className="row">
           <button className="primary" onClick={() => setEditing(true)}>
-            Yes, fill in what is left
+            {t('Yes, fill in what is left')}
           </button>
-          <button onClick={dismiss}>It is not</button>
+          <button onClick={dismiss}>{t('It is not')}</button>
         </div>
       </section>
     );
@@ -82,23 +89,23 @@ export function LoanPanel({ s, reload }: { s: any; reload: () => void }) {
 function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForget: () => void }) {
   const v = s.product.view,
     total = v.paid.count + (v.paymentsLeft ?? 0);
-  const per = s.cadence === 'monthly' ? 'a month' : 'each time';
+  const monthly = s.cadence === 'monthly';
   return (
     <section className="card mortgage" data-loan="card">
       <div className="card-head">
         <h2>
-          Your {v.kind === 'family' ? 'debt' : 'loan'}{' '}
+          {v.kind === 'family' ? t('Your debt') : t('Your loan')}{' '}
           <span className="muted small">
             · {loanKindName(v.kind).toLowerCase()}
             {s.purpose ? ` · ${s.purpose}` : ''}
           </span>
         </h2>
-        <span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span>
+        <span className="tag">{s.product.example ? t('example figures') : t('from your own figures')}</span>
       </div>
       <table className="facts-table">
         <tbody>
           <tr data-loan-balance>
-            <td>Still to repay</td>
+            <td>{t('Still to repay')}</td>
             <td className="right">
               <b>{money(v.balance)}</b>
               {v.kind === 'revolving' && v.limit !== null ? (
@@ -107,7 +114,10 @@ function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForge
                     <i style={{ width: `${Math.min(100, v.limit ? (v.balance / v.limit) * 100 : 0)}%` }} />
                   </div>
                   <div className="muted small">
-                    drawn of a {money0(v.limit)} limit · {money(v.available)} can be drawn again
+                    {t('drawn of a {limit} limit · {available} can be drawn again', {
+                      limit: money0(v.limit),
+                      available: money(v.available),
+                    })}
                   </div>
                 </>
               ) : (
@@ -117,43 +127,50 @@ function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForge
                     <div className="deductible-bar" aria-hidden>
                       <i style={{ width: `${Math.min(100, (v.paid.count / total) * 100)}%` }} />
                     </div>
-                    <div className="muted small">
-                      payment {v.paid.count} of {total} paid
-                    </div>
+                    <div className="muted small">{t('payment {n} of {total} paid', { n: v.paid.count, total })}</div>
                   </>
                 )
               )}
               {v.balance !== s.product.facts.balance && (
                 <div className="muted small">
-                  {money(s.product.facts.balance)} on {dateYear(s.product.facts.balanceOn)}, less the repayments since
+                  {t('{amount} on {date}, less the repayments since', {
+                    amount: money(s.product.facts.balance),
+                    date: dateYear(s.product.facts.balanceOn),
+                  })}
                 </div>
               )}
             </td>
           </tr>
           <tr data-loan-split>
-            <td>A payment</td>
+            <td>{t('A payment')}</td>
             <td className="right">
-              <b>{money(v.payment)}</b> {per}
+              {monthly
+                ? rich('<b>{amount}</b> a month', { b: (text) => <b>{text}</b>, amount: money(v.payment) })
+                : rich('<b>{amount}</b> each time', { b: (text) => <b>{text}</b>, amount: money(v.payment) })}
               <div className="muted small">
                 {v.ratePct > 0
-                  ? `${money(v.interest)} interest (${v.ratePct}%), ${money(v.repayment)} repayment`
-                  : 'no interest: all of it is repayment'}
+                  ? t('{interest} interest ({rate}%), {repayment} repayment', {
+                      interest: money(v.interest),
+                      rate: Number(v.ratePct).toLocaleString(locale),
+                      repayment: money(v.repayment),
+                    })
+                  : t('no interest: all of it is repayment')}
               </div>
             </td>
           </tr>
           {v.lastPayment && (
             <tr data-loan-last>
-              <td>Last payment</td>
+              <td>{t('Last payment')}</td>
               <td className="right">
                 <b>{monthYear(v.lastPayment)}</b>
                 <div className="muted small">
-                  {v.paymentsLeft} to go
                   {v.lastAmount !== null && v.lastAmount !== v.payment
-                    ? `, the last one ${money(v.lastAmount)}`
-                    : ''} ·{' '}
+                    ? t('{n} to go, the last one {amount}', { n: v.paymentsLeft, amount: money(v.lastAmount) })
+                    : t('{n} to go', { n: v.paymentsLeft })}{' '}
+                  ·{' '}
                   {v.lastSource === 'end_date'
-                    ? 'by the end date of the pattern'
-                    : 'worked out from what is left; your outlook stops it after that'}
+                    ? t('by the end date of the pattern')
+                    : t('worked out from what is left; your outlook stops it after that')}
                 </div>
               </td>
             </tr>
@@ -161,36 +178,46 @@ function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForge
           {v.interestLeft !== null && v.ratePct > 0 && (
             <tr data-loan-interest>
               <td>
-                Interest still to pay <Term id="interest" />
+                {t('Interest still to pay')} <Term id="interest" />
               </td>
               <td className="right">
                 {money0(v.interestLeft)}
                 <div className="muted small">
-                  if you keep paying {money(v.payment)} {per}
+                  {monthly
+                    ? t('if you keep paying {amount} a month', { amount: money(v.payment) })
+                    : t('if you keep paying {amount} each time', { amount: money(v.payment) })}
                 </div>
               </td>
             </tr>
           )}
           {v.extra?.count > 0 && (
             <tr data-loan-extra>
-              <td>Repaid extra</td>
+              <td>{t('Repaid extra')}</td>
               <td className="right">
                 {money0(v.extra.amount)}
                 <div className="muted small">
-                  in {v.extra.count} payment{v.extra.count === 1 ? '' : 's'} to the same account, the last on{' '}
-                  {day(v.extra.last)}; taken off what is left
+                  {plural(
+                    v.extra.count,
+                    'in {n} payment to the same account, the last on {date}; taken off what is left',
+                    'in {n} payments to the same account, the last on {date}; taken off what is left',
+                    { date: day(v.extra.last) },
+                  )}
                 </div>
               </td>
             </tr>
           )}
           {v.paid.count > 0 && (
             <tr data-loan-paid>
-              <td>Paid so far</td>
+              <td>{t('Paid so far')}</td>
               <td className="right">
                 {money0(v.paid.amount)}
                 <div className="muted small">
-                  in {v.paid.count} payment{v.paid.count === 1 ? '' : 's'} since {monthYear(v.paid.since)}, from your
-                  bank
+                  {plural(
+                    v.paid.count,
+                    'in {n} payment since {month}, from your bank',
+                    'in {n} payments since {month}, from your bank',
+                    { month: monthYear(v.paid.since) },
+                  )}
                 </div>
               </td>
             </tr>
@@ -203,16 +230,17 @@ function LoanCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onForge
         </div>
       )}
       <p className="muted small">
-        The debt as you entered it and the repayments your bank shows. The app does not lend money and this is not
-        advice: your lender's statement is what counts.
+        {t(
+          "The debt as you entered it and the repayments your bank shows. The app does not lend money and this is not advice: your lender's statement is what counts.",
+        )}
       </p>
       <div className="row">
-        <button onClick={onEdit}>Change</button>
+        <button onClick={onEdit}>{t('Change')}</button>
         <button
           className="link"
-          onClick={() => confirm('Forget this loan? It stays an ordinary recurring payment.') && onForget()}
+          onClick={() => confirm(t('Forget this loan? It stays an ordinary recurring payment.')) && onForget()}
         >
-          Not a loan
+          {t('Not a loan')}
         </button>
       </div>
     </section>
@@ -257,10 +285,10 @@ function LoanForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: (
   const bad = (k: string) => (error?.field === k ? 'bad' : '');
   return (
     <form className="card mortgage-form" data-loan="form" onSubmit={save}>
-      <h2>What kind of debt is it?</h2>
-      <p className="muted">Your lender's statement or app has the figures. Only you see this.</p>
+      <h2>{t('What kind of debt is it?')}</h2>
+      <p className="muted">{t("Your lender's statement or app has the figures. Only you see this.")}</p>
       <fieldset className={`loan-kinds ${bad('kind')}`} data-loan-kinds>
-        <legend>Kind</legend>
+        <legend>{t('Kind')}</legend>
         {LOAN_KINDS.map(([k, name, line]) => (
           <label key={k}>
             <input
@@ -283,7 +311,7 @@ function LoanForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: (
       </fieldset>
       <div className="mortgage-fields">
         <label>
-          {kind === 'revolving' ? 'Drawn now' : 'Still to repay'}
+          {kind === 'revolving' ? t('Drawn now') : t('Still to repay')}
           <input
             className={bad('balance')}
             inputMode="decimal"
@@ -294,7 +322,7 @@ function LoanForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: (
           />
         </label>
         <label>
-          Interest a year <span className="muted small">(%, empty is none)</span>
+          {t('Interest a year')} <span className="muted small">{t('(%, empty is none)')}</span>
           <input
             className={bad('ratePct')}
             inputMode="decimal"
@@ -305,7 +333,7 @@ function LoanForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: (
         </label>
         {kind === 'revolving' && (
           <label>
-            Credit limit <span className="muted small">(optional)</span>
+            {t('Credit limit')} <span className="muted small">{t('(optional)')}</span>
             <input
               className={bad('limit')}
               inputMode="decimal"
@@ -318,24 +346,26 @@ function LoanForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBack: (
       </div>
       <p className="muted small">
         {s.endDate
-          ? `The last payment comes from the end date of the pattern, ${dateYear(s.endDate)}.`
-          : 'Without an end date on the pattern, the app works out the last payment from what is left.'}{' '}
-        What it is for and the end date are under the pattern's details above.
+          ? t('The last payment comes from the end date of the pattern, {date}.', { date: dateYear(s.endDate) })
+          : t('Without an end date on the pattern, the app works out the last payment from what is left.')}{' '}
+        {t("What it is for and the end date are under the pattern's details above.")}
       </p>
       {ex && (
         <p className="muted small">
-          Nothing at hand?{' '}
-          <button type="button" className="link" data-loan-example onClick={fill}>
-            Fill in example figures
-          </button>{' '}
-          that fit this payment.
+          {rich('Nothing at hand? <a>Fill in example figures</a> that fit this payment.', {
+            a: (text) => (
+              <button type="button" className="link" data-loan-example onClick={fill}>
+                {text}
+              </button>
+            ),
+          })}
         </p>
       )}
       {error && <p className="error">{error.text}</p>}
       <div className="row">
-        <button className="primary">Save</button>
+        <button className="primary">{t('Save')}</button>
         <button type="button" onClick={onBack}>
-          Back
+          {t('Back')}
         </button>
       </div>
     </form>
@@ -350,27 +380,30 @@ export function LoanSummary({ rows }: { rows: any[] }) {
   return (
     <section className="card" data-loan-summary>
       <div className="row between">
-        <h2>🧾 Repayments</h2>
+        <h2>{t('🧾 Repayments')}</h2>
         {data.items.length > 0 && (
           <span>
             <b>{money0(data.balance)}</b>{' '}
-            <span className="muted">still to repay · {money0(data.perMonth)} a month</span>
+            <span className="muted">{t('still to repay · {amount} a month', { amount: money0(data.perMonth) })}</span>
           </span>
         )}
       </div>
       <p className="muted">
         {data.items.length ? (
           <>
-            Debts you pay off to a lender, DUO or family, as you filled them in.
+            {t('Debts you pay off to a lender, DUO or family, as you filled them in.')}
             {data.debtFree && (
               <>
                 {' '}
-                Debt-free in <b data-loan-debt-free>{monthYear(data.debtFree)}</b> if you keep paying like this.
+                {rich('Debt-free in <b>{month}</b> if you keep paying like this.', {
+                  b: (text) => <b data-loan-debt-free>{text}</b>,
+                  month: monthYear(data.debtFree),
+                })}
               </>
             )}
           </>
         ) : (
-          'These look like repayments of a debt. Open one to fill in what is still to repay.'
+          t('These look like repayments of a debt. Open one to fill in what is still to repay.')
         )}
       </p>
       <table className="cards plain">
@@ -384,12 +417,12 @@ export function LoanSummary({ rows }: { rows: any[] }) {
                 {l.purpose && <span className="tag purpose">{l.purpose}</span>}
                 <div className="muted small">
                   {loanKindName(l.kind)}
-                  {l.lastPayment ? ` · last payment ${monthYear(l.lastPayment)}` : ''}
+                  {l.lastPayment ? ` · ${t('last payment {month}', { month: monthYear(l.lastPayment) })}` : ''}
                 </div>
               </td>
               <td className="right nowrap">
                 {money0(l.balance)}
-                <div className="muted small">{money(l.perMonth)} a month</div>
+                <div className="muted small">{t('{amount} a month', { amount: money(l.perMonth) })}</div>
               </td>
             </tr>
           ))}
@@ -400,7 +433,7 @@ export function LoanSummary({ rows }: { rows: any[] }) {
                 <a className="plain" href={`#recurring/${s.id}`}>
                   <b>{s.name}</b>
                 </a>
-                <span className="tag">not told yet</span>
+                <span className="tag">{t('not told yet')}</span>
                 <div className="muted small">{s.purpose ?? s.category}</div>
               </td>
               <td className="right nowrap">{money(Number(s.amount))}</td>

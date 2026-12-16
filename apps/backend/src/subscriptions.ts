@@ -9,7 +9,9 @@
  */
 import { addDays, type Day } from './dates.js';
 import { type Client } from './db.js';
-import { ensureDefaultRules, evaluateRules, render, saveRule, type RuleInput } from './nudges.js';
+import { msg, t } from './i18n.js';
+import { locale } from './language.js';
+import { ensureDefaultRules, evaluateRules, render, saveRule, wording, type RuleInput } from './nudges.js';
 import { categoryById, categoryIcon, categoryLabel } from './reference.js';
 import { money } from './values.js';
 
@@ -55,8 +57,10 @@ export const PRICE_RULE: RuleInput = {
   firingMode: 'level',
   cooldownDays: 0,
   message: {
-    title: '{{name}} now costs {{amount}} 📈',
-    body: 'It was {{old}}: {{increase}} more each time, {{per_year}} more a year. Still worth it? Recurring shows all your subscriptions.',
+    title: msg('{{name}} now costs {{amount}} 📈'),
+    body: msg(
+      'It was {{old}}: {{increase}} more each time, {{per_year}} more a year. Still worth it? Recurring shows all your subscriptions.',
+    ),
   },
 };
 export const WINDFALL_RULE: RuleInput = {
@@ -66,8 +70,10 @@ export const WINDFALL_RULE: RuleInput = {
   firingMode: 'level',
   cooldownDays: 0,
   message: {
-    title: '{{amount}} extra came in 🎁',
-    body: 'From {{name}}. {{share}} of it would be {{part}}: moved to savings now, it does not blend into everyday spending.',
+    title: msg('{{amount}} extra came in 🎁'),
+    body: msg(
+      'From {{name}}. {{share}} of it would be {{part}}: moved to savings now, it does not blend into everyday spending.',
+    ),
   },
 };
 
@@ -102,7 +108,7 @@ export interface Subscription {
 export async function loadSubscriptions(c: Pick<Client, 'query'>, userId: string): Promise<Subscription[]> {
   const rows = (
     await c.query(
-      `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Subscription') AS name, s.type, s.cadence, s.amount_expected::float8 AS amount, s.category_id AS "categoryId",
+      `SELECT s.id, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name, s.type, s.cadence, s.amount_expected::float8 AS amount, s.category_id AS "categoryId",
             s.next_expected AS "nextExpected",
             (SELECT coalesce(json_agg(json_build_object('date', t.booking_date, 'amount', t.amount::float8) ORDER BY t.booking_date), '[]'::json)
                FROM transaction t WHERE t.user_id = s.user_id AND t.recurring_series_id = s.id AND t.status = 'booked') AS payments
@@ -128,7 +134,7 @@ export async function loadSubscriptions(c: Pick<Client, 'query'>, userId: string
       const perYear = Math.round(amount * (PER_YEAR[r.cadence] ?? 12));
       return {
         id: r.id,
-        name: r.name,
+        name: r.name ?? t('Subscription'),
         icon: categoryIcon(r.categoryId),
         category: categoryLabel(r.categoryId),
         cadence: r.cadence,
@@ -187,7 +193,7 @@ export async function trackWindfall(c: Client, userId: string, today: Day): Prom
   );
   const rows = (
     await c.query(
-      `SELECT t.id, t.amount::float8 AS amount, t.booking_date AS date, coalesce(nullif(m.display_name, 'Unknown'), t.counterparty_name, 'someone') AS name
+      `SELECT t.id, t.amount::float8 AS amount, t.booking_date AS date, coalesce(nullif(m.display_name, 'Unknown'), t.counterparty_name) AS name
      FROM transaction t JOIN category k ON k.id = t.category_id LEFT JOIN merchant m ON m.id = t.merchant_id
      WHERE t.user_id = $1 AND t.status = 'booked' AND t.amount > 0 AND t.booking_date >= $2 AND t.recurring_series_id IS NULL AND NOT t.is_internal_transfer AND k.kind <> 'transfer'`,
       [userId, addDays(today, -3)],
@@ -203,7 +209,7 @@ export async function trackWindfall(c: Client, userId: string, today: Day): Prom
     'windfall_received',
     rows.map((r) => ({
       id: r.id,
-      name: r.name,
+      name: r.name ?? t('someone'),
       amount: r.amount,
       date: r.date,
       vars: { share: `${share}%`, part: money(Math.round((r.amount * share) / 100)) },
@@ -216,7 +222,7 @@ export async function windfallOffer(c: Pick<Client, 'query'>, userId: string) {
   const r = (
     await c.query(
       `SELECT n.subject_ref AS "txId", n.title, n.body, v.message AS message, r.id AS "ruleId", r.name AS rule, t.amount::float8 AS amount, t.booking_date AS date,
-            coalesce(nullif(m.display_name, 'Unknown'), t.counterparty_name, 'someone') AS name
+            coalesce(nullif(m.display_name, 'Unknown'), t.counterparty_name) AS name
      FROM nudge n JOIN nudge_rule r ON r.id = n.rule_id AND r.status = 'active'
      JOIN nudge_rule_version v ON v.rule_id = r.id AND v.version = r.active_version AND v.trigger_event = 'windfall_received'
      JOIN transaction t ON t.id = n.subject_ref AND t.user_id = n.user_id LEFT JOIN merchant m ON m.id = t.merchant_id
@@ -230,12 +236,13 @@ export async function windfallOffer(c: Pick<Client, 'query'>, userId: string) {
   const share = await windfallShare(c, userId);
   const move = Math.round((r.amount * share) / 100);
   // The nudge was written with the share of that moment; the offer follows the share as it is now.
+  r.name ??= t('someone');
   const vars: Record<string, string> = {
     name: r.name,
     amount: money(r.amount),
     share: `${share}%`,
     part: money(move),
-    date: new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-GB', {
+    date: new Date(`${r.date}T00:00:00Z`).toLocaleDateString(locale(), {
       day: 'numeric',
       month: 'short',
       timeZone: 'UTC',
@@ -246,7 +253,9 @@ export async function windfallOffer(c: Pick<Client, 'query'>, userId: string) {
       ? render(text, vars).trim()
       : sent;
   const { message, ...rest } = r;
-  return { ...rest, title: now(message?.en?.title, r.title), body: now(message?.en?.body, r.body), share, move } as {
+  // In the reader's language, as the nudge itself was written.
+  const words = message?.en ? wording(message) : null;
+  return { ...rest, title: now(words?.title, r.title), body: now(words?.body, r.body), share, move } as {
     txId: string;
     title: string;
     body: string;

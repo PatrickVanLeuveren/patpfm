@@ -16,18 +16,19 @@ import { useData } from './usedata';
 import { Measures } from './widgets';
 import { Empty } from './art';
 import { LifeEvents } from './lifeevents';
+import { locale, rich, t } from './i18n';
 
 const STATE: Record<GoalView['state'], [string, string]> = {
-  reached: ['Reached 🎉', 'good'],
-  ahead: ['Ahead of schedule', 'good'],
-  on_track: ['On track', 'good'],
-  behind: ['Behind schedule', 'warn'],
-  overdue: ['Past the target date', 'warn'],
-  not_started: ['Starts later', ''],
+  reached: [t('Reached 🎉'), 'good'],
+  ahead: [t('Ahead of schedule'), 'good'],
+  on_track: [t('On track'), 'good'],
+  behind: [t('Behind schedule'), 'warn'],
+  overdue: [t('Past the target date'), 'warn'],
+  not_started: [t('Starts later'), ''],
 };
 const euros = (v: string) => Math.round(Number(String(v).replace(',', '.')) * 100);
 const dayYear = (s: string) =>
-  new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', {
+  new Date(s + 'T00:00:00Z').toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -85,22 +86,22 @@ function GoalForm({ goal, categories, onDone }: { goal?: GoalView; categories: C
       .catch((e) => setError(e.message));
   return (
     <section className="card goal-form">
-      <h2>{goal ? `Change ${goal.name}` : 'New savings goal'}</h2>
+      <h2>{goal ? t('Change {name}', { name: goal.name }) : t('New savings goal')}</h2>
       <div className="fields">
         <label>
-          Name
+          {t('Name')}
           <input
             autoFocus
             value={f.name}
             maxLength={80}
-            placeholder="e.g. Summer trip"
+            placeholder={t('e.g. Summer trip')}
             onChange={(e) => set({ name: e.target.value })}
           />
         </label>
         <label>
-          Category <span className="muted">(optional)</span>
+          {t('Category')} <span className="muted">{t('(optional)')}</span>
           <select value={f.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
-            <option value="">None</option>
+            <option value="">{t('None')}</option>
             {categories
               .filter((c) => c.kind === 'expense')
               .map((c) => (
@@ -112,7 +113,7 @@ function GoalForm({ goal, categories, onDone }: { goal?: GoalView; categories: C
           </select>
         </label>
         <label>
-          Target amount in €
+          {t('Target amount in €')}
           <input
             inputMode="decimal"
             value={f.target}
@@ -121,7 +122,7 @@ function GoalForm({ goal, categories, onDone }: { goal?: GoalView; categories: C
           />
         </label>
         <label>
-          Saved so far in €
+          {t('Saved so far in €')}
           <input
             inputMode="decimal"
             value={f.balance}
@@ -130,16 +131,16 @@ function GoalForm({ goal, categories, onDone }: { goal?: GoalView; categories: C
           />
         </label>
         <label>
-          Start date
+          {t('Start date')}
           <input type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
         </label>
         <label>
-          Target date
+          {t('Target date')}
           <input type="date" value={f.targetDate} onChange={(e) => set({ targetDate: e.target.value })} />
         </label>
         <label className="span2">
-          Set aside each month in €{' '}
-          <span className="muted">(optional: this amount is kept out of your free to spend)</span>
+          {t('Set aside each month in €')}{' '}
+          <span className="muted">{t('(optional: this amount is kept out of your free to spend)')}</span>
           <input
             inputMode="decimal"
             value={f.monthly}
@@ -150,9 +151,9 @@ function GoalForm({ goal, categories, onDone }: { goal?: GoalView; categories: C
       </div>
       <div className="row end">
         {error && <span className="error">{error}</span>}
-        <button onClick={onDone}>Cancel</button>
+        <button onClick={onDone}>{t('Cancel')}</button>
         <button className="primary" disabled={!f.name.trim() || !(body.targetAmount > 0)} onClick={save}>
-          {goal ? 'Save' : 'Add goal'}
+          {goal ? t('Save') : t('Add goal')}
         </button>
       </div>
     </section>
@@ -180,7 +181,7 @@ function GoalCard({
     })
       .then((r) => {
         setAmount('');
-        setNote(r.nudges ? 'Milestone reached: see your nudges 🔔' : '');
+        setNote(r.nudges ? t('Milestone reached: see your nudges 🔔') : '');
         reload();
       })
       .catch((e) => setNote(e.message));
@@ -188,7 +189,7 @@ function GoalCard({
     api(`/goals/${g.id}`, { method: 'PATCH', body })
       .then(() => {
         setNote(
-          'monthlyReservation' in body ? 'Set aside: it is part of your payday plan from now on.' : 'Date moved.',
+          'monthlyReservation' in body ? t('Set aside: it is part of your payday plan from now on.') : t('Date moved.'),
         );
         reload();
       })
@@ -214,13 +215,16 @@ function GoalCard({
         <b>{money(g.balance)}</b>
         <span className="muted">
           {' '}
-          of {money0(g.target)} · {Math.floor(g.progress)}%
+          {t('of {target}', { target: money0(g.target) })} · {Math.floor(g.progress)}%
         </span>
       </div>
       <div
         className="meter"
         role="img"
-        aria-label={`${Math.floor(g.progress)}% saved; by now ${Math.round(expected)}% would be on schedule`}
+        aria-label={t('{saved}% saved; by now {expected}% would be on schedule', {
+          saved: Math.floor(g.progress),
+          expected: Math.round(expected),
+        })}
       >
         {pct > 0 && <i style={{ width: `${pct}%` }} />}
         {milestones
@@ -232,7 +236,7 @@ function GoalCard({
           <span
             className="due"
             style={{ left: `${expected}%` }}
-            title={`On schedule you would have ${money0(g.expectedByNow)} by now`}
+            title={t('On schedule you would have {amount} by now', { amount: money0(g.expectedByNow) })}
           />
         )}
       </div>
@@ -247,50 +251,58 @@ function GoalCard({
       </div>
       <dl className="goal-facts">
         <div>
-          <dt>Still to save</dt>
+          <dt>{t('Still to save')}</dt>
           <dd>{money0(g.remaining)}</dd>
         </div>
         <div>
-          <dt>Should be at by now</dt>
+          <dt>{t('Should be at by now')}</dt>
           <dd>{g.state === 'not_started' ? '—' : money0(g.expectedByNow)}</dd>
         </div>
         <div>
-          <dt>Pace</dt>
+          <dt>{t('Pace')}</dt>
           <dd>{g.pace === null ? '—' : `${g.pace}%`}</dd>
         </div>
         <div>
-          <dt>Needed per month</dt>
+          <dt>{t('Needed per month')}</dt>
           <dd>{g.remaining ? money0(g.neededPerMonth) : '—'}</dd>
         </div>
         <div>
-          <dt>{g.daysLeft >= 0 ? 'Days left' : 'Days late'}</dt>
+          <dt>{g.daysLeft >= 0 ? t('Days left') : t('Days late')}</dt>
           <dd>{Math.abs(g.daysLeft)}</dd>
         </div>
         {g.monthlyReservation > 0 && (
           <div>
-            <dt>Set aside monthly</dt>
+            <dt>{t('Set aside monthly')}</dt>
             <dd>{money0(g.monthlyReservation)}</dd>
           </div>
         )}
       </dl>
       {g.state === 'behind' && (
         <div className="goal-fix" data-goal-fix>
-          <b>Behind schedule: two ways to get back on it</b>
+          <b>{t('Behind schedule: two ways to get back on it')}</b>
           <div className="row">
             {g.monthlyReservation < g.neededPerMonth ? (
               <button onClick={() => fix({ monthlyReservation: g.neededPerMonth })} data-goal-fix-monthly>
-                Set aside {money0(g.neededPerMonth)} a month
-                <small>and keep {dayYear(g.targetDate)}</small>
+                {rich('Set aside {amount} a month<small>and keep {date}</small>', {
+                  small: (text) => <small>{text}</small>,
+                  amount: money0(g.neededPerMonth),
+                  date: dayYear(g.targetDate),
+                })}
               </button>
             ) : (
               <span className="muted small">
-                You set aside {money0(g.monthlyReservation)} a month, enough to make it by {dayYear(g.targetDate)}.
+                {t('You set aside {amount} a month, enough to make it by {date}.', {
+                  amount: money0(g.monthlyReservation),
+                  date: dayYear(g.targetDate),
+                })}
               </span>
             )}
             {g.laterDate && (
               <button onClick={() => fix({ targetDate: g.laterDate! })} data-goal-fix-date>
-                Move the date to {dayYear(g.laterDate)}
-                <small>and keep saving as you do</small>
+                {rich('Move the date to {date}<small>and keep saving as you do</small>', {
+                  small: (text) => <small>{text}</small>,
+                  date: dayYear(g.laterDate),
+                })}
               </button>
             )}
           </div>
@@ -298,25 +310,32 @@ function GoalCard({
       )}
       <div className="row goal-actions">
         <label className="inline">
-          €<input inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          €
+          <input
+            inputMode="decimal"
+            placeholder={t('Amount')}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
         </label>
         <button className="primary" disabled={!(euros(amount || '0') > 0)} onClick={() => move(1)}>
-          Add money
+          {t('Add money')}
         </button>
         <button disabled={!(euros(amount || '0') > 0)} onClick={() => move(-1)}>
-          Take out
+          {t('Take out')}
         </button>
         <span className="grow" />
         <button className="link" onClick={onEdit}>
-          Change
+          {t('Change')}
         </button>
         <button
           className="link"
           onClick={() =>
-            confirm(`Remove the goal "${g.name}"?`) && api(`/goals/${g.id}`, { method: 'DELETE' }).then(reload)
+            confirm(t('Remove the goal "{goal}"?', { goal: g.name })) &&
+            api(`/goals/${g.id}`, { method: 'DELETE' }).then(reload)
           }
         >
-          Remove
+          {t('Remove')}
         </button>
       </div>
       {note && <p className="muted small">{note}</p>}
@@ -324,10 +343,11 @@ function GoalCard({
   );
 }
 
-const CYCLE: Record<string, string> = {
-  quarterly: 'every quarter',
-  half_yearly: 'twice a year',
-  yearly: 'once a year',
+/** What a bill costs and how often, as one text. */
+const CYCLE: Record<string, (amount: string) => string> = {
+  quarterly: (amount) => t('{amount} every quarter', { amount }),
+  half_yearly: (amount) => t('{amount} twice a year', { amount }),
+  yearly: (amount) => t('{amount} once a year', { amount }),
 };
 
 /** Pay yourself first: the transfer to make when the income arrives, and what the next payday will ask. */
@@ -343,9 +363,9 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
       .then(reload)
       .catch((e) => setError(e.message));
   const open = p?.status === 'open';
-  const t = d.transfer;
-  const busy = open && (t?.status === 'requested' || t?.status === 'accepted');
-  const failed = open && t && ['rejected', 'failed', 'expired'].includes(t.status);
+  const tr = d.transfer;
+  const busy = open && (tr?.status === 'requested' || tr?.status === 'accepted');
+  const failed = open && tr && ['rejected', 'failed', 'expired'].includes(tr.status);
   // While the bank is at work, look again every few seconds: the outcome arrives by itself.
   useEffect(() => {
     if (!busy) return;
@@ -355,14 +375,21 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
   return (
     <section className={`card setaside ${open ? 'due' : ''}`} id="goals-payday">
       <div className="row between">
-        <h2>💸 Pay yourself first</h2>
-        {open && <span className="status warn">To do</span>}
+        <h2>{t('💸 Pay yourself first')}</h2>
+        {open && <span className="status warn">{t('To do')}</span>}
       </div>
       {p && open ? (
         <>
           <p>
-            Your income of <b>{money0(p.income)}</b> came in on {dayYear(p.payDate)}. Move <b>{money(p.total)}</b> to
-            your savings now, before the month starts spending it.
+            {rich(
+              'Your income of <b>{income}</b> came in on {date}. Move <b>{amount}</b> to your savings now, before the month starts spending it.',
+              {
+                b: (text) => <b>{text}</b>,
+                income: money0(p.income),
+                date: dayYear(p.payDate),
+                amount: money(p.total),
+              },
+            )}
           </p>
           <table className="cards plain">
             <tbody>
@@ -374,49 +401,58 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
               ))}
             </tbody>
           </table>
-          {t && busy ? (
+          {tr && busy ? (
             <>
-              <ol className="steps" aria-label="Progress of your transfer">
-                <li className="done">Asked</li>
-                <li className={t.status === 'accepted' ? 'done' : 'now'}>Bank accepted</li>
-                <li className={t.status === 'accepted' ? 'now' : ''}>Money moved</li>
+              <ol className="steps" aria-label={t('Progress of your transfer')}>
+                <li className="done">{t('Asked')}</li>
+                <li className={tr.status === 'accepted' ? 'done' : 'now'}>{t('Bank accepted')}</li>
+                <li className={tr.status === 'accepted' ? 'now' : ''}>{t('Money moved')}</li>
               </ol>
               <p className="muted small">
-                {t.status === 'accepted'
-                  ? 'Your bank accepted the transfer and is carrying it out.'
-                  : 'We asked your bank to move it.'}{' '}
-                From {t.fromAccount} to {t.toAccount}. You get the outcome here and as a nudge; if nothing is heard by{' '}
-                {dayYear(t.expiresOn)} we tell you so.
+                {tr.status === 'accepted'
+                  ? t('Your bank accepted the transfer and is carrying it out.')
+                  : t('We asked your bank to move it.')}{' '}
+                {t(
+                  'From {from} to {to}. You get the outcome here and as a nudge; if nothing is heard by {date} we tell you so.',
+                  { from: tr.fromAccount ?? '', to: tr.toAccount ?? '', date: dayYear(tr.expiresOn) },
+                )}
               </p>
             </>
           ) : (
             <>
-              {t && failed && (
+              {tr && failed && (
                 <p className="error" role="alert">
-                  The transfer didn't go through.{' '}
-                  {t.reason ?? (t.status === 'expired' ? 'Your bank did not answer in time.' : 'Your bank refused it.')}{' '}
-                  Nothing was moved.
+                  {t("The transfer didn't go through.")}{' '}
+                  {tr.reason ??
+                    (tr.status === 'expired'
+                      ? t('Your bank did not answer in time.')
+                      : t('Your bank refused it.'))}{' '}
+                  {t('Nothing was moved.')}
                 </p>
               )}
               <div className="row end wrap">
-                <button onClick={() => answer(p.id, 'skip')}>Skip this month</button>
+                <button onClick={() => answer(p.id, 'skip')}>{t('Skip this month')}</button>
                 <button className={d.transferTo ? '' : 'primary'} onClick={() => answer(p.id, 'done')}>
-                  I moved it myself
+                  {t('I moved it myself')}
                 </button>
                 {d.transferTo && (
                   <button className="primary" onClick={() => answer(p.id, 'transfer')}>
-                    {failed ? 'Try again' : 'Move it for me'}
+                    {failed ? t('Try again') : t('Move it for me')}
                   </button>
                 )}
               </div>
               <p className="muted small">
                 {d.transferTo ? (
                   <>
-                    "Move it for me" asks your bank to move it from {d.transferFrom} to {d.transferTo}.{' '}
+                    {t('"Move it for me" asks your bank to move it from {from} to {to}.', {
+                      from: d.transferFrom ?? '',
+                      to: d.transferTo,
+                    })}{' '}
                   </>
                 ) : null}
-                "I moved it myself" adds the amounts to your goals. A transfer of at least this amount to one of your
-                own accounts ticks it off by itself.
+                {t(
+                  '"I moved it myself" adds the amounts to your goals. A transfer of at least this amount to one of your own accounts ticks it off by itself.',
+                )}
               </p>
             </>
           )}
@@ -424,23 +460,33 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
       ) : (
         <>
           <p className="muted">
-            {d.planTotal > 0 ? (
-              <>
-                When your next income arrives (expected {dayYear(d.nextIncome)}) you get a nudge to move{' '}
-                <b>{money(d.planTotal)}</b> to your goals first:{' '}
-                {d.plan.map((l) => `${l.name} ${money0(l.amount)}`).join(' · ')}.
-              </>
-            ) : (
-              'Give a goal a monthly amount and you get a nudge on payday to move it before you spend.'
-            )}
+            {d.planTotal > 0
+              ? rich(
+                  'When your next income arrives (expected {date}) you get a nudge to move <b>{amount}</b> to your goals first: {plan}.',
+                  {
+                    b: (text) => <b>{text}</b>,
+                    date: dayYear(d.nextIncome),
+                    amount: money(d.planTotal),
+                    plan: d.plan.map((l) => `${l.name} ${money0(l.amount)}`).join(' · '),
+                  },
+                )
+              : t('Give a goal a monthly amount and you get a nudge on payday to move it before you spend.')}
             {p && p.status !== 'open' && (
               <>
                 {' '}
-                Last payday ({dayYear(p.payDate)}):{' '}
-                {p.status === 'done'
-                  ? `${money(p.total)} moved${p.decidedBy === 'transfer' ? (t?.status === 'executed' && t.confirmedBy === 'result event' ? ', confirmed by your bank' : ', seen in your transactions') : ''}`
-                  : 'skipped'}
-                .
+                {p.status !== 'done'
+                  ? t('Last payday ({date}): skipped.', { date: dayYear(p.payDate) })
+                  : p.decidedBy !== 'transfer'
+                    ? t('Last payday ({date}): {amount} moved.', { date: dayYear(p.payDate), amount: money(p.total) })
+                    : tr?.status === 'executed' && tr.confirmedBy === 'result event'
+                      ? t('Last payday ({date}): {amount} moved, confirmed by your bank.', {
+                          date: dayYear(p.payDate),
+                          amount: money(p.total),
+                        })
+                      : t('Last payday ({date}): {amount} moved, seen in your transactions.', {
+                          date: dayYear(p.payDate),
+                          amount: money(p.total),
+                        })}
               </>
             )}
           </p>
@@ -449,10 +495,18 @@ function Payday({ d, reload }: { d: SetAsideView; reload: () => void }) {
             .map((x) => (
               <div className="row between suggest" key={x.id}>
                 <span>
-                  🎯 {x.name}: {x.monthly ? `${money0(x.monthly)} a month now` : 'no monthly amount yet'};{' '}
-                  {money0(x.neededPerMonth)} gets you there in time
+                  {x.monthly
+                    ? t('🎯 {goal}: {monthly} a month now; {needed} gets you there in time', {
+                        goal: x.name,
+                        monthly: money0(x.monthly),
+                        needed: money0(x.neededPerMonth),
+                      })
+                    : t('🎯 {goal}: no monthly amount yet; {needed} gets you there in time', {
+                        goal: x.name,
+                        needed: money0(x.neededPerMonth),
+                      })}
                 </span>
-                <button onClick={() => takeNeeded(x)}>Use {money0(x.neededPerMonth)}</button>
+                <button onClick={() => takeNeeded(x)}>{t('Use {amount}', { amount: money0(x.neededPerMonth) })}</button>
               </div>
             ))}
         </>
@@ -470,13 +524,13 @@ function BillPot({ d, reload }: { d: SetAsideView; reload: () => void }) {
     <section className="card setaside">
       <div className="row between">
         <h2>
-          🧾 Smooth your yearly bills <Term id="set-aside" />
+          {t('🧾 Smooth your yearly bills')} <Term id="set-aside" />
         </h2>
         <button
           className={`switch ${b.smoothing ? 'on' : ''}`}
           role="switch"
           aria-checked={b.smoothing}
-          title={b.smoothing ? 'Switch off' : 'Switch on'}
+          title={b.smoothing ? t('Switch off') : t('Switch on')}
           onClick={toggle}
         >
           <i />
@@ -484,23 +538,22 @@ function BillPot({ d, reload }: { d: SetAsideView; reload: () => void }) {
       </div>
       {!b.items.length ? (
         <p className="muted">
-          No quarterly, half-yearly or yearly bills found yet. They appear here once they are recognised under
-          Recurring.
+          {t(
+            'No quarterly, half-yearly or yearly bills found yet. They appear here once they are recognised under Recurring.',
+          )}
         </p>
       ) : (
         <>
           <p className="muted">
-            {b.smoothing ? (
-              <>
-                Free to spend keeps <b>{money(b.reserved)}</b> apart for bills that are not due yet, growing by about{' '}
-                {money0(b.monthly)} a month. When a bill lands, the money is already there.
-              </>
-            ) : (
-              <>
-                Your yearly bills come to <b>{money0(b.monthly)} a month</b>. Switch this on and free to spend sets that
-                aside bit by bit ({money(b.shouldHold)} by today), so a big bill does not empty the month it lands in.
-              </>
-            )}
+            {b.smoothing
+              ? rich(
+                  'Free to spend keeps <b>{reserved}</b> apart for bills that are not due yet, growing by about {monthly} a month. When a bill lands, the money is already there.',
+                  { b: (text) => <b>{text}</b>, reserved: money(b.reserved), monthly: money0(b.monthly) },
+                )
+              : rich(
+                  'Your yearly bills come to <b>{monthly} a month</b>. Switch this on and free to spend sets that aside bit by bit ({amount} by today), so a big bill does not empty the month it lands in.',
+                  { b: (text) => <b>{text}</b>, monthly: money0(b.monthly), amount: money(b.shouldHold) },
+                )}
           </p>
           <table className="cards plain">
             <tbody>
@@ -509,17 +562,17 @@ function BillPot({ d, reload }: { d: SetAsideView; reload: () => void }) {
                   <td>
                     <b>{x.name}</b>
                     <div className="muted small">
-                      {money0(x.amount)} {CYCLE[x.cadence]}
-                      {x.next ? ` · next ${dayYear(x.next)}` : ''}
+                      {CYCLE[x.cadence]?.(money0(x.amount)) ?? money0(x.amount)}
+                      {x.next ? ` · ${t('next {date}', { date: dayYear(x.next) })}` : ''}
                     </div>
                   </td>
                   <td className="right">
                     <span className="num">{money0(x.monthly)}</span>
-                    <div className="muted small">a month</div>
+                    <div className="muted small">{t('a month')}</div>
                   </td>
                   <td className="right">
                     <span className="num">{x.dueThisPeriod ? money0(x.amount) : money0(x.reserve)}</span>
-                    <div className="muted small">{x.dueThisPeriod ? 'due before payday' : 'put by now'}</div>
+                    <div className="muted small">{x.dueThisPeriod ? t('due before payday') : t('put by now')}</div>
                   </td>
                 </tr>
               ))}
@@ -537,27 +590,28 @@ export function Goals() {
   const aside = useData<SetAsideView>('/set-aside');
   const [form, setForm] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>;
   const done = () => {
     setForm(null);
     reload();
     aside.reload();
-    setTick((t) => t + 1);
+    setTick((n) => n + 1);
   };
   const total = data.goals.reduce((a, g) => a + g.balance, 0);
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Goals</h1>
+          <h1>{t('Goals')}</h1>
           <p className="muted">
-            Save towards something with a target and a date, move the money on payday, and spread your big bills over
-            the year.
+            {t(
+              'Save towards something with a target and a date, move the money on payday, and spread your big bills over the year.',
+            )}
           </p>
         </div>
         <div className="row">
           <button className="primary" onClick={() => setForm('new')}>
-            + New goal
+            {t('+ New goal')}
           </button>
         </div>
       </div>
@@ -579,14 +633,14 @@ export function Goals() {
       {!data.goals.length && form !== 'new' && (
         <section className="card">
           <Empty art="savings-goals">
-            No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.
+            {t(
+              'No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.',
+            )}
           </Empty>
         </section>
       )}
       {data.goals.length > 1 && (
-        <p className="muted">
-          {money(total)} saved across {data.goals.length} goals.
-        </p>
+        <p className="muted">{t('{amount} saved across {n} goals.', { amount: money(total), n: data.goals.length })}</p>
       )}
       <div className="grid2 goals">
         {data.goals.map((g) =>
@@ -599,9 +653,14 @@ export function Goals() {
       </div>
       {data.goals.length > 0 && (
         <p className="muted small">
-          Nudges for goals: a message at every milestone, and one when your pace drops below {data.onTrackFrom}% of
-          schedule. Change the wording or the limits under <a href="#nudges/rules">Nudges</a>; the number behind it is
-          the calculation <a href="#calculations">Savings pace</a>.
+          {rich(
+            'Nudges for goals: a message at every milestone, and one when your pace drops below {pct}% of schedule. Change the wording or the limits under <a>Nudges</a>; the number behind it is the calculation <calc>Savings pace</calc>.',
+            {
+              pct: data.onTrackFrom,
+              a: (text) => <a href="#nudges/rules">{text}</a>,
+              calc: (text) => <a href="#calculations">{text}</a>,
+            },
+          )}
         </p>
       )}
       <PotsCard

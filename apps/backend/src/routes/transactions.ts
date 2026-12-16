@@ -16,7 +16,7 @@ import { PartsError, partsOf, readParts, setParts, type Part } from '../parts.js
 import { afterTransactions } from '../queue.js';
 import { keepReceipt, readPicture, ReceiptError, receiptOf, removeReceipt } from '../receipts.js';
 import { recompute } from '../recompute.js';
-import { SEEN_TWICE_SQL, SERIES_NAME, nominalFor, type DayRule } from '../recurring.js';
+import { SEEN_TWICE_SQL, SERIES_NAME, givenName, nominalFor, type DayRule } from '../recurring.js';
 import { categoryById, categoryIcon, categoryLabel } from '../reference.js';
 import { isUuid, isDay } from '../values.js';
 
@@ -107,6 +107,7 @@ export async function transactionRoutes(api: FastifyInstance) {
       )
     ).rows.map(({ dismissedKind, ...r }) => ({
       ...r,
+      name: givenName(r.name),
       category: categoryLabel(r.categoryId),
       icon: categoryIcon(r.categoryId),
       // An insurance premium: the user said so, or it looks like one and they did not say it is not.
@@ -267,9 +268,18 @@ export async function transactionRoutes(api: FastifyInstance) {
     // The days the payment changes further ahead (a fixed rate ending, savings paying off the loan), with the amount before and after.
     // The small monthly steps of a linear mortgage are not listed, but the next change starts from them.
     let before = s.amount;
-    const changes: { from: string; kind: string; before: number; amount: number; note: string }[] = [];
+    const changes: {
+      from: string;
+      kind: string;
+      before: number;
+      amount: number;
+      note: string;
+      /** What pays it off, where the app knows: the note is written in the user's language, so nothing can be read from it. */
+      paidBy?: 'savings' | 'loan';
+    }[] = [];
     for (const c of change ?? []) {
-      if (c.kind !== 'step') changes.push({ from: c.from, kind: c.kind, before, amount: c.amount, note: c.note });
+      if (c.kind !== 'step')
+        changes.push({ from: c.from, kind: c.kind, before, amount: c.amount, note: c.note, paidBy: c.paidBy });
       before = c.amount;
     }
     // A transfer between your own accounts: the pattern of the same money on the other account.
@@ -288,6 +298,7 @@ export async function transactionRoutes(api: FastifyInstance) {
       ).rows[0] ?? null;
     return {
       ...s,
+      name: givenName(s.name),
       category: categoryLabel(s.categoryId),
       categoryPath: categoryById(s.categoryId)?.path ?? null,
       icon: categoryIcon(s.categoryId),

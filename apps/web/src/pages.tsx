@@ -8,7 +8,7 @@ import { LoanSummary } from './loan';
 import { useEffect, useMemo, useState } from 'react';
 import { api, categoryChoices, change, day, dayLong, iso, money, money0, month, monthYear, todayIs } from './api';
 const dayYear = (s: string) =>
-  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -16,6 +16,7 @@ const dayYear = (s: string) =>
   });
 import { Bars, Line, Ranked, TrendLine } from './charts';
 import { useData } from './usedata';
+import { locale, plural, rich, t } from './i18n';
 import { NudgeList } from './nudges';
 import { Empty, Moments } from './art';
 import { CoverHome } from './cover';
@@ -31,31 +32,31 @@ import { TripsCard } from './trips';
 import { ReviewCard } from './review';
 
 export const CADENCE: Record<string, string> = {
-  weekly: 'Weekly',
-  four_weekly: 'Every 4 weeks',
-  monthly: 'Monthly',
-  quarterly: 'Quarterly',
-  half_yearly: 'Half-yearly',
-  yearly: 'Yearly',
+  weekly: t('Weekly'),
+  four_weekly: t('Every 4 weeks'),
+  monthly: t('Monthly'),
+  quarterly: t('Quarterly'),
+  half_yearly: t('Half-yearly'),
+  yearly: t('Yearly'),
 };
 const CAUSE: Record<string, string> = {
-  initial: 'First calculation',
-  transaction: 'Transactions received',
-  recurring_detected: 'New recurring pattern detected',
-  forecast_missed: 'Expected payment did not arrive',
-  day_passed: 'A day passed',
-  settings: 'You changed a setting',
+  initial: t('First calculation'),
+  transaction: t('Transactions received'),
+  recurring_detected: t('New recurring pattern detected'),
+  forecast_missed: t('Expected payment did not arrive'),
+  day_passed: t('A day passed'),
+  settings: t('You changed a setting'),
 };
 
 const SOURCE_TAG: Record<string, string> = {
-  direct_debit: 'announced',
-  payment_order: 'scheduled',
-  one_off: 'planned',
-  payment_request: 'owed to you',
-  request_in: 'asked of you',
+  direct_debit: t('announced'),
+  payment_order: t('scheduled'),
+  one_off: t('planned'),
+  payment_request: t('owed to you'),
+  request_in: t('asked of you'),
 };
 export const Loading = ({ error }: { error?: string }) => (
-  <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>
+  <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>
 );
 export const Amount = ({ v }: { v: number }) => (
   <span className={`num ${v > 0 ? 'pos' : ''}`}>
@@ -65,7 +66,7 @@ export const Amount = ({ v }: { v: number }) => (
 );
 function Delta({ now, before, moreIsBad = true }: { now: number; before: number; moreIsBad?: boolean }) {
   const c = change(now, before);
-  if (!c) return <span className="muted">new</span>;
+  if (!c) return <span className="muted">{t('new')}</span>;
   return (
     <span className={`delta ${c.up === moreIsBad ? 'bad' : 'good'}`}>
       {c.up ? '▲' : '▼'} {c.text.replace(/^[+-]/, '')}
@@ -91,13 +92,13 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
             }
             title={
               toPattern(i)
-                ? 'Show how this is predicted'
+                ? t('Show how this is predicted')
                 : i.origin === 'app'
-                  ? 'Scheduled by you: pause, change or cancel it under Pay'
+                  ? t('Scheduled by you: pause, change or cancel it under Pay')
                   : i.source === 'payment_request'
-                    ? 'Your share of a split payment: remind or settle it under Pay → Owed to you'
+                    ? t('Your share of a split payment: remind or settle it under Pay → Owed to you')
                     : i.source === 'request_in'
-                      ? 'Someone asked you to pay this back: pay or settle it under Pay → Asked of you'
+                      ? t('Someone asked you to pay this back: pay or settle it under Pay → Asked of you')
                       : undefined
             }
             onClick={() => {
@@ -119,7 +120,7 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
               )}
               {i.purpose && <span className="tag purpose">{i.purpose}</span>}
               {i.origin === 'app' ? (
-                <span className="tag">scheduled by you</span>
+                <span className="tag">{t('scheduled by you')}</span>
               ) : (
                 SOURCE_TAG[i.source] && <span className="tag">{SOURCE_TAG[i.source]}</span>
               )}{' '}
@@ -127,9 +128,9 @@ function Items({ items, empty }: { items: any[]; empty: string }) {
               <div className="muted small">
                 {i.category}
                 {i.source === 'recurring' ? ` · ${CADENCE[i.cadence]}` : ''}
-                {i.source === 'recurring' && i.seenTwice ? ' · seen twice so far' : ''}
-                {i.min !== i.max ? ` · usually ${money0(i.min)}–${money0(i.max)}` : ''}
-                {i.nominal ? ` · moved from ${day(i.nominal)} (${i.why})` : ''}
+                {i.source === 'recurring' && i.seenTwice ? ` · ${t('seen twice so far')}` : ''}
+                {i.min !== i.max ? ` · ${t('usually {min}–{max}', { min: money0(i.min), max: money0(i.max) })}` : ''}
+                {i.nominal ? ` · ${t('moved from {date} ({why})', { date: day(i.nominal), why: i.why })}` : ''}
                 {i.note ? ` · ${i.note}` : ''}
                 {i.between ? (
                   <span data-between>
@@ -155,11 +156,19 @@ function Missed({ items }: { items: any[] }) {
   if (!items.length) return null;
   return (
     <div className="card notice">
-      <h3>👀 Heads up: this didn't come in</h3>
+      <h3>{t("👀 Heads up: this didn't come in")}</h3>
       {items.map((i) => (
         <p key={i.id}>
-          <b>{i.name}</b> of {money(Math.abs(i.amount))} was expected on {day(i.date)} and has not arrived. It no longer
-          counts in your outlook. If you cancelled it, pause it under <a href="#recurring">Recurring</a>.
+          {rich(
+            '<b>{name}</b> of {amount} was expected on {date} and has not arrived. It no longer counts in your outlook. If you cancelled it, pause it under <a>Recurring</a>.',
+            {
+              b: (text) => <b>{text}</b>,
+              a: (text) => <a href="#recurring">{text}</a>,
+              name: i.name,
+              amount: money(Math.abs(i.amount)),
+              date: day(i.date),
+            },
+          )}
         </p>
       ))}
     </div>
@@ -179,7 +188,11 @@ export function Home() {
     setCounting({ id: a.id });
     api(`/accounts/${a.id}`, { method: 'PATCH', body: { inFreeToSpend: counts } })
       .then(() => {
-        setCounting({ note: `${accountName(a)} ${counts ? 'now counts' : 'no longer counts'} in free to spend.` });
+        setCounting({
+          note: counts
+            ? t('{account} now counts in free to spend.', { account: accountName(a) })
+            : t('{account} no longer counts in free to spend.', { account: accountName(a) }),
+        });
         again();
       })
       .catch((e) => setCounting({ error: e.message }));
@@ -187,20 +200,23 @@ export function Home() {
   const f = data.freeToSpend,
     b = f.breakdown;
   const lines: [string, number][] = [
-    ['In your account', b.balance],
-    ['Still coming in', b.expectedIncome],
-    ['Bills on the way', -b.expectedPayments],
-    [`Everyday spending (${money0(b.dayToDayPerDay)} × ${f.daysLeft} days)`, -b.dayToDay],
-    ['Set aside for goals', -b.goals],
-    ...(b.bills ? [['Set aside for yearly bills', -b.bills] as [string, number]] : []),
+    [t('In your account'), b.balance],
+    [t('Still coming in'), b.expectedIncome],
+    [t('Bills on the way'), -b.expectedPayments],
+    [
+      t('Everyday spending ({perDay} × {days} days)', { perDay: money0(b.dayToDayPerDay), days: f.daysLeft }),
+      -b.dayToDay,
+    ],
+    [t('Set aside for goals'), -b.goals],
+    ...(b.bills ? [[t('Set aside for yearly bills'), -b.bills] as [string, number]] : []),
   ];
   return (
     <>
       {data.nudges.length > 0 ? (
         <section className="card">
           <div className="row between">
-            <h2>New for you</h2>
-            <a href="#nudges">All nudges ›</a>
+            <h2>{t('New for you')}</h2>
+            <a href="#nudges">{t('All nudges ›')}</a>
           </div>
           <NudgeList items={data.nudges} />
         </section>
@@ -213,31 +229,33 @@ export function Home() {
       <div className="grid2">
         <section className="card hero-card">
           <span className="eyebrow">
-            Free to spend <Term id="free-to-spend" />
+            {t('Free to spend')} <Term id="free-to-spend" />
           </span>
-          <a className="plain" href="#free-to-spend" title="Show how this is calculated">
+          <a className="plain" href="#free-to-spend" title={t('Show how this is calculated')}>
             <div className="hero">{money(f.amount)}</div>
           </a>
           <p className="hero-sub">
-            {f.amount > 0 ? (
-              <>
-                That's <b>{money(f.perDay)} a day</b> for {f.daysLeft} days — payday is {day(f.periodEnd)} 🎉
-              </>
-            ) : (
-              <>
-                You're {money(-f.amount)} short until payday on {day(f.periodEnd)}. Check what's coming up 👉
-              </>
-            )}
+            {f.amount > 0
+              ? rich("That's <b>{perDay} a day</b> for {days} days — payday is {date} 🎉", {
+                  b: (text) => <b>{text}</b>,
+                  perDay: money(f.perDay),
+                  days: f.daysLeft,
+                  date: day(f.periodEnd),
+                })
+              : t("You're {amount} short until payday on {date}. Check what's coming up 👉", {
+                  amount: money(-f.amount),
+                  date: day(f.periodEnd),
+                })}
           </p>
           <details open>
-            <summary>How we got there</summary>
+            <summary>{t('How we got there')}</summary>
             <Swipe
               id="fts"
-              label="Ways to show how free to spend is made up"
+              label={t('Ways to show how free to spend is made up')}
               views={[
                 {
                   key: 'list',
-                  name: 'List',
+                  name: t('List'),
                   body: (
                     <table className="build">
                       <tbody>
@@ -254,12 +272,12 @@ export function Home() {
                           ))}
                         <tr className="buffer-row">
                           <td>
-                            Safety buffer <Term id="buffer" />
+                            {t('Safety buffer')} <Term id="buffer" />
                           </td>
                           <td className="right num">
                             <InlineMoney
                               prefKey="safetyBuffer"
-                              label="Safety buffer"
+                              label={t('Safety buffer')}
                               value={b.buffer}
                               sign="− "
                               onSaved={again}
@@ -267,7 +285,7 @@ export function Home() {
                           </td>
                         </tr>
                         <tr className="sum">
-                          <td>Free to spend</td>
+                          <td>{t('Free to spend')}</td>
                           <td className="right num">{money(f.amount)}</td>
                         </tr>
                       </tbody>
@@ -276,35 +294,38 @@ export function Home() {
                 },
                 {
                   key: 'steps',
-                  name: 'Steps',
-                  body: <Steps lines={[...lines, ['Safety buffer', -b.buffer]]} result={f.amount} />,
+                  name: t('Steps'),
+                  body: <Steps lines={[...lines, [t('Safety buffer'), -b.buffer]]} result={f.amount} />,
                 },
                 {
                   key: 'days',
-                  name: 'Per day',
+                  name: t('Per day'),
                   body: <PerDay today={data.today} f={f} bills={data.billDays} incomes={data.incomeDays} />,
                 },
               ]}
             />
-            <a href="#free-to-spend">Open it up: the data behind every line ›</a>
+            <a href="#free-to-spend">{t('Open it up: the data behind every line ›')}</a>
           </details>
           <MonthStart onSaved={again} />
         </section>
         <IncomeRhythmCard onSaved={again} />
         <section className="card">
-          <h2>Coming up</h2>
-          <Items items={data.upcoming} empty="Nothing on the radar for the next 30 days ✌️" />
+          <h2>{t('Coming up')}</h2>
+          <Items items={data.upcoming} empty={t('Nothing on the radar for the next 30 days ✌️')} />
           <p>
-            <a href="#outlook">Full outlook · Can I afford this? ›</a>
+            <a href="#outlook">{t('Full outlook · Can I afford this? ›')}</a>
           </p>
         </section>
       </div>
       <AllowancesCard />
       <div className="grid2">
         <section className="card">
-          <h2>Your spending</h2>
+          <h2>{t('Your spending')}</h2>
           <p className="muted">
-            {money0(data.monthToDate.now)} so far this month · {money0(data.monthToDate.before)} by this day last month{' '}
+            {t('{amount} so far this month · {before} by this day last month', {
+              amount: money0(data.monthToDate.now),
+              before: money0(data.monthToDate.before),
+            })}{' '}
             <Delta now={data.monthToDate.now} before={data.monthToDate.before} />
           </p>
           <Bars
@@ -318,9 +339,11 @@ export function Home() {
           />
         </section>
         <section className="card">
-          <h2>Accounts</h2>
+          <h2>{t('Accounts')}</h2>
           <p className="muted small">
-            Switch an account on to count its balance in free to spend, or off to leave it out, for example for savings.
+            {t(
+              'Switch an account on to count its balance in free to spend, or off to leave it out, for example for savings.',
+            )}
           </p>
           <AccountList accounts={data.accounts} onCount={count} busy={counting.id} />
           {counting.error && (
@@ -333,13 +356,13 @@ export function Home() {
               {counting.note}
             </p>
           )}
-          <h3>Why your free-to-spend moved</h3>
+          <h3>{t('Why your free-to-spend moved')}</h3>
           <table>
             <tbody>
               {data.history.map((h: any, i: number) => (
                 <tr key={i}>
                   <td className="muted nowrap">
-                    {new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                    {new Date(h.at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
                   </td>
                   <td>{CAUSE[h.cause] ?? h.cause}</td>
                   <td className="right num">
@@ -366,9 +389,9 @@ interface Period {
 }
 /** The periods to choose from. With a financial month that is not the calendar month, the first two follow it. */
 function periods(today: string, fin?: any): Period[] {
-  const t = new Date(today + 'T00:00:00Z'),
-    y = t.getUTCFullYear(),
-    m = t.getUTCMonth();
+  const now = new Date(today + 'T00:00:00Z'),
+    y = now.getUTCFullYear(),
+    m = now.getUTCMonth();
   const first = (yy: number, mm: number) => iso(new Date(Date.UTC(yy, mm, 1)));
   const fm: any[] = fin && fin.effectiveMode !== 'calendar' ? fin.months : [];
   if (fm.length >= 3) {
@@ -383,7 +406,7 @@ function periods(today: string, fin?: any): Period[] {
     return [
       {
         id: 'this',
-        name: 'This financial month',
+        name: t('This financial month'),
         from: cur.start,
         to: today,
         prev: { from: last.start, to: sameDays < last.end ? sameDays : last.end },
@@ -391,21 +414,21 @@ function periods(today: string, fin?: any): Period[] {
       },
       {
         id: 'last',
-        name: 'Last financial month',
+        name: t('Last financial month'),
         from: last.start,
         to: last.end,
         prev: { from: before.start, to: before.end },
         title: span(last),
       },
-      { id: '3m', name: 'Last 3 months', from: fm[Math.max(0, fm.length - 4)].start, to: last.end },
-      { id: 'year', name: 'This year', from: first(y, 0), to: today },
+      { id: '3m', name: t('Last 3 months'), from: fm[Math.max(0, fm.length - 4)].start, to: last.end },
+      { id: 'year', name: t('This year'), from: first(y, 0), to: today },
     ];
   }
   return [
-    { id: 'this', name: 'This month', from: first(y, m), to: today },
-    { id: 'last', name: 'Last month', from: first(y, m - 1), to: iso(new Date(Date.UTC(y, m, 0))) },
-    { id: '3m', name: 'Last 3 months', from: first(y, m - 3), to: iso(new Date(Date.UTC(y, m, 0))) },
-    { id: 'year', name: 'This year', from: first(y, 0), to: today },
+    { id: 'this', name: t('This month'), from: first(y, m), to: today },
+    { id: 'last', name: t('Last month'), from: first(y, m - 1), to: iso(new Date(Date.UTC(y, m, 0))) },
+    { id: '3m', name: t('Last 3 months'), from: first(y, m - 3), to: iso(new Date(Date.UTC(y, m, 0))) },
+    { id: 'year', name: t('This year'), from: first(y, 0), to: today },
   ];
 }
 
@@ -462,8 +485,8 @@ export function Insights() {
         </div>
         <div className="seg">
           {[
-            ['out', 'Spending'],
-            ['in', 'Income'],
+            ['out', t('Spending')],
+            ['in', t('Income')],
           ].map(([id, name]) => (
             <button
               key={id}
@@ -480,9 +503,9 @@ export function Insights() {
       </div>
       <div className="toolbar">
         {accounts.length > 1 && (
-          <div className="seg" title="Choose which accounts count; without a choice all of them do">
+          <div className="seg" title={t('Choose which accounts count; without a choice all of them do')}>
             <button className={only.length ? '' : 'on'} onClick={() => setOnly([])}>
-              All accounts
+              {t('All accounts')}
             </button>
             {accounts.map((a) => (
               <button
@@ -523,9 +546,7 @@ export function Insights() {
             <>
               {sel && (
                 <div className="month-pick" data-month-pick>
-                  <span>
-                    Showing <b>{sel.name}</b> only.
-                  </span>
+                  <span>{rich('Showing <b>{period}</b> only.', { b: (text) => <b>{text}</b>, period: sel.name })}</span>
                   <button
                     className="link"
                     onClick={() => {
@@ -533,31 +554,35 @@ export function Insights() {
                       setPick(null);
                     }}
                   >
-                    ✕ Back to {period.name.toLowerCase()}
+                    {t('✕ Back to {period}', { period: period.name.toLowerCase() })}
                   </button>
                 </div>
               )}
               <div className="grid2">
                 <div className="stack">
                   <section className="card">
-                    <h2>{direction === 'out' ? 'Where the money went' : 'Where the money came from'}</h2>
+                    <h2>{direction === 'out' ? t('Where the money went') : t('Where the money came from')}</h2>
                     <p className="crumbs">
                       <button className="link" onClick={() => drill('')}>
-                        All categories
+                        {t('All categories')}
                       </button>
-                      {data.trail.map((t: any) => (
-                        <span key={t.id}>
+                      {data.trail.map((c: any) => (
+                        <span key={c.id}>
                           {' '}
                           ›{' '}
-                          <button className="link" onClick={() => drill(t.id)}>
-                            {t.name}
+                          <button className="link" onClick={() => drill(c.id)}>
+                            {c.name}
                           </button>
                         </span>
                       ))}
                     </p>
                     <div className="hero small">{money(data.total)}</div>
                     <p className="muted">
-                      {day(data.from)} – {day(data.to)} · previous period {money0(data.previousTotal)}{' '}
+                      {t('{from} – {to} · previous period {amount}', {
+                        from: day(data.from),
+                        to: day(data.to),
+                        amount: money0(data.previousTotal),
+                      })}{' '}
                       <Delta now={data.total} before={data.previousTotal} moreIsBad={direction === 'out'} />
                     </p>
                     <Ranked
@@ -595,12 +620,15 @@ export function Insights() {
                 </div>
                 <section className="card">
                   <h2>
-                    Per {financial ? 'financial month' : 'month'}
+                    {financial ? t('Per financial month') : t('Per month')}
                     {data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}
                   </h2>
                   <p className="muted small">
-                    Click a month to see the categories, merchants and transactions of that month only
-                    {sel ? '; click it again to let go' : ''}.
+                    {sel
+                      ? t(
+                          'Click a month to see the categories, merchants and transactions of that month only; click it again to let go.',
+                        )
+                      : t('Click a month to see the categories, merchants and transactions of that month only.')}
                   </p>
                   <Bars
                     data={data.trend.map((m: any) => ({
@@ -616,11 +644,13 @@ export function Insights() {
                       setSel(selected === i ? null : bars[i]);
                     }}
                   />
-                  <h2>Top merchants{sel ? ` in ${sel.name.split(' (')[0]}` : ''}</h2>
+                  <h2>
+                    {sel ? t('Top merchants in {period}', { period: sel.name.split(' (')[0] }) : t('Top merchants')}
+                  </h2>
                   <Ranked
                     rows={data.merchants.map((m: any) => ({
                       id: m.id,
-                      name: m.name === 'Unknown' ? 'Other / unknown' : m.name,
+                      name: m.name === 'Unknown' ? t('Other / unknown') : m.name,
                       value: m.amount,
                       pick: true,
                       note: <span className="muted">{m.count}×</span>,
@@ -635,14 +665,14 @@ export function Insights() {
                   />
                   {data.tags.length > 0 && (
                     <>
-                      <h2>Your tags</h2>
+                      <h2>{t('Your tags')}</h2>
                       <Ranked
-                        rows={data.tags.map((t: any) => ({
-                          id: t.tag,
-                          name: `#${t.tag}`,
-                          value: t.amount,
+                        rows={data.tags.map((g: any) => ({
+                          id: g.tag,
+                          name: `#${g.tag}`,
+                          value: g.amount,
                           pick: true,
-                          note: <span className="muted">{t.count}×</span>,
+                          note: <span className="muted">{g.count}×</span>,
                         }))}
                         format={money0}
                         onPick={(id) => setPick({ kind: 'tag', id, name: `#${id}` })}
@@ -654,14 +684,18 @@ export function Insights() {
               {(pick || parent) && (
                 <div data-tx-pick>
                   <TxTable
-                    title={`Transactions: ${pick ? pick.name : (data.trail[data.trail.length - 1]?.name ?? '')}`}
+                    title={t('Transactions: {name}', {
+                      name: pick ? pick.name : (data.trail[data.trail.length - 1]?.name ?? ''),
+                    })}
                     query={`from=${shown.from}&to=${shown.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`}
                   />
                 </div>
               )}
               {!pick && !parent && (
                 <p className="muted small">
-                  Tip: click a category or tag to see the transactions behind it, and a merchant for its own page.
+                  {t(
+                    'Tip: click a category or tag to see the transactions behind it, and a merchant for its own page.',
+                  )}
                 </p>
               )}
             </>
@@ -680,37 +714,40 @@ function BalanceTrend({ trend }: { trend: any }) {
   if (!trend || trend.averageNow == null)
     return (
       <section className="card" data-balance-trend>
-        <h2>Where your balance is heading</h2>
-        <p className="muted">The trend appears once there is a month of history on your accounts.</p>
+        <h2>{t('Where your balance is heading')}</h2>
+        <p className="muted">{t('The trend appears once there is a month of history on your accounts.')}</p>
       </section>
     );
-  const per = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${money0(Math.abs(v))} a month`;
+  const per = (v: number) =>
+    t('{amount} a month', { amount: `${v > 0 ? '+' : v < 0 ? '−' : ''}${money0(Math.abs(v))}` });
   const months = trend.days.filter((d: any) => d.date.endsWith('-01') || d === trend.days[trend.days.length - 1]);
   return (
     <section className="card" data-balance-trend>
-      <h2>Where your balance is heading</h2>
+      <h2>{t('Where your balance is heading')}</h2>
       <p className="muted">
-        Your balance jumps on payday and slides until the next one. The thick line is the average over the{' '}
-        {trend.window} days up to each day, so the jump is gone and the direction is left.
+        {t(
+          'Your balance jumps on payday and slides until the next one. The thick line is the average over the {days} days up to each day, so the jump is gone and the direction is left.',
+          { days: trend.window },
+        )}
       </p>
       <div className="stats trend-stats">
         <div className="card stat">
-          <span>Average balance now</span>
+          <span>{t('Average balance now')}</span>
           <b>{money0(trend.averageNow)}</b>
-          <small className="muted">over the last {trend.window} days</small>
+          <small className="muted">{t('over the last {days} days', { days: trend.window })}</small>
         </div>
         {trend.perMonth != null && (
           <div className="card stat">
-            <span>Last {trend.monthsBack === 1 ? 'month' : `${trend.monthsBack} months`}</span>
+            <span>{plural(trend.monthsBack, 'Last month', 'Last {n} months')}</span>
             <b>{per(trend.perMonth)}</b>
-            <small className="muted">from {money0(trend.averageBefore)}</small>
+            <small className="muted">{t('from {amount}', { amount: money0(trend.averageBefore) })}</small>
           </div>
         )}
         {trend.aheadPerMonth != null && (
           <div className="card stat">
-            <span>Expected ahead</span>
+            <span>{t('Expected ahead')}</span>
             <b>{per(trend.aheadPerMonth)}</b>
-            <small className="muted">from what is predicted</small>
+            <small className="muted">{t('from what is predicted')}</small>
           </div>
         )}
       </div>
@@ -721,9 +758,9 @@ function BalanceTrend({ trend }: { trend: any }) {
         tick={month}
       />
       <div className="row between">
-        <span className="muted small">The accounts you spend from; savings are in the Picture.</span>
+        <span className="muted small">{t('The accounts you spend from; savings are in the Picture.')}</span>
         <button className="link" onClick={() => setTable(!table)}>
-          {table ? 'Hide the table' : 'Show as a table'}
+          {table ? t('Hide the table') : t('Show as a table')}
         </button>
       </div>
       {table && (
@@ -731,18 +768,15 @@ function BalanceTrend({ trend }: { trend: any }) {
           <table className="table">
             <thead>
               <tr>
-                <th>Day</th>
-                <th className="num">Balance</th>
-                <th className="num">Average over a month</th>
+                <th>{t('Day')}</th>
+                <th className="num">{t('Balance')}</th>
+                <th className="num">{t('Average over a month')}</th>
               </tr>
             </thead>
             <tbody>
               {months.map((d: any) => (
                 <tr key={d.date}>
-                  <td>
-                    {day(d.date)}
-                    {d.ahead ? ' (expected)' : ''}
-                  </td>
+                  <td>{d.ahead ? t('{date} (expected)', { date: day(d.date) }) : day(d.date)}</td>
                   <td className="num">{money0(d.balance)}</td>
                   <td className="num">{d.average == null ? '—' : money0(d.average)}</td>
                 </tr>
@@ -770,7 +804,7 @@ export function Outlook() {
         <div className="seg">
           {[30, 60, 90].map((d) => (
             <button key={d} className={d === days ? 'on' : ''} onClick={() => setDays(d)}>
-              {d} days
+              {t('{n} days', { n: d })}
             </button>
           ))}
         </div>
@@ -780,32 +814,32 @@ export function Outlook() {
       <Tiles key={`t${rev}`} slot="outlook.tiles" />
       <div className="stats five">
         <div className="card stat">
-          <span>Balance now</span>
+          <span>{t('Balance now')}</span>
           <b>{money(data.balance)}</b>
         </div>
         <div className="card stat">
-          <span>Expected income</span>
+          <span>{t('Expected income')}</span>
           <b>{money(data.totals.income)}</b>
         </div>
         <div className="card stat">
-          <span>Expected payments</span>
+          <span>{t('Expected payments')}</span>
           <b>{money(data.totals.payments)}</b>
         </div>
         <div className="card stat">
           <span>
-            Lowest point <Term id="overdraft" />
+            {t('Lowest point')} <Term id="overdraft" />
           </span>
           <b>{money(data.lowPoint.balance)}</b>
-          <small className="muted">on {day(data.lowPoint.date)}</small>
+          <small className="muted">{t('on {date}', { date: day(data.lowPoint.date) })}</small>
         </div>
         <div className="card stat" data-outlook-buffer>
           <span>
-            Safety buffer <Term id="buffer" />
+            {t('Safety buffer')} <Term id="buffer" />
           </span>
           <b>
             <InlineMoney
               prefKey="safetyBuffer"
-              label="Safety buffer"
+              label={t('Safety buffer')}
               value={data.buffer}
               onSaved={() => {
                 reload();
@@ -815,25 +849,30 @@ export function Outlook() {
           </b>
           <small className={data.buffer && data.lowPoint.balance < data.buffer ? 'conn-flag' : 'muted'}>
             {!data.buffer
-              ? 'the amount you always want to keep'
+              ? t('the amount you always want to keep')
               : data.lowPoint.balance < data.buffer
-                ? `lowest point is ${money0(data.buffer - data.lowPoint.balance)} below it`
-                : `lowest point stays ${money0(data.lowPoint.balance - data.buffer)} above it`}
+                ? t('lowest point is {amount} below it', { amount: money0(data.buffer - data.lowPoint.balance) })
+                : t('lowest point stays {amount} above it', { amount: money0(data.lowPoint.balance - data.buffer) })}
           </small>
         </div>
       </div>
       <section className="card">
-        <h2>Projected balance</h2>
+        <h2>{t('Projected balance')}</h2>
         <p className="muted">
-          Expected payments and incomes on their dates, plus your usual day-to-day spending of{' '}
-          {money0(data.dayToDayPerDay)} per day.
+          {t('Expected payments and incomes on their dates, plus your usual day-to-day spending of {amount} per day.', {
+            amount: money0(data.dayToDayPerDay),
+          })}
         </p>
         <Line
           data={data.projection.map((p: any) => ({ x: p.date, y: p.balance }))}
           format={money0}
           label={day}
           markers={incomes}
-          reference={data.buffer ? { y: data.buffer, text: `Your buffer ${money0(data.buffer)}` } : undefined}
+          reference={
+            data.buffer
+              ? { y: data.buffer, text: t('Your buffer {amount}', { amount: money0(data.buffer) }) }
+              : undefined
+          }
         />
       </section>
       <AffordCheck onPlanned={reload} />
@@ -841,15 +880,16 @@ export function Outlook() {
       <NextStepCard onDone={() => setRev((n) => n + 1)} />
       <YearAhead />
       <section className="card">
-        <h2>Expected payments and incomes</h2>
-        <Items items={data.items} empty="Nothing expected." />
+        <h2>{t('Expected payments and incomes')}</h2>
+        <Items items={data.items} empty={t('Nothing expected.')} />
       </section>
       {data.elsewhere?.length > 0 && (
         <section className="card" data-elsewhere>
-          <h2>On your other accounts</h2>
+          <h2>{t('On your other accounts')}</h2>
           <p className="muted small">
-            What is expected on accounts that don't count in free to spend, such as the arriving side of a transfer to
-            your savings. Not in the totals above.
+            {t(
+              "What is expected on accounts that don't count in free to spend, such as the arriving side of a transfer to your savings. Not in the totals above.",
+            )}
           </p>
           <Items items={data.elsewhere} empty="" />
         </section>
@@ -880,18 +920,18 @@ export function Transactions() {
     `/transactions?limit=50&offset=${offset}&q=${encodeURIComponent(search)}${category ? `&category=${category}` : ''}${account ? `&account=${account}` : ''}${from ? `&from=${from}` : ''}${to ? `&to=${to}` : ''}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}${merchant ? `&merchant=${merchant}` : ''}${direction ? `&direction=${direction}` : ''}${series ? `&series=${series}` : ''}`,
   );
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setSearch(q);
       setOffset(0);
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [q]);
   const setCat = (id: string, categoryId: string) =>
     api(`/transactions/${id}`, { method: 'PATCH', body: { categoryId } }).then(reload);
   return (
     <section className="card">
       <div className="toolbar">
-        <input placeholder="Search merchant or description" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input placeholder={t('Search merchant or description')} value={q} onChange={(e) => setQ(e.target.value)} />
         <select
           value={category}
           onChange={(e) => {
@@ -899,7 +939,7 @@ export function Transactions() {
             setOffset(0);
           }}
         >
-          <option value="">All categories</option>
+          <option value="">{t('All categories')}</option>
           {(cats.data ?? []).map((c) => (
             <option key={c.id} value={c.id}>
               {'  '.repeat(c.level - 1)}
@@ -914,7 +954,7 @@ export function Transactions() {
             setOffset(0);
           }}
         >
-          <option value="">All accounts</option>
+          <option value="">{t('All accounts')}</option>
           {(accounts.data ?? []).map((a) => (
             <option key={a.id} value={a.id}>
               {accountName(a)}
@@ -929,15 +969,15 @@ export function Transactions() {
             setOffset(0);
           }}
         >
-          <option value="">All tags</option>
-          {(tags.data ?? []).map((t) => (
-            <option key={t.tag} value={t.tag}>
-              #{t.tag} ({t.count})
+          <option value="">{t('All tags')}</option>
+          {(tags.data ?? []).map((g) => (
+            <option key={g.tag} value={g.tag}>
+              #{g.tag} ({g.count})
             </option>
           ))}
         </select>
         <label className="inline muted small">
-          From
+          {t('From')}
           <input
             type="date"
             value={from}
@@ -948,7 +988,7 @@ export function Transactions() {
           />
         </label>
         <label className="inline muted small">
-          to
+          {t('to')}
           <input
             type="date"
             value={to}
@@ -958,8 +998,8 @@ export function Transactions() {
             }}
           />
         </label>
-        {data && <span className="muted small">{data.total} transactions</span>}
-        {(merchant || direction || series) && <a href="#transactions">Clear filters ×</a>}
+        {data && <span className="muted small">{plural(data.total, '{n} transaction', '{n} transactions')}</span>}
+        {(merchant || direction || series) && <a href="#transactions">{t('Clear filters ×')}</a>}
       </div>
       {!data ? (
         <Loading error={error} />
@@ -969,70 +1009,71 @@ export function Transactions() {
             <thead>
               <tr>
                 <th />
-                <th>What</th>
-                <th>Category</th>
-                <th className="right">Amount</th>
+                <th>{t('What')}</th>
+                <th>{t('Category')}</th>
+                <th className="right">{t('Amount')}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {data.items.map((t: any) => (
-                <tr key={t.id}>
+              {data.items.map((tx: any) => (
+                <tr key={tx.id}>
                   <td className="ava-cell">
-                    <Logo src={t.logo} icon={t.icon} />
+                    <Logo src={tx.logo} icon={tx.icon} />
                   </td>
                   <td>
-                    <span className="muted small nowrap">{day(t.date)} · </span>
-                    <a className="plain" href={`#transactions/${t.id}`} title="Open the details">
-                      <b>{t.merchant === 'Unknown' ? (t.counterparty ?? t.description) : t.merchant}</b>
+                    <span className="muted small nowrap">{day(tx.date)} · </span>
+                    <a className="plain" href={`#transactions/${tx.id}`} title={t('Open the details')}>
+                      <b>{tx.merchant === 'Unknown' ? (tx.counterparty ?? tx.description) : tx.merchant}</b>
                     </a>
-                    {t.product === 'loan' ? (
+                    {tx.product === 'loan' ? (
                       <span className="tag" data-loan-tag>
-                        loan{t.purpose ? ` · ${t.purpose.toLowerCase()}` : ''}
+                        {t('loan')}
+                        {tx.purpose ? ` · ${tx.purpose.toLowerCase()}` : ''}
                       </span>
                     ) : (
-                      t.recurring && <span className="tag">recurring</span>
+                      tx.recurring && <span className="tag">{t('recurring')}</span>
                     )}
-                    {t.sharedOut > 0 && (
+                    {tx.sharedOut > 0 && (
                       <span className="tag" data-split-tag>
-                        split · yours {money(-t.amount - t.sharedOut)}
+                        {t('split · yours {amount}', { amount: money(-tx.amount - tx.sharedOut) })}
                       </span>
                     )}
-                    {t.splitOut > 0 && (
+                    {tx.splitOut > 0 && (
                       <span className="tag" data-parts-tag>
-                        divided over categories
+                        {t('divided over categories')}
                       </span>
                     )}
-                    {t.hasReceipt && (
-                      <span className="tag" data-receipt-tag title="A photo of the receipt is kept with it">
-                        🧾 receipt
+                    {tx.hasReceipt && (
+                      <span className="tag" data-receipt-tag title={t('A photo of the receipt is kept with it')}>
+                        {t('🧾 receipt')}
                       </span>
                     )}{' '}
-                    <TagChips tags={t.tags} />
+                    <TagChips tags={tx.tags} />
                     <div className="muted small">
-                      {t.description} · {t.account}
+                      {tx.description} · {tx.account}
                     </div>
                   </td>
                   <td>
                     <select
                       className="quiet"
-                      value={t.categoryId}
-                      onChange={(e) => setCat(t.id, e.target.value)}
-                      aria-label="Category"
+                      value={tx.categoryId}
+                      onChange={(e) => setCat(tx.id, e.target.value)}
+                      aria-label={t('Category')}
                     >
-                      {categoryChoices(cats.data, t.categoryId).map((c) => (
+                      {categoryChoices(cats.data, tx.categoryId).map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.icon} {c.label}
                         </option>
                       ))}
                     </select>
-                    {t.categorySource === 'user' && <span className="tag">changed by you</span>}
+                    {tx.categorySource === 'user' && <span className="tag">{t('changed by you')}</span>}
                   </td>
                   <td className="right">
-                    <Amount v={t.amount} />
+                    <Amount v={tx.amount} />
                   </td>
                   <td className="right">
-                    <a className="plain" href={`#transactions/${t.id}`} title="Details and tags">
+                    <a className="plain" href={`#transactions/${tx.id}`} title={t('Details and tags')}>
                       ›
                     </a>
                   </td>
@@ -1042,13 +1083,17 @@ export function Transactions() {
           </table>
           <div className="pager">
             <button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 50))}>
-              ‹ Newer
+              {t('‹ Newer')}
             </button>
             <span className="muted">
-              {data.total ? offset + 1 : 0}–{Math.min(offset + 50, data.total)} of {data.total}
+              {t('{from}–{to} of {total}', {
+                from: data.total ? offset + 1 : 0,
+                to: Math.min(offset + 50, data.total),
+                total: data.total,
+              })}
             </span>
             <button disabled={offset + 50 >= data.total} onClick={() => setOffset(offset + 50)}>
-              Older ›
+              {t('Older ›')}
             </button>
           </div>
         </>
@@ -1058,12 +1103,12 @@ export function Transactions() {
 }
 
 const STATUS: Record<string, [string, string]> = {
-  active: ['Pattern', 'good'],
-  candidate: ['Not sure', 'warn'],
-  paused: ['Paused', ''],
-  rejected: ['Not a pattern', ''],
-  ended: ['Stopped', ''],
-  lapsed: ['Stopped', ''],
+  active: [t('Pattern'), 'good'],
+  candidate: [t('Not sure'), 'warn'],
+  paused: [t('Paused'), ''],
+  rejected: [t('Not a pattern'), ''],
+  ended: [t('Stopped'), ''],
+  lapsed: [t('Stopped'), ''],
 };
 const euros = (v: string) => Math.round(Number(v.replace(',', '.')) * 100);
 
@@ -1103,16 +1148,16 @@ function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accoun
   return (
     <div className="row form-row">
       <input
-        placeholder={kind === 'pattern' ? 'Name, e.g. Rent' : 'Name, e.g. Car repair'}
+        placeholder={kind === 'pattern' ? t('Name, e.g. Rent') : t('Name, e.g. Car repair')}
         value={f.name}
         onChange={(e) => set({ name: e.target.value })}
       />
       <select value={f.direction} onChange={(e) => set({ direction: e.target.value })}>
-        <option value="out">I pay</option>
-        <option value="in">I receive</option>
+        <option value="out">{t('I pay')}</option>
+        <option value="in">{t('I receive')}</option>
       </select>
       <input
-        placeholder="Amount in €"
+        placeholder={t('Amount in €')}
         inputMode="decimal"
         value={f.amount}
         onChange={(e) => set({ amount: e.target.value })}
@@ -1127,7 +1172,7 @@ function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accoun
         </select>
       )}
       <label className="inline muted small">
-        {kind === 'pattern' ? 'next on' : 'on'}
+        {kind === 'pattern' ? t('next on') : t('on')}
         <input type="date" min={todayIs()} value={f.date} onChange={(e) => set({ date: e.target.value })} />
       </label>
       <select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>
@@ -1138,9 +1183,9 @@ function PlanForm({ kind, accounts, onDone }: { kind: 'pattern' | 'once'; accoun
         ))}
       </select>
       <button className="primary" disabled={!f.name.trim() || !(cents > 0) || !f.accountId} onClick={save}>
-        Add
+        {t('Add')}
       </button>
-      <button onClick={onDone}>Cancel</button>
+      <button onClick={onDone}>{t('Cancel')}</button>
       {error && <span className="error">{error}</span>}
     </div>
   );
@@ -1153,17 +1198,27 @@ function Subscriptions() {
   return (
     <section className="card subs" data-subscriptions>
       <div className="row between">
-        <h2>Subscriptions</h2>
+        <h2>{t('Subscriptions')}</h2>
         <div className="right">
-          <b className="subs-total">{money0(data.perYear)}</b> <span className="muted">a year</span>
+          {rich('<b>{amount}</b> <small>a year</small>', {
+            b: (text) => <b className="subs-total">{text}</b>,
+            small: (text) => <span className="muted">{text}</span>,
+            amount: money0(data.perYear),
+          })}
           <div className="muted small">
-            {money0(data.perMonth)} a month{data.shareOfIncome !== null && ` · ${data.shareOfIncome}% of your income`}
+            {data.shareOfIncome !== null
+              ? t('{amount} a month · {share}% of your income', {
+                  amount: money0(data.perMonth),
+                  share: Number(data.shareOfIncome).toLocaleString(locale),
+                })
+              : t('{amount} a month', { amount: money0(data.perMonth) })}
           </div>
         </div>
       </div>
       <p className="muted small">
-        The repeating payments for services, most expensive per year first. A price rise is flagged when the price had
-        been steady before.
+        {t(
+          'The repeating payments for services, most expensive per year first. A price rise is flagged when the price had been steady before.',
+        )}
       </p>
       <table className="plain subs-table">
         <tbody>
@@ -1175,18 +1230,28 @@ function Subscriptions() {
                   <b>{s.name}</b>
                 </a>
                 <div className="muted small">
-                  {CADENCE[s.cadence]} since {day(s.since)} · paid {s.payments}×
+                  {t('{cadence} since {date} · paid {n}×', {
+                    cadence: CADENCE[s.cadence],
+                    date: day(s.since),
+                    n: s.payments,
+                  })}
                 </div>
                 {s.price && (
                   <div className="small">
-                    <span className="status warn">price went up</span> {money(s.price.from)} →{' '}
-                    <b>{money(s.price.to)}</b> on {day(s.price.date)} (+{s.price.pct}%)
+                    {rich('<tag>price went up</tag> {from} → <b>{to}</b> on {date} (+{pct}%)', {
+                      tag: (text) => <span className="status warn">{text}</span>,
+                      b: (text) => <b>{text}</b>,
+                      from: money(s.price.from),
+                      to: money(s.price.to),
+                      date: day(s.price.date),
+                      pct: Number(s.price.pct).toLocaleString(locale),
+                    })}
                   </div>
                 )}
               </td>
               <td className="num">
                 <b>{money(s.amount)}</b>
-                <div className="muted small">{money0(s.perYear)} a year</div>
+                <div className="muted small">{t('{amount} a year', { amount: money0(s.perYear) })}</div>
               </td>
             </tr>
           ))}
@@ -1213,7 +1278,7 @@ export function Recurring() {
   const set = (id: string, status: string) =>
     api(`/recurring/${id}`, { method: 'PATCH', body: { status } }).then(reload);
   const remove = (s: any) =>
-    confirm(`Remove "${s.name}" from your patterns?`) &&
+    confirm(t('Remove "{name}" from your patterns?', { name: s.name })) &&
     (s.manual ? api(`/recurring/${s.id}`, { method: 'DELETE' }).then(reload) : set(s.id, 'rejected'));
   const group = (title: string, hint: string, rows: any[]) =>
     rows.length > 0 && (
@@ -1223,11 +1288,11 @@ export function Recurring() {
         <table className="cards">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Status</th>
-              <th>Rhythm</th>
-              <th>Next expected</th>
-              <th className="right">Amount</th>
+              <th>{t('Name')}</th>
+              <th>{t('Status')}</th>
+              <th>{t('Rhythm')}</th>
+              <th>{t('Next expected')}</th>
+              <th className="right">{t('Amount')}</th>
               <th />
             </tr>
           </thead>
@@ -1239,7 +1304,7 @@ export function Recurring() {
                   <a
                     className="plain"
                     href={`#recurring/${s.id}`}
-                    title="Show how this is predicted and its transactions"
+                    title={t('Show how this is predicted and its transactions')}
                   >
                     <b>{s.name}</b>
                   </a>
@@ -1250,39 +1315,51 @@ export function Recurring() {
                   )}
                   {s.product === 'mortgage' && (
                     <span className="tag" data-product-tag>
-                      mortgage
+                      {t('mortgage')}
                     </span>
                   )}
                   {s.product === 'investment' && (
                     <span className="tag" data-product-tag>
-                      investing
+                      {t('investing')}
                     </span>
                   )}
                   {s.product === 'insurance' && (
                     <span className="tag" data-product-tag>
-                      insurance
+                      {t('insurance')}
                     </span>
                   )}
                   {s.product === 'loan' && (
                     <span className="tag" data-product-tag>
-                      loan
+                      {t('loan')}
                     </span>
                   )}
                   <div className="muted small">
-                    {s.manual ? 'Added by you' : `${s.category} · seen ${s.occurrences}× · last on ${day(s.lastSeen)}`}
-                    {s.endDate ? ` · until ${dayYear(s.endDate)}${s.endSource === 'bank' ? ' (bank order)' : ''}` : ''}
+                    {s.manual
+                      ? t('Added by you')
+                      : t('{category} · seen {n}× · last on {date}', {
+                          category: s.category,
+                          n: s.occurrences,
+                          date: day(s.lastSeen),
+                        })}
+                    {s.endDate
+                      ? ` · ${
+                          s.endSource === 'bank'
+                            ? t('until {date} (bank order)', { date: dayYear(s.endDate) })
+                            : t('until {date}', { date: dayYear(s.endDate) })
+                        }`
+                      : ''}
                   </div>
                 </td>
                 <td>
                   <span className={`status ${STATUS[s.status]?.[1]}`}>{STATUS[s.status]?.[0] ?? s.status}</span>
                   <div className="muted small">
                     {s.manual
-                      ? 'your own'
+                      ? t('your own')
                       : s.confirmed
-                        ? 'confirmed by you'
+                        ? t('confirmed by you')
                         : s.seenTwice && s.status === 'active'
-                          ? 'seen twice, waiting for the third'
-                          : `${Math.round(s.confidence * 100)}% sure`}
+                          ? t('seen twice, waiting for the third')
+                          : t('{pct}% sure', { pct: Math.round(s.confidence * 100) })}
                   </div>
                 </td>
                 <td>{CADENCE[s.cadence]}</td>
@@ -1299,25 +1376,25 @@ export function Recurring() {
                   {s.status === 'candidate' && (
                     <>
                       <button className="primary" onClick={() => set(s.id, 'active')}>
-                        Accept
+                        {t('Accept')}
                       </button>
-                      <button onClick={() => set(s.id, 'rejected')}>Reject</button>
+                      <button onClick={() => set(s.id, 'rejected')}>{t('Reject')}</button>
                     </>
                   )}
                   {s.status === 'active' && (
                     <>
-                      <button onClick={() => set(s.id, 'paused')}>Pause</button>
-                      <button onClick={() => remove(s)}>Remove</button>
+                      <button onClick={() => set(s.id, 'paused')}>{t('Pause')}</button>
+                      <button onClick={() => remove(s)}>{t('Remove')}</button>
                     </>
                   )}
                   {s.status === 'paused' && (
                     <>
-                      <button onClick={() => set(s.id, 'active')}>Resume</button>
-                      <button onClick={() => remove(s)}>Remove</button>
+                      <button onClick={() => set(s.id, 'active')}>{t('Resume')}</button>
+                      <button onClick={() => remove(s)}>{t('Remove')}</button>
                     </>
                   )}
                   {['rejected', 'ended', 'lapsed'].includes(s.status) && (
-                    <button onClick={() => set(s.id, 'active')}>Use as pattern</button>
+                    <button onClick={() => set(s.id, 'active')}>{t('Use as pattern')}</button>
                   )}
                 </td>
               </tr>
@@ -1332,17 +1409,18 @@ export function Recurring() {
       <div className="page-head">
         <div>
           <h1>
-            Recurring <Term id="fixed-costs" />
+            {t('Recurring')} <Term id="fixed-costs" />
           </h1>
           <p className="muted">
-            Patterns we found in your transactions, and the ones you add yourself. Patterns feed your outlook and free
-            to spend.
+            {t(
+              'Patterns we found in your transactions, and the ones you add yourself. Patterns feed your outlook and free to spend.',
+            )}
           </p>
         </div>
         <div className="row">
-          <button onClick={() => setForm('once')}>+ Plan a one-off</button>
+          <button onClick={() => setForm('once')}>{t('+ Plan a one-off')}</button>
           <button className="primary" onClick={() => setForm('pattern')}>
-            + Add pattern
+            {t('+ Add pattern')}
           </button>
         </div>
       </div>
@@ -1350,24 +1428,25 @@ export function Recurring() {
         (own.length ? (
           <PlanForm key={form} kind={form} accounts={own} onDone={done} />
         ) : (
-          <p className="muted">Add an account first, under Admin.</p>
+          <p className="muted">{t('Add an account first, under Admin.')}</p>
         ))}
       <Subscriptions />
       <InsuranceSummary rows={data} />
       <LoanSummary rows={data} />
       {group(
-        'Not sure: is this a pattern?',
-        'Found with less certainty. Accept to use it in your outlook, or reject it.',
+        t('Not sure: is this a pattern?'),
+        t('Found with less certainty. Accept to use it in your outlook, or reject it.'),
         by('candidate'),
       )}
       {(known.data?.length ?? 0) > 0 && (
         <section className="card">
           <h2>
-            Announced and scheduled <Term id="direct-debit" />
+            {t('Announced and scheduled')} <Term id="direct-debit" />
           </h2>
           <p className="muted">
-            Direct debits that were announced with an invoice, and payment orders scheduled at the bank. Exact amounts
-            and dates: they take the place of a prediction, and leave the list when the booking arrives.
+            {t(
+              'Direct debits that were announced with an invoice, and payment orders scheduled at the bank. Exact amounts and dates: they take the place of a prediction, and leave the list when the booking arrives.',
+            )}
           </p>
           <table className="cards plain">
             <tbody>
@@ -1377,27 +1456,30 @@ export function Recurring() {
                     <b>{k.name}</b>
                     <span className="tag">
                       {k.kind === 'direct_debit'
-                        ? 'direct debit'
+                        ? t('direct debit')
                         : k.cadence
-                          ? `order · ${CADENCE[k.cadence].toLowerCase()}`
-                          : 'order · once'}
+                          ? t('order · {cadence}', { cadence: CADENCE[k.cadence].toLowerCase() })
+                          : t('order · once')}
                     </span>
                     <div className="muted small">
                       {k.account}
                       {k.description ? ` · ${k.description}` : ''}
                       {k.status === 'open' && k.replacesAmount != null
-                        ? ` · replaces the predicted ${money(Math.abs(k.replacesAmount))} of ${day(k.replacesDate)}`
+                        ? ` · ${t('replaces the predicted {amount} of {date}', {
+                            amount: money(Math.abs(k.replacesAmount)),
+                            date: day(k.replacesDate),
+                          })}`
                         : ''}
-                      {k.settled > 0 && k.status === 'open' ? ` · paid ${k.settled}×` : ''}
+                      {k.settled > 0 && k.status === 'open' ? ` · ${t('paid {n}×', { n: k.settled })}` : ''}
                     </div>
                   </td>
                   <td className="nowrap">
                     {k.status === 'open' ? (
                       dayLong(k.date)
                     ) : k.status === 'collected' ? (
-                      <a href={`#transactions/${k.lastTransactionId}`}>Booked ›</a>
+                      <a href={`#transactions/${k.lastTransactionId}`}>{t('Booked ›')}</a>
                     ) : (
-                      'Cancelled'
+                      t('Cancelled')
                     )}
                   </td>
                   <td className="right">
@@ -1406,7 +1488,7 @@ export function Recurring() {
                   <td className="right">
                     {k.status === 'open' && (
                       <button onClick={() => api(`/commitments/${k.id}`, { method: 'DELETE' }).then(done)}>
-                        Cancel
+                        {t('Cancel')}
                       </button>
                     )}
                   </td>
@@ -1418,10 +1500,11 @@ export function Recurring() {
       )}
       {(planned.data?.length ?? 0) > 0 && (
         <section className="card">
-          <h2>Planned one-offs</h2>
+          <h2>{t('Planned one-offs')}</h2>
           <p className="muted">
-            Single payments or incomes you expect. They count in your outlook and free to spend until their date has
-            passed.
+            {t(
+              'Single payments or incomes you expect. They count in your outlook and free to spend until their date has passed.',
+            )}
           </p>
           <table className="cards plain">
             <tbody>
@@ -1436,7 +1519,9 @@ export function Recurring() {
                     <Amount v={p.amount} />
                   </td>
                   <td className="right">
-                    <button onClick={() => api(`/expected/${p.id}`, { method: 'DELETE' }).then(done)}>Remove</button>
+                    <button onClick={() => api(`/expected/${p.id}`, { method: 'DELETE' }).then(done)}>
+                      {t('Remove')}
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -1445,18 +1530,18 @@ export function Recurring() {
         </section>
       )}
       {group(
-        'Income',
-        'Used to predict when money comes in.',
+        t('Income'),
+        t('Used to predict when money comes in.'),
         by('active').filter((s) => s.direction === 'in'),
       )}
       {group(
-        'Payments',
-        'Used to predict upcoming payments and your free-to-spend amount.',
+        t('Payments'),
+        t('Used to predict upcoming payments and your free-to-spend amount.'),
         by('active').filter((s) => s.direction === 'out'),
       )}
       {group(
-        'Not used',
-        'Paused, stopped, or marked as not a pattern. Not used in predictions.',
+        t('Not used'),
+        t('Paused, stopped, or marked as not a pattern. Not used in predictions.'),
         by('ended', 'paused', 'rejected', 'lapsed'),
       )}
     </>

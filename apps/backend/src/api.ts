@@ -58,6 +58,7 @@ import { config } from './config.js';
 import { today } from './dates.js';
 import { bringUpToDate } from './recompute.js';
 import { pool } from './db.js';
+import { inLanguage, type Language } from './language.js';
 
 const COOKIE = 'pfm_session';
 
@@ -66,6 +67,8 @@ declare module 'fastify' {
     userId: string;
     role: string;
     adminParts: boolean;
+    /** The language of who is signed in; before that, the one the browser asks for. */
+    lang: Language;
   }
 }
 
@@ -120,8 +123,11 @@ export async function routes(app: FastifyInstance) {
       userId = (await demoUserId()) ?? null;
     const u =
       userId &&
-      (await pool.query(`SELECT role, refreshed_on FROM app_user WHERE id = $1 AND status = 'active'`, [userId]))
-        .rows[0];
+      (
+        await pool.query(`SELECT role, refreshed_on, language FROM app_user WHERE id = $1 AND status = 'active'`, [
+          userId,
+        ])
+      ).rows[0];
     if (!u) return reply.code(401).send({ error: 'Not signed in' });
     // The first request of a user's day: the once-a-day work is done now when the queue did not get to
     // them yet, so they never look at yesterday's outlook. The same for a user who was never worked
@@ -130,6 +136,7 @@ export async function routes(app: FastifyInstance) {
     if (!u.refreshed_on || u.refreshed_on < today()) await bringUpToDate(userId!).catch((e) => req.log.error(e));
     req.userId = userId!;
     req.role = u.role;
+    req.lang = u.language;
     // The admin parts are open to everyone unless the installation says administrators only.
     req.adminParts = u.role === 'administrator' || (await adminAccess()) === 'everyone';
     if (!req.adminParts && isAdminPath(req.url))
@@ -139,6 +146,8 @@ export async function routes(app: FastifyInstance) {
   app.register(async (api) => {
     // Before anything else: a request without a session is refused before its body is read or checked.
     api.addHook('onRequest', guard);
+    // The route itself runs in the language of who is signed in: what it writes comes out in it.
+    api.addHook('preHandler', (req, _reply, done) => inLanguage(req.lang, done));
     // Every change a user makes raises their data version, so nothing kept from before it is shown
     // after it (see `runOf` in customwidgets.ts). Before the answer leaves: the next request finds it.
     api.addHook('onSend', async (req, reply) => {

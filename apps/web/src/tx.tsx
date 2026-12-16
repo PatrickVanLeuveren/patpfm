@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, categoryChoices, day, dayLong, money } from './api';
+import { locale, rich, t } from './i18n';
 import { useData } from './usedata';
 import { Logo, MerchantCard } from './merchant';
 import { payLink } from './paylink';
@@ -7,7 +8,7 @@ import { PartsCard } from './parts';
 import { ReceiptCard } from './receipt';
 import { SplitCard } from './split';
 
-const who = (t: any) => (t.merchant === 'Unknown' ? (t.counterparty ?? t.description) : t.merchant);
+const who = (x: any) => (x.merchant === 'Unknown' ? (x.counterparty ?? x.description) : x.merchant);
 export const Amt = ({ v }: { v: number }) => (
   <span className={v > 0 ? 'pos' : ''}>
     {v > 0 ? '+' : ''}
@@ -16,14 +17,14 @@ export const Amt = ({ v }: { v: number }) => (
 );
 export const TagChips = ({ tags }: { tags: string[] }) => (
   <>
-    {tags.map((t) => (
+    {tags.map((tag) => (
       <a
-        key={t}
+        key={tag}
         className="tag hash"
-        href={`#transactions?tag=${encodeURIComponent(t)}`}
+        href={`#transactions?tag=${encodeURIComponent(tag)}`}
         onClick={(e) => e.stopPropagation()}
       >
-        #{t}
+        #{tag}
       </a>
     ))}
   </>
@@ -37,32 +38,38 @@ export function TxTable({ title, query }: { title: string; query: string }) {
       <div className="row between">
         <h2>{title}</h2>
         {data && (
-          <a href={`#transactions?${query}`}>{data.total > 25 ? `All ${data.total} ›` : 'Open in Transactions ›'}</a>
+          <a href={`#transactions?${query}`}>
+            {data.total > 25 ? t('All {n} ›', { n: data.total }) : t('Open in Transactions ›')}
+          </a>
         )}
       </div>
       {!data ? (
-        <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>
+        <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>
       ) : !data.items.length ? (
-        <p className="muted">No transactions here.</p>
+        <p className="muted">{t('No transactions here.')}</p>
       ) : (
         <table className="tx">
           <tbody>
-            {data.items.map((t: any) => (
-              <tr key={t.id} className="click" onClick={() => (location.hash = `transactions/${t.id}`)}>
+            {data.items.map((x: any) => (
+              <tr key={x.id} className="click" onClick={() => (location.hash = `transactions/${x.id}`)}>
                 <td className="ava-cell">
-                  <Logo src={t.logo} icon={t.icon} />
+                  <Logo src={x.logo} icon={x.icon} />
                 </td>
                 <td>
-                  <span className="muted small nowrap">{day(t.date)} · </span>
-                  <b>{who(t)}</b> <TagChips tags={t.tags} />
+                  <span className="muted small nowrap">{day(x.date)} · </span>
+                  <b>{who(x)}</b> <TagChips tags={x.tags} />
                   <div className="muted small">
-                    {t.category}
-                    {t.sharedOut > 0 ? ` · your share ${money(-t.amount - t.sharedOut)}` : ''}
-                    {t.splitOut > 0 ? ' · divided over categories' : ''}
+                    {[
+                      x.category,
+                      x.sharedOut > 0 && t('your share {amount}', { amount: money(-x.amount - x.sharedOut) }),
+                      x.splitOut > 0 && t('divided over categories'),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </div>
                 </td>
                 <td className="right">
-                  <Amt v={t.amount} />
+                  <Amt v={x.amount} />
                 </td>
               </tr>
             ))}
@@ -87,18 +94,22 @@ export function TagEditor({ id, tags, onChange }: { id: string; tags: string[]; 
         all.reload();
       })
       .catch((e) => setError(e.message));
-  const add = (t: string) => t.trim() && save([...tags, t.trim()]);
+  const add = (tag: string) => tag.trim() && save([...tags, tag.trim()]);
   const suggestions = (all.data ?? [])
-    .map((t) => t.tag)
-    .filter((t) => !tags.includes(t))
+    .map((x) => x.tag)
+    .filter((tag) => !tags.includes(tag))
     .slice(0, 8);
   return (
     <div>
       <div className="row">
-        {tags.map((t) => (
-          <span key={t} className="tag hash big">
-            #{t}
-            <button className="block-x" title={`Remove ${t}`} onClick={() => save(tags.filter((x) => x !== t))}>
+        {tags.map((tag) => (
+          <span key={tag} className="tag hash big">
+            #{tag}
+            <button
+              className="block-x"
+              title={t('Remove {tag}', { tag })}
+              onClick={() => save(tags.filter((x) => x !== tag))}
+            >
               ×
             </button>
           </span>
@@ -111,20 +122,20 @@ export function TagEditor({ id, tags, onChange }: { id: string; tags: string[]; 
           className="row"
         >
           <input
-            placeholder="Add a tag, e.g. holiday"
+            placeholder={t('Add a tag, e.g. holiday')}
             value={text}
             maxLength={30}
             onChange={(e) => setText(e.target.value)}
           />
-          <button disabled={!text.trim()}>Add</button>
+          <button disabled={!text.trim()}>{t('Add')}</button>
         </form>
       </div>
       {suggestions.length > 0 && (
         <p className="muted small">
-          Used before:{' '}
-          {suggestions.map((t) => (
-            <button key={t} className="chip pin" onClick={() => add(t)}>
-              #{t}
+          {t('Used before:')}{' '}
+          {suggestions.map((tag) => (
+            <button key={tag} className="chip pin" onClick={() => add(tag)}>
+              #{tag}
             </button>
           ))}
         </p>
@@ -138,26 +149,26 @@ export function TransactionDetail({ id }: { id: string }) {
   const { data, error, reload } = useData<any>(`/transactions/${id}`);
   const cats = useData<any[]>('/categories');
   const me = useData<any>('/me');
-  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>;
   const setCat = (categoryId: string) =>
     api(`/transactions/${id}`, { method: 'PATCH', body: { categoryId } }).then(reload);
   const SOURCE: Record<string, string> = {
-    user: 'chosen by you',
-    user_rule: 'from your own rule',
-    external: 'from the bank',
-    system: 'recognised automatically',
-    none: 'not recognised',
+    user: t('chosen by you'),
+    user_rule: t('from your own rule'),
+    external: t('from the bank'),
+    system: t('recognised automatically'),
+    none: t('not recognised'),
   };
   const facts: [string, any][] = [
-    ['Date', dayLong(data.date)],
-    ['Account', `${data.account} · ${data.accountRef}`],
-    ['Counterparty', data.counterparty],
-    ['Counterparty account', data.counterpartyAccount],
-    ['Description', data.description],
-    ['Reference', data.externalId],
-    ['Status', data.status],
-    ['Came in through', data.source],
-    ['Received', new Date(data.receivedAt).toLocaleString('en-GB')],
+    [t('Date'), dayLong(data.date)],
+    [t('Account'), `${data.account} · ${data.accountRef}`],
+    [t('Counterparty'), data.counterparty],
+    [t('Counterparty account'), data.counterpartyAccount],
+    [t('Description'), data.description],
+    [t('Reference'), data.externalId],
+    [t('Status'), data.status],
+    [t('Came in through'), data.source],
+    [t('Received'), new Date(data.receivedAt).toLocaleString(locale)],
   ];
   return (
     <>
@@ -172,7 +183,7 @@ export function TransactionDetail({ id }: { id: string }) {
               }
             }}
           >
-            ‹ Back
+            {t('‹ Back')}
           </a>
           <h1>{who(data)}</h1>
         </div>
@@ -186,7 +197,7 @@ export function TransactionDetail({ id }: { id: string }) {
             </div>
           </div>
           {data.internal && (
-            <p className="muted">Transfer between your own accounts; not counted as spending or income.</p>
+            <p className="muted">{t('Transfer between your own accounts; not counted as spending or income.')}</p>
           )}
           <dl className="facts">
             {facts
@@ -213,12 +224,14 @@ export function TransactionDetail({ id }: { id: string }) {
                     desc: data.amount < 0 ? data.description : undefined,
                   })}
                 >
-                  {data.amount < 0 ? 'Pay again' : `Send money to ${data.counterparty ?? who(data)}`}
+                  {data.amount < 0
+                    ? t('Pay again')
+                    : t('Send money to {name}', { name: data.counterparty ?? who(data) })}
                 </a>
                 <span className="muted small">
                   {data.amount < 0
-                    ? 'Opens Pay with the same account, amount and description, to check before you send.'
-                    : 'Opens Pay with their account number filled in.'}
+                    ? t('Opens Pay with the same account, amount and description, to check before you send.')
+                    : t('Opens Pay with their account number filled in.')}
                 </span>
               </div>
             )}
@@ -228,8 +241,8 @@ export function TransactionDetail({ id }: { id: string }) {
         <ReceiptCard key={id} id={id} has={data.hasReceipt} reload={reload} />
         {!data.internal && <MerchantCard tx={data} canEdit={me.data?.role === 'administrator'} onChange={reload} />}
         <section className="card">
-          <h2>Category</h2>
-          <select value={data.categoryId} onChange={(e) => setCat(e.target.value)} aria-label="Category">
+          <h2>{t('Category')}</h2>
+          <select value={data.categoryId} onChange={(e) => setCat(e.target.value)} aria-label={t('Category')}>
             {categoryChoices(cats.data, data.categoryId).map((c: any) => (
               <option key={c.id} value={c.id}>
                 {c.icon} {c.label}
@@ -237,29 +250,34 @@ export function TransactionDetail({ id }: { id: string }) {
             ))}
           </select>
           <p className="muted small">
-            Now: {data.category} ({SOURCE[data.categorySource] ?? data.categorySource}). Changing it updates your
-            insights straight away.
+            {t('Now: {category} ({source}). Changing it updates your insights straight away.', {
+              category: data.category,
+              source: SOURCE[data.categorySource] ?? data.categorySource,
+            })}
           </p>
-          <h2>Tags</h2>
+          <h2>{t('Tags')}</h2>
           <p className="muted small">
-            Your own labels, next to the category: a trip, a project, "work", "shared with Sam".
+            {t('Your own labels, next to the category: a trip, a project, "work", "shared with Sam".')}
           </p>
           <TagEditor id={id} tags={data.tags} onChange={reload} />
           {data.seriesId && (
             <>
-              <h2>Recurring</h2>
+              <h2>{t('Recurring')}</h2>
               <p>
-                Part of the pattern{' '}
-                <a href="#recurring">
-                  <b>{data.seriesName}</b>
-                </a>
-                .
+                {rich('Part of the pattern <a>{name}</a>.', {
+                  a: (text) => (
+                    <a href="#recurring">
+                      <b>{text}</b>
+                    </a>
+                  ),
+                  name: data.seriesName,
+                })}
               </p>
             </>
           )}
           {data.similar.length > 0 && (
             <>
-              <h2>Earlier at {data.merchant}</h2>
+              <h2>{t('Earlier at {merchant}', { merchant: data.merchant })}</h2>
               <table className="tx">
                 <tbody>
                   {data.similar.map((s: any) => (
@@ -272,7 +290,9 @@ export function TransactionDetail({ id }: { id: string }) {
                   ))}
                 </tbody>
               </table>
-              <a href={`#transactions?merchant=${data.merchantId}`}>All at {data.merchant} ›</a>
+              <a href={`#transactions?merchant=${data.merchantId}`}>
+                {t('All at {merchant} ›', { merchant: data.merchant })}
+              </a>
             </>
           )}
         </section>

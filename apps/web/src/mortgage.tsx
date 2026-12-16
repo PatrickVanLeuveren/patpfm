@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, money, money0, monthYear } from './api';
+import { locale, plural, rich, t } from './i18n';
 
 /** "376,155", "376.155" and "376155" are all whole euros; only two digits at the end after a point or comma are cents. */
 export const euros = (s: string) => {
@@ -10,10 +11,15 @@ export const euros = (s: string) => {
 const percent = (s: string) => Number(s.replace(/[\s%]/g, '').replace(',', '.'));
 const asEuros = (cents?: number | null) => (cents ? String(Math.round(cents / 100)) : '');
 const asPct = (p?: number | null) => (p == null ? '' : String(p));
-const pct = (p: number) => `${p.toFixed(2).replace(/0$/, '')}%`;
+const pct = (p: number) => `${p.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%`;
+/** A percentage as it was filled in, to show in a text. */
+const shownPct = (p?: number | null) => (p == null ? '' : p.toLocaleString(locale, { maximumFractionDigits: 3 }));
+/** "12 years 3 months": the years are always there. */
+const yearsMonths = (years: number, months: number) =>
+  `${plural(years, '{n} year', '{n} years')}${months ? ` ${plural(months, '{n} month', '{n} months')}` : ''}`;
 /** A date with its year: these are months or years ahead. */
 const dateYear = (s: string) =>
-  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -23,16 +29,20 @@ const dateYear = (s: string) =>
 type MType = 'annuity' | 'linear' | 'interest_only' | 'savings';
 /** The ways to repay, as the form offers them. */
 const TYPES: [MType, string, string][] = [
-  ['annuity', 'Annuity', 'the same payment every month: less interest and more repayment over time'],
-  ['linear', 'Linear', 'the same repayment every month: the payment falls a little each month'],
-  ['interest_only', 'Interest only', 'nothing is repaid; there may be a date when the whole loan is due at once'],
-  ['savings', 'Savings mortgage', 'interest only, with a blocked savings account that pays it off on a target date'],
+  ['annuity', t('Annuity'), t('the same payment every month: less interest and more repayment over time')],
+  ['linear', t('Linear'), t('the same repayment every month: the payment falls a little each month')],
+  ['interest_only', t('Interest only'), t('nothing is repaid; there may be a date when the whole loan is due at once')],
+  [
+    'savings',
+    t('Savings mortgage'),
+    t('interest only, with a blocked savings account that pays it off on a target date'),
+  ],
 ];
 const TYPE_NAME: Record<MType, string> = {
-  annuity: 'annuity',
-  linear: 'linear',
-  interest_only: 'interest only',
-  savings: 'savings mortgage',
+  annuity: t('annuity'),
+  linear: t('linear'),
+  interest_only: t('interest only'),
+  savings: t('savings mortgage'),
 };
 
 /**
@@ -61,32 +71,35 @@ export function MortgagePanel({ s, reload }: { s: any; reload: () => void }) {
   if (s.dismissed && (s.dismissedKind ?? 'mortgage') === 'mortgage')
     return (
       <p className="muted small" data-mortgage="dismissed">
-        You said this is not a mortgage, so it stays an ordinary recurring payment.{' '}
+        {t('You said this is not a mortgage, so it stays an ordinary recurring payment.')}{' '}
         <button className="link" onClick={forget}>
-          Undo
+          {t('Undo')}
         </button>
       </p>
     );
   if (s.suggest === 'mortgage')
     return (
       <section className="card mortgage-ask" data-mortgage="ask">
-        <h2>🏠 Is this your mortgage?</h2>
+        <h2>{t('🏠 Is this your mortgage?')}</h2>
         <p>
-          A monthly payment to a mortgage lender, {money(s.amount)} each month. With three facts from your mortgage
-          papers the app shows what is left to repay, and warns you before the payment changes when your fixed rate
-          ends.
+          {t(
+            'A monthly payment to a mortgage lender, {amount} each month. With three facts from your mortgage papers the app shows what is left to repay, and warns you before the payment changes when your fixed rate ends.',
+            { amount: money(s.amount) },
+          )}
         </p>
         {s.fromPlan && (
           <p className="small" data-mortgage-from-plan>
-            🏡 What you worked out when buying your home is filled in: {money0(s.fromPlan.balance)} left at{' '}
-            {asPct(s.fromPlan.ratePct)}%. Check it against your papers.
+            {t(
+              '🏡 What you worked out when buying your home is filled in: {balance} left at {rate}%. Check it against your papers.',
+              { balance: money0(s.fromPlan.balance), rate: shownPct(s.fromPlan.ratePct) },
+            )}
           </p>
         )}
         <div className="row">
           <button className="primary" onClick={() => setEditing(true)}>
-            Yes, add the facts
+            {t('Yes, add the facts')}
           </button>
-          <button onClick={dismiss}>It is not</button>
+          <button onClick={dismiss}>{t('It is not')}</button>
         </div>
       </section>
     );
@@ -115,26 +128,22 @@ function MortgageCard({
     io = v.interestOnly;
   const years = v.monthsLeft ? Math.floor(v.monthsLeft / 12) : 0,
     months = v.monthsLeft ? v.monthsLeft % 12 : 0;
-  const togo = (
-    <span className="muted small">
-      ({years} years{months ? ` ${months} months` : ''} to go)
-    </span>
-  );
+  const togo = <span className="muted small">{t('({time} to go)', { time: yearsMonths(years, months) })}</span>;
   const soon = v.newPayment != null && v.monthsToRateEnd <= 12;
   return (
     <section className="card mortgage" data-mortgage="card" data-mortgage-type={type}>
       <div className="card-head">
         <h2>
-          Your mortgage <span className="muted small">· {TYPE_NAME[type]}</span>
+          {t('Your mortgage')} <span className="muted small">· {TYPE_NAME[type]}</span>
         </h2>
         <span>
           <a className="small all-parts" href="#mortgage">
-            All loan parts ›
+            {t('All loan parts ›')}
           </a>
-          <span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span>
+          <span className="tag">{s.product.example ? t('example figures') : t('from your own figures')}</span>
           {simOn && (
             <span className="tag sim-tag" data-sim-tag>
-              simulated
+              {t('simulated')}
             </span>
           )}
         </span>
@@ -142,71 +151,81 @@ function MortgageCard({
       <table className="facts-table">
         <tbody>
           <tr>
-            <td>{io ? 'The loan' : 'Still to repay'}</td>
+            <td>{io ? t('The loan') : t('Still to repay')}</td>
             <td className="right">
               <b>{money0(balance)}</b>
               {simOn && (
                 <div className="muted small">
-                  {money0(f.balance)} as you filled it in, minus {money0(sim.total)} paid extra
+                  {t('{filled} as you filled it in, minus {extra} paid extra', {
+                    filled: money0(f.balance),
+                    extra: money0(sim.total),
+                  })}
                 </div>
               )}
             </td>
           </tr>
           <tr>
-            <td>Of each payment</td>
+            <td>{t('Of each payment')}</td>
             <td className="right">
-              {io ? (
-                <>{money0(v.interest)} interest, nothing is repaid</>
-              ) : (
-                <>
-                  {money0(v.interest)} interest, {money0(v.repayment)} repayment
-                </>
-              )}
+              {io
+                ? t('{interest} interest, nothing is repaid', { interest: money0(v.interest) })
+                : t('{interest} interest, {repayment} repayment', {
+                    interest: money0(v.interest),
+                    repayment: money0(v.repayment),
+                  })}
               {type === 'linear' && v.monthlyDrop > 0 && (
                 <div className="muted small">
-                  the repayment stays the same; the payment falls by about {money(v.monthlyDrop)} a month
+                  {t('the repayment stays the same; the payment falls by about {amount} a month', {
+                    amount: money(v.monthlyDrop),
+                  })}
                 </div>
               )}
             </td>
           </tr>
           <tr>
-            <td>Rate</td>
+            <td>{t('Rate')}</td>
             <td className="right">
-              {pct(f.ratePct)}, {v.rateEnded ? 'the fixed period ended on' : 'fixed until'} {dateYear(f.fixedUntil)}
+              {t(v.rateEnded ? '{rate}, the fixed period ended on {date}' : '{rate}, fixed until {date}', {
+                rate: pct(f.ratePct),
+                date: dateYear(f.fixedUntil),
+              })}
             </td>
           </tr>
           {io ? (
             <tr data-mortgage-end>
-              <td>Repaid</td>
+              <td>{t('Repaid')}</td>
               <td className="right">
-                {io.endDate ? (
-                  <>
-                    at once on <b>{dateYear(io.endDate)}</b> {togo}
-                  </>
-                ) : (
-                  'no end date: the loan stays until you sell the home or arrange otherwise'
-                )}
+                {io.endDate
+                  ? rich('at once on <b>{date}</b> {togo}', {
+                      b: (text) => <b>{text}</b>,
+                      date: dateYear(io.endDate),
+                      togo,
+                    })
+                  : t('no end date: the loan stays until you sell the home or arrange otherwise')}
               </td>
             </tr>
           ) : (
             <tr>
-              <td>Mortgage-free</td>
+              <td>{t('Mortgage-free')}</td>
               <td className="right">
                 {v.payoffDate ? (
                   <>
                     {monthYear(v.payoffDate)} {togo}
                   </>
                 ) : (
-                  'never at this payment: it does not cover the interest'
+                  t('never at this payment: it does not cover the interest')
                 )}
               </td>
             </tr>
           )}
           {v.ltv != null && (
             <tr>
-              <td>Loan to value</td>
+              <td>{t('Loan to value')}</td>
               <td className="right">
-                <b>{v.ltv}%</b> <span className="muted small">· {money0(v.equity)} of the home is yours</span>
+                <b>{shownPct(v.ltv)}%</b>{' '}
+                <span className="muted small">
+                  · {t('{amount} of the home is yours', { amount: money0(v.equity) })}
+                </span>
               </td>
             </tr>
           )}
@@ -214,54 +233,65 @@ function MortgageCard({
       </table>
       {soon && (
         <div className="notice mortgage-warn" data-mortgage-warn>
-          <h3>Your fixed rate ends {v.monthsToRateEnd <= 1 ? 'next month' : `in ${v.monthsToRateEnd} months`}.</h3>
+          <h3>
+            {v.monthsToRateEnd <= 1
+              ? t('Your fixed rate ends next month.')
+              : t('Your fixed rate ends in {n} months.', { n: v.monthsToRateEnd })}
+          </h3>
           <p>
-            At {pct(v.newRatePct)}
-            {v.newRateIsExample
-              ? ' (what a new 10-year fixed rate costs in this example)'
-              : ' (the rate you expect)'}{' '}
-            your payment would be about <b>{money0(v.newPayment)}</b>:{' '}
-            <b>
-              {v.change >= 0 ? '+' : '−'}
-              {money0(Math.abs(v.change))}
-            </b>{' '}
-            a month. Your outlook counts with the new amount from {dateYear(f.fixedUntil)}.
+            {rich(
+              v.newRateIsExample
+                ? 'At {rate} (what a new 10-year fixed rate costs in this example) your payment would be about <b>{payment}</b>: <b>{change}</b> a month. Your outlook counts with the new amount from {date}.'
+                : 'At {rate} (the rate you expect) your payment would be about <b>{payment}</b>: <b>{change}</b> a month. Your outlook counts with the new amount from {date}.',
+              {
+                b: (text) => <b>{text}</b>,
+                rate: pct(v.newRatePct),
+                payment: money0(v.newPayment),
+                change: `${v.change >= 0 ? '+' : '−'}${money0(Math.abs(v.change))}`,
+                date: dateYear(f.fixedUntil),
+              },
+            )}
           </p>
         </div>
       )}
       {io?.endDate && (
         <div className={io.monthsToEnd <= 24 ? 'notice mortgage-warn' : 'mortgage-note'} data-mortgage-due>
-          <h3>
-            {money0(io.dueAtEnd)} due at once on {dateYear(io.endDate)}
-          </h3>
+          <h3>{t('{amount} due at once on {date}', { amount: money0(io.dueAtEnd), date: dateYear(io.endDate) })}</h3>
           <p>
-            An interest-only loan is not repaid along the way. To have the whole amount by then you would set aside
-            about <b>{money0(io.saveMonthly)}</b> a month from now; otherwise arrange a new mortgage with your lender in
-            time. Your outlook counts with the full amount in that month, and a nudge comes two years, one year and
-            three months before.
+            {rich(
+              'An interest-only loan is not repaid along the way. To have the whole amount by then you would set aside about <b>{amount}</b> a month from now; otherwise arrange a new mortgage with your lender in time. Your outlook counts with the full amount in that month, and a nudge comes two years, one year and three months before.',
+              { b: (text) => <b>{text}</b>, amount: money0(io.saveMonthly) },
+            )}
           </p>
         </div>
       )}
       {v.rateEnded && (
         <div className="notice">
           <p>
-            Your fixed period ended. Enter the rate your lender gave you, so the figures and the outlook stay right.
+            {t(
+              'Your fixed period ended. Enter the rate your lender gave you, so the figures and the outlook stay right.',
+            )}
           </p>
         </div>
       )}
       {sim?.total > 0 && <SimulateBlock id={s.id} sim={sim} type={type} onEdit={onEdit} reload={reload} />}
       <p className="muted small">
-        Worked out from the facts you entered and the payment in your transactions, as{' '}
-        {type === 'annuity' ? 'an annuity' : type === 'linear' ? 'a linear mortgage' : 'an interest-only loan'}.
-        Calculations, not advice: your lender's offer decides.
+        {t(
+          type === 'annuity'
+            ? 'Worked out from the facts you entered and the payment in your transactions, as an annuity.'
+            : type === 'linear'
+              ? 'Worked out from the facts you entered and the payment in your transactions, as a linear mortgage.'
+              : 'Worked out from the facts you entered and the payment in your transactions, as an interest-only loan.',
+        )}{' '}
+        {t("Calculations, not advice: your lender's offer decides.")}
       </p>
       <div className="row">
-        <button onClick={onEdit}>Change the figures</button>
+        <button onClick={onEdit}>{t('Change the figures')}</button>
         <button
           className="link"
-          onClick={() => confirm('Forget the mortgage facts? It stays an ordinary recurring payment.') && onForget()}
+          onClick={() => confirm(t('Forget the mortgage facts? It stays an ordinary recurring payment.')) && onForget()}
         >
-          Not a mortgage
+          {t('Not a mortgage')}
         </button>
       </div>
     </section>
@@ -270,10 +300,10 @@ function MortgageCard({
 
 const monthsText = (n: number | null) =>
   n == null
-    ? 'never'
+    ? t('never')
     : n === 0
-      ? 'now'
-      : `${Math.floor(n / 12) ? `${Math.floor(n / 12)} yr` : ''}${n % 12 ? ` ${n % 12} mo` : ''}`.trim();
+      ? t('now')
+      : `${Math.floor(n / 12) ? t('{n} yr', { n: Math.floor(n / 12) }) : ''}${n % 12 ? ` ${t('{n} mo', { n: n % 12 })}` : ''}`.trim();
 
 /**
  * Extra repayments the lender has not processed yet: the app only sends payment orders, so the balance
@@ -304,23 +334,28 @@ function SimulateBlock({
     a = sim.after;
   const rows: [string, string, string, boolean][] = a
     ? [
-        ['Still to repay', money0(b.balance), money0(a.balance), a.balance !== b.balance],
-        ['Each month', money0(b.payment), a.payment === 0 ? 'nothing' : money0(a.payment), a.payment !== b.payment],
-        ['Of which interest', money0(b.interest), money0(a.interest), a.interest !== b.interest],
+        [t('Still to repay'), money0(b.balance), money0(a.balance), a.balance !== b.balance],
         [
-          type === 'interest_only' ? 'Payments to go' : 'Mortgage-free',
-          type === 'interest_only' ? monthsText(b.monthsLeft) : b.payoffDate ? monthYear(b.payoffDate) : 'never',
+          t('Each month'),
+          money0(b.payment),
+          a.payment === 0 ? t('nothing') : money0(a.payment),
+          a.payment !== b.payment,
+        ],
+        [t('Of which interest'), money0(b.interest), money0(a.interest), a.interest !== b.interest],
+        [
+          type === 'interest_only' ? t('Payments to go') : t('Mortgage-free'),
+          type === 'interest_only' ? monthsText(b.monthsLeft) : b.payoffDate ? monthYear(b.payoffDate) : t('never'),
           a.balance === 0
-            ? 'paid off'
+            ? t('paid off')
             : type === 'interest_only'
               ? monthsText(a.monthsLeft)
               : a.payoffDate
                 ? monthYear(a.payoffDate)
-                : 'never',
+                : t('never'),
           a.payoffDate !== b.payoffDate,
         ],
         [
-          'Interest still to pay',
+          t('Interest still to pay'),
           b.interestLeft == null ? '—' : money0(b.interestLeft),
           a.interestLeft == null ? '—' : money0(a.interestLeft),
           b.interestLeft != null && a.interestLeft != null && a.interestLeft !== b.interestLeft,
@@ -330,11 +365,14 @@ function SimulateBlock({
   const saved = a && b.interestLeft != null && a.interestLeft != null ? b.interestLeft - a.interestLeft : null;
   return (
     <div className="mortgage-sim" data-mortgage-sim data-on={String(!!sim.on)}>
-      <h3>Paid extra: {money0(sim.total)}</h3>
+      <h3>{t('Paid extra: {amount}', { amount: money0(sim.total) })}</h3>
       <p className="muted small">
-        {sim.extras.length === 1 ? 'A payment' : `${sim.extras.length} payments`} to your lender since you filled in the
-        balance: {sim.extras.map((e: any) => `${dateYear(e.date)} ${money0(e.amount)}`).join(', ')}. The app only sends
-        the order; your lender takes it off the balance once it is in.
+        {plural(
+          sim.extras.length,
+          'A payment to your lender since you filled in the balance: {list}. The app only sends the order; your lender takes it off the balance once it is in.',
+          '{n} payments to your lender since you filled in the balance: {list}. The app only sends the order; your lender takes it off the balance once it is in.',
+          { list: sim.extras.map((e: any) => `${dateYear(e.date)} ${money0(e.amount)}`).join(', ') },
+        )}
       </p>
       {!sim.possible ? (
         <p className="small" data-sim-reason>
@@ -343,12 +381,12 @@ function SimulateBlock({
       ) : (
         <>
           <label className="count-switch sim-switch">
-            <span>Show it as processed by your lender</span>
+            <span>{t('Show it as processed by your lender')}</span>
             <button
               className={`switch ${sim.on ? 'on' : ''}`}
               role="switch"
               aria-checked={!!sim.on}
-              aria-label="Show the extra repayment as processed by your lender"
+              aria-label={t('Show the extra repayment as processed by your lender')}
               disabled={busy}
               onClick={() => save({ on: !sim.on })}
               data-sim-switch
@@ -358,8 +396,8 @@ function SimulateBlock({
           </label>
           {sim.modeMatters && (
             <div className="sim-mode">
-              <span className="muted small">Your lender</span>
-              <div className="seg" role="group" aria-label="What your lender does with it">
+              <span className="muted small">{t('Your lender')}</span>
+              <div className="seg" role="group" aria-label={t('What your lender does with it')}>
                 <button
                   className={sim.mode === 'payment' ? 'on' : ''}
                   aria-pressed={sim.mode === 'payment'}
@@ -367,7 +405,7 @@ function SimulateBlock({
                   onClick={() => save({ on: sim.on, mode: 'payment' })}
                   data-sim-mode="payment"
                 >
-                  lowers the payment
+                  {t('lowers the payment')}
                 </button>
                 <button
                   className={sim.mode === 'term' ? 'on' : ''}
@@ -376,7 +414,7 @@ function SimulateBlock({
                   onClick={() => save({ on: sim.on, mode: 'term' })}
                   data-sim-mode="term"
                 >
-                  shortens the term
+                  {t('shortens the term')}
                 </button>
               </div>
             </div>
@@ -385,8 +423,8 @@ function SimulateBlock({
             <thead>
               <tr>
                 <th></th>
-                <th className="right">as filled in</th>
-                <th className="right">processed</th>
+                <th className="right">{t('as filled in')}</th>
+                <th className="right">{t('processed')}</th>
               </tr>
             </thead>
             <tbody>
@@ -401,19 +439,25 @@ function SimulateBlock({
           </table>
           {saved != null && saved > 0 && (
             <p className="good small" data-sim-saved>
-              ✓ About {money0(saved)} less interest in total
-              {sim.mode === 'term' && sim.modeMatters ? ', and done sooner' : ''}.
+              {t(
+                sim.mode === 'term' && sim.modeMatters
+                  ? '✓ About {amount} less interest in total, and done sooner.'
+                  : '✓ About {amount} less interest in total.',
+                { amount: money0(saved) },
+              )}
             </p>
           )}
           <p className="muted small">
             {sim.on
-              ? 'Simulated: the card and your outlook count with it from your next payment. '
-              : 'Switch it on to see it on the card and in your outlook now. '}
-            When your lender confirms the new balance,{' '}
-            <button className="link" onClick={onEdit}>
-              fill it in
-            </button>
-            : the simulation then ends by itself.
+              ? t('Simulated: the card and your outlook count with it from your next payment.')
+              : t('Switch it on to see it on the card and in your outlook now.')}{' '}
+            {rich('When your lender confirms the new balance, <a>fill it in</a>: the simulation then ends by itself.', {
+              a: (text) => (
+                <button className="link" onClick={onEdit}>
+                  {text}
+                </button>
+              ),
+            })}
           </p>
         </>
       )}
@@ -436,44 +480,70 @@ function KewBlock({ k, onEdit }: { k: any; onEdit: () => void }) {
   return (
     <div className="notice" data-kew>
       <h3>
-        Tax at the payout <span className="muted small">· {KEW_NAME[k.product]}</span>
+        {t('Tax at the payout')} <span className="muted small">· {KEW_NAME[k.product]}</span>
       </h3>
       {!k.eligible ? (
         <p data-kew-verdict>
-          This started in 2013 or later. Since 2013 no new KEW, SEW or BEW can be taken out, so the savings count in box
-          3 and there is no exemption at the payout.
+          {t(
+            'This started in 2013 or later. Since 2013 no new KEW, SEW or BEW can be taken out, so the savings count in box 3 and there is no exemption at the payout.',
+          )}
         </p>
       ) : k.taxFree ? (
         <p data-kew-verdict>
-          ✓ <b>No income tax expected.</b> The payout of {money0(k.payout)} stays within your exemption of{' '}
-          {money0(k.available)}
-          {k.partner ? ' (you and your partner each have one)' : ''}, as long as the conditions below hold.
+          {rich(
+            k.partner
+              ? '✓ <b>No income tax expected.</b> The payout of {payout} stays within your exemption of {available} (you and your partner each have one), as long as the conditions below hold.'
+              : '✓ <b>No income tax expected.</b> The payout of {payout} stays within your exemption of {available}, as long as the conditions below hold.',
+            { b: (text) => <b>{text}</b>, payout: money0(k.payout), available: money0(k.available) },
+          )}
         </p>
       ) : k.taxable !== null ? (
         <p data-kew-verdict>
-          About <b>{money0(k.taxable)}</b> of accrued interest is above your exemption of {money0(k.available)} and is
-          taxed in box 1, as income from your home. That is (payout − exemption) ÷ payout × interest: (
-          {money0(k.payout)} − {money0(k.available)}) ÷ {money0(k.payout)} × {money0(k.interest)}.
+          {rich(
+            'About <b>{taxable}</b> of accrued interest is above your exemption of {available} and is taxed in box 1, as income from your home. That is (payout − exemption) ÷ payout × interest: ({payout} − {available}) ÷ {payout} × {interest}.',
+            {
+              b: (text) => <b>{text}</b>,
+              taxable: money0(k.taxable),
+              available: money0(k.available),
+              payout: money0(k.payout),
+              interest: money0(k.interest),
+            },
+          )}
         </p>
       ) : (
         <p data-kew-verdict>
-          The payout of {money0(k.payout)} is more than your exemption of {money0(k.available)}.{' '}
-          <button className="link" onClick={onEdit}>
-            Fill in the premiums paid
-          </button>{' '}
-          from your yearly statement to see the interest that is taxed.
+          {rich(
+            'The payout of {payout} is more than your exemption of {available}. <a>Fill in the premiums paid</a> from your yearly statement to see the interest that is taxed.',
+            {
+              a: (text) => (
+                <button className="link" onClick={onEdit}>
+                  {text}
+                </button>
+              ),
+              payout: money0(k.payout),
+              available: money0(k.available),
+            },
+          )}
         </p>
       )}
       {k.eligible && (
         <p className="muted small">
-          Exemption: €{(k.exemption / 100).toLocaleString('en-IE')} {k.partner ? 'for the two of you' : 'per person'},
-          once in a lifetime
-          {k.exemptionKnown
-            ? ` (${k.year})`
-            : `, the 2026 amount: it rises with inflation, so in ${k.year} it will be a little higher`}
-          . It never covers more than the payout repays of the loan.
+          {t(
+            k.exemptionKnown
+              ? k.partner
+                ? 'Exemption: {amount} for the two of you, once in a lifetime ({year}).'
+                : 'Exemption: {amount} per person, once in a lifetime ({year}).'
+              : k.partner
+                ? 'Exemption: {amount} for the two of you, once in a lifetime, the 2026 amount: it rises with inflation, so in {year} it will be a little higher.'
+                : 'Exemption: {amount} per person, once in a lifetime, the 2026 amount: it rises with inflation, so in {year} it will be a little higher.',
+            { amount: money0(k.exemption), year: k.year },
+          )}{' '}
+          {t('It never covers more than the payout repays of the loan.')}
           {k.premiums !== null &&
-            ` Premiums by then: ${money0(k.premiums)}, so ${money0(k.interest)} of the payout is interest.`}
+            ` ${t('Premiums by then: {premiums}, so {interest} of the payout is interest.', {
+              premiums: money0(k.premiums),
+              interest: money0(k.interest),
+            })}`}
         </p>
       )}
       <ul className="kew-conditions" data-kew-conditions>
@@ -484,8 +554,9 @@ function KewBlock({ k, onEdit }: { k: any; onEdit: () => void }) {
         ))}
       </ul>
       <p className="muted small">
-        The rules of the Belastingdienst for 2026. The app works it out from your figures; it does not fill in your tax
-        return and this is not tax advice. Your provider's statement at the payout gives the exact amounts.
+        {t(
+          "The rules of the Belastingdienst for 2026. The app works it out from your figures; it does not fill in your tax return and this is not tax advice. Your provider's statement at the payout gives the exact amounts.",
+        )}
       </p>
     </div>
   );
@@ -503,87 +574,110 @@ function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onFo
   return (
     <section className="card mortgage" data-mortgage="card" data-mortgage-type="savings">
       <div className="card-head">
-        <h2>Your savings mortgage</h2>
+        <h2>{t('Your savings mortgage')}</h2>
         <span>
           <a className="small all-parts" href="#mortgage">
-            All loan parts ›
+            {t('All loan parts ›')}
           </a>
-          <span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span>
+          <span className="tag">{s.product.example ? t('example figures') : t('from your own figures')}</span>
         </span>
       </div>
       <table className="facts-table">
         <tbody>
           <tr>
-            <td>Loan, interest only</td>
+            <td>{t('Loan, interest only')}</td>
             <td className="right">
               <b>{money0(f.balance)}</b>{' '}
               <span className="muted small">
-                at {pct(f.ratePct)}, {v.rateEnded ? 'fixed period ended' : `fixed until ${dateYear(f.fixedUntil)}`}
+                {t(v.rateEnded ? 'at {rate}, fixed period ended' : 'at {rate}, fixed until {date}', {
+                  rate: pct(f.ratePct),
+                  date: dateYear(f.fixedUntil),
+                })}
               </span>
             </td>
           </tr>
           <tr>
-            <td>Of each payment</td>
+            <td>{t('Of each payment')}</td>
             <td className="right">
-              {money0(v.interest)} interest, {money0(sv.deposit)} into the savings
+              {t('{interest} interest, {deposit} into the savings', {
+                interest: money0(v.interest),
+                deposit: money0(sv.deposit),
+              })}
             </td>
           </tr>
           <tr>
-            <td>Blocked savings</td>
+            <td>{t('Blocked savings')}</td>
             <td className="right">
               <b>{money0(sv.balance)}</b>{' '}
               <span className="muted small">
-                at {pct(sv.ratePct)}, earning {money0(sv.earned)} a month
+                {t('at {rate}, earning {amount} a month', { rate: pct(sv.ratePct), amount: money0(sv.earned) })}
               </span>
             </td>
           </tr>
           <tr>
-            <td>What it really costs</td>
+            <td>{t('What it really costs')}</td>
             <td className="right">
-              <b>{money0(sv.netCost)}</b> a month{' '}
-              <span className="muted small">(interest paid minus interest earned)</span>
+              {rich('<b>{amount}</b> a month', { b: (text) => <b>{text}</b>, amount: money0(sv.netCost) })}{' '}
+              <span className="muted small">{t('(interest paid minus interest earned)')}</span>
             </td>
           </tr>
           <tr>
-            <td>On {dateYear(sv.targetDate)}</td>
+            <td>{t('On {date}', { date: dateYear(sv.targetDate) })}</td>
             <td className="right">
-              expected <b>{money0(sv.projected)}</b> of the {money0(sv.target)} target{' '}
-              <span className="muted small">
-                ({years} years{months ? ` ${months} months` : ''} to go)
-              </span>
+              {rich('expected <b>{projected}</b> of the {target} target', {
+                b: (text) => <b>{text}</b>,
+                projected: money0(sv.projected),
+                target: money0(sv.target),
+              })}{' '}
+              <span className="muted small">{t('({time} to go)', { time: yearsMonths(years, months) })}</span>
             </td>
           </tr>
           <tr>
-            <td>Mortgage-free</td>
+            <td>{t('Mortgage-free')}</td>
             <td className="right">
               {sv.loanLeft === 0 ? (
                 <>
-                  {monthYear(sv.targetDate)} <span className="muted small">the savings pay off the loan</span>
+                  {monthYear(sv.targetDate)} <span className="muted small">{t('the savings pay off the loan')}</span>
                 </>
               ) : (
-                <>not yet: {money0(sv.loanLeft)} stays a loan</>
+                t('not yet: {amount} stays a loan', { amount: money0(sv.loanLeft) })
               )}
             </td>
           </tr>
           <tr data-payout>
-            <td>After the payout</td>
+            <td>{t('After the payout')}</td>
             <td className="right">
-              from {monthYear(sv.payoutFrom)}:{' '}
-              <b>{sv.paymentAfter === 0 ? 'nothing to pay' : `${money0(sv.paymentAfter)} a month`}</b>
+              {rich(
+                sv.paymentAfter === 0 ? 'from {month}: <b>nothing to pay</b>' : 'from {month}: <b>{amount} a month</b>',
+                {
+                  b: (text) => <b>{text}</b>,
+                  month: monthYear(sv.payoutFrom),
+                  amount: money0(sv.paymentAfter),
+                },
+              )}
               <div className="muted small">
                 {sv.loanLeft === 0
-                  ? `the ${money0(sv.depositStops)} deposit and the ${money0(sv.interestBefore)} interest stop`
-                  : `the ${money0(sv.depositStops)} deposit stops, the interest drops by ${money0(sv.interestStops)}`}
-                : {money0(sv.paymentBefore - sv.paymentAfter)} a month less
+                  ? t('the {deposit} deposit and the {interest} interest stop: {less} a month less', {
+                      deposit: money0(sv.depositStops),
+                      interest: money0(sv.interestBefore),
+                      less: money0(sv.paymentBefore - sv.paymentAfter),
+                    })
+                  : t('the {deposit} deposit stops, the interest drops by {drop}: {less} a month less', {
+                      deposit: money0(sv.depositStops),
+                      drop: money0(sv.interestStops),
+                      less: money0(sv.paymentBefore - sv.paymentAfter),
+                    })}
               </div>
             </td>
           </tr>
           {v.ltv != null && (
             <tr>
-              <td>Loan to value</td>
+              <td>{t('Loan to value')}</td>
               <td className="right">
-                <b>{v.ltv}%</b>{' '}
-                <span className="muted small">· loan minus savings · {money0(v.equity)} of the home is yours</span>
+                <b>{shownPct(v.ltv)}%</b>{' '}
+                <span className="muted small">
+                  · {t('loan minus savings')} · {t('{amount} of the home is yours', { amount: money0(v.equity) })}
+                </span>
               </td>
             </tr>
           )}
@@ -592,73 +686,105 @@ function SavingsCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; onFo
       <div
         className="progress-bar"
         role="img"
-        aria-label={`Savings ${Math.round((sv.balance / sv.target) * 100)}% of the target`}
+        aria-label={t('Savings {share}% of the target', { share: Math.round((sv.balance / sv.target) * 100) })}
       >
         <span style={{ width: `${Math.min(100, (sv.balance / sv.target) * 100)}%` }} />
       </div>
-      <p className="muted small">Saved {Math.round((sv.balance / sv.target) * 100)}% of the target so far.</p>
+      <p className="muted small">
+        {t('Saved {share}% of the target so far.', { share: Math.round((sv.balance / sv.target) * 100) })}
+      </p>
       {short ? (
         <div className="notice mortgage-warn" data-mortgage-short>
-          <h3>{money0(sv.shortfall)} short of the target</h3>
+          <h3>{t('{amount} short of the target', { amount: money0(sv.shortfall) })}</h3>
           <p>
-            At this deposit the savings reach {money0(sv.projected)}. To reach {money0(sv.target)} on{' '}
-            {dateYear(sv.targetDate)} you would put in about <b>{money0(sv.depositNeeded)}</b> a month instead of{' '}
-            {money0(sv.deposit)}. Otherwise {money0(sv.loanLeft)} stays a loan, at about {money0(sv.paymentAfter)}{' '}
-            interest a month. Your outlook counts with that.
+            {rich(
+              'At this deposit the savings reach {projected}. To reach {target} on {date} you would put in about <b>{needed}</b> a month instead of {deposit}. Otherwise {left} stays a loan, at about {interest} interest a month. Your outlook counts with that.',
+              {
+                b: (text) => <b>{text}</b>,
+                projected: money0(sv.projected),
+                target: money0(sv.target),
+                date: dateYear(sv.targetDate),
+                needed: money0(sv.depositNeeded),
+                deposit: money0(sv.deposit),
+                left: money0(sv.loanLeft),
+                interest: money0(sv.paymentAfter),
+              },
+            )}
           </p>
         </div>
       ) : (
         <p className="good small" data-mortgage-ontrack>
-          ✓ On track: on {dateYear(sv.targetDate)} the savings pay off{' '}
-          {sv.loanLeft ? `${money0(sv.paysOff)} of the loan` : 'the loan'} and{' '}
-          {sv.loanLeft ? `the payment drops to about ${money0(sv.paymentAfter)}` : 'the monthly payment stops'}. Your
-          outlook counts with it.
+          {sv.loanLeft
+            ? t(
+                '✓ On track: on {date} the savings pay off {paysOff} of the loan and the payment drops to about {payment}. Your outlook counts with it.',
+                {
+                  date: dateYear(sv.targetDate),
+                  paysOff: money0(sv.paysOff),
+                  payment: money0(sv.paymentAfter),
+                },
+              )
+            : t(
+                '✓ On track: on {date} the savings pay off the loan and the monthly payment stops. Your outlook counts with it.',
+                { date: dateYear(sv.targetDate) },
+              )}
         </p>
       )}
       {soon && (
         <div className="notice mortgage-warn" data-mortgage-warn>
-          <h3>Your fixed rate ends {v.monthsToRateEnd <= 1 ? 'next month' : `in ${v.monthsToRateEnd} months`}.</h3>
+          <h3>
+            {v.monthsToRateEnd <= 1
+              ? t('Your fixed rate ends next month.')
+              : t('Your fixed rate ends in {n} months.', { n: v.monthsToRateEnd })}
+          </h3>
           <p>
-            At {pct(v.newRatePct)}
-            {v.newRateIsExample
-              ? ' (what a new 10-year fixed rate costs in this example)'
-              : ' (the rate you expect)'}{' '}
-            the interest changes and your payment would be about <b>{money0(v.newPayment)}</b>:{' '}
-            <b>
-              {v.change >= 0 ? '+' : '−'}
-              {money0(Math.abs(v.change))}
-            </b>{' '}
-            a month. Ask your lender whether the savings rate changes with it.
+            {rich(
+              v.newRateIsExample
+                ? 'At {rate} (what a new 10-year fixed rate costs in this example) the interest changes and your payment would be about <b>{payment}</b>: <b>{change}</b> a month. Ask your lender whether the savings rate changes with it.'
+                : 'At {rate} (the rate you expect) the interest changes and your payment would be about <b>{payment}</b>: <b>{change}</b> a month. Ask your lender whether the savings rate changes with it.',
+              {
+                b: (text) => <b>{text}</b>,
+                rate: pct(v.newRatePct),
+                payment: money0(v.newPayment),
+                change: `${v.change >= 0 ? '+' : '−'}${money0(Math.abs(v.change))}`,
+              },
+            )}
           </p>
         </div>
       )}
       {s.product.simulation?.total > 0 && (
         <p className="small" data-sim-reason>
-          You paid {money0(s.product.simulation.total)} extra to your lender. {s.product.simulation.reason}
+          {t('You paid {amount} extra to your lender.', { amount: money0(s.product.simulation.total) })}{' '}
+          {s.product.simulation.reason}
         </p>
       )}
       {sv.taxView ? (
         <KewBlock k={sv.taxView} onEdit={onEdit} />
       ) : (
         <p className="muted small" data-kew-ask>
-          Taken out before 2013? Then it is probably a KEW or SEW, and the payout can be tax-free.{' '}
-          <button className="link" onClick={onEdit}>
-            Add the tax facts
-          </button>{' '}
-          to see it.
+          {rich(
+            'Taken out before 2013? Then it is probably a KEW or SEW, and the payout can be tax-free. <a>Add the tax facts</a> to see it.',
+            {
+              a: (text) => (
+                <button className="link" onClick={onEdit}>
+                  {text}
+                </button>
+              ),
+            },
+          )}
         </p>
       )}
       <p className="muted small">
-        Worked out from the facts you entered and the payment in your transactions: interest on the loan, the rest into
-        the savings with monthly interest. Calculations, not advice: your lender's figures decide.
+        {t(
+          "Worked out from the facts you entered and the payment in your transactions: interest on the loan, the rest into the savings with monthly interest. Calculations, not advice: your lender's figures decide.",
+        )}
       </p>
       <div className="row">
-        <button onClick={onEdit}>Change the figures</button>
+        <button onClick={onEdit}>{t('Change the figures')}</button>
         <button
           className="link"
-          onClick={() => confirm('Forget the mortgage facts? It stays an ordinary recurring payment.') && onForget()}
+          onClick={() => confirm(t('Forget the mortgage facts? It stays an ordinary recurring payment.')) && onForget()}
         >
-          Not a mortgage
+          {t('Not a mortgage')}
         </button>
       </div>
     </section>
@@ -758,21 +884,22 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
     <form className="card mortgage-form" data-mortgage="form" onSubmit={save}>
       <h2>
         {type === 'annuity' || type === 'linear'
-          ? 'Three facts from your mortgage papers'
-          : 'The facts from your mortgage papers'}
+          ? t('Three facts from your mortgage papers')
+          : t('The facts from your mortgage papers')}
       </h2>
       <p className="muted">
-        Your lender's yearly statement has them. Only you see these; change them whenever new figures come.
+        {t("Your lender's yearly statement has them. Only you see these; change them whenever new figures come.")}
       </p>
       {s.fromPlan && !s.product && (
         <p className="muted small" data-mortgage-plan-note>
-          🏡 Filled in from <a href="#goals">what you worked out when buying your home</a>: what is left after the
-          payments since then, the rate and how long it is fixed, and the price as the value of the home. Check it
-          against your mortgage papers.
+          {rich(
+            '🏡 Filled in from <a>what you worked out when buying your home</a>: what is left after the payments since then, the rate and how long it is fixed, and the price as the value of the home. Check it against your mortgage papers.',
+            { a: (text) => <a href="#goals">{text}</a> },
+          )}
         </p>
       )}
       <fieldset className="mortgage-type" data-mortgage-kind>
-        <legend>How is it repaid?</legend>
+        <legend>{t('How is it repaid?')}</legend>
         {TYPES.map(([k, name, what]) => (
           <label key={k}>
             <input
@@ -794,11 +921,11 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
       </fieldset>
       <div className="mortgage-fields">
         <label>
-          {type === 'savings' || type === 'interest_only' ? 'The loan' : 'Still to repay'}
+          {type === 'savings' || type === 'interest_only' ? t('The loan') : t('Still to repay')}
           <input
             className={bad('balance')}
             inputMode="decimal"
-            placeholder="€ 376,000"
+            placeholder={money0(37600000)}
             value={balance}
             onChange={(e) => {
               setBalance(e.target.value);
@@ -808,11 +935,11 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
           />
         </label>
         <label>
-          Interest rate
+          {t('Interest rate')}
           <input
             className={bad('ratePct')}
             inputMode="decimal"
-            placeholder="1.9 %"
+            placeholder={`${shownPct(1.9)} %`}
             value={rate}
             onChange={(e) => {
               setRate(e.target.value);
@@ -822,7 +949,7 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
           />
         </label>
         <label>
-          Rate fixed until
+          {t('Rate fixed until')}
           <input
             className={bad('fixedUntil')}
             type="date"
@@ -835,21 +962,21 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
           />
         </label>
         <label>
-          Home value <span className="muted small">(optional)</span>
+          {t('Home value')} <span className="muted small">{t('(optional)')}</span>
           <input
             className={bad('homeValue')}
             inputMode="decimal"
-            placeholder="WOZ value"
+            placeholder={t('WOZ value')}
             value={home}
             onChange={(e) => setHome(e.target.value)}
           />
         </label>
         <label>
-          Rate after that <span className="muted small">(optional)</span>
+          {t('Rate after that')} <span className="muted small">{t('(optional)')}</span>
           <input
             className={bad('newRatePct')}
             inputMode="decimal"
-            placeholder={`${asPct(s.exampleNewRate)} % if you leave it empty`}
+            placeholder={t('{rate} % if you leave it empty', { rate: shownPct(s.exampleNewRate) })}
             value={newRate}
             onChange={(e) => setNewRate(e.target.value)}
           />
@@ -858,7 +985,7 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
       {type === 'interest_only' && (
         <div className="mortgage-fields" data-mortgage-end-field>
           <label>
-            Repaid at once on <span className="muted small">(optional)</span>
+            {t('Repaid at once on')} <span className="muted small">{t('(optional)')}</span>
             <input
               className={bad('endDate')}
               type="date"
@@ -874,47 +1001,48 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
       )}
       {type === 'savings' && (
         <>
-          <h3>The blocked savings account</h3>
+          <h3>{t('The blocked savings account')}</h3>
           <p className="muted small">
-            The part of your payment above the interest goes in here. It earns interest and can't be touched; on the
-            target date it pays off the loan.
+            {t(
+              "The part of your payment above the interest goes in here. It earns interest and can't be touched; on the target date it pays off the loan.",
+            )}
           </p>
           <div className="mortgage-fields" data-mortgage-savings-fields>
             <label>
-              Savings now
+              {t('Savings now')}
               <input
                 className={bad('savings.balance')}
                 inputMode="decimal"
-                placeholder="€ 112,000"
+                placeholder={money0(11200000)}
                 value={sBalance}
                 onChange={mine(setSBalance)}
                 required
               />
             </label>
             <label>
-              Savings rate
+              {t('Savings rate')}
               <input
                 className={bad('savings.ratePct')}
                 inputMode="decimal"
-                placeholder="3.9 %"
+                placeholder={`${shownPct(3.9)} %`}
                 value={sRate}
                 onChange={mine(setSRate)}
                 required
               />
             </label>
             <label>
-              Target amount
+              {t('Target amount')}
               <input
                 className={bad('savings.target')}
                 inputMode="decimal"
-                placeholder="usually the loan"
+                placeholder={t('usually the loan')}
                 value={sTarget}
                 onChange={mine(setSTarget)}
                 required
               />
             </label>
             <label>
-              Target date
+              {t('Target date')}
               <input
                 className={bad('savings.targetDate')}
                 type="date"
@@ -934,12 +1062,13 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
                 setError(null);
               }}
             />{' '}
-            Taken out before 2013 as a KEW, SEW or BEW <span className="muted small">(for the tax at the payout)</span>
+            {t('Taken out before 2013 as a KEW, SEW or BEW')}{' '}
+            <span className="muted small">{t('(for the tax at the payout)')}</span>
           </label>
           {hasTax && (
             <div className="mortgage-fields" data-kew-fields>
               <label>
-                Kind
+                {t('Kind')}
                 <select
                   className={bad('savings.tax.product')}
                   value={tProduct}
@@ -948,13 +1077,13 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
                     setExample(false);
                   }}
                 >
-                  <option value="kew">KEW · insurer</option>
-                  <option value="sew">SEW · bank savings</option>
-                  <option value="bew">BEW · investing</option>
+                  <option value="kew">{t('KEW · insurer')}</option>
+                  <option value="sew">{t('SEW · bank savings')}</option>
+                  <option value="bew">{t('BEW · investing')}</option>
                 </select>
               </label>
               <label>
-                Started on
+                {t('Started on')}
                 <input
                   className={bad('savings.tax.startedOn')}
                   type="date"
@@ -964,21 +1093,21 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
                 />
               </label>
               <label>
-                Premiums paid so far <span className="muted small">(optional)</span>
+                {t('Premiums paid so far')} <span className="muted small">{t('(optional)')}</span>
                 <input
                   className={bad('savings.tax.premiumsPaid')}
                   inputMode="decimal"
-                  placeholder="on your yearly statement"
+                  placeholder={t('on your yearly statement')}
                   value={tPaid}
                   onChange={mine(setTPaid)}
                 />
               </label>
               <label>
-                Exemption used before <span className="muted small">(optional)</span>
+                {t('Exemption used before')} <span className="muted small">{t('(optional)')}</span>
                 <input
                   className={bad('savings.tax.exemptionUsed')}
                   inputMode="decimal"
-                  placeholder="€ 0"
+                  placeholder={money0(0)}
                   value={tUsed}
                   onChange={mine(setTUsed)}
                 />
@@ -995,25 +1124,29 @@ function MortgageForm({ s, onDone, onBack }: { s: any; onDone: () => void; onBac
                   setExample(false);
                 }}
               />{' '}
-              My partner and I are both beneficiaries <span className="muted small">(an exemption each)</span>
+              {t('My partner and I are both beneficiaries')}{' '}
+              <span className="muted small">{t('(an exemption each)')}</span>
             </label>
           )}
         </>
       )}
       {(s.examples?.[type] ?? s.example) && (
         <p className="muted small">
-          No papers at hand?{' '}
-          <button type="button" className="link" data-mortgage-example onClick={fill}>
-            Fill in example figures
-          </button>{' '}
-          that fit your payment of {money(s.amount)}.
+          {rich('No papers at hand? <a>Fill in example figures</a> that fit your payment of {amount}.', {
+            a: (text) => (
+              <button type="button" className="link" data-mortgage-example onClick={fill}>
+                {text}
+              </button>
+            ),
+            amount: money(s.amount),
+          })}
         </p>
       )}
       {error && <p className="error">{error.text}</p>}
       <div className="row">
-        <button className="primary">Save</button>
+        <button className="primary">{t('Save')}</button>
         <button type="button" onClick={onBack}>
-          Back
+          {t('Back')}
         </button>
       </div>
     </form>

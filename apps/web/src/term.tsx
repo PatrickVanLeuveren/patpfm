@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Term as TermText, Terms } from '@patpfm/api-contract';
 import { api } from './api';
+import { t } from './i18n';
 
 /** The texts are the same for everyone and do not change while the app is open: asked for once. */
 let texts: Promise<TermText[]> | null = null;
@@ -24,7 +25,7 @@ export function Term({ id }: { id: string }) {
   const text = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
-    load().then((all) => setTerm(all.find((t) => t.id === id) ?? null));
+    load().then((all) => setTerm(all.find((x) => x.id === id) ?? null));
     const away = (e: MouseEvent) =>
       !box.current?.contains(e.target as Node) && !text.current?.contains(e.target as Node) && setOpen(false);
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
@@ -41,8 +42,8 @@ export function Term({ id }: { id: string }) {
         type="button"
         className="term-ask"
         aria-expanded={open}
-        aria-label="What does this mean?"
-        title="What does this mean?"
+        aria-label={t('What does this mean?')}
+        title={t('What does this mean?')}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -65,7 +66,7 @@ export function Term({ id }: { id: string }) {
                 </a>
               )}
               <button type="button" className="link" onClick={() => setOpen(false)}>
-                Close
+                {t('Close')}
               </button>
             </span>
           </span>,

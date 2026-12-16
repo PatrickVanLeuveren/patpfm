@@ -14,6 +14,8 @@ import { evaluateRules, type RuleInput } from './nudges.js';
 import { rng } from './seed.js';
 import { ensureRule } from './subscriptions.js';
 import { isUuid } from './values.js';
+import { t } from './i18n.js';
+import { inLanguage, isLanguage } from './language.js';
 
 /** A consent to read an account is valid for 180 days, then the user has to give it again. */
 export const CONSENT_DAYS = 180;
@@ -139,8 +141,8 @@ function consentSubject(
     date: dayIn(new Date(r.expires)),
     key: key ?? (ended ? 'ended' : 'soon'),
     vars: {
-      when: ended ? 'has ended' : daysLeft === 1 ? 'ends tomorrow' : `ends in ${daysLeft} days`,
-      valid: ended ? 'was valid' : 'is valid',
+      when: ended ? t('has ended') : daysLeft === 1 ? t('ends tomorrow') : t('ends in {n} days', { n: daysLeft ?? 0 }),
+      valid: ended ? t('was valid') : t('is valid'),
       days: String(Math.max(0, daysLeft ?? 0)),
     },
   };
@@ -197,7 +199,11 @@ export async function remindConsent(
   // A process that started late (a consent that was already running) does not send two reminders at once.
   if (stage === 'soon' && daysLeft !== null && daysLeft <= 3)
     return { nudged: false, why: 'the last reminder follows' };
-  await ensureRule(c, r.userId, 'consent_expiring', CONSENT_RULE);
-  const sent = await evaluateRules(c, r.userId, today(), 'consent_expiring', [consentSubject(r, now, stage)]);
+  // The process asks outside any request: the reminder is written in the language of the user it is for.
+  const lang = (await c.query(`SELECT language FROM app_user WHERE id = $1`, [r.userId])).rows[0]?.language;
+  const sent = await inLanguage(isLanguage(lang) ? lang : 'en', async () => {
+    await ensureRule(c, r.userId, 'consent_expiring', CONSENT_RULE);
+    return evaluateRules(c, r.userId, today(), 'consent_expiring', [consentSubject(r, now, stage)]);
+  });
   return { nudged: sent > 0, why: sent ? 'sent' : 'sent before, or the rule is off or muted' };
 }

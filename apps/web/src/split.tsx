@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { addDaysTo, api, day, money, todayIs } from './api';
+import { plural, rich, t } from './i18n';
 import { useData } from './usedata';
 import { payLink } from './paylink';
 
@@ -13,7 +14,7 @@ const euros = (s: string) => {
 };
 const asEuros = (c: number) => (c / 100).toFixed(2);
 const inDays = (n: number) => addDaysTo(todayIs(), n);
-const STATUS: Record<string, string> = { open: 'to come', paid: 'paid back', forgiven: 'let go' };
+const STATUS: Record<string, string> = { open: t('to come'), paid: t('paid back'), forgiven: t('let go') };
 
 /** The text the user sends to ask for a share: the app never contacts anyone itself. */
 export const reminderText = (
@@ -27,8 +28,24 @@ export const reminderText = (
   },
   me?: string | null,
 ) => {
-  const name = s.link?.url ? s.link.fromName : me;
-  return `Hi ${s.name.split(' ')[0]}, a friendly reminder: your share of ${s.what} (${day(s.paidOn)}) is ${money(s.amount)}.${s.payTo ? ` Could you pay it to ${s.payTo}${name ? ` (${name})` : ''}?` : ' Could you pay it back to me?'}${s.link?.url ? ` The details: ${s.link.url}` : ''} Thanks!`;
+  const holder = s.link?.url ? s.link.fromName : me;
+  return [
+    t('Hi {name}, a friendly reminder: your share of {what} ({date}) is {amount}.', {
+      name: s.name.split(' ')[0],
+      what: s.what,
+      date: day(s.paidOn),
+      amount: money(s.amount),
+    }),
+    !s.payTo
+      ? t('Could you pay it back to me?')
+      : holder
+        ? t('Could you pay it to {account} ({holder})?', { account: s.payTo, holder })
+        : t('Could you pay it to {account}?', { account: s.payTo }),
+    s.link?.url && t('The details: {url}', { url: s.link.url }),
+    t('Thanks!'),
+  ]
+    .filter(Boolean)
+    .join(' ');
 };
 
 /**
@@ -50,23 +67,25 @@ function RequestLink({ s, me, reload }: { s: any; me: string | null; reload: () 
       .catch((e) => setError(e.message));
   const withdraw = () =>
     confirm(
-      'Withdraw the link? The page then says the request is closed, and it stops in the app of whoever added it.',
+      t('Withdraw the link? The page then says the request is closed, and it stops in the app of whoever added it.'),
     ) && api(`/payment-requests/${s.id}/link`, { method: 'DELETE' }).then(reload);
   const l = s.link;
   if (!l?.url)
     return (
       <div className="request-link" data-request-link="none">
         <p className="muted small">
-          Add a link to the reminder: it shows the amount, your account number and what it was for. If{' '}
-          {s.name.split(' ')[0]} uses this app too, they can add it to theirs, with a reminder from their own app.
+          {t(
+            'Add a link to the reminder: it shows the amount, your account number and what it was for. If {name} uses this app too, they can add it to theirs, with a reminder from their own app.',
+            { name: s.name.split(' ')[0] },
+          )}
         </p>
         <div className="row">
           <label className="small">
-            Your name on it{' '}
+            {t('Your name on it')}{' '}
             <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-link-name />
           </label>
           <button onClick={make} disabled={!name.trim()} data-link-make>
-            {l ? 'Open the link again' : 'Add a link'}
+            {l ? t('Open the link again') : t('Add a link')}
           </button>
         </div>
         {error && <p className="error small">{error}</p>}
@@ -75,19 +94,29 @@ function RequestLink({ s, me, reload }: { s: any; me: string | null; reload: () 
   return (
     <div className="request-link" data-request-link="open">
       <p className="small">
-        Link{' '}
+        {t('Link')}{' '}
         <span className="muted">
-          · made {day(l.createdAt.slice(0, 10))}
-          {l.addedAt ? '' : '. You only see whether they added it to their app, if they let you'}
+          {'· '}
+          {l.addedAt
+            ? t('made {date}', { date: day(l.createdAt.slice(0, 10)) })
+            : t('made {date}. You only see whether they added it to their app, if they let you', {
+                date: day(l.createdAt.slice(0, 10)),
+              })}
         </span>
         {l.addedAt && (
           <span className="status good" data-link-added>
-            in their app since {day(l.addedAt.slice(0, 10))}
+            {t('in their app since {date}', { date: day(l.addedAt.slice(0, 10)) })}
           </span>
         )}
       </p>
       <div className="row link-row">
-        <input readOnly value={l.url} onFocus={(e) => e.target.select()} aria-label="The request link" data-link-url />
+        <input
+          readOnly
+          value={l.url}
+          onFocus={(e) => e.target.select()}
+          aria-label={t('The request link')}
+          data-link-url
+        />
         <button
           onClick={() =>
             navigator.clipboard
@@ -96,12 +125,12 @@ function RequestLink({ s, me, reload }: { s: any; me: string | null; reload: () 
               .catch(() => {})
           }
         >
-          Copy link
+          {t('Copy link')}
         </button>
         <button className="link" onClick={withdraw} data-link-withdraw>
-          Withdraw
+          {t('Withdraw')}
         </button>
-        {copied && <span className="muted small">Copied</span>}
+        {copied && <span className="muted small">{t('Copied')}</span>}
       </div>
     </div>
   );
@@ -111,25 +140,27 @@ function RequestLink({ s, me, reload }: { s: any; me: string | null; reload: () 
  * Split a payment you made: who pays you back how much and by when. Only your own share counts in
  * your categories; the rest is expected back and shows in the outlook until it comes in.
  */
-export function SplitCard({ t, reload }: { t: any; reload: () => void }) {
+export function SplitCard({ t: tx, reload }: { t: any; reload: () => void }) {
   const [editing, setEditing] = useState(false);
-  if (t.amount >= 0 || t.internal)
-    return t.paysBackShare ? (
+  if (tx.amount >= 0 || tx.internal)
+    return tx.paysBackShare ? (
       <section className="card" data-split="repayment">
-        <h2>Paid back to you</h2>
+        <h2>{t('Paid back to you')}</h2>
         <p className="muted">
-          This paid back a share of a payment you split, so it is not counted as income. See{' '}
-          <a href="#pay">Pay → Owed to you</a>.
+          {rich(
+            'This paid back a share of a payment you split, so it is not counted as income. See <a>Pay → Owed to you</a>.',
+            { a: (text) => <a href="#pay">{text}</a> },
+          )}
         </p>
       </section>
     ) : null;
-  const shares: any[] = t.shares ?? [];
-  const total = -t.amount,
-    own = total - t.sharedOut;
+  const shares: any[] = tx.shares ?? [];
+  const total = -tx.amount,
+    own = total - tx.sharedOut;
   if (editing)
     return (
       <SplitForm
-        t={t}
+        t={tx}
         onDone={() => {
           setEditing(false);
           reload();
@@ -140,30 +171,32 @@ export function SplitCard({ t, reload }: { t: any; reload: () => void }) {
   if (!shares.length)
     return (
       <section className="card split" data-split="offer">
-        <h2>Paid for others too?</h2>
+        <h2>{t('Paid for others too?')}</h2>
         <p className="muted">
-          Split this payment: only your own share counts in your categories, and what the others owe you shows as
-          expected back until it comes in.
+          {t(
+            'Split this payment: only your own share counts in your categories, and what the others owe you shows as expected back until it comes in.',
+          )}
         </p>
         <button onClick={() => setEditing(true)} data-split-start>
-          Split this payment
+          {t('Split this payment')}
         </button>
       </section>
     );
   const remove = () =>
-    confirm('Remove the split? The shares that were not paid back go, and the whole payment counts as yours again.') &&
-    api(`/transactions/${t.id}/split`, { method: 'DELETE' }).then(reload);
+    confirm(
+      t('Remove the split? The shares that were not paid back go, and the whole payment counts as yours again.'),
+    ) && api(`/transactions/${tx.id}/split`, { method: 'DELETE' }).then(reload);
   return (
     <section className="card split" data-split="shares">
-      <h2>Split payment</h2>
+      <h2>{t('Split payment')}</h2>
       <table className="facts-table">
         <tbody>
           <tr>
-            <td>Your share</td>
+            <td>{t('Your share')}</td>
             <td className="right">
               <b>{money(own)}</b>{' '}
               <span className="muted small">
-                of {money(total)}: this counts in {t.category}
+                {t('of {total}: this counts in {category}', { total: money(total), category: tx.category })}
               </span>
             </td>
           </tr>
@@ -177,10 +210,12 @@ export function SplitCard({ t, reload }: { t: any; reload: () => void }) {
                 </span>
                 <div className="muted small">
                   {s.status === 'open'
-                    ? `expected back by ${day(s.expectedOn)}`
+                    ? t('expected back by {date}', { date: day(s.expectedOn) })
                     : s.status === 'paid'
-                      ? `on ${day(s.settledOn)}${s.settledTransactionId ? '' : ', another way'}`
-                      : 'counts as your own spending'}
+                      ? s.settledTransactionId
+                        ? t('on {date}', { date: day(s.settledOn) })
+                        : t('on {date}, another way', { date: day(s.settledOn) })
+                      : t('counts as your own spending')}
                 </div>
               </td>
             </tr>
@@ -188,23 +223,23 @@ export function SplitCard({ t, reload }: { t: any; reload: () => void }) {
         </tbody>
       </table>
       <div className="row">
-        <button onClick={() => setEditing(true)}>Change</button>
+        <button onClick={() => setEditing(true)}>{t('Change')}</button>
         <a className="button" href="#pay">
-          Owed to you
+          {t('Owed to you')}
         </a>
         <button className="link" onClick={remove}>
-          Remove split
+          {t('Remove split')}
         </button>
       </div>
     </section>
   );
 }
 
-function SplitForm({ t, onDone, onBack }: { t: any; onDone: () => void; onBack: () => void }) {
-  const total = -t.amount;
-  const settled = (t.shares ?? []).filter((s: any) => s.status === 'paid');
+function SplitForm({ t: tx, onDone, onBack }: { t: any; onDone: () => void; onBack: () => void }) {
+  const total = -tx.amount;
+  const settled = (tx.shares ?? []).filter((s: any) => s.status === 'paid');
   const room = total - settled.reduce((a: number, s: any) => a + s.amount, 0);
-  const start = (t.shares ?? []).filter((s: any) => s.status !== 'paid');
+  const start = (tx.shares ?? []).filter((s: any) => s.status !== 'paid');
   const [rows, setRows] = useState<{ name: string; amount: string; iban: string }[]>(
     start.length
       ? start.map((s: any) => ({ name: s.name, amount: asEuros(s.amount), iban: s.iban ?? '' }))
@@ -227,7 +262,7 @@ function SplitForm({ t, onDone, onBack }: { t: any; onDone: () => void; onBack: 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const shares = rows.map((r) => ({ name: r.name, amount: euros(r.amount), iban: r.iban.trim() || undefined }));
-    api(`/transactions/${t.id}/split`, {
+    api(`/transactions/${tx.id}/split`, {
       method: 'PUT',
       body: { shares, expectedOn: by, note: note.trim() || undefined },
     })
@@ -237,20 +272,27 @@ function SplitForm({ t, onDone, onBack }: { t: any; onDone: () => void; onBack: 
   const bad = (f: string) => (error?.field === f ? 'bad' : '');
   return (
     <form className="card split-form" data-split="form" onSubmit={save}>
-      <h2>Split {money(total)}</h2>
+      <h2>{t('Split {amount}', { amount: money(total) })}</h2>
       <p className="muted small">
-        Who pays you back, and how much?{' '}
+        {t('Who pays you back, and how much?')}{' '}
         {settled.length > 0 &&
-          `${settled.map((s: any) => s.name).join(', ')} already paid back and stay${settled.length === 1 ? 's' : ''} as is.`}
+          plural(
+            settled.length,
+            '{names} already paid back and stays as is.',
+            '{names} already paid back and stay as is.',
+            {
+              names: settled.map((s: any) => s.name).join(', '),
+            },
+          )}
       </p>
       {rows.map((r, i) => (
         <div className="split-row" key={i}>
           <input
             className={bad(`shares[${i}].name`)}
-            placeholder="Name"
+            placeholder={t('Name')}
             value={r.name}
             onChange={(e) => set(i, 'name', e.target.value)}
-            aria-label={`Person ${i + 1}`}
+            aria-label={t('Person {n}', { n: i + 1 })}
             required
           />
           <input
@@ -258,22 +300,22 @@ function SplitForm({ t, onDone, onBack }: { t: any; onDone: () => void; onBack: 
             inputMode="decimal"
             value={r.amount}
             onChange={(e) => set(i, 'amount', e.target.value)}
-            aria-label={`Amount for person ${i + 1}`}
+            aria-label={t('Amount for person {n}', { n: i + 1 })}
             required
           />
           <input
             className={bad(`shares[${i}].iban`)}
-            placeholder="Their IBAN (optional)"
+            placeholder={t('Their IBAN (optional)')}
             value={r.iban}
             onChange={(e) => set(i, 'iban', e.target.value)}
-            aria-label={`IBAN of person ${i + 1}`}
+            aria-label={t('IBAN of person {n}', { n: i + 1 })}
           />
           {rows.length > 1 && (
             <button
               type="button"
               className="link"
               onClick={() => setRows(rows.filter((_, j) => j !== i))}
-              aria-label={`Remove person ${i + 1}`}
+              aria-label={t('Remove person {n}', { n: i + 1 })}
             >
               ×
             </button>
@@ -282,24 +324,24 @@ function SplitForm({ t, onDone, onBack }: { t: any; onDone: () => void; onBack: 
       ))}
       <div className="row">
         <button type="button" onClick={() => setRows([...rows, { name: '', amount: '0.00', iban: '' }])} data-split-add>
-          + Person
+          {t('+ Person')}
         </button>
         <button type="button" onClick={equal} data-split-equal>
-          Split equally with me
+          {t('Split equally with me')}
         </button>
       </div>
       <div className="split-meta">
         <label>
-          What for
+          {t('What for')}
           <input
-            placeholder={t.merchant && t.merchant !== 'Unknown' ? t.merchant : t.description}
+            placeholder={tx.merchant && tx.merchant !== 'Unknown' ? tx.merchant : tx.description}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={80}
           />
         </label>
         <label>
-          Expected back by
+          {t('Expected back by')}
           <input
             className={bad('expectedOn')}
             type="date"
@@ -310,14 +352,16 @@ function SplitForm({ t, onDone, onBack }: { t: any; onDone: () => void; onBack: 
         </label>
       </div>
       <p data-split-own>
-        Your share: <b>{money(room - sum)}</b>
-        {sum > room && <span className="error"> · that is {money(sum - room)} too much</span>}
+        {rich('Your share: <b>{amount}</b>', { b: (text) => <b>{text}</b>, amount: money(room - sum) })}
+        {sum > room && (
+          <span className="error">{` · ${t('that is {amount} too much', { amount: money(sum - room) })}`}</span>
+        )}
       </p>
       {error && <p className="error">{error.text}</p>}
       <div className="row">
-        <button className="primary">Save split</button>
+        <button className="primary">{t('Save split')}</button>
         <button type="button" onClick={onBack}>
-          Back
+          {t('Back')}
         </button>
       </div>
     </form>
@@ -349,12 +393,23 @@ export function OwedCard() {
   };
   return (
     <section className="card owed" id="pay-owed" data-owed>
-      <h2>Owed to you</h2>
+      <h2>{t('Owed to you')}</h2>
       {data.open.length > 0 && (
         <p className="muted small">
-          {money(data.totals.open)} from {data.totals.people} {data.totals.people === 1 ? 'person' : 'people'}
-          {data.totals.late ? `, ${data.totals.late} late` : ''}. It shows in your outlook, but free to spend does not
-          count on it until it arrives.
+          {data.totals.late
+            ? plural(
+                data.totals.people,
+                '{amount} from {n} person, {late} late.',
+                '{amount} from {n} people, {late} late.',
+                {
+                  amount: money(data.totals.open),
+                  late: data.totals.late,
+                },
+              )
+            : plural(data.totals.people, '{amount} from {n} person.', '{amount} from {n} people.', {
+                amount: money(data.totals.open),
+              })}{' '}
+          {t('It shows in your outlook, but free to spend does not count on it until it arrives.')}
         </p>
       )}
       <ul className="payee-list">
@@ -368,11 +423,9 @@ export function OwedCard() {
                   <div className="muted small">
                     {s.what} ·{' '}
                     {s.late ? (
-                      <span className="status warn">
-                        {s.late} {s.late === 1 ? 'day' : 'days'} late
-                      </span>
+                      <span className="status warn">{plural(s.late, '{n} day late', '{n} days late')}</span>
                     ) : (
-                      `by ${day(s.expectedOn)}`
+                      t('by {date}', { date: day(s.expectedOn) })
                     )}
                   </div>
                 </div>
@@ -381,23 +434,23 @@ export function OwedCard() {
                   onClick={() => setOpen(open === s.id ? null : s.id)}
                   aria-expanded={open === s.id}
                 >
-                  {open === s.id ? 'Close' : 'Remind or settle'}
+                  {open === s.id ? t('Close') : t('Remind or settle')}
                 </button>
               </div>
               {open === s.id && (
                 <div className="owed-actions">
-                  <p className="muted small">Send this yourself, in your chat app or by text message:</p>
+                  <p className="muted small">{t('Send this yourself, in your chat app or by text message:')}</p>
                   <blockquote data-reminder-text>{text}</blockquote>
                   <RequestLink s={s} me={data.me} reload={reload} />
                   <div className="row">
                     <button className="primary" onClick={() => send(s.id, text)} data-remind>
-                      {'share' in navigator ? 'Send reminder' : 'Copy reminder'}
+                      {'share' in navigator ? t('Send reminder') : t('Copy reminder')}
                     </button>
-                    {copied === s.id && <span className="muted small">Copied</span>}
+                    {copied === s.id && <span className="muted small">{t('Copied')}</span>}
                   </div>
                   {s.candidates.length > 0 && (
                     <>
-                      <p className="muted small">Came in and could be theirs:</p>
+                      <p className="muted small">{t('Came in and could be theirs:')}</p>
                       {s.candidates.map((c: any) => (
                         <button
                           key={c.id}
@@ -405,25 +458,33 @@ export function OwedCard() {
                           onClick={() => patch(s.id, { status: 'paid', transactionId: c.id })}
                           data-owed-link
                         >
-                          {money(c.amount)} on {day(c.date)} · {c.name}
+                          {t('{amount} on {date} · {name}', {
+                            amount: money(c.amount),
+                            date: day(c.date),
+                            name: c.name,
+                          })}
                         </button>
                       ))}
                     </>
                   )}
                   <div className="row">
                     <button onClick={() => patch(s.id, { status: 'paid' })} data-owed-paid>
-                      Paid another way
+                      {t('Paid another way')}
                     </button>
-                    <button onClick={() => patch(s.id, { expectedOn: inDays(7) })}>A week more</button>
+                    <button onClick={() => patch(s.id, { expectedOn: inDays(7) })}>{t('A week more')}</button>
                     <button
                       className="link"
                       onClick={() =>
-                        confirm(`Let ${s.name}'s ${money(s.amount)} go? It then counts as your own spending.`) &&
-                        patch(s.id, { status: 'forgiven' })
+                        confirm(
+                          t("Let {name}'s {amount} go? It then counts as your own spending.", {
+                            name: s.name,
+                            amount: money(s.amount),
+                          }),
+                        ) && patch(s.id, { status: 'forgiven' })
                       }
                       data-owed-forgive
                     >
-                      Let it go
+                      {t('Let it go')}
                     </button>
                   </div>
                 </div>
@@ -434,7 +495,7 @@ export function OwedCard() {
       </ul>
       {data.settled.length > 0 && (
         <>
-          <h3>Lately</h3>
+          <h3>{t('Lately')}</h3>
           <ul className="payee-list settled">
             {data.settled.map((s: any) => (
               <li key={s.id} className="row between">
@@ -449,9 +510,9 @@ export function OwedCard() {
                 <button
                   className="link"
                   onClick={() => patch(s.id, { status: 'open' })}
-                  title={s.settledTransactionId ? 'Not this payment: unlink it, it stays open' : 'Open again'}
+                  title={s.settledTransactionId ? t('Not this payment: unlink it, it stays open') : t('Open again')}
                 >
-                  {s.settledTransactionId ? 'Not this payment' : 'Undo'}
+                  {s.settledTransactionId ? t('Not this payment') : t('Undo')}
                 </button>
               </li>
             ))}
@@ -462,7 +523,7 @@ export function OwedCard() {
   );
 }
 
-const ASKED_STATUS: Record<string, string> = { paid: 'paid', dismissed: 'not paying' };
+const ASKED_STATUS: Record<string, string> = { paid: t('paid'), dismissed: t('not paying') };
 
 /**
  * On Pay: requests others sent you as a link, that you added to your app. Pay fills in the payment;
@@ -474,15 +535,18 @@ export function AskedCard() {
   const patch = (id: string, body: object) => api(`/incoming-requests/${id}`, { method: 'PATCH', body }).then(reload);
   const remove = (id: string) => api(`/incoming-requests/${id}`, { method: 'DELETE' }).then(reload);
   const mute = (r: any) =>
-    confirm(`Mute ${r.fromName}? You get no reminders for their requests, and their links are not offered to add.`) &&
-    api(`/incoming-requests/${r.id}/mute`, { method: 'POST' }).then(reload);
+    confirm(
+      t('Mute {name}? You get no reminders for their requests, and their links are not offered to add.', {
+        name: r.fromName,
+      }),
+    ) && api(`/incoming-requests/${r.id}/mute`, { method: 'POST' }).then(reload);
   const unmute = (id: string) => api(`/request-mutes/${id}`, { method: 'DELETE' }).then(reload);
   return (
     <section className="card owed asked" id="pay-asked" data-asked>
-      <h2>Asked of you</h2>
+      <h2>{t('Asked of you')}</h2>
       {data.open.length > 0 && (
         <p className="muted small">
-          Requests you added from a link. Your outlook counts with them, and you get a reminder on the day.
+          {t('Requests you added from a link. Your outlook counts with them, and you get a reminder on the day.')}
         </p>
       )}
       <ul className="payee-list">
@@ -494,11 +558,9 @@ export function AskedCard() {
                 <div className="muted small">
                   {r.what} ·{' '}
                   {r.late ? (
-                    <span className="status warn">
-                      due {r.late} {r.late === 1 ? 'day' : 'days'} ago
-                    </span>
+                    <span className="status warn">{plural(r.late, 'due {n} day ago', 'due {n} days ago')}</span>
                   ) : (
-                    `by ${day(r.dueOn)}`
+                    t('by {date}', { date: day(r.dueOn) })
                   )}
                 </div>
                 <div className="muted small">
@@ -515,16 +577,16 @@ export function AskedCard() {
                 })}
                 data-asked-pay
               >
-                Pay
+                {t('Pay')}
               </a>
             </div>
             <label className="count-switch asked-tell">
-              <span className="small">Let {r.fromName} see it is in your app</span>
+              <span className="small">{t('Let {name} see it is in your app', { name: r.fromName })}</span>
               <button
                 className={`switch mini ${r.tellSender ? 'on' : ''}`}
                 role="switch"
                 aria-checked={r.tellSender}
-                aria-label={`Let ${r.fromName} see it is in your app`}
+                aria-label={t('Let {name} see it is in your app', { name: r.fromName })}
                 onClick={() => patch(r.id, { tellSender: !r.tellSender })}
                 data-asked-tell
               >
@@ -533,21 +595,24 @@ export function AskedCard() {
             </label>
             <div className="row">
               <button onClick={() => patch(r.id, { status: 'paid' })} data-asked-paid>
-                Paid another way
+                {t('Paid another way')}
               </button>
               <button
                 className="link"
                 onClick={() =>
-                  confirm(`Not paying ${r.fromName}'s request? It leaves your outlook and gives no more reminders.`) &&
-                  patch(r.id, { status: 'dismissed' })
+                  confirm(
+                    t("Not paying {name}'s request? It leaves your outlook and gives no more reminders.", {
+                      name: r.fromName,
+                    }),
+                  ) && patch(r.id, { status: 'dismissed' })
                 }
                 data-asked-dismiss
               >
-                Not paying it
+                {t('Not paying it')}
               </button>
               {!r.muted && (
                 <button className="link" onClick={() => mute(r)} data-asked-mute>
-                  Mute {r.fromName}
+                  {t('Mute {name}', { name: r.fromName })}
                 </button>
               )}
             </div>
@@ -556,7 +621,7 @@ export function AskedCard() {
       </ul>
       {data.done.length > 0 && (
         <>
-          <h3>Lately</h3>
+          <h3>{t('Lately')}</h3>
           <ul className="payee-list settled">
             {data.done.map((r: any) => (
               <li key={r.id} className="row between" data-asked-done={r.id}>
@@ -573,11 +638,11 @@ export function AskedCard() {
                 <span className="row">
                   {!r.closed && (
                     <button className="link" onClick={() => patch(r.id, { status: 'open' })}>
-                      Open again
+                      {t('Open again')}
                     </button>
                   )}
                   <button className="link" onClick={() => remove(r.id)} data-asked-remove>
-                    Remove
+                    {t('Remove')}
                   </button>
                 </span>
               </li>
@@ -587,13 +652,13 @@ export function AskedCard() {
       )}
       {data.muted.length > 0 && (
         <p className="muted small" data-asked-muted>
-          Muted:{' '}
+          {t('Muted:')}{' '}
           {data.muted.map((m: any, i: number) => (
             <span key={m.id}>
               {i ? ', ' : ''}
               {m.name}{' '}
               <button className="link" onClick={() => unmute(m.id)}>
-                unmute
+                {t('unmute')}
               </button>
             </span>
           ))}

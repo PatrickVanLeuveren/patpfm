@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
 import { today } from '../dates.js';
 import { pool } from '../db.js';
-import { allCategories, categoryIcon, categoryLabel } from '../reference.js';
+import { allCategories, categoryIcon, categoryLabel, categoryName } from '../reference.js';
 import { adminAccess } from '../reporting.js';
 
 /** Who is signed in, how the app looks for them, and the categories. */
@@ -12,7 +12,7 @@ export async function meRoutes(base: FastifyInstance) {
   api.get('/api/me', { schema: Session.me.schema }, async (req) => {
     const u = (
       await pool.query(
-        `SELECT display_name, base_currency, role, login, color_theme, color_mode FROM app_user WHERE id = $1`,
+        `SELECT display_name, base_currency, role, login, color_theme, color_mode, language FROM app_user WHERE id = $1`,
         [req.userId],
       )
     ).rows[0];
@@ -35,6 +35,7 @@ export async function meRoutes(base: FastifyInstance) {
       adminParts: req.adminParts,
       adminAccess: await adminAccess(),
       look: { theme: u.color_theme, mode: u.color_mode },
+      language: u.language,
       products: { mortgage: kinds.has('mortgage'), investment: kinds.has('investment') },
     };
   });
@@ -45,12 +46,19 @@ export async function meRoutes(base: FastifyInstance) {
     return { theme, mode };
   });
 
+  /** The language the app speaks to this user. What was written before (a nudge in the inbox) stays as it is. */
+  api.put('/api/language', { schema: Session.language.schema }, async (req) => {
+    const { language } = req.body;
+    await pool.query(`UPDATE app_user SET language = $2 WHERE id = $1`, [req.userId, language]);
+    return { language };
+  });
+
   api.get('/api/categories', { schema: Reference.categories.schema }, async () =>
     allCategories().map((c) => ({
       id: c.id,
       path: c.path,
       level: c.level,
-      name: c.name,
+      name: categoryName(c),
       label: categoryLabel(c.id),
       icon: categoryIcon(c.id),
       kind: c.kind,

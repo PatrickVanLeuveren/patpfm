@@ -14,6 +14,8 @@
  */
 import { addDays, addMonths, diffDays, monthStart, previousBankingDay, toDate, type Day } from './dates.js';
 import { type Client } from './db.js';
+import { msg, t } from './i18n.js';
+import { language, locale } from './language.js';
 import { ensureDefaultRules, evaluateRules, saveRule, type RuleInput } from './nudges.js';
 import { loadPreferences } from './preferences.js';
 
@@ -45,15 +47,18 @@ export const PER_MONTH: Record<string, number> = {
   yearly: 1 / 12,
 };
 const CADENCE: Record<string, string> = {
-  weekly: 'every week',
-  four_weekly: 'every four weeks',
-  monthly: 'every month',
-  quarterly: 'every quarter',
-  half_yearly: 'twice a year',
-  yearly: 'once a year',
+  weekly: msg('every week'),
+  four_weekly: msg('every four weeks'),
+  monthly: msg('every month'),
+  quarterly: msg('every quarter'),
+  half_yearly: msg('twice a year'),
+  yearly: msg('once a year'),
 };
+/** A day of the month as it is said: the 24th, in Dutch "de 24e". */
 export const ordinal = (n: number) =>
-  `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+  language() === 'nl'
+    ? `${n}e`
+    : `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
 /** Pure: can the financial month follow the income? Only with one clear income that arrives once a month. */
 export function incomePattern(series: IncomeSeries[]): IncomePattern {
@@ -62,14 +67,17 @@ export function incomePattern(series: IncomeSeries[]): IncomePattern {
     .filter((s) => ['weekly', 'four_weekly', 'monthly'].includes(s.cadence))
     .map((s) => ({ ...s, perMonth: s.amount * PER_MONTH[s.cadence] }))
     .sort((a, b) => b.perMonth - a.perMonth);
-  if (!regular.length) return { determinable: false, reason: 'none', description: 'no regular income was found' };
+  if (!regular.length) return { determinable: false, reason: 'none', description: t('no regular income was found') };
   const [main, second] = regular;
   if (second && second.perMonth >= main.perMonth * 0.5) {
     return {
       determinable: false,
       reason: 'several',
       main,
-      description: `there are several incomes of similar size (${main.name} and ${second.name}), so there is no single day your month starts`,
+      description: t(
+        'there are several incomes of similar size ({first} and {second}), so there is no single day your month starts',
+        { first: main.name, second: second.name },
+      ),
     };
   }
   if (main.cadence !== 'monthly')
@@ -77,13 +85,18 @@ export function incomePattern(series: IncomeSeries[]): IncomePattern {
       determinable: false,
       reason: 'not_monthly',
       main,
-      description: `${main.name} arrives ${CADENCE[main.cadence]}, so its day moves through the month`,
+      description: t('{name} arrives {howOften}, so its day moves through the month', {
+        name: main.name,
+        howOften: t(CADENCE[main.cadence]),
+      }),
     };
   return {
     determinable: true,
     reason: 'one_monthly',
     main,
-    description: `${main.name} arrives every month${main.dayOfMonth ? `, around the ${ordinal(main.dayOfMonth)}` : ''}`,
+    description: main.dayOfMonth
+      ? t('{name} arrives every month, around the {day}', { name: main.name, day: ordinal(main.dayOfMonth) })
+      : t('{name} arrives every month', { name: main.name }),
   };
 }
 
@@ -135,20 +148,8 @@ export function periodStarts(
   return out.slice(begin);
 }
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+/** The name of the month a day is in, in the running language: January, januari. */
+const monthName = (d: Day) => toDate(d).toLocaleDateString(locale(), { month: 'long', timeZone: 'UTC' });
 /** Pure: periods from their start days. A period is named after the calendar month most of it falls in. */
 export function buildMonths(starts: Day[], today: Day): FinMonth[] {
   return starts.slice(0, -1).map((start, i) => {
@@ -156,7 +157,7 @@ export function buildMonths(starts: Day[], today: Day): FinMonth[] {
     return {
       start,
       end,
-      label: MONTHS[toDate(addDays(start, Math.floor(diffDays(end, start) / 2))).getUTCMonth()],
+      label: monthName(addDays(start, Math.floor(diffDays(end, start) / 2))),
       current: start <= today && today <= end,
     };
   });
@@ -171,7 +172,7 @@ export async function loadIncomeSeries(c: Pick<Client, 'query'>, userId: string)
      WHERE s.user_id = $1 AND s.direction = 'in' AND s.status = 'active' ORDER BY s.amount_expected DESC`,
       [userId],
     )
-  ).rows;
+  ).rows.map((r) => ({ ...r, name: r.name === 'Income' ? t('Income') : r.name }));
 }
 
 export interface FinancialMonths {
@@ -254,12 +255,12 @@ export async function periodEnd(c: Pick<Client, 'query'>, userId: string, today:
 // ───────────── Watching the income pattern ─────────────
 
 export const PATTERN_RULE: RuleInput = {
-  name: 'Income pattern changed',
+  name: msg('Income pattern changed'),
   trigger: { type: 'event', event: 'income_pattern_changed' },
   condition: null,
   firingMode: 'level',
   cooldownDays: 0,
-  message: { title: 'Your income pattern changed 🗓️', body: '{{what_changed}} {{advice}}' },
+  message: { title: msg('Your income pattern changed 🗓️'), body: '{{what_changed}} {{advice}}' },
 };
 export const PATTERN_WIDGET = 'financial_month_review';
 
@@ -300,11 +301,14 @@ export async function trackIncomePattern(c: Client, userId: string, today: Day):
       : null;
   const advice = p.determinable
     ? suggest
-      ? 'Your financial month can now follow your income: it then starts the day your income arrives.'
-      : 'Your financial month follows your income again.'
+      ? t('Your financial month can now follow your income: it then starts the day your income arrives.')
+      : t('Your financial month follows your income again.')
     : suggest
-      ? `Your financial month can no longer follow your income. Until you choose, it starts on the ${ordinal(Number(prefs.financialMonthDay))}; pick the day that suits you under Preferences.`
-      : 'Your financial month does not depend on it, so nothing changes.';
+      ? t(
+          'Your financial month can no longer follow your income. Until you choose, it starts on the {day}; pick the day that suits you under Preferences.',
+          { day: ordinal(Number(prefs.financialMonthDay)) },
+        )
+      : t('Your financial month does not depend on it, so nothing changes.');
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const review: Review = {
     at: new Date().toISOString(),
@@ -332,12 +336,12 @@ export async function trackIncomePattern(c: Client, userId: string, today: Day):
   await evaluateRules(c, userId, today, 'income_pattern_changed', [
     {
       id: '5f1e7a50-0000-4000-8000-000000000001',
-      name: 'Income pattern',
+      name: t('Income pattern'),
       amount: 0,
       date: today,
       key: String(p.determinable),
       vars: {
-        what_changed: `Before: ${stored.description}. Now: ${p.description}.`,
+        what_changed: t('Before: {before}. Now: {now}.', { before: stored.description, now: p.description }),
         advice,
         before: stored.description,
         now: p.description,
@@ -363,8 +367,8 @@ export async function patternWidget(c: Pick<Client, 'query'>, userId: string) {
   return {
     key: PATTERN_WIDGET,
     ruleId: row.id,
-    rule: row.name,
-    title: 'Your income pattern changed 🗓️',
+    rule: t(row.name),
+    title: t('Your income pattern changed 🗓️'),
     body: review.advice,
     threshold: null,
     data: review,

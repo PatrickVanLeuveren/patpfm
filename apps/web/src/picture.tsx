@@ -5,6 +5,7 @@ import { day, money0, month, monthYear } from './api';
 import { useData } from './usedata';
 import { InlineMoney } from './inline';
 import { NetWorthCard } from './networth';
+import { plural, rich, t } from './i18n';
 
 /**
  * Your whole financial situation over time. It shows numbers and trends and leaves the verdict
@@ -98,7 +99,7 @@ function Trend({
             </span>
           ))}
           <span className="muted">
-            {hover === null ? (kind === 'lines' ? 'latest' : monthYear(months[n - 1])) : monthYear(months[hover])}
+            {hover === null ? (kind === 'lines' ? t('latest') : monthYear(months[n - 1])) : monthYear(months[hover])}
           </span>
         </div>
       )}
@@ -108,7 +109,7 @@ function Trend({
           height={height}
           role="img"
           tabIndex={0}
-          aria-label={`${label}. Use the arrow keys to read a month; the table below has every value.`}
+          aria-label={t('{label}. Use the arrow keys to read a month; the table below has every value.', { label })}
           onPointerMove={(e) => setHover(at(e.clientX, e.currentTarget.getBoundingClientRect()))}
           onPointerLeave={() => setHover(null)}
           onKeyDown={key}
@@ -181,7 +182,7 @@ function Trend({
       <div className="row between pic-foot">
         <span className="muted small">{note}</span>
         <button className="link small" aria-expanded={table} onClick={() => setTable(!table)}>
-          {table ? 'Hide the table' : 'Show as a table'}
+          {table ? t('Hide the table') : t('Show as a table')}
         </button>
       </div>
       {table && (
@@ -189,7 +190,7 @@ function Trend({
           <table>
             <thead>
               <tr>
-                <th>Month</th>
+                <th>{t('Month')}</th>
                 {series.map((s) => (
                   <th key={s.name} className="right">
                     {s.name}
@@ -245,16 +246,16 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
 }
 
 const RANGES: [number, string][] = [
-  [6, '6 months'],
-  [12, '1 year'],
-  [24, '2 years'],
+  [6, t('6 months')],
+  [12, t('1 year')],
+  [24, t('2 years')],
 ];
 
 export function Picture({ products }: { products?: { mortgage: boolean; investment: boolean } }) {
   const { data, error } = useData<any>('/picture');
   const prefs = useData<any>('/preferences');
   const [range, setRange] = useState(12);
-  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? 'Loading…'}</p>;
+  if (!data) return <p className={error ? 'error' : 'muted'}>{error ?? t('Loading…')}</p>;
   const total = data.months.length,
     full = total - 1;
   if (full < 1)
@@ -262,12 +263,12 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
       <>
         <div className="page-head">
           <div>
-            <h1>Your financial picture</h1>
+            <h1>{t('Your financial picture')}</h1>
           </div>
         </div>
         <section className="card">
           <p className="muted">
-            There is no complete month of transactions yet. The picture builds up as months come in.
+            {t('There is no complete month of transactions yet. The picture builds up as months come in.')}
           </p>
         </section>
       </>
@@ -293,8 +294,8 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
   const halves =
     half >= 1
       ? half === 1
-        ? ['Last month', 'The month before']
-        : [`Last ${half} months`, `${half} months before`]
+        ? [t('Last month'), t('The month before')]
+        : [t('Last {n} months', { n: half }), t('{n} months before', { n: half })]
       : null;
   const cats = data.categories
     .map((c: any) => ({ ...c, s: flow(c.spending) }))
@@ -311,15 +312,16 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
     <>
       <div className="page-head">
         <div>
-          <h1>Your financial picture</h1>
+          <h1>{t('Your financial picture')}</h1>
           <p className="muted">
-            What you have, what comes in and what goes out, month by month, with your goals next to it. The numbers and
-            the trends as they are.
+            {t(
+              'What you have, what comes in and what goes out, month by month, with your goals next to it. The numbers and the trends as they are.',
+            )}
           </p>
         </div>
       </div>
       <div className="row pic-filter">
-        <div className="seg" role="group" aria-label="Period">
+        <div className="seg" role="group" aria-label={t('Period')}>
           {RANGES.filter(([m], i) => i === 0 || full >= m || full > RANGES[i - 1][0]).map(([m, name]) => (
             <button key={m} className={range === m ? 'on' : ''} aria-pressed={range === m} onClick={() => setRange(m)}>
               {name}
@@ -327,55 +329,71 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
           ))}
         </div>
         <span className="muted small">
-          {monthYear(fMonths[0])} to {monthYear(fMonths[span - 1])}
-          {span < range ? ` · that is all there is` : ''} · this month so far counts for what you have, not for in and
-          out
+          {span < range
+            ? t(
+                '{from} to {to} · that is all there is · this month so far counts for what you have, not for in and out',
+                { from: monthYear(fMonths[0]), to: monthYear(fMonths[span - 1]) },
+              )
+            : t('{from} to {to} · this month so far counts for what you have, not for in and out', {
+                from: monthYear(fMonths[0]),
+                to: monthYear(fMonths[span - 1]),
+              })}
         </span>
       </div>
 
       <div className="stats">
         <Tile
-          label="Everything together, today"
+          label={t('Everything together, today')}
           value={money0(worthNow)}
-          note={`${signed(worthNow - worthThen)} since the end of ${monthYear(lMonths[0])}`}
+          note={t('{change} since the end of {month}', {
+            change: signed(worthNow - worthThen),
+            month: monthYear(lMonths[0]),
+          })}
         />
         <Tile
-          label="Comes in per month"
+          label={t('Comes in per month')}
           value={money0(avg(income))}
-          note={`from ${money0(Math.min(...income))} to ${money0(Math.max(...income))}`}
+          note={t('from {low} to {high}', { low: money0(Math.min(...income)), high: money0(Math.max(...income)) })}
         />
         <Tile
-          label="Goes out per month"
+          label={t('Goes out per month')}
           value={money0(avg(spending))}
-          note={`from ${money0(Math.min(...spending))} to ${money0(Math.max(...spending))}`}
+          note={t('from {low} to {high}', { low: money0(Math.min(...spending)), high: money0(Math.max(...spending)) })}
         />
         <Tile
-          label="Difference per month"
+          label={t('Difference per month')}
           value={signed(avg(kept))}
-          note={avg(income) > 0 ? `${Math.round((avg(kept) / avg(income)) * 100)}% of what came in` : 'nothing came in'}
+          note={
+            avg(income) > 0
+              ? t('{percent}% of what came in', { percent: Math.round((avg(kept) / avg(income)) * 100) })
+              : t('nothing came in')
+          }
         />
       </div>
 
       <NetWorthCard />
 
       <section className="card">
-        <h2>What you have</h2>
+        <h2>{t('What you have')}</h2>
         <p className="muted small">
-          The balance of your accounts at the end of each month, up to today.
+          {t('The balance of your accounts at the end of each month, up to today.')}
           {invested
-            ? ' Investments count at what you put in, because the bank shows the deposits and not their value.'
+            ? ' ' + t('Investments count at what you put in, because the bank shows the deposits and not their value.')
             : ''}
         </p>
         <Trend
           months={lMonths}
-          label="Balance of your accounts at the end of each month"
-          note={`Worked back from today's balances and your transactions.${invested ? ' Investments: what went to the provider minus what came back.' : ''}`}
+          label={t('Balance of your accounts at the end of each month')}
+          note={
+            t("Worked back from today's balances and your transactions.") +
+            (invested ? ' ' + t('Investments: what went to the provider minus what came back.') : '')
+          }
           series={[
-            { name: 'Everything together', color: 'var(--text)', values: level(w.total), strong: true },
-            { name: 'Savings accounts', color: 'var(--s1)', values: level(w.savings) },
-            { name: 'Payment accounts', color: 'var(--s2)', values: level(w.payment) },
-            ...(invested ? [{ name: 'Investments (put in)', color: 'var(--s3)', values: level(w.invested) }] : []),
-            ...(other ? [{ name: 'Cards and other', color: 'var(--muted)', values: level(w.other) }] : []),
+            { name: t('Everything together'), color: 'var(--text)', values: level(w.total), strong: true },
+            { name: t('Savings accounts'), color: 'var(--s1)', values: level(w.savings) },
+            { name: t('Payment accounts'), color: 'var(--s2)', values: level(w.payment) },
+            ...(invested ? [{ name: t('Investments (put in)'), color: 'var(--s3)', values: level(w.invested) }] : []),
+            ...(other ? [{ name: t('Cards and other'), color: 'var(--muted)', values: level(w.other) }] : []),
           ]}
         />
       </section>
@@ -384,58 +402,87 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
 
       <div className="grid2">
         <section className="card">
-          <h2>In and out</h2>
+          <h2>{t('In and out')}</h2>
           <p className="muted small">
-            What came in and what went out per month. Money between your own accounts is left out.
+            {t('What came in and what went out per month. Money between your own accounts is left out.')}
           </p>
           <Trend
             months={fMonths}
-            label="Income and spending per month"
+            label={t('Income and spending per month')}
             series={[
-              { name: 'Came in', color: 'var(--s3)', values: income },
-              { name: 'Went out', color: 'var(--s4)', values: spending },
+              { name: t('Came in'), color: 'var(--s3)', values: income },
+              { name: t('Went out'), color: 'var(--s4)', values: spending },
             ]}
           />
         </section>
         <section className="card">
-          <h2>The difference, month by month</h2>
+          <h2>{t('The difference, month by month')}</h2>
           <p className="muted small">
-            What came in minus what went out. Above the line more came in, below it more went out.
+            {t('What came in minus what went out. Above the line more came in, below it more went out.')}
           </p>
           <Trend
             months={fMonths}
             kind="columns"
-            label="Income minus spending per month"
-            series={[{ name: 'Difference', color: 'var(--mark)', values: kept }]}
-            note={`More came in than went out in ${kept.filter((v: number) => v > 0).length} of ${span} months.`}
+            label={t('Income minus spending per month')}
+            series={[{ name: t('Difference'), color: 'var(--mark)', values: kept }]}
+            note={plural(
+              span,
+              'More came in than went out in {count} of {n} month.',
+              'More came in than went out in {count} of {n} months.',
+              { count: kept.filter((v: number) => v > 0).length },
+            )}
           />
           {keptRate !== null && aim !== undefined && (
             <div
               className={`kept-aim ${keptRate >= aim ? 'ok' : 'under'}`}
               data-kept-aim
               role="group"
-              aria-label="What you kept against what you aim for"
+              aria-label={t('What you kept against what you aim for')}
             >
               <div
                 className="kept-bar"
                 role="img"
-                aria-label={`You kept ${keptRate}% of what came in; you aim for ${aim}%`}
+                aria-label={t('You kept {kept}% of what came in; you aim for {aim}%', { kept: keptRate, aim })}
               >
                 <i style={{ width: `${Math.max(0, Math.min(100, (keptRate / Math.max(aim, keptRate, 1)) * 100))}%` }} />
                 {aim > 0 && <u style={{ left: `${Math.min(100, (aim / Math.max(aim, keptRate, 1)) * 100)}%` }} />}
               </div>
               <p className="small">
-                Over {span === 1 ? 'this month' : `these ${span} months`} you kept <b>{keptRate}%</b> of what came in
-                {keptRate < 0 ? ': more went out than came in' : ''}. You aim for{' '}
-                <InlineMoney
-                  prefKey="savingsRateTarget"
-                  label="the savings rate you aim for"
-                  kind="percentage"
-                  value={aim}
-                  onSaved={prefs.reload}
-                />{' '}
+                {span === 1
+                  ? keptRate < 0
+                    ? rich('Over this month you kept <b>{rate}%</b> of what came in: more went out than came in.', {
+                        b: (text) => <b>{text}</b>,
+                        rate: keptRate,
+                      })
+                    : rich('Over this month you kept <b>{rate}%</b> of what came in.', {
+                        b: (text) => <b>{text}</b>,
+                        rate: keptRate,
+                      })
+                  : keptRate < 0
+                    ? rich(
+                        'Over these {n} months you kept <b>{rate}%</b> of what came in: more went out than came in.',
+                        { b: (text) => <b>{text}</b>, rate: keptRate, n: span },
+                      )
+                    : rich('Over these {n} months you kept <b>{rate}%</b> of what came in.', {
+                        b: (text) => <b>{text}</b>,
+                        rate: keptRate,
+                        n: span,
+                      })}{' '}
+                {rich('You aim for {aim}', {
+                  aim: (
+                    <InlineMoney
+                      prefKey="savingsRateTarget"
+                      label={t('the savings rate you aim for')}
+                      kind="percentage"
+                      value={aim}
+                      onSaved={prefs.reload}
+                    />
+                  ),
+                })}{' '}
                 <span className="status-word">
-                  {keptRate >= aim ? '✓ on or above your aim' : `${aim - keptRate} points below your aim`}
+                  {keptRate >= aim
+                    ? t('✓ on or above your aim')
+                    : plural(aim - keptRate, '{n} point below your aim', '{n} points below your aim')}
                 </span>
               </p>
             </div>
@@ -444,27 +491,32 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
       </div>
 
       <section className="card">
-        <h2>Where it goes</h2>
+        <h2>{t('Where it goes')}</h2>
         <p className="muted small">
-          Spending per category
-          {halves
-            ? `: the average per month in the ${halves[0].toLowerCase()} next to the ${halves[1].toLowerCase()}`
-            : ''}
-          . The line shows the months of this period.
+          {!halves
+            ? t('Spending per category. The line shows the months of this period.')
+            : half === 1
+              ? t(
+                  'Spending per category: the average per month in the last month next to the month before. The line shows the months of this period.',
+                )
+              : t(
+                  'Spending per category: the average per month in the last {n} months next to the {n} months before. The line shows the months of this period.',
+                  { n: half },
+                )}
         </p>
         <table className="pic-cats">
           <thead>
             <tr>
-              <th>Category</th>
-              <th>This period</th>
+              <th>{t('Category')}</th>
+              <th>{t('This period')}</th>
               {halves && (
                 <>
                   <th className="right">{halves[0]}</th>
                   <th className="right wide">{halves[1]}</th>
-                  <th className="right">Difference</th>
+                  <th className="right">{t('Difference')}</th>
                 </>
               )}
-              <th className="right wide">Share</th>
+              <th className="right wide">{t('Share of spending')}</th>
             </tr>
           </thead>
           <tbody>
@@ -475,7 +527,7 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
                     {c.icon} {c.name}
                   </b>
                 </td>
-                <td data-label="This period">
+                <td data-label={t('This period')}>
                   <Spark values={c.s} />
                 </td>
                 {halves && (
@@ -484,7 +536,7 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
                       {money0(c.now)}
                     </td>
                     <td className="right num muted wide">{money0(c.was)}</td>
-                    <td data-label="Difference" className="right num">
+                    <td data-label={t('Difference')} className="right num">
                       {Math.abs(c.now - c.was) < 500
                         ? '—'
                         : `${c.now > c.was ? '▲' : '▼'} ${money0(Math.abs(c.now - c.was))}`}
@@ -500,18 +552,37 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
 
       {data.goals.length > 0 && (
         <section className="card" data-picture-goals>
-          <h2>Your goals in this picture</h2>
+          <h2>{t('Your goals in this picture')}</h2>
           <p className="muted small">
-            {data.goals.length === 1 ? 'Your goal asks' : `Together your ${data.goals.length} goals ask`}{' '}
-            {money0(g.neededPerMonth)} a month from here. Over the last {Math.min(6, span)} months about{' '}
-            {money0(Math.abs(savedLately))} a month {savedLately >= 0 ? 'went into' : 'came out of'} your savings, and
-            the difference between in and out was {signed(avg(kept.slice(-Math.min(6, span))))} a month.
+            {plural(
+              data.goals.length,
+              'Your goal asks {amount} a month from here.',
+              'Together your {n} goals ask {amount} a month from here.',
+              { amount: money0(g.neededPerMonth) },
+            )}{' '}
+            {savedLately >= 0
+              ? plural(
+                  Math.min(6, span),
+                  'Over the last month about {amount} a month went into your savings, and the difference between in and out was {difference} a month.',
+                  'Over the last {n} months about {amount} a month went into your savings, and the difference between in and out was {difference} a month.',
+                  { amount: money0(Math.abs(savedLately)), difference: signed(avg(kept.slice(-Math.min(6, span)))) },
+                )
+              : plural(
+                  Math.min(6, span),
+                  'Over the last month about {amount} a month came out of your savings, and the difference between in and out was {difference} a month.',
+                  'Over the last {n} months about {amount} a month came out of your savings, and the difference between in and out was {difference} a month.',
+                  { amount: money0(Math.abs(savedLately)), difference: signed(avg(kept.slice(-Math.min(6, span)))) },
+                )}
           </p>
           {savingsNow > 0 && (
             <div
               className="pic-split"
               role="img"
-              aria-label={`Of ${money0(savingsNow)} in savings, ${money0(inGoals)} is in goals and ${money0(savingsNow - inGoals)} is not.`}
+              aria-label={t('Of {savings} in savings, {inGoals} is in goals and {rest} is not.', {
+                savings: money0(savingsNow),
+                inGoals: money0(inGoals),
+                rest: money0(savingsNow - inGoals),
+              })}
             >
               <div className="pic-split-bar">
                 <i style={{ width: `${(inGoals / savingsNow) * 100}%`, background: 'var(--s1)' }} />
@@ -520,11 +591,11 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
               <div className="row between small">
                 <span>
                   <i className="key-box" style={{ background: 'var(--s1)' }} />
-                  In goals <b>{money0(inGoals)}</b>
+                  {t('In goals')} <b>{money0(inGoals)}</b>
                 </span>
                 <span>
                   <i className="key-box" style={{ background: 'var(--muted)', opacity: 0.45 }} />
-                  Savings without a goal <b>{money0(savingsNow - inGoals)}</b>
+                  {t('Savings without a goal')} <b>{money0(savingsNow - inGoals)}</b>
                 </span>
               </div>
             </div>
@@ -536,20 +607,33 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
                   <b>{x.name}</b>
                   <span className="muted small">
                     {' '}
-                    · by {day(x.targetDate)} {x.targetDate.slice(0, 4)}
+                    · {t('by {date}', { date: `${day(x.targetDate)} ${x.targetDate.slice(0, 4)}` })}
                   </span>
                 </span>
-                <span className="pic-goal-track" title={`An even pace would be at ${money0(x.expectedByNow)} today`}>
+                <span
+                  className="pic-goal-track"
+                  title={t('An even pace would be at {amount} today', { amount: money0(x.expectedByNow) })}
+                >
                   <i style={{ width: `${Math.min(100, x.progress)}%` }} />
                   <em style={{ left: `${Math.min(100, (x.expectedByNow / Math.max(1, x.target)) * 100)}%` }} />
                 </span>
                 <span className="pic-goal-fig">
-                  <b>{money0(x.balance)}</b> of {money0(x.target)}{' '}
+                  {rich('<b>{balance}</b> of {target}', {
+                    b: (text) => <b>{text}</b>,
+                    balance: money0(x.balance),
+                    target: money0(x.target),
+                  })}{' '}
                   <span className="muted">· {Math.round(x.progress)}%</span>
                 </span>
                 <span className="muted small pic-goal-note">
-                  {x.neededPerMonth > 0 ? `${money0(x.neededPerMonth)} a month from here` : 'reached'} · an even pace is
-                  at {money0(x.expectedByNow)} today (the mark)
+                  {x.neededPerMonth > 0
+                    ? t('{amount} a month from here · an even pace is at {expected} today (the mark)', {
+                        amount: money0(x.neededPerMonth),
+                        expected: money0(x.expectedByNow),
+                      })
+                    : t('reached · an even pace is at {expected} today (the mark)', {
+                        expected: money0(x.expectedByNow),
+                      })}
                 </span>
               </a>
             ))}
@@ -558,8 +642,8 @@ export function Picture({ products }: { products?: { mortgage: boolean; investme
       )}
 
       <section className="card" data-picture-facts>
-        <h2>What stands out</h2>
-        <p className="muted small">Read from all the months there are, whatever period is chosen above.</p>
+        <h2>{t('What stands out')}</h2>
+        <p className="muted small">{t('Read from all the months there are, whatever period is chosen above.')}</p>
         <ul className="pic-facts">
           {data.facts.map((f: string, i: number) => (
             <li key={i}>{f}</li>

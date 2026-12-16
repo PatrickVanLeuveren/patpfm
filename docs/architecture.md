@@ -446,7 +446,7 @@ rules for what goes where are in [apps/backend/README.md](../apps/backend/README
 | `nudges` | `nudges.ts`, `measures.ts` | Rules (event or schedule, condition, message), the inbox, the ready-made measures with their actions |
 | `admin` / operations | `admin.ts`, `reporting.ts`, `runlog.ts`, `care.ts`, `prototypes.ts`, `seed.ts` | Data feeds by hand, the run log and outbox, reporting, the score for how well users are looked after, example households and demo data |
 
-The web app is `apps/web/src`: `main.tsx` (shell, routing, sign-in), `pages.tsx` (Home, Insights,
+The web app is `apps/web/src`: `main.tsx` and `app.tsx` (the start, shell, routing, sign-in), `i18n.tsx` with `nl/` (the Dutch texts, see [language.md](language.md)), `pages.tsx` (Home, Insights,
 Outlook, Transactions, Recurring), `picture.tsx`, `goals.tsx`, `budgets.tsx`, `nudges.tsx`,
 `preferences.tsx`, `accounts.tsx`, and on the admin side `calc.tsx` (the visual editor on React
 Flow), `reporting.tsx`, `care.tsx` and `admin.tsx`. The admin pages are marked as such in the navigation; a

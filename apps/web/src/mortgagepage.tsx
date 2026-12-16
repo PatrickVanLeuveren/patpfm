@@ -6,17 +6,18 @@ import { axisMoney, ticks, useWidth } from './charts';
 import { useData } from './usedata';
 import { Loading } from './pages';
 import { StartProduct } from './productstart';
+import { locale, plural, rich, t } from './i18n';
 
 const TYPE: Record<string, string> = {
-  annuity: 'annuity',
-  linear: 'linear',
-  interest_only: 'interest only',
-  savings: 'savings mortgage',
+  annuity: t('annuity'),
+  linear: t('linear'),
+  interest_only: t('interest only'),
+  savings: t('savings mortgage'),
 };
 /** The series colours in a fixed order: the first part always gets the first colour. */
 const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
-const pct = (p: number) => `${p.toLocaleString('en-GB', { maximumFractionDigits: 2 })}%`;
-const yearOf = (y: number | null) => (y === null ? 'Now' : `End of ${y}`);
+const pct = (p: number) => `${p.toLocaleString(locale, { maximumFractionDigits: 2 })}%`;
+const yearOf = (y: number | null) => (y === null ? t('Now') : t('End of {year}', { year: y }));
 
 interface Part {
   id: string;
@@ -51,15 +52,16 @@ export function MortgagePage() {
   const { data, error, reload } = useData<any>('/mortgage');
   if (!data) return <Loading error={error} />;
   const parts: Part[] = data.parts,
-    t = data.totals;
+    totals = data.totals;
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Your mortgage</h1>
+          <h1>{t('Your mortgage')}</h1>
           <p className="muted">
-            Every loan part, what is still to repay and how it comes down, worked out from your payments and the figures
-            you filled in.
+            {t(
+              'Every loan part, what is still to repay and how it comes down, worked out from your payments and the figures you filled in.',
+            )}
           </p>
         </div>
       </div>
@@ -69,42 +71,51 @@ export function MortgagePage() {
         <>
           <div className="stats" data-mortgage-totals>
             <Tile
-              label="Still to repay"
-              value={money0(t.balance)}
+              label={t('Still to repay')}
+              value={money0(totals.balance)}
               note={
-                t.savings
-                  ? `${money0(t.savings)} saved towards it: ${money0(t.net)} net`
-                  : `${parts.length === 1 ? 'one part' : `${parts.length} parts`}`
+                totals.savings
+                  ? t('{saved} saved towards it: {net} net', { saved: money0(totals.savings), net: money0(totals.net) })
+                  : plural(parts.length, 'one part', '{n} parts')
               }
             />
             <Tile
-              label="Each month"
-              value={money0(t.payment)}
-              note={`${money0(t.interest)} interest · ${money0(t.repayment)} ${t.savings ? 'repaid or saved' : 'repaid'}`}
+              label={t('Each month')}
+              value={money0(totals.payment)}
+              note={t(
+                totals.savings
+                  ? '{interest} interest · {repayment} repaid or saved'
+                  : '{interest} interest · {repayment} repaid',
+                { interest: money0(totals.interest), repayment: money0(totals.repayment) },
+              )}
             />
             <Tile
-              label="Mortgage-free"
-              value={t.freeOn ? monthYear(t.freeOn) : '—'}
-              note={t.freeOn ? `in ${yearsFrom(data.today, t.freeOn)}` : 'a part is not repaid by its payments'}
+              label={t('Mortgage-free')}
+              value={totals.freeOn ? monthYear(totals.freeOn) : '—'}
+              note={
+                totals.freeOn
+                  ? t('in {time}', { time: yearsFrom(data.today, totals.freeOn) })
+                  : t('a part is not repaid by its payments')
+              }
             />
             <Tile
-              label="Interest, next 12 months"
+              label={t('Interest, next 12 months')}
               value={money0(parts.reduce((x, p) => x + p.interestYear, 0))}
-              note="before any tax relief"
+              note={t('before any tax relief')}
             />
           </div>
           <HomeCard home={data.home} suggest={data.homeSuggest} ltv={data.ltv} today={data.today} reload={reload} />
           <section className="card">
-            <h2>Loan parts</h2>
+            <h2>{t('Loan parts')}</h2>
             <div className="table-wrap">
               <table className="mortgage-parts">
                 <thead>
                   <tr>
-                    <th>Part</th>
-                    <th className="right">Still to repay</th>
-                    <th>Interest</th>
-                    <th className="right">Each month</th>
-                    <th>Repaid</th>
+                    <th>{t('Part')}</th>
+                    <th className="right">{t('Still to repay')}</th>
+                    <th>{t('Interest')}</th>
+                    <th className="right">{t('Each month')}</th>
+                    <th>{t('Repaid')}</th>
                     <th />
                   </tr>
                 </thead>
@@ -114,29 +125,39 @@ export function MortgagePage() {
                       <td>
                         <i className="key-box" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />
                         <b>{p.name}</b> <span className="tag">{TYPE[p.type] ?? p.type}</span>
-                        {p.example && <span className="tag">example figures</span>}
-                        {p.simulated && <span className="tag sim-tag">simulated</span>}
+                        {p.example && <span className="tag">{t('example figures')}</span>}
+                        {p.simulated && <span className="tag sim-tag">{t('simulated')}</span>}
                       </td>
-                      <td className="right num" data-label="Still to repay">
+                      <td className="right num" data-label={t('Still to repay')}>
                         {money0(p.balance)}
-                        {p.savings && <div className="muted small">{money0(p.savings.balance)} saved</div>}
+                        {p.savings && (
+                          <div className="muted small">
+                            {t('{amount} saved', { amount: money0(p.savings.balance) })}
+                          </div>
+                        )}
                       </td>
-                      <td className="nowrap" data-label="Interest">
+                      <td className="nowrap" data-label={t('Interest')}>
                         {pct(p.ratePct)}
                         <div className="muted small">
-                          {p.fixedUntil > data.today ? `fixed until ${day(p.fixedUntil)}` : 'fixed period ended'}
+                          {p.fixedUntil > data.today
+                            ? t('fixed until {date}', { date: day(p.fixedUntil) })
+                            : t('fixed period ended')}
                         </div>
                       </td>
-                      <td className="right num" data-label="Each month">
+                      <td className="right num" data-label={t('Each month')}>
                         {money(p.payment)}
-                        {p.view && <div className="muted small">{money0(p.view.interest)} interest</div>}
+                        {p.view && (
+                          <div className="muted small">
+                            {t('{amount} interest', { amount: money0(p.view.interest) })}
+                          </div>
+                        )}
                       </td>
-                      <td className="nowrap" data-label="Repaid">
+                      <td className="nowrap" data-label={t('Repaid')}>
                         {repaidText(p)}
                       </td>
                       <td className="right">
-                        <a href={`#recurring/${p.id}`} title="The figures of this part, and change them">
-                          Details ›
+                        <a href={`#recurring/${p.id}`} title={t('The figures of this part, and change them')}>
+                          {t('Details ›')}
                         </a>
                       </td>
                     </tr>
@@ -145,19 +166,23 @@ export function MortgagePage() {
               </table>
             </div>
             <p className="muted small">
-              After a fixed period the part counts with{' '}
-              {parts.some((p) => p.newRatePct === null) ? 'an example rate of 3.8%, or ' : ''}the rate you expect then,
-              filled in under Details. These are calculations with your figures, not advice: your lender's statement
-              decides.
+              {t(
+                parts.some((p) => p.newRatePct === null)
+                  ? "After a fixed period the part counts with an example rate of 3.8%, or the rate you expect then, filled in under Details. These are calculations with your figures, not advice: your lender's statement decides."
+                  : "After a fixed period the part counts with the rate you expect then, filled in under Details. These are calculations with your figures, not advice: your lender's statement decides.",
+              )}
             </p>
           </section>
           <RepayExtra parts={parts} />
           <BreakRate parts={parts} today={data.today} onChange={reload} />
           <section className="card">
-            <h2>How it comes down</h2>
+            <h2>{t('How it comes down')}</h2>
             <p className="muted">
-              What is left of each part at the end of every year
-              {t.savings ? '; a savings mortgage stays the same until its savings pay it off' : ''}.
+              {t(
+                totals.savings
+                  ? 'What is left of each part at the end of every year; a savings mortgage stays the same until its savings pay it off.'
+                  : 'What is left of each part at the end of every year.',
+              )}
             </p>
             <Afbouw years={data.years} parts={parts} />
           </section>
@@ -165,8 +190,8 @@ export function MortgagePage() {
       )}
       {parts.length > 0 && (
         <details className="card add-more" data-add-more="mortgage">
-          <summary>Another loan part?</summary>
-          <p className="muted small">Each part with its own monthly payment is added on that payment.</p>
+          <summary>{t('Another loan part?')}</summary>
+          <p className="muted small">{t('Each part with its own monthly payment is added on that payment.')}</p>
           <StartProduct kind="mortgage" />
         </details>
       )}
@@ -177,16 +202,19 @@ export function MortgagePage() {
 function NoMortgage() {
   return (
     <section className="card" data-no-mortgage>
-      <h2>Add your mortgage</h2>
+      <h2>{t('Add your mortgage')}</h2>
       <p>
-        Your bank shows the monthly payment to your lender, not the mortgage itself. Pick that payment, answer{' '}
-        <b>Is this your mortgage?</b> and fill in the figures from your mortgage papers. Each loan part with its own
-        payment is a part here, so add each one the same way.
+        {rich(
+          'Your bank shows the monthly payment to your lender, not the mortgage itself. Pick that payment, answer <b>Is this your mortgage?</b> and fill in the figures from your mortgage papers. Each loan part with its own payment is a part here, so add each one the same way.',
+          { b: (text) => <b>{text}</b> },
+        )}
       </p>
       <StartProduct kind="mortgage" />
       <p className="muted small">
-        Want to see how it works first? Under Preferences → Start again, the example family{' '}
-        <i>Married, a baby, own house</i> has three loan parts.
+        {rich(
+          'Want to see how it works first? Under Preferences → Start again, the example family <i>Married, a baby, own house</i> has three loan parts.',
+          { i: (text) => <i>{text}</i> },
+        )}
       </p>
     </section>
   );
@@ -196,12 +224,13 @@ function repaidText(p: Part) {
   if (p.type === 'interest_only')
     return p.endDate ? (
       <>
-        at once, {monthYear(p.endDate)}
-        <div className="muted small">{money0(p.balance)} due then</div>
+        {t('at once, {date}', { date: monthYear(p.endDate) })}
+        <div className="muted small">{t('{amount} due then', { amount: money0(p.balance) })}</div>
       </>
     ) : (
       <>
-        not repaid<div className="muted small">until the home is sold</div>
+        {t('not repaid')}
+        <div className="muted small">{t('until the home is sold')}</div>
       </>
     );
   if (p.type === 'savings')
@@ -209,7 +238,7 @@ function repaidText(p: Part) {
       <>
         {monthYear(p.repaidOn)}
         <div className="muted small">
-          {p.leftAtEnd ? `${money0(p.leftAtEnd)} left after the savings` : 'by the savings'}
+          {p.leftAtEnd ? t('{amount} left after the savings', { amount: money0(p.leftAtEnd) }) : t('by the savings')}
         </div>
       </>
     ) : (
@@ -219,20 +248,25 @@ function repaidText(p: Part) {
     monthYear(p.repaidOn)
   ) : (
     <>
-      not repaid<div className="muted small">the payment does not cover the interest</div>
+      {t('not repaid')}
+      <div className="muted small">{t('the payment does not cover the interest')}</div>
     </>
   );
 }
 
 const monthYear = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const yearsText = (n: number) => plural(n, '{n} year', '{n} years');
+const monthsText = (n: number) => plural(n, '{n} month', '{n} months');
 const yearsFrom = (a: string, b: string) => {
   const m = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
   const y = Math.floor(m / 12),
     r = m % 12;
   return y
-    ? `${y} year${y === 1 ? '' : 's'}${r ? ` and ${r} month${r === 1 ? '' : 's'}` : ''}`
-    : `${r} month${r === 1 ? '' : 's'}`;
+    ? r
+      ? t('{years} and {months}', { years: yearsText(y), months: monthsText(r) })
+      : yearsText(y)
+    : monthsText(r);
 };
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
@@ -317,7 +351,9 @@ function Afbouw({ years, parts }: { years: Year[]; parts: Part[] }) {
           height={height}
           role="img"
           tabIndex={0}
-          aria-label="What is left of each loan part, now and at the end of every year. Use the arrow keys to read a year; the table below has every value."
+          aria-label={t(
+            'What is left of each loan part, now and at the end of every year. Use the arrow keys to read a year; the table below has every value.',
+          )}
           onPointerMove={(e) => setHover(at(e.clientX, e.currentTarget.getBoundingClientRect()))}
           onPointerLeave={() => setHover(null)}
           onKeyDown={key}
@@ -337,7 +373,7 @@ function Afbouw({ years, parts }: { years: Year[]; parts: Part[] }) {
               (i % every === 0 || i === n - 1) &&
               (i === n - 1 || n - 1 - i >= every * 0.6) && (
                 <text key={i} x={X(i)} y={height - 6} textAnchor="middle" className="pic-tick">
-                  {r.year === null ? 'now' : `’${String(r.year).slice(2)}`}
+                  {r.year === null ? t('now') : `’${String(r.year).slice(2)}`}
                 </text>
               ),
           )}
@@ -352,17 +388,24 @@ function Afbouw({ years, parts }: { years: Year[]; parts: Part[] }) {
               </span>
             ))}
             <span>
-              <b>{money0(rows[hover].total)}</b> together
-              {rows[hover].ltv !== null ? `, ${pct(rows[hover].ltv!)} of the value` : ''}
+              {rows[hover].ltv !== null
+                ? rich('<b>{amount}</b> together, {share} of the value', {
+                    b: (text) => <b>{text}</b>,
+                    amount: money0(rows[hover].total),
+                    share: pct(rows[hover].ltv),
+                  })
+                : rich('<b>{amount}</b> together', { b: (text) => <b>{text}</b>, amount: money0(rows[hover].total) })}
             </span>
-            {rows[hover].year !== null && <span>{money0(rows[hover].interest)} interest that year</span>}
+            {rows[hover].year !== null && (
+              <span>{t('{amount} interest that year', { amount: money0(rows[hover].interest) })}</span>
+            )}
           </div>
         )}
       </div>
       <div className="row between pic-foot">
-        <span className="muted small">After the fixed periods with the rate expected then.</span>
+        <span className="muted small">{t('After the fixed periods with the rate expected then.')}</span>
         <button className="link small" aria-expanded={table} onClick={() => setTable(!table)}>
-          {table ? 'Hide the table' : 'Show as a table'}
+          {table ? t('Hide the table') : t('Show as a table')}
         </button>
       </div>
       {table && (
@@ -370,16 +413,16 @@ function Afbouw({ years, parts }: { years: Year[]; parts: Part[] }) {
           <table data-afbouw-table>
             <thead>
               <tr>
-                <th>Year</th>
+                <th>{t('Year')}</th>
                 {parts.map((p) => (
                   <th key={p.id} className="right">
                     {p.name}
                   </th>
                 ))}
-                <th className="right">Together</th>
-                {rows[0].ltv !== null && <th className="right">Of the value</th>}
-                <th className="right">Interest</th>
-                <th className="right">Repaid</th>
+                <th className="right">{t('Together')}</th>
+                {rows[0].ltv !== null && <th className="right">{t('Of the value')}</th>}
+                <th className="right">{t('Interest')}</th>
+                <th className="right">{t('Repaid')}</th>
               </tr>
             </thead>
             <tbody>
@@ -407,7 +450,11 @@ function Afbouw({ years, parts }: { years: Year[]; parts: Part[] }) {
   );
 }
 
-const VALUATION: Record<string, string> = { appraisal: 'appraisal', woz: 'WOZ value', own_estimate: 'own estimate' };
+const VALUATION: Record<string, string> = {
+  appraisal: t('appraisal'),
+  woz: t('WOZ value'),
+  own_estimate: t('own estimate'),
+};
 const LABELS = ['A++++', 'A+++', 'A++', 'A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const monthOf = (ym: string) => monthYear(`${ym}-01`);
 
@@ -444,16 +491,16 @@ function HomeCard({
       <div className="card-head">
         <h2>{home.name}</h2>
         <span className="row home-actions">
-          {home.example && <span className="tag">example figures</span>}
+          {home.example && <span className="tag">{t('example figures')}</span>}
           <button className="link small" onClick={() => setEditing(true)}>
-            Change
+            {t('Change')}
           </button>
         </span>
       </div>
-      <p className="muted small home-sub">What the mortgage is secured on.</p>
+      <p className="muted small home-sub">{t('What the mortgage is secured on.')}</p>
       <div className="home-grid">
         <dl className="home-facts">
-          <dt>Market value</dt>
+          <dt>{t('Market value')}</dt>
           <dd>
             {money0(home.marketValue)}{' '}
             <span className="muted small">
@@ -462,18 +509,18 @@ function HomeCard({
           </dd>
           {home.wozValue && (
             <>
-              <dt>WOZ value</dt>
+              <dt>{t('WOZ value')}</dt>
               <dd>
                 {money0(home.wozValue)}
-                {home.wozYear && <span className="muted small"> for {home.wozYear}</span>}
+                {home.wozYear && <span className="muted small"> {t('for {year}', { year: home.wozYear })}</span>}
               </dd>
             </>
           )}
-          <dt>NHG</dt>
-          <dd>{home.nhg ? 'Yes, with the national mortgage guarantee' : 'No'}</dd>
+          <dt>{t('NHG')}</dt>
+          <dd>{home.nhg ? t('Yes, with the national mortgage guarantee') : t('No')}</dd>
           {home.energyLabel && (
             <>
-              <dt>Energy label</dt>
+              <dt>{t('Energy label')}</dt>
               <dd>
                 <span className={`energy-label e-${home.energyLabel.replace(/\+/g, 'p')}`}>{home.energyLabel}</span>
               </dd>
@@ -481,14 +528,14 @@ function HomeCard({
           )}
           {home.builtYear && (
             <>
-              <dt>Built</dt>
+              <dt>{t('Built')}</dt>
               <dd>{home.builtYear}</dd>
             </>
           )}
         </dl>
         {ltv && (
           <div className="home-ltv" data-ltv>
-            <span className="muted small">Loan to value</span>
+            <span className="muted small">{t('Loan to value')}</span>
             <b className="num">{pct(ltv.now)}</b>
             <div className="ltv-bar" aria-hidden="true">
               <i style={{ width: `${Math.min(100, ltv.now)}%` }} />
@@ -497,31 +544,31 @@ function HomeCard({
               ))}
             </div>
             {home.nhg ? (
-              <p className="small">With NHG the rate does not depend on this share: you have the NHG rate.</p>
+              <p className="small">{t('With NHG the rate does not depend on this share: you have the NHG rate.')}</p>
             ) : (
               <>
                 <p className="small">
-                  {ltv.class ? (
-                    <>
-                      In the risk class <b>up to {ltv.class}%</b> that most lenders use for the rate.
-                    </>
-                  ) : (
-                    <>More than the home is worth: most lenders charge their highest surcharge.</>
-                  )}
+                  {ltv.class
+                    ? rich('In the risk class <b>up to {share}%</b> that most lenders use for the rate.', {
+                        b: (text) => <b>{text}</b>,
+                        share: ltv.class,
+                      })
+                    : t('More than the home is worth: most lenders charge their highest surcharge.')}
                 </p>
                 {ltv.steps.length > 0 && (
                   <ul className="ltv-steps small" data-ltv-steps>
                     {ltv.steps.map((s: any) => (
                       <li key={s.below}>
-                        {s.below === 0 ? 'Repaid' : `Up to ${s.below}%`}{' '}
-                        <span className="muted">from {monthOf(s.from)}</span>
+                        {s.below === 0 ? t('Repaid') : t('Up to {share}%', { share: s.below })}{' '}
+                        <span className="muted">{t('from {month}', { month: monthOf(s.from) })}</span>
                       </li>
                     ))}
                   </ul>
                 )}
                 <p className="muted small">
-                  When you drop into a lower class, many lenders lower the rate on request, also during the fixed
-                  period: ask yours, with a recent valuation. Worked out with today's value and the whole loan.
+                  {t(
+                    "When you drop into a lower class, many lenders lower the rate on request, also during the fixed period: ask yours, with a recent valuation. Worked out with today's value and the whole loan.",
+                  )}
                 </p>
               </>
             )}
@@ -545,7 +592,7 @@ function HomeForm({
   onDone: () => void;
   onCancel: (() => void) | null;
 }) {
-  const [name, setName] = useState(home?.name ?? 'Our home');
+  const [name, setName] = useState(home?.name ?? t('Our home'));
   const [value, setValue] = useState(
     home ? String(Math.round(home.marketValue / 100)) : suggest ? String(Math.round(suggest / 100)) : '',
   );
@@ -576,38 +623,40 @@ function HomeForm({
       .catch((err) => setError({ text: err.message, field: err.field }));
   };
   const forget = () => {
-    if (confirm('Forget what you filled in about the home?'))
+    if (confirm(t('Forget what you filled in about the home?')))
       api('/mortgage/home', { method: 'DELETE' })
         .then(onDone)
         .catch((err) => setError({ text: err.message }));
   };
   return (
     <form className="card mortgage-form" data-home-form onSubmit={save}>
-      <h2>{home ? 'Change the home' : 'The home it is secured on'}</h2>
+      <h2>{home ? t('Change the home') : t('The home it is secured on')}</h2>
       <p className="muted">
         {home
-          ? 'New valuation or WOZ letter? Fill it in, and the loan to value follows.'
-          : 'With its value the app shows your loan to value and when you drop into a lower risk class, which can lower your rate.'}
-        {!home && suggest ? ' The value comes from your mortgage figures; check it.' : ''}
+          ? t('New valuation or WOZ letter? Fill it in, and the loan to value follows.')
+          : t(
+              'With its value the app shows your loan to value and when you drop into a lower risk class, which can lower your rate.',
+            )}
+        {!home && suggest ? ` ${t('The value comes from your mortgage figures; check it.')}` : ''}
       </p>
       <div className="mortgage-fields">
         <label>
-          Name
+          {t('Name')}
           <input className={bad('name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
         </label>
         <label>
-          Market value
+          {t('Market value')}
           <input
             className={bad('marketValue')}
             inputMode="decimal"
-            placeholder="€ 450,000"
+            placeholder={money0(45000000)}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             required
           />
         </label>
         <label>
-          Valued on
+          {t('Valued on')}
           <input
             className={bad('valuedOn')}
             type="date"
@@ -618,25 +667,25 @@ function HomeForm({
           />
         </label>
         <label>
-          How
+          {t('How')}
           <select className={bad('valuation')} value={how} onChange={(e) => setHow(e.target.value)}>
-            <option value="appraisal">Appraisal</option>
-            <option value="woz">WOZ value</option>
-            <option value="own_estimate">Own estimate</option>
+            <option value="appraisal">{t('Appraisal')}</option>
+            <option value="woz">{t('WOZ value')}</option>
+            <option value="own_estimate">{t('Own estimate')}</option>
           </select>
         </label>
         <label>
-          WOZ value <span className="muted small">(optional)</span>
+          {t('WOZ value')} <span className="muted small">{t('(optional)')}</span>
           <input
             className={bad('wozValue')}
             inputMode="decimal"
-            placeholder="from the municipality's letter"
+            placeholder={t("from the municipality's letter")}
             value={woz}
             onChange={(e) => setWoz(e.target.value)}
           />
         </label>
         <label>
-          WOZ for the year <span className="muted small">(optional)</span>
+          {t('WOZ for the year')} <span className="muted small">{t('(optional)')}</span>
           <input
             className={bad('wozYear')}
             inputMode="numeric"
@@ -646,9 +695,9 @@ function HomeForm({
           />
         </label>
         <label>
-          Energy label <span className="muted small">(optional)</span>
+          {t('Energy label')} <span className="muted small">{t('(optional)')}</span>
           <select className={bad('energyLabel')} value={label} onChange={(e) => setLabel(e.target.value)}>
-            <option value="">Not known</option>
+            <option value="">{t('Not known')}</option>
             {LABELS.map((l) => (
               <option key={l} value={l}>
                 {l}
@@ -657,7 +706,7 @@ function HomeForm({
           </select>
         </label>
         <label>
-          Year built <span className="muted small">(optional)</span>
+          {t('Year built')} <span className="muted small">{t('(optional)')}</span>
           <input
             className={bad('builtYear')}
             inputMode="numeric"
@@ -668,8 +717,8 @@ function HomeForm({
         </label>
       </div>
       <label className="inline">
-        <input type="checkbox" checked={nhg} onChange={(e) => setNhg(e.target.checked)} /> With NHG{' '}
-        <span className="muted small">(the national mortgage guarantee)</span>
+        <input type="checkbox" checked={nhg} onChange={(e) => setNhg(e.target.checked)} /> {t('With NHG')}{' '}
+        <span className="muted small">{t('(the national mortgage guarantee)')}</span>
       </label>
       {error && (
         <p className="error" role="alert">
@@ -678,16 +727,16 @@ function HomeForm({
       )}
       <div className="row">
         <button className="primary" type="submit">
-          Save
+          {t('Save')}
         </button>
         {onCancel && (
           <button type="button" className="link" onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </button>
         )}
         {home && (
           <button type="button" className="link danger" onClick={forget}>
-            Forget the home
+            {t('Forget the home')}
           </button>
         )}
       </div>
@@ -727,22 +776,21 @@ function RepayExtra({ parts }: { parts: Part[] }) {
   if (!best) return null;
   const savingsOnly = parts.some((p) => p.type === 'savings');
   const months = (n: number) =>
-    n >= 12
-      ? `${Math.floor(n / 12)} year${n >= 24 ? 's' : ''}${n % 12 ? ` ${n % 12} month${n % 12 === 1 ? '' : 's'}` : ''}`
-      : `${n} month${n === 1 ? '' : 's'}`;
+    n >= 12 ? `${yearsText(Math.floor(n / 12))}${n % 12 ? ` ${monthsText(n % 12)}` : ''}` : monthsText(n);
   return (
     <section className="card repay-extra" data-repay-extra>
-      <h2>Repay extra</h2>
+      <h2>{t('Repay extra')}</h2>
       <p className="muted">
-        Money left over? Repaying a part with a high rate saves the most interest. You pay it yourself, through Pay;
-        your lender then takes it off.
+        {t(
+          'Money left over? Repaying a part with a high rate saves the most interest. You pay it yourself, through Pay; your lender then takes it off.',
+        )}
         {savingsOnly
-          ? " A savings mortgage is left out: extra money goes into its savings, by your lender's rules."
+          ? ` ${t("A savings mortgage is left out: extra money goes into its savings, by your lender's rules.")}`
           : ''}
       </p>
       <div className="row repay-inputs">
         <label>
-          Part
+          {t('Part')}
           <select value={part} onChange={(e) => setPart(e.target.value)} data-repay-part>
             {can.map((p) => (
               <option key={p.id} value={p.id}>
@@ -752,12 +800,12 @@ function RepayExtra({ parts }: { parts: Part[] }) {
           </select>
         </label>
         <label>
-          Amount
+          {t('Amount')}
           <input
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder="€ 5,000"
+            placeholder={money0(500000)}
             data-repay-amount
           />
         </label>
@@ -770,52 +818,64 @@ function RepayExtra({ parts }: { parts: Part[] }) {
       {r && (
         <div data-repay-result aria-live="polite">
           <p className={`small ${r.aboveFree ? 'warn-text' : ''}`} data-repay-free>
-            {r.aboveFree ? (
-              <>
-                Without a fee you can repay <b>{money0(r.freeLeft)}</b> more this year: {money0(r.aboveFree)} of this is
-                above that, and your lender may charge a fee on it. Repay the rest from 1 January, or ask your lender.
-              </>
-            ) : (
-              <>
-                Within what most lenders let you repay without a fee: {money0(r.freeLeft)} left this year (10% of the
-                loan{r.paidThisYear ? `, minus ${money0(r.paidThisYear)} you paid extra this year` : ''}).
-              </>
-            )}
+            {r.aboveFree
+              ? rich(
+                  'Without a fee you can repay <b>{free}</b> more this year: {above} of this is above that, and your lender may charge a fee on it. Repay the rest from 1 January, or ask your lender.',
+                  { b: (text) => <b>{text}</b>, free: money0(r.freeLeft), above: money0(r.aboveFree) },
+                )
+              : t(
+                  r.paidThisYear
+                    ? 'Within what most lenders let you repay without a fee: {left} left this year (10% of the loan, minus {paid} you paid extra this year).'
+                    : 'Within what most lenders let you repay without a fee: {left} left this year (10% of the loan).',
+                  { left: money0(r.freeLeft), paid: money0(r.paidThisYear ?? 0) },
+                )}
           </p>
           <div className={`repay-ways ${r.shorterTerm ? 'two' : ''}`}>
             <div data-repay-way="payment">
               <span className="muted small">
-                {r.shorterTerm ? 'Your lender lowers the payment' : 'The payment falls'}
+                {r.shorterTerm ? t('Your lender lowers the payment') : t('The payment falls')}
               </span>
               <b className="num">
-                {money(r.lowerPayment.payment)} <span className="small muted">a month</span>
+                {rich('{amount} <small>a month</small>', {
+                  amount: money(r.lowerPayment.payment),
+                  small: (text) => <span className="small muted">{text}</span>,
+                })}
               </b>
               <span className="small">
-                {money(r.lowerPayment.paymentDown)} less, the same end date
                 {r.lowerPayment.interestSaved !== null
-                  ? `; ${money0(r.lowerPayment.interestSaved)} less interest in all`
-                  : ''}
+                  ? t('{down} less, the same end date; {saved} less interest in all', {
+                      down: money(r.lowerPayment.paymentDown),
+                      saved: money0(r.lowerPayment.interestSaved),
+                    })
+                  : t('{down} less, the same end date', { down: money(r.lowerPayment.paymentDown) })}
               </span>
             </div>
             {r.shorterTerm && (
               <div data-repay-way="term">
-                <span className="muted small">Or the same payment, done sooner</span>
+                <span className="muted small">{t('Or the same payment, done sooner')}</span>
                 <b className="num">{r.shorterTerm.payoffDate ? monthYear(r.shorterTerm.payoffDate) : '—'}</b>
                 <span className="small">
-                  {r.shorterTerm.monthsSooner ? `${months(r.shorterTerm.monthsSooner)} sooner` : 'about as soon'}
                   {r.shorterTerm.interestSaved !== null
-                    ? `; ${money0(r.shorterTerm.interestSaved)} less interest in all`
-                    : ''}
+                    ? t(
+                        r.shorterTerm.monthsSooner
+                          ? '{time} sooner; {saved} less interest in all'
+                          : 'about as soon; {saved} less interest in all',
+                        { time: months(r.shorterTerm.monthsSooner), saved: money0(r.shorterTerm.interestSaved) },
+                      )
+                    : r.shorterTerm.monthsSooner
+                      ? t('{time} sooner', { time: months(r.shorterTerm.monthsSooner) })
+                      : t('about as soon')}
                 </span>
               </div>
             )}
           </div>
           <p className="muted small">
             {r.shorterTerm
-              ? 'Your lender decides which of the two; ask for the one you want. '
-              : 'An interest-only part is not repaid monthly, so only the interest falls. '}
-            Mortgage interest is usually deductible, so you gain a little less than shown. Worked out with the rate
-            after the fixed period as filled in under Details.
+              ? t('Your lender decides which of the two; ask for the one you want.')
+              : t('An interest-only part is not repaid monthly, so only the interest falls.')}{' '}
+            {t(
+              'Mortgage interest is usually deductible, so you gain a little less than shown. Worked out with the rate after the fixed period as filled in under Details.',
+            )}
           </p>
           <div className="row">
             {r.pay.iban ? (
@@ -824,18 +884,22 @@ function RepayExtra({ parts }: { parts: Part[] }) {
                 href={payLink({ iban: r.pay.iban, name: r.pay.name, amount: r.amount, desc: r.pay.desc })}
                 data-repay-pay
               >
-                Repay {money0(r.amount)} extra
+                {t('Repay {amount} extra', { amount: money0(r.amount) })}
               </a>
             ) : (
               <span className="small">
-                The bank data does not show your lender's account: pay {money0(r.amount)} to {r.pay.name} from your bank
-                app.
+                {t("The bank data does not show your lender's account: pay {amount} to {name} from your bank app.", {
+                  amount: money0(r.amount),
+                  name: r.pay.name,
+                })}
               </span>
             )}
           </div>
           <p className="muted small">
-            Paid? Under <a href={`#recurring/${r.part.id}`}>Details</a>, <i>Show it as processed by your lender</i>{' '}
-            shows the part as if they had, until you fill in their new balance.
+            {rich(
+              'Paid? Under <a>Details</a>, <i>Show it as processed by your lender</i> shows the part as if they had, until you fill in their new balance.',
+              { a: (text) => <a href={`#recurring/${r.part.id}`}>{text}</a>, i: (text) => <i>{text}</i> },
+            )}
           </p>
         </div>
       )}
@@ -886,7 +950,10 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
     const chosen = way === 'average' && r.average ? r.average : r.pay;
     if (
       !confirm(
-        `Record ${pct(chosen.ratePct)} fixed for ${years} years, ${money(chosen.payment)} a month from your payment on ${day(r.fixed.from)}? Do this once your lender has confirmed the new contract.`,
+        t(
+          'Record {rate} fixed for {years} years, {payment} a month from your payment on {date}? Do this once your lender has confirmed the new contract.',
+          { rate: pct(chosen.ratePct), years, payment: money(chosen.payment), date: day(r.fixed.from) },
+        ),
       )
     )
       return;
@@ -917,35 +984,42 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
       .catch((e) => setError(e.message));
   const diff = (saved: number) =>
     saved >= 0 ? (
-      <span className="good-text">{money0(saved)} less than keeping it</span>
+      <span className="good-text">{t('{amount} less than keeping it', { amount: money0(saved) })}</span>
     ) : (
-      <span>{money0(-saved)} more than keeping it</span>
+      <span>{t('{amount} more than keeping it', { amount: money0(-saved) })}</span>
     );
   const ways = r
     ? [
         {
           key: 'keep',
-          title: 'Keep your contract',
+          title: t('Keep your contract'),
           rate: r.keep.ratePct,
           payment: r.keep.payment,
           cost: r.keep.interest,
-          line: <>{money0(r.keep.interest)} interest</>,
+          line: <>{t('{amount} interest', { amount: money0(r.keep.interest) })}</>,
         },
         {
           key: 'pay',
-          title: 'Pay the penalty, new rate',
+          title: t('Pay the penalty, new rate'),
           rate: r.pay.ratePct,
           payment: r.pay.payment,
           cost: r.pay.cost,
           line: (
             <>
-              {money0(r.pay.interest)} interest{r.penalty ? <> + {money0(r.penalty)} penalty</> : null}
+              {r.penalty
+                ? t('{interest} interest + {penalty} penalty', {
+                    interest: money0(r.pay.interest),
+                    penalty: money0(r.penalty),
+                  })
+                : t('{amount} interest', { amount: money0(r.pay.interest) })}
               <br />
               {diff(r.pay.saved)}
               {r.penalty ? (
                 <>
                   <br />
-                  {r.pay.breakEven ? `paid back by ${monthYear(r.pay.breakEven)}` : 'not paid back in this period'}
+                  {r.pay.breakEven
+                    ? t('paid back by {month}', { month: monthYear(r.pay.breakEven) })
+                    : t('not paid back in this period')}
                 </>
               ) : null}
             </>
@@ -955,14 +1029,17 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
           ? [
               {
                 key: 'average',
-                title: 'Rate averaging',
+                title: t('Rate averaging'),
                 rate: r.average.ratePct,
                 payment: r.average.payment,
                 cost: r.average.cost,
                 line: (
                   <>
-                    {pct(r.newContract.ratePct)} + {pct(r.average.surchargePct)} for the penalty;{' '}
-                    {money0(r.average.interest)} interest
+                    {t('{rate} + {surcharge} for the penalty; {interest} interest', {
+                      rate: pct(r.newContract.ratePct),
+                      surcharge: pct(r.average.surchargePct),
+                      interest: money0(r.average.interest),
+                    })}
                     <br />
                     {diff(r.average.saved)}
                   </>
@@ -976,14 +1053,15 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
   const c = r?.part.contract;
   return (
     <section className="card break-rate" data-break>
-      <h2>Break the fixed rate</h2>
+      <h2>{t('Break the fixed rate')}</h2>
       <p className="muted">
-        Are today's rates lower than yours? A new contract before your fixed period ends can pay off, even with the
-        penalty interest your lender asks. Your lender works out the real penalty; ask for their figures.
+        {t(
+          "Are today's rates lower than yours? A new contract before your fixed period ends can pay off, even with the penalty interest your lender asks. Your lender works out the real penalty; ask for their figures.",
+        )}
       </p>
       <div className="row repay-inputs">
         <label>
-          Part
+          {t('Part')}
           <select
             value={part}
             onChange={(e) => {
@@ -1001,8 +1079,8 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
           </select>
         </label>
         <div>
-          <span className="field-label">New fixed period</span>
-          <div className="seg" role="group" aria-label="New fixed period">
+          <span className="field-label">{t('New fixed period')}</span>
+          <div className="seg" role="group" aria-label={t('New fixed period')}>
             {PERIODS.map((y) => (
               <button
                 key={y}
@@ -1011,7 +1089,7 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
                 aria-pressed={y === years}
                 onClick={() => setYears(y)}
               >
-                {y} years
+                {yearsText(y)}
               </button>
             ))}
           </div>
@@ -1026,24 +1104,46 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
         <div data-break-result aria-live="polite">
           {c && (
             <p className="small notice" data-break-recorded>
-              Recorded on {day(c.on)}: {pct(r.part.ratePct)} fixed until {monthYear(r.part.fixedUntil)},{' '}
-              {money(c.payment)} a month from your payment on {day(c.from)}
-              {c.penalty
-                ? `, ${money0(c.penalty)} penalty ${c.way === 'average' ? 'averaged into the rate' : 'paid at once'}`
-                : ''}
-              . Until your lender's figures are filled in under Details, the app counts with this payment.{' '}
+              {t(
+                !c.penalty
+                  ? "Recorded on {on}: {rate} fixed until {until}, {payment} a month from your payment on {from}. Until your lender's figures are filled in under Details, the app counts with this payment."
+                  : c.way === 'average'
+                    ? "Recorded on {on}: {rate} fixed until {until}, {payment} a month from your payment on {from}, {penalty} penalty averaged into the rate. Until your lender's figures are filled in under Details, the app counts with this payment."
+                    : "Recorded on {on}: {rate} fixed until {until}, {payment} a month from your payment on {from}, {penalty} penalty paid at once. Until your lender's figures are filled in under Details, the app counts with this payment.",
+                {
+                  on: day(c.on),
+                  rate: pct(r.part.ratePct),
+                  until: monthYear(r.part.fixedUntil),
+                  payment: money(c.payment),
+                  from: day(c.from),
+                  penalty: money0(c.penalty ?? 0),
+                },
+              )}{' '}
               <button type="button" className="link" onClick={undo}>
-                Undo
+                {t('Undo')}
               </button>
             </p>
           )}
           <p className="small">
-            Your rate is <b>{pct(r.keep.ratePct)}</b>, fixed until {monthYear(r.fixed.until)}: {r.fixed.months} payment
-            {r.fixed.months === 1 ? '' : 's'} to go.
+            {rich(
+              r.fixed.months === 1
+                ? 'Your rate is <b>{rate}</b>, fixed until {until}: {n} payment to go.'
+                : 'Your rate is <b>{rate}</b>, fixed until {until}: {n} payments to go.',
+              {
+                b: (text) => <b>{text}</b>,
+                rate: pct(r.keep.ratePct),
+                until: monthYear(r.fixed.until),
+                n: r.fixed.months,
+              },
+            )}
           </p>
           <div className="row repay-inputs">
             <label>
-              Rate today for the rest of your fixed period ({r.compare.years} year{r.compare.years === 1 ? '' : 's'})
+              {plural(
+                r.compare.years,
+                'Rate today for the rest of your fixed period ({n} year)',
+                'Rate today for the rest of your fixed period ({n} years)',
+              )}
               <input
                 inputMode="decimal"
                 value={compare}
@@ -1053,7 +1153,7 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
               />
             </label>
             <label>
-              New rate for {years} years
+              {t('New rate for {n} years', { n: years })}
               <input
                 inputMode="decimal"
                 value={rate}
@@ -1065,33 +1165,52 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
           </div>
           <p className="muted small">
             {r.yours.compare && r.yours.rate ? (
-              'With the rates you filled in.'
+              t('With the rates you filled in.')
             ) : (
               <>
-                Empty fields use example rates of a fictional lender ({monthYear(r.rates.asOf)}) for{' '}
-                {r.rates.nhg ? 'a loan with NHG' : `a loan up to ${r.rates.class ?? 'over 100'}% of the home value`}
-                {r.rates.classKnown ? '' : ': fill in your home above for the rate of your class'}. Fill in your
-                lender's rates instead.
+                {t(
+                  r.rates.nhg
+                    ? r.rates.classKnown
+                      ? 'Empty fields use example rates of a fictional lender ({asOf}) for a loan with NHG.'
+                      : 'Empty fields use example rates of a fictional lender ({asOf}) for a loan with NHG: fill in your home above for the rate of your class.'
+                    : r.rates.class
+                      ? r.rates.classKnown
+                        ? 'Empty fields use example rates of a fictional lender ({asOf}) for a loan up to {share}% of the home value.'
+                        : 'Empty fields use example rates of a fictional lender ({asOf}) for a loan up to {share}% of the home value: fill in your home above for the rate of your class.'
+                      : r.rates.classKnown
+                        ? 'Empty fields use example rates of a fictional lender ({asOf}) for a loan over 100% of the home value.'
+                        : 'Empty fields use example rates of a fictional lender ({asOf}) for a loan over 100% of the home value: fill in your home above for the rate of your class.',
+                  { asOf: monthYear(r.rates.asOf), share: r.rates.class ?? 100 },
+                )}{' '}
+                {t("Fill in your lender's rates instead.")}
               </>
             )}
           </p>
           <div className={`break-penalty ${r.penalty ? 'notice' : ''}`} data-break-penalty>
             {r.penalty ? (
               <>
-                <b>Penalty interest about {money0(r.penalty)}</b>
+                <b>{t('Penalty interest about {amount}', { amount: money0(r.penalty) })}</b>
                 <p className="small">
-                  Your rate minus today's ({pct(r.keep.ratePct)} − {pct(r.compare.ratePct)}) on{' '}
-                  {money0(r.part.balance - r.free)}: the loan minus the {money0(r.free)} you may still repay without a
-                  fee this year. Each month of the {r.fixed.months} to go, discounted to today. Paid at once, it is
-                  usually deductible in your tax return for that year.
+                  {t(
+                    "Your rate minus today's ({yours} − {today}) on {base}: the loan minus the {free} you may still repay without a fee this year. Each month of the {months} to go, discounted to today. Paid at once, it is usually deductible in your tax return for that year.",
+                    {
+                      yours: pct(r.keep.ratePct),
+                      today: pct(r.compare.ratePct),
+                      base: money0(r.part.balance - r.free),
+                      free: money0(r.free),
+                      months: r.fixed.months,
+                    },
+                  )}
                 </p>
               </>
             ) : (
               <>
-                <b>No penalty</b>
+                <b>{t('No penalty')}</b>
                 <p className="small">
-                  Your rate is not above today's {pct(r.compare.ratePct)} for the rest of your fixed period. A new
-                  contract only helps when its rate is lower than yours.
+                  {t(
+                    "Your rate is not above today's {rate} for the rest of your fixed period. A new contract only helps when its rate is lower than yours.",
+                    { rate: pct(r.compare.ratePct) },
+                  )}
                 </p>
               </>
             )}
@@ -1104,12 +1223,11 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
                 className={cheapest?.key === w.key && ways.length > 1 ? 'best' : ''}
               >
                 <span className="muted small">
-                  {w.title}
-                  {cheapest?.key === w.key && ways.length > 1 ? ' · cheapest' : ''}
+                  {cheapest?.key === w.key && ways.length > 1 ? t('{title} · cheapest', { title: w.title }) : w.title}
                 </span>
                 <b className="num">{pct(w.rate)}</b>
                 <span className="small">
-                  {money(w.payment)} a month
+                  {t('{amount} a month', { amount: money(w.payment) })}
                   {w.key !== 'keep' && w.payment !== r.keep.payment
                     ? ` (${w.payment < r.keep.payment ? '−' : '+'}${money(Math.abs(w.payment - r.keep.payment))})`
                     : ''}
@@ -1119,20 +1237,21 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
             ))}
           </div>
           <p className="muted small">
-            Compared over {r.window.months} months, until {monthYear(r.window.until)}: the interest you pay and the
-            penalty, with today's new rate after a fixed period ends. Not counted: what the penalty would have earned in
-            your savings, and your lender's or adviser's costs. Calculations, not advice: your lender's offer decides.
+            {t(
+              "Compared over {months} months, until {until}: the interest you pay and the penalty, with today's new rate after a fixed period ends. Not counted: what the penalty would have earned in your savings, and your lender's or adviser's costs. Calculations, not advice: your lender's offer decides.",
+              { months: r.window.months, until: monthYear(r.window.until) },
+            )}
           </p>
           <div className="row break-record">
             {r.average && (
-              <div className="seg" role="group" aria-label="How to pay the penalty">
+              <div className="seg" role="group" aria-label={t('How to pay the penalty')}>
                 <button
                   type="button"
                   className={way === 'pay' ? 'on' : ''}
                   aria-pressed={way === 'pay'}
                   onClick={() => setWay('pay')}
                 >
-                  Pay at once
+                  {t('Pay at once')}
                 </button>
                 <button
                   type="button"
@@ -1140,17 +1259,18 @@ function BreakRate({ parts, today, onChange }: { parts: Part[]; today: string; o
                   aria-pressed={way === 'average'}
                   onClick={() => setWay('average')}
                 >
-                  Averaging
+                  {t('Averaging')}
                 </button>
               </div>
             )}
             <button type="button" onClick={record} data-break-record>
-              Record the new contract
+              {t('Record the new contract')}
             </button>
           </div>
           <p className="muted small">
-            Agreed with your lender? Record it: from your next payment the app counts with the new payment, in the
-            outlook too.
+            {t(
+              'Agreed with your lender? Record it: from your next payment the app counts with the new payment, in the outlook too.',
+            )}
           </p>
         </div>
       )}

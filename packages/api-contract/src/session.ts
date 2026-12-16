@@ -13,6 +13,13 @@ export const Look = Answer(lookFields);
 export type Look = Static<typeof Look>;
 export const LookBody = Body(lookFields);
 
+export const LANGUAGES = ['en', 'nl'] as const;
+const languageFields = {
+  language: Type.Enum(LANGUAGES, { errorMessage: 'Choose English or Dutch', description: 'en: English; nl: Dutch' }),
+};
+export const LanguageChoice = Answer(languageFields);
+export type Language = Static<typeof LanguageChoice>['language'];
+
 export const Me = Answer({
   name: Type.String(),
   login: OrNull(Type.String()),
@@ -25,6 +32,7 @@ export const Me = Answer({
   adminParts: Type.Boolean(),
   adminAccess: Type.Enum(['everyone', 'administrators']),
   look: Look,
+  ...languageFields,
   products: Answer({
     mortgage: Type.Boolean({ description: 'A mortgage is filled in: the Mortgage page is in the menu' }),
     investment: Type.Boolean({ description: 'An investment plan is filled in: the Investments page is in the menu' }),
@@ -60,4 +68,9 @@ export const Session = {
   me: route('GET', '/api/me', { response: { 200: Me } }),
   /** How the app looks for this user: a colour theme, and light, dark or as the device has it. */
   look: route('PUT', '/api/look', { body: LookBody, response: { 200: Look, 400: Problem } }),
+  /** The language the app speaks to this user: its screens, its messages and what it writes from then on. */
+  language: route('PUT', '/api/language', {
+    body: Body(languageFields),
+    response: { 200: LanguageChoice, 400: Problem },
+  }),
 };

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import type { LifeEventKind, LifeEventList, LifeEventView, PlanChangeView, PlanGoalView } from '@patpfm/api-contract';
 import { addMonthsTo, api, money0, todayIs } from './api';
 import { AfterBuying, HomePurchase } from './homebuy';
+import { locale, plural, rich, t } from './i18n';
 import { useData } from './usedata';
 
 const dateYear = (s: string) =>
-  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -17,13 +18,13 @@ const typed = (cents: number) => (cents % 100 ? (cents / 100).toFixed(2) : Strin
 
 /** How far away a planned day is, in words. */
 function until(on: string) {
-  const t = todayIs();
+  const now = todayIs();
   let months = 0;
-  while (addMonthsTo(t, months + 1) <= on) months++;
-  if (months >= 24) return `in ${Math.floor(months / 12)} years`;
-  if (months >= 1) return `in ${months} month${months > 1 ? 's' : ''}`;
-  const days = Math.round((Date.parse(`${on}T00:00:00Z`) - Date.parse(`${t}T00:00:00Z`)) / 86_400_000);
-  return days === 1 ? 'tomorrow' : `in ${days} days`;
+  while (addMonthsTo(now, months + 1) <= on) months++;
+  if (months >= 24) return t('in {n} years', { n: Math.floor(months / 12) });
+  if (months >= 1) return plural(months, 'in {n} month', 'in {n} months');
+  const days = Math.round((Date.parse(`${on}T00:00:00Z`) - Date.parse(`${now}T00:00:00Z`)) / 86_400_000);
+  return days === 1 ? t('tomorrow') : t('in {n} days', { n: days });
 }
 
 /** A point of the plan to save for: the goal made for it, or the example amount to start one with. */
@@ -54,7 +55,7 @@ function SaveFor({ e, g, onChange }: { e: LifeEventView; g: PlanGoalView; onChan
       {g.goal ? (
         <div className="plan-goal-saved" data-plan-goal-saved>
           <div className="small">
-            {money0(g.goal.balance)} of {money0(g.goal.target)} saved
+            {t('{saved} of {target} saved', { saved: money0(g.goal.balance), target: money0(g.goal.target) })}
           </div>
           <div className="plan-bar" aria-hidden>
             <span style={{ width: `${Math.min(100, g.goal.progress)}%` }} />
@@ -73,11 +74,11 @@ function SaveFor({ e, g, onChange }: { e: LifeEventView; g: PlanGoalView; onChan
             <input
               inputMode="decimal"
               value={amount}
-              aria-label={`Amount to save for ${g.name}`}
+              aria-label={t('Amount to save for {name}', { name: g.name })}
               onChange={(ev) => setAmount(ev.target.value)}
             />
           </label>
-          <button data-plan-save>Save for it</button>
+          <button data-plan-save>{t('Save for it')}</button>
           {error && <span className="error small">{error}</span>}
         </form>
       )}
@@ -93,16 +94,23 @@ function MonthlyChange({ c, onSave }: { c: PlanChangeView; onSave: (key: string,
   const [amount, setAmount] = useState(typed(Math.abs(c.amount)));
   useEffect(() => setAmount(typed(Math.abs(c.amount))), [c.amount]);
   const changed = euros(amount || '0') !== Math.abs(c.amount);
-  const per = c.every === 3 ? 'a quarter' : 'a month';
+  const quarterly = c.every === 3;
+  const signed = `${c.way === 'in' ? '+' : '−'}${money0(Math.abs(c.amount))}`;
   return (
     <li className="plan-goal plan-change" data-plan-change={c.key}>
       <div>
         <b>{c.name}</b>{' '}
         <span className={`small ${c.way === 'in' ? 'pos' : ''}`}>
-          {c.amount === 0 ? 'not counted' : `${c.way === 'in' ? '+' : '−'}${money0(Math.abs(c.amount))} ${per}`}
+          {c.amount === 0
+            ? t('not counted')
+            : quarterly
+              ? t('{amount} a quarter', { amount: signed })
+              : t('{amount} a month', { amount: signed })}
         </span>
         <div className="muted small">
-          {c.ahead ? `From ${dateYear(c.from)}. ` : `Started on ${dateYear(c.from)}: your own payments show it now. `}
+          {c.ahead
+            ? t('From {date}.', { date: dateYear(c.from) })
+            : t('Started on {date}: your own payments show it now.', { date: dateYear(c.from) })}{' '}
           {c.why}
         </div>
       </div>
@@ -118,11 +126,19 @@ function MonthlyChange({ c, onSave }: { c: PlanChangeView; onSave: (key: string,
           <input
             inputMode="decimal"
             value={amount}
-            aria-label={`${c.name}, ${c.way === 'in' ? 'more left' : 'more going out'} ${per}`}
+            aria-label={
+              c.way === 'in'
+                ? quarterly
+                  ? t('{name}, more left a quarter', { name: c.name })
+                  : t('{name}, more left a month', { name: c.name })
+                : quarterly
+                  ? t('{name}, more going out a quarter', { name: c.name })
+                  : t('{name}, more going out a month', { name: c.name })
+            }
             onChange={(ev) => setAmount(ev.target.value)}
           />
         </label>
-        {changed && <button data-plan-change-save>Save</button>}
+        {changed && <button data-plan-change-save>{t('Save')}</button>}
       </form>
     </li>
   );
@@ -156,10 +172,15 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
         </h3>
         <div className="row">
           <button className="link small" onClick={() => setMoving(!moving)} data-life-move>
-            Change day
+            {t('Change day')}
           </button>
-          <button className="link small" onClick={remove} aria-label={`Remove ${e.label}`} data-life-remove>
-            Remove
+          <button
+            className="link small"
+            onClick={remove}
+            aria-label={t('Remove {name}', { name: e.label })}
+            data-life-remove
+          >
+            {t('Remove')}
           </button>
         </div>
       </div>
@@ -172,19 +193,22 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
           }}
         >
           <input type="date" value={on} onChange={(ev) => setOn(ev.target.value)} required />
-          <button className="primary">Save</button>
+          <button className="primary">{t('Save')}</button>
         </form>
       )}
       {e.kind === 'home_bought' && e.state === 'confirmed' && <AfterBuying e={e} />}
       <details open={e.planned}>
         <summary>
-          The plan{' '}
-          <span className="muted small">
-            · {saved} of {e.goals.length} saved for, {arranged} of {e.checks.length} arranged
-          </span>
+          {rich('The plan <small>· {saved} of {goals} saved for, {arranged} of {checks} arranged</small>', {
+            small: (text) => <span className="muted small">{text}</span>,
+            saved,
+            goals: e.goals.length,
+            arranged,
+            checks: e.checks.length,
+          })}
         </summary>
         {e.kind === 'home_bought' && e.state === 'confirmed' && <HomePurchase e={e} onChange={onChange} />}
-        <h4>Save for</h4>
+        <h4>{t('Save for')}</h4>
         <ul className="plain-list plan-goals">
           {e.goals.map((g) => (
             <SaveFor key={g.key} e={e} g={g} onChange={onChange} />
@@ -193,9 +217,9 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
         {e.changes.length > 0 && (
           <>
             <h4>
-              Every month{' '}
+              {t('Every month')}{' '}
               <a className="small" href="#outlook" data-plan-year>
-                See the year ahead ›
+                {t('See the year ahead ›')}
               </a>
             </h4>
             <ul className="plain-list plan-goals">
@@ -205,7 +229,7 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
             </ul>
           </>
         )}
-        <h4>Arrange</h4>
+        <h4>{t('Arrange')}</h4>
         <ul className="plain-list plan-checks">
           {e.checks.map((k) => (
             <li key={k.key}>
@@ -221,7 +245,7 @@ function LifeEvent({ e, onChange }: { e: LifeEventView; onChange: () => void }) 
                   {k.href && (
                     <>
                       {' '}
-                      <a href={k.href}>Go ›</a>
+                      <a href={k.href}>{t('Go ›')}</a>
                     </>
                   )}
                 </span>
@@ -277,30 +301,33 @@ export function LifeEvents({ tick, onGoalsChanged }: { tick: number; onGoalsChan
   return (
     <section className="card life-events" data-life-events>
       <div className="row between">
-        <h2>Life events</h2>
+        <h2>{t('Life events')}</h2>
         {!adding && (
           <button onClick={() => setAdding(true)} data-life-add>
-            + Add a life event
+            {t('+ Add a life event')}
           </button>
         )}
       </div>
       <p className="muted small">
-        Plan for what is coming. For each life event the app suggests what to save for and what to arrange; the amounts
-        are examples to change.
+        {t(
+          'Plan for what is coming. For each life event the app suggests what to save for and what to arrange; the amounts are examples to change.',
+        )}
       </p>
       {asked.map((e) => (
         <div key={e.id} className="life-ask" id={`goals-${e.id}`} data-life-ask={e.kind}>
-          <h3>🏡 Did you buy a home?</h3>
+          <h3>{t('🏡 Did you buy a home?')}</h3>
           <p>
-            {e.evidence} If you did, add your mortgage: the app then shows what is left to repay and warns you before
-            your payment changes.
+            {e.evidence}{' '}
+            {t(
+              'If you did, add your mortgage: the app then shows what is left to repay and warns you before your payment changes.',
+            )}
           </p>
           <div className="row">
             <button className="primary" data-life-yes onClick={() => answer(e.id, 'confirmed')}>
-              Yes, add my mortgage
+              {t('Yes, add my mortgage')}
             </button>
             <button data-life-no onClick={() => answer(e.id, 'dismissed')}>
-              No
+              {t('No')}
             </button>
           </div>
         </div>
@@ -313,7 +340,7 @@ export function LifeEvents({ tick, onGoalsChanged }: { tick: number; onGoalsChan
             add();
           }}
         >
-          <div className="life-kinds" role="radiogroup" aria-label="Life event">
+          <div className="life-kinds" role="radiogroup" aria-label={t('Life event')}>
             {data.kinds.map((k) => (
               <button
                 key={k.kind}
@@ -330,16 +357,16 @@ export function LifeEvents({ tick, onGoalsChanged }: { tick: number; onGoalsChan
           </div>
           {chosen && (
             <label>
-              When? <span className="muted small">(planned, or when it happened)</span>
+              {t('When?')} <span className="muted small">{t('(planned, or when it happened)')}</span>
               <input type="date" value={on} onChange={(ev) => setOn(ev.target.value)} required />
             </label>
           )}
           <div className="row">
             <button className="primary" disabled={!kind} data-life-save>
-              Add
+              {t('Add')}
             </button>
             <button type="button" onClick={() => (setAdding(false), setKind(''))}>
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </form>
@@ -349,7 +376,9 @@ export function LifeEvents({ tick, onGoalsChanged }: { tick: number; onGoalsChan
       ))}
       {!told.length && !asked.length && !adding && (
         <p className="small" data-life-empty>
-          Moving in together, buying a home, getting married or a baby on the way? Add it and see what to plan for.
+          {t(
+            'Moving in together, buying a home, getting married or a baby on the way? Add it and see what to plan for.',
+          )}
         </p>
       )}
       {error && <p className="error">{error}</p>}

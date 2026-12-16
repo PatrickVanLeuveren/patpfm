@@ -89,6 +89,8 @@ erDiagram
   It is unique per user, not across users: the two holders of a joint account each have the
   account, and each gets their own copy of its transactions.
 - The three `in_*` switches are the per-account settings from the account-management screen.
+- `app_user.language` (`en` or `nl`) is the language the app speaks to the user. Texts are stored
+  as they were written: a nudge keeps the language of the moment it was made.
 - `app_user.data_version` is increased on every change to the user's data. Caches and the apps
   compare against it to know whether anything changed.
 - `audit_log` is append-only and records administrative actions and support access.

@@ -11,6 +11,8 @@ import { ensureRule } from './subscriptions.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { categoryById, UNKNOWN_MERCHANT } from './reference.js';
 import { isDay, money } from './values.js';
+import { locale } from './language.js';
+import { t } from './i18n.js';
 
 export const COVERS = [
   'health',
@@ -47,7 +49,7 @@ export class InsuranceError extends Error {
 }
 
 const longDate = (d: Day) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -97,31 +99,31 @@ export function guessCovers(s: {
 }
 
 /** Reads the facts; each wrong one gives an error naming its field. */
-export function readInsuranceFacts(v: unknown, t: Day): InsuranceFacts {
+export function readInsuranceFacts(v: unknown, today: Day): InsuranceFacts {
   const f = (v ?? {}) as Record<string, unknown>;
   const covers = Array.isArray(f.covers) ? [...new Set(f.covers)] : [];
   if (!covers.length || covers.some((c) => !COVERS.includes(c as Cover)))
-    throw new InsuranceError(`Tick what it covers: ${COVERS.join(', ')}`, 'covers');
+    throw new InsuranceError(t('Tick what it covers: {list}', { list: COVERS.join(', ') }), 'covers');
   const renewsOn = f.renewsOn == null || f.renewsOn === '' ? null : f.renewsOn;
-  if (renewsOn !== null && (!isDay(renewsOn) || Math.abs(diffDays(renewsOn, t)) > 10 * 366))
-    throw new InsuranceError('Fill in the day it renews, or leave it empty', 'renewsOn');
+  if (renewsOn !== null && (!isDay(renewsOn) || Math.abs(diffDays(renewsOn, today)) > 10 * 366))
+    throw new InsuranceError(t('Fill in the day it renews, or leave it empty'), 'renewsOn');
   const deductible = f.deductible == null || f.deductible === '' ? null : f.deductible;
   if (
     deductible !== null &&
     (!Number.isInteger(deductible) || (deductible as number) < 0 || (deductible as number) > MAX)
   )
-    throw new InsuranceError('The deductible is an amount in whole cents, up to €10,000', 'deductible');
+    throw new InsuranceError(t('The deductible is an amount in whole cents, up to €10,000'), 'deductible');
   const newPremium = f.newPremium == null || f.newPremium === '' ? null : f.newPremium;
   if (
     newPremium !== null &&
     (!Number.isInteger(newPremium) || (newPremium as number) < 1 || (newPremium as number) > MAX)
   )
-    throw new InsuranceError('The new premium is an amount in whole cents, up to €10,000', 'newPremium');
+    throw new InsuranceError(t('The new premium is an amount in whole cents, up to €10,000'), 'newPremium');
   let newFrom: Day | null = null;
   if (newPremium !== null) {
-    if (!isDay(f.newFrom)) throw new InsuranceError('Fill in from when the new premium applies', 'newFrom');
-    if (Math.abs(diffDays(f.newFrom, t)) > 366)
-      throw new InsuranceError('The new premium applies within a year from today', 'newFrom');
+    if (!isDay(f.newFrom)) throw new InsuranceError(t('Fill in from when the new premium applies'), 'newFrom');
+    if (Math.abs(diffDays(f.newFrom, today)) > 366)
+      throw new InsuranceError(t('The new premium applies within a year from today'), 'newFrom');
     newFrom = f.newFrom;
   }
   return {
@@ -134,12 +136,12 @@ export function readInsuranceFacts(v: unknown, t: Day): InsuranceFacts {
 }
 
 /** The next 1 January after a day. */
-export const nextNewYear = (t: Day): Day => `${Number(t.slice(0, 4)) + 1}-01-01` as Day;
+export const nextNewYear = (today: Day): Day => `${Number(today.slice(0, 4)) + 1}-01-01` as Day;
 /** A renewal day rolled forward a year at a time to today or later. */
-export function nextRenewal(renewsOn: Day, t: Day): Day {
+export function nextRenewal(renewsOn: Day, today: Day): Day {
   let d = renewsOn;
-  while (d < t) d = addMonths(d, 12);
-  while (addMonths(d, -12) >= t) d = addMonths(d, -12);
+  while (d < today) d = addMonths(d, 12);
+  while (addMonths(d, -12) >= today) d = addMonths(d, -12);
   return d;
 }
 
@@ -190,7 +192,7 @@ export async function insuranceView(
   userId: string,
   s: { id: string; amount: number; cadence: string },
   f: InsuranceFacts,
-  t: Day,
+  today: Day,
 ): Promise<InsuranceView> {
   const amount = Number(s.amount),
     perYear = Math.round(amount * (PER_YEAR[s.cadence] ?? 12));
@@ -205,7 +207,7 @@ export async function insuranceView(
   let deductible: InsuranceView['deductible'] = null;
   if (f.deductible !== null) {
     // The insurer's deductible bills this year: same account, same insurer, named as such (they may have been taken into the premium's pattern).
-    const year = t.slice(0, 4);
+    const year = today.slice(0, 4);
     const bills = (
       await c.query(
         `SELECT t.booking_date AS date, -t.amount::float8 AS amount FROM recurring_series s
@@ -214,7 +216,7 @@ export async function insuranceView(
           AND ((s.merchant_id <> $5 AND t.merchant_id = s.merchant_id) OR (s.merchant_id = $5 AND upper(regexp_replace(t.counterparty_name, '[0-9]+', '', 'g')) = upper(s.label)))
           AND t.description ~* '${BILL}'
        WHERE s.user_id = $1 AND s.id = $2 ORDER BY t.booking_date`,
-        [userId, s.id, `${year}-01-01`, t, UNKNOWN_MERCHANT],
+        [userId, s.id, `${year}-01-01`, today, UNKNOWN_MERCHANT],
       )
     ).rows as { date: Day; amount: number }[];
     const used = bills.reduce((x, b) => x + b.amount, 0);
@@ -230,9 +232,9 @@ export async function insuranceView(
         }
       : null;
   const renewal = health
-    ? { date: nextNewYear(t), health: true, switchUntil: `${t.slice(0, 4)}-12-31` as Day }
+    ? { date: nextNewYear(today), health: true, switchUntil: `${today.slice(0, 4)}-12-31` as Day }
     : f.renewsOn
-      ? { date: nextRenewal(f.renewsOn, t), health: false, switchUntil: null }
+      ? { date: nextRenewal(f.renewsOn, today), health: false, switchUntil: null }
       : null;
   return { covers: f.covers, amount, perYear, history: premiumChanges(own), next, deductible, renewal };
 }
@@ -240,7 +242,7 @@ export async function insuranceView(
 /** Example facts that fit the pattern: what it probably covers; for health the compulsory deductible and a premium 4.5% higher from 1 January. */
 export function exampleInsurance(
   s: { categoryId?: string | null; name?: string | null; amount: number },
-  t: Day,
+  today: Day,
 ): InsuranceFacts {
   const guess = guessCovers(s),
     covers: Cover[] = guess.length ? guess : ['other'];
@@ -250,9 +252,9 @@ export function exampleInsurance(
       renewsOn: null,
       deductible: 38500,
       newPremium: Math.round((Number(s.amount) * 1.045) / 5) * 5,
-      newFrom: nextNewYear(t),
+      newFrom: nextNewYear(today),
     };
-  return { covers, renewsOn: addMonths(monthStart(t), 3), deductible: null, newPremium: null, newFrom: null };
+  return { covers, renewsOn: addMonths(monthStart(today), 3), deductible: null, newPremium: null, newFrom: null };
 }
 
 export const INSURANCE_HEALTH_RULE: RuleInput = {
@@ -279,10 +281,10 @@ export const INSURANCE_RENEWAL_RULE: RuleInput = {
  * Two nudges: from 15 November to 31 December, once a year for each health insurance, about next year's
  * premium and the chance to switch; and within 30 days of a renewal day of another insurance, once for each.
  */
-export async function warnInsurance(c: Client, userId: string, t: Day) {
+export async function warnInsurance(c: Client, userId: string, today: Day) {
   const rows = (
     await c.query(
-      `SELECT p.series_id, p.facts, s.amount_expected::float8 AS amount, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label), 'Your insurance') AS name
+      `SELECT p.series_id, p.facts, s.amount_expected::float8 AS amount, coalesce(nullif(m.display_name, 'Unknown'), initcap(s.label)) AS name
      FROM financial_product p JOIN recurring_series s ON s.id = p.series_id LEFT JOIN merchant m ON m.id = s.merchant_id
      WHERE p.user_id = $1 AND p.kind = 'insurance' AND p.status = 'active' AND s.status = 'active'`,
       [userId],
@@ -291,12 +293,13 @@ export async function warnInsurance(c: Client, userId: string, t: Day) {
   if (!rows.length) return 0;
   const health = [],
     renew = [];
-  const season = t.slice(5) >= '11-15';
+  const season = today.slice(5) >= '11-15';
   for (const r of rows) {
     const f = r.facts as InsuranceFacts;
+    r.name ??= t('Your insurance');
     if (f.covers?.includes('health')) {
       if (!season) continue;
-      const jan = nextNewYear(t),
+      const jan = nextNewYear(today),
         known = f.newPremium !== null && f.newFrom === jan;
       const change = known ? f.newPremium! - r.amount : 0;
       health.push({
@@ -304,21 +307,24 @@ export async function warnInsurance(c: Client, userId: string, t: Day) {
         name: r.name,
         amount: known ? f.newPremium! : r.amount,
         date: jan,
-        key: `switch-${t.slice(0, 4)}`,
+        key: `switch-${today.slice(0, 4)}`,
         vars: known
           ? {
-              headline: `${r.name} costs ${money(f.newPremium!)} from 1 January`,
-              detail: `That is ${change >= 0 ? '+' : '−'}${money(Math.abs(change))} a month; your outlook counts with it.`,
+              headline: t('{name} costs {amount} from 1 January', { name: r.name, amount: money(f.newPremium!) }),
+              detail: t('That is {change} a month; your outlook counts with it.', {
+                change: `${change >= 0 ? '+' : '−'}${money(Math.abs(change))}`,
+              }),
             }
           : {
-              headline: `What does ${r.name} cost next year?`,
-              detail:
+              headline: t('What does {name} cost next year?', { name: r.name }),
+              detail: t(
                 "Your insurer sends next year's premium in November. Fill it in on the pattern, so your outlook counts with it.",
+              ),
             },
       });
     } else if (f.renewsOn) {
-      const d = nextRenewal(f.renewsOn, t),
-        days = diffDays(d, t);
+      const d = nextRenewal(f.renewsOn, today),
+        days = diffDays(d, today);
       if (days > 0 && days <= 30)
         renew.push({
           id: r.series_id,
@@ -333,11 +339,11 @@ export async function warnInsurance(c: Client, userId: string, t: Day) {
   let n = 0;
   if (health.length) {
     await ensureRule(c, userId, 'insurance_health_switch', INSURANCE_HEALTH_RULE);
-    n += await evaluateRules(c, userId, t, 'insurance_health_switch', health);
+    n += await evaluateRules(c, userId, today, 'insurance_health_switch', health);
   }
   if (renew.length) {
     await ensureRule(c, userId, 'insurance_renewal', INSURANCE_RENEWAL_RULE);
-    n += await evaluateRules(c, userId, t, 'insurance_renewal', renew);
+    n += await evaluateRules(c, userId, today, 'insurance_renewal', renew);
   }
   return n;
 }

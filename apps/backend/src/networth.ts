@@ -5,6 +5,7 @@
  */
 import type { Day } from './dates.js';
 import type { Client } from './db.js';
+import { msg, t } from './i18n.js';
 import { loansOf } from './loans.js';
 import { mortgageBook } from './mortgagebook.js';
 import { portfolio } from './portfolio.js';
@@ -13,21 +14,21 @@ type Db = Pick<Client, 'query'>;
 export type Side = 'asset' | 'debt';
 export type Source = 'accounts' | 'investments' | 'home' | 'mortgage' | 'loans' | 'own';
 
-/** What a user can add, per side, with the words the app shows. */
+/** What a user can add, per side, with the words the app shows (in the user's language: `t(label)` in `netWorth`). */
 export const OWN_TYPES: Record<Side, { type: string; label: string }[]> = {
   asset: [
-    { type: 'crypto', label: 'Crypto' },
-    { type: 'investments', label: 'Investments elsewhere' },
-    { type: 'savings', label: 'Savings elsewhere' },
-    { type: 'vehicle', label: 'A car or other vehicle' },
-    { type: 'other', label: 'Something else you own' },
+    { type: 'crypto', label: msg('Crypto') },
+    { type: 'investments', label: msg('Investments elsewhere') },
+    { type: 'savings', label: msg('Savings elsewhere') },
+    { type: 'vehicle', label: msg('A car or other vehicle') },
+    { type: 'other', label: msg('Something else you own') },
   ],
   debt: [
-    { type: 'study', label: 'Study debt' },
-    { type: 'pay_later', label: 'Pay later' },
-    { type: 'credit_card', label: 'Credit card' },
-    { type: 'family', label: 'Borrowed from family or friends' },
-    { type: 'other', label: 'Something else you owe' },
+    { type: 'study', label: msg('Study debt') },
+    { type: 'pay_later', label: msg('Pay later') },
+    { type: 'credit_card', label: msg('Credit card') },
+    { type: 'family', label: msg('Borrowed from family or friends') },
+    { type: 'other', label: msg('Something else you owe') },
   ],
 };
 
@@ -60,9 +61,9 @@ export class WorthError extends Error {
 /** What is accepted as something a user adds. */
 export function readItem(b: OwnItem): OwnItem {
   const name = b.name.trim().replace(/\s+/g, ' ');
-  if (!name) throw new WorthError('Give it a name', 'name');
-  if (!OWN_TYPES[b.side].some((t) => t.type === b.type))
-    throw new WorthError('Choose what kind of thing it is', 'type');
+  if (!name) throw new WorthError(t('Give it a name'), 'name');
+  if (!OWN_TYPES[b.side].some((x) => x.type === b.type))
+    throw new WorthError(t('Choose what kind of thing it is'), 'type');
   return { side: b.side, type: b.type, name, amount: b.amount };
 }
 
@@ -101,12 +102,12 @@ export function accountLine(a: { name: string; type: string; balance: number }):
     : {
         side: 'debt',
         line: line('accounts', a.type === 'credit_card' ? 'credit_card' : 'overdrawn', a.name, -a.balance, {
-          note: a.type === 'credit_card' ? 'What is on the card' : 'In the red',
+          note: a.type === 'credit_card' ? t('What is on the card') : t('In the red'),
         }),
       };
 }
 
-export async function netWorth(c: Db, userId: string, t: Day) {
+export async function netWorth(c: Db, userId: string, today: Day) {
   const assets: WorthLine[] = [],
     debts: WorthLine[] = [];
   const accounts = await c.query<{ name: string; type: string; balance: number }>(
@@ -118,33 +119,37 @@ export async function netWorth(c: Db, userId: string, t: Day) {
     (x.side === 'asset' ? assets : debts).push(x.line);
   }
   // An investment plan: at today's prices when the app knows the funds, else the user's own figure, else what went in.
-  for (const p of (await portfolio(c, userId, t)).plans)
+  for (const p of (await portfolio(c, userId, today)).plans)
     assets.push(
       p.value != null
-        ? line('investments', 'investments', p.name, p.value, { note: "At today's prices", link: 'investments' })
+        ? line('investments', 'investments', p.name, p.value, { note: t("At today's prices"), link: 'investments' })
         : p.yours
           ? line('investments', 'investments', p.name, p.yours.value, {
-              note: 'Your own figure',
+              note: t('Your own figure'),
               valuedOn: p.yours.on ?? null,
               link: 'investments',
             })
-          : line('investments', 'investments', p.name, p.putIn, { note: 'What you put in', link: 'investments' }),
+          : line('investments', 'investments', p.name, p.putIn, { note: t('What you put in'), link: 'investments' }),
     );
-  const book = await mortgageBook(c, userId, t);
+  const book = await mortgageBook(c, userId, today);
   if (book.home)
     assets.push(
       line('home', 'home', book.home.name, book.home.marketValue, {
-        note: { appraisal: 'Appraised', woz: 'The WOZ value', own_estimate: 'Your own estimate' }[book.home.valuation],
+        note: { appraisal: t('Appraised'), woz: t('The WOZ value'), own_estimate: t('Your own estimate') }[
+          book.home.valuation
+        ],
         valuedOn: book.home.valuedOn,
         link: 'mortgage',
       }),
     );
   if (book.totals.savings > 0)
     assets.push(
-      line('mortgage', 'mortgage_savings', 'Built up to repay the mortgage', book.totals.savings, { link: 'mortgage' }),
+      line('mortgage', 'mortgage_savings', t('Built up to repay the mortgage'), book.totals.savings, {
+        link: 'mortgage',
+      }),
     );
   if (book.totals.balance > 0)
-    debts.push(line('mortgage', 'mortgage', 'Mortgage', book.totals.balance, { link: 'mortgage' }));
+    debts.push(line('mortgage', 'mortgage', t('Mortgage'), book.totals.balance, { link: 'mortgage' }));
   for (const l of await loansOf(c, userId))
     debts.push(line('loans', l.view.kind, l.name, l.view.balance, { link: `recurring/${l.id}` }));
   const own = await c.query<OwnItem & { id: string; valuedOn: Day }>(
@@ -153,9 +158,15 @@ export async function netWorth(c: Db, userId: string, t: Day) {
   );
   for (const o of own.rows)
     (o.side === 'asset' ? assets : debts).push(
-      line('own', o.type, o.name, o.amount, { id: o.id, note: 'Your own figure', valuedOn: o.valuedOn }),
+      line('own', o.type, o.name, o.amount, { id: o.id, note: t('Your own figure'), valuedOn: o.valuedOn }),
     );
-  return { ...balanceSheet(assets, debts), types: OWN_TYPES };
+  return {
+    ...balanceSheet(assets, debts),
+    types: {
+      asset: OWN_TYPES.asset.map((x) => ({ type: x.type, label: t(x.label) })),
+      debt: OWN_TYPES.debt.map((x) => ({ type: x.type, label: t(x.label) })),
+    },
+  };
 }
 
 export async function addItem(c: Db, userId: string, t: Day, i: OwnItem) {

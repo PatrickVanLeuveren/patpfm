@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { api, money, money0 } from './api';
 import { euros } from './mortgage';
+import { locale, plural, rich, t } from './i18n';
 
 /** A date with its year: renewals are months ahead. */
 const dateYear = (s: string) =>
-  new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', {
+  new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -23,23 +24,29 @@ const PER_YEAR: Record<string, number> = {
 
 /** What an insurance can cover, as the form offers it. */
 export const COVERS: [string, string][] = [
-  ['health', 'Health'],
-  ['liability', 'Liability'],
-  ['contents', 'Contents'],
-  ['home', 'Home (building)'],
-  ['car', 'Car'],
-  ['travel', 'Travel'],
-  ['legal', 'Legal aid'],
-  ['life', 'Life'],
-  ['funeral', 'Funeral'],
-  ['other', 'Something else'],
+  ['health', t('Health')],
+  ['liability', t('Liability')],
+  ['contents', t('Contents')],
+  ['home', t('Home (building)')],
+  ['car', t('Car')],
+  ['travel', t('Travel')],
+  ['legal', t('Legal aid')],
+  ['life', t('Life')],
+  ['funeral', t('Funeral')],
+  ['other', t('Something else')],
 ];
 const coverName = (k: string) => COVERS.find(([c]) => c === k)?.[1].toLowerCase() ?? k;
-const coverList = (cs: string[]) =>
-  cs
-    .map(coverName)
-    .join(', ')
-    .replace(/, ([^,]*)$/, ' and $1');
+const coverList = (cs: string[]) => {
+  const names = cs.map(coverName);
+  return names.length > 1
+    ? t('{list} and {last}', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' })
+    : (names[0] ?? '');
+};
+/** "€ 12 goes to Insurer every month", the start of the question about a payment. */
+const goesTo = (s: { amount: number; name: string; cadence: string }) =>
+  s.cadence === 'monthly'
+    ? t('{amount} goes to {name} every month', { amount: money(s.amount), name: s.name })
+    : t('{amount} goes to {name} regularly', { amount: money(s.amount), name: s.name });
 
 /**
  * The insurance behind a recurring premium. Bank data shows the premium, not the policy: the app asks
@@ -70,37 +77,40 @@ export function InsurancePanel({ s, reload }: { s: any; reload: () => void }) {
   if (s.dismissed && s.dismissedKind === 'insurance')
     return (
       <p className="muted small" data-insurance="dismissed">
-        You said this is not an insurance, so it stays an ordinary recurring payment.{' '}
+        {t('You said this is not an insurance, so it stays an ordinary recurring payment.')}{' '}
         <button className="link" onClick={forget}>
-          Undo
+          {t('Undo')}
         </button>
       </p>
     );
   if (s.suggest === 'insurance')
     return (
       <section className="card mortgage-ask" data-insurance="ask">
-        <h2>🛡️ Is this an insurance?</h2>
+        <h2>{t('🛡️ Is this an insurance?')}</h2>
         <p>
-          {money(s.amount)} goes to {s.name} {s.cadence === 'monthly' ? 'every month' : 'regularly'}. Say what it
-          covers, and the app shows the premium per year and how it changed, what is left of your deductible, when it
-          renews, and counts next year's premium in your outlook once your insurer sends it.
+          {goesTo(s)}.{' '}
+          {t(
+            "Say what it covers, and the app shows the premium per year and how it changed, what is left of your deductible, when it renews, and counts next year's premium in your outlook once your insurer sends it.",
+          )}
         </p>
         {s.lifeFromPlan && (
           <p className="small" data-insurance-from-plan>
-            🏡 Is it the term life insurance for your home? You worked out {money0(s.lifeFromPlan.insured)} insured,
-            falling with the mortgage over {s.lifeFromPlan.years} years.
+            {t(
+              '🏡 Is it the term life insurance for your home? You worked out {amount} insured, falling with the mortgage over {years} years.',
+              { amount: money0(s.lifeFromPlan.insured), years: s.lifeFromPlan.years },
+            )}
           </p>
         )}
         <div className="row">
           {s.lifeFromPlan && (
             <button className="primary" onClick={() => setEditing(['life'])} data-insurance-life>
-              Yes, the term life insurance
+              {t('Yes, the term life insurance')}
             </button>
           )}
           <button className={s.lifeFromPlan ? '' : 'primary'} onClick={() => setEditing(true)}>
-            {s.lifeFromPlan ? 'Another insurance' : 'Yes, say what it covers'}
+            {s.lifeFromPlan ? t('Another insurance') : t('Yes, say what it covers')}
           </button>
-          <button onClick={dismiss}>It is not</button>
+          <button onClick={dismiss}>{t('It is not')}</button>
         </div>
       </section>
     );
@@ -115,29 +125,35 @@ function InsuranceCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; on
     <section className="card mortgage" data-insurance="card">
       <div className="card-head">
         <h2>
-          Your insurance <span className="muted small">· {coverList(v.covers)}</span>
+          {t('Your insurance')} <span className="muted small">· {coverList(v.covers)}</span>
         </h2>
-        <span className="tag">{s.product.example ? 'example figures' : 'from your own figures'}</span>
+        <span className="tag">{s.product.example ? t('example figures') : t('from your own figures')}</span>
       </div>
       <table className="facts-table">
         <tbody>
           <tr data-insurance-premium>
-            <td>Premium</td>
+            <td>{t('Premium')}</td>
             <td className="right">
-              <b>{money(v.amount)}</b> {s.cadence === 'monthly' ? 'a month' : 'each time'}
-              <div className="muted small">{money0(v.perYear)} a year</div>
+              {s.cadence === 'monthly'
+                ? rich('<b>{amount}</b> a month', { b: (text) => <b>{text}</b>, amount: money(v.amount) })
+                : rich('<b>{amount}</b> each time', { b: (text) => <b>{text}</b>, amount: money(v.amount) })}
+              <div className="muted small">{t('{amount} a year', { amount: money0(v.perYear) })}</div>
             </td>
           </tr>
           {v.history.length > 0 && (
             <tr data-insurance-history>
-              <td>Changes</td>
+              <td>{t('Changes')}</td>
               <td className="right">
                 {v.history.map((h: any) => (
                   <div key={h.on}>
-                    {money(h.before)} → {money(h.after)} on {dateYear(h.on)}{' '}
+                    {t('{before} → {after} on {date}', {
+                      before: money(h.before),
+                      after: money(h.after),
+                      date: dateYear(h.on),
+                    })}{' '}
                     <span className="muted small">
                       ({h.pct >= 0 ? '+' : ''}
-                      {h.pct}%)
+                      {Number(h.pct).toLocaleString(locale)}%)
                     </span>
                   </div>
                 ))}
@@ -146,42 +162,57 @@ function InsuranceCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; on
           )}
           {v.next && (
             <tr data-insurance-next>
-              <td>From {dateYear(v.next.from)}</td>
+              <td>{t('From {date}', { date: dateYear(v.next.from) })}</td>
               <td className="right">
                 <b>{money(v.next.amount)}</b>{' '}
                 <span className="muted small">
-                  · {signed(v.next.change)} a {s.cadence === 'monthly' ? 'month' : 'payment'},{' '}
-                  {signed(v.next.perYearChange)} a year
+                  {s.cadence === 'monthly'
+                    ? t('· {change} a month, {yearChange} a year', {
+                        change: signed(v.next.change),
+                        yearChange: signed(v.next.perYearChange),
+                      })
+                    : t('· {change} a payment, {yearChange} a year', {
+                        change: signed(v.next.change),
+                        yearChange: signed(v.next.perYearChange),
+                      })}
                 </span>
-                <div className="muted small">counted in your outlook</div>
+                <div className="muted small">{t('counted in your outlook')}</div>
               </td>
             </tr>
           )}
           {d && (
             <tr data-insurance-deductible>
-              <td>Deductible {d.year}</td>
+              <td>{t('Deductible {year}', { year: d.year })}</td>
               <td className="right">
-                <b>{money(d.used)}</b> of {money0(d.amount)} used
+                {rich('<b>{used}</b> of {amount} used', {
+                  b: (text) => <b>{text}</b>,
+                  used: money(d.used),
+                  amount: money0(d.amount),
+                })}
                 <div className="deductible-bar" aria-hidden>
                   <i style={{ width: `${Math.min(100, d.amount ? (d.used / d.amount) * 100 : 0)}%` }} />
                 </div>
                 <div className="muted small">
-                  {d.left > 0
-                    ? `${money(d.left)} can still be charged this year`
-                    : 'all used: no more deductible is charged this year'}
-                  {d.bills.length ? ` · ${d.bills.length} bill${d.bills.length === 1 ? '' : 's'} from your bank` : ''}
+                  {[
+                    d.left > 0
+                      ? t('{amount} can still be charged this year', { amount: money(d.left) })
+                      : t('all used: no more deductible is charged this year'),
+                    d.bills.length ? plural(d.bills.length, '{n} bill from your bank', '{n} bills from your bank') : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </div>
               </td>
             </tr>
           )}
           {v.renewal && (
             <tr data-insurance-renewal>
-              <td>Renews</td>
+              <td>{t('Renews')}</td>
               <td className="right">
                 {dateYear(v.renewal.date)}
                 {v.renewal.switchUntil && (
                   <div className="muted small">
-                    you can switch health insurer until {dateYear(v.renewal.switchUntil)}
+                    {t('you can switch health insurer until {date}', { date: dateYear(v.renewal.switchUntil) })}
                   </div>
                 )}
               </td>
@@ -192,24 +223,29 @@ function InsuranceCard({ s, onEdit, onForget }: { s: any; onEdit: () => void; on
       {health && !v.next && (
         <div className="notice" data-insurance-ask-next>
           <p>
-            Has your insurer sent next year's premium?{' '}
-            <button className="link" onClick={onEdit}>
-              Fill it in
-            </button>
-            , so your outlook counts with it from 1 January.
+            {rich(
+              "Has your insurer sent next year's premium? <a>Fill it in</a>, so your outlook counts with it from 1 January.",
+              {
+                a: (text) => (
+                  <button className="link" onClick={onEdit}>
+                    {text}
+                  </button>
+                ),
+              },
+            )}
           </p>
         </div>
       )}
       <p className="muted small">
-        What your bank shows and the figures you entered. Not advice: your policy terms decide what is covered.
+        {t('What your bank shows and the figures you entered. Not advice: your policy terms decide what is covered.')}
       </p>
       <div className="row">
-        <button onClick={onEdit}>Change</button>
+        <button onClick={onEdit}>{t('Change')}</button>
         <button
           className="link"
-          onClick={() => confirm('Forget this insurance? It stays an ordinary recurring payment.') && onForget()}
+          onClick={() => confirm(t('Forget this insurance? It stays an ordinary recurring payment.')) && onForget()}
         >
-          Not an insurance
+          {t('Not an insurance')}
         </button>
       </div>
     </section>
@@ -274,10 +310,10 @@ function InsuranceForm({
   const bad = (k: string) => (error?.field === k ? 'bad' : '');
   return (
     <form className="card mortgage-form" data-insurance="form" onSubmit={save}>
-      <h2>What does it cover?</h2>
-      <p className="muted">Your policy or the insurer's app has it. Only you see this; the rest is optional.</p>
+      <h2>{t('What does it cover?')}</h2>
+      <p className="muted">{t("Your policy or the insurer's app has it. Only you see this; the rest is optional.")}</p>
       <fieldset className={`insurance-covers ${bad('covers')}`} data-insurance-covers>
-        <legend>Covers</legend>
+        <legend>{t('Covers')}</legend>
         {COVERS.map(([k, name]) => (
           <label key={k}>
             <input type="checkbox" checked={covers.includes(k)} onChange={() => toggle(k)} data-cover={k} /> {name}
@@ -286,56 +322,60 @@ function InsuranceForm({
       </fieldset>
       <div className="mortgage-fields">
         {health ? (
-          <p className="muted small">Health insurance renews on 1 January; you can switch insurer until 31 December.</p>
+          <p className="muted small">
+            {t('Health insurance renews on 1 January; you can switch insurer until 31 December.')}
+          </p>
         ) : (
           <label>
-            Renews on <span className="muted small">(optional)</span>
+            {t('Renews on')} <span className="muted small">{t('(optional)')}</span>
             <input className={bad('renewsOn')} type="date" value={renews} onChange={mine(setRenews)} />
           </label>
         )}
         <label>
-          Deductible a year <span className="muted small">(optional)</span>
+          {t('Deductible a year')} <span className="muted small">{t('(optional)')}</span>
           <input
             className={bad('deductible')}
             inputMode="decimal"
-            placeholder={health ? '€ 385 compulsory in 2026' : '€ 0'}
+            placeholder={health ? t('€ 385 compulsory in 2026') : '€ 0'}
             value={deductible}
             onChange={mine(setDeductible)}
           />
         </label>
         <label>
-          New premium <span className="muted small">(optional)</span>
+          {t('New premium')} <span className="muted small">{t('(optional)')}</span>
           <input
             className={bad('newPremium')}
             inputMode="decimal"
-            placeholder={`from your insurer's letter, now ${money(s.amount)}`}
+            placeholder={t("from your insurer's letter, now {amount}", { amount: money(s.amount) })}
             value={premium}
             onChange={mine(setPremium)}
           />
         </label>
         {premium.trim() && (
           <label>
-            From
+            {t('From')}
             <input className={bad('newFrom')} type="date" value={from} onChange={mine(setFrom)} required />
           </label>
         )}
       </div>
       {ex && (
         <p className="muted small">
-          Nothing at hand?{' '}
-          <button type="button" className="link" data-insurance-example onClick={fill}>
-            Fill in example figures
-          </button>{' '}
-          that fit this payment.
+          {rich('Nothing at hand? <a>Fill in example figures</a> that fit this payment.', {
+            a: (text) => (
+              <button type="button" className="link" data-insurance-example onClick={fill}>
+                {text}
+              </button>
+            ),
+          })}
         </p>
       )}
       {error && <p className="error">{error.text}</p>}
       <div className="row">
         <button className="primary" disabled={!covers.length}>
-          Save
+          {t('Save')}
         </button>
         <button type="button" onClick={onBack}>
-          Back
+          {t('Back')}
         </button>
       </div>
     </form>
@@ -351,13 +391,14 @@ export function InsuranceSummary({ rows }: { rows: any[] }) {
   return (
     <section className="card" data-insurance-summary>
       <div className="row between">
-        <h2>🛡️ Insurance</h2>
+        <h2>{t('🛡️ Insurance')}</h2>
         <span>
-          <b>{money0(total / 12)}</b> <span className="muted">a month · {money0(total)} a year</span>
+          <b>{money0(total / 12)}</b>{' '}
+          <span className="muted">{t('a month · {amount} a year', { amount: money0(total) })}</span>
         </span>
       </div>
       <p className="muted">
-        The premiums found in your payments, {list.length} in all. Open one to say what it covers.
+        {t('The premiums found in your payments, {n} in all. Open one to say what it covers.', { n: list.length })}
       </p>
       <table className="cards plain">
         <tbody>
@@ -368,12 +409,12 @@ export function InsuranceSummary({ rows }: { rows: any[] }) {
                 <a className="plain" href={`#recurring/${s.id}`}>
                   <b>{s.name}</b>
                 </a>
-                {s.product !== 'insurance' && <span className="tag">not told yet</span>}
+                {s.product !== 'insurance' && <span className="tag">{t('not told yet')}</span>}
                 <div className="muted small">{s.category}</div>
               </td>
               <td className="right nowrap">
                 {money(Number(s.amount))}
-                <div className="muted small">{money0(year(s))} a year</div>
+                <div className="muted small">{t('{amount} a year', { amount: money0(year(s)) })}</div>
               </td>
             </tr>
           ))}
