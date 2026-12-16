@@ -3810,6 +3810,529 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/shared:
+    get:
+      tags:
+      - Screens
+      summary: 'The shared view: who you share with, invitations, and your accounts to choose from'
+      operationId: get_shared
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - links
+                - accounts
+                properties:
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - status
+                      - invitedByMe
+                      - with
+                      - myAccounts
+                      - theirAccounts
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        status:
+                          enum:
+                          - invited
+                          - active
+                          description: 'invited: asked and not answered yet'
+                        invitedByMe:
+                          type: boolean
+                        with:
+                          type: string
+                          description: The name of the other one
+                        myAccounts:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          description: Your accounts you show in it
+                        theirAccounts:
+                          type: integer
+                          description: How many accounts the other one shows
+                      additionalProperties: false
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - type
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        type:
+                          type: string
+                      additionalProperties: false
+                    description: Your active accounts, to choose from
+                additionalProperties: false
+    post:
+      tags:
+      - Screens
+      summary: Asks another user, by sign-in name, to share accounts
+      operationId: post_shared
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                  pattern: \S
+                accountIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 50
+                  description: Your accounts to show; an empty list shows none
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - links
+                - accounts
+                properties:
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - status
+                      - invitedByMe
+                      - with
+                      - myAccounts
+                      - theirAccounts
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        status:
+                          enum:
+                          - invited
+                          - active
+                          description: 'invited: asked and not answered yet'
+                        invitedByMe:
+                          type: boolean
+                        with:
+                          type: string
+                          description: The name of the other one
+                        myAccounts:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          description: Your accounts you show in it
+                        theirAccounts:
+                          type: integer
+                          description: How many accounts the other one shows
+                      additionalProperties: false
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - type
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        type:
+                          type: string
+                      additionalProperties: false
+                    description: Your active accounts, to choose from
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/shared/{id}:
+    delete:
+      tags:
+      - Screens
+      summary: Stops sharing, declines an invitation or takes one back
+      operationId: delete_shared
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/shared/{id}/accept:
+    post:
+      tags:
+      - Screens
+      summary: Accepts an invitation and chooses the accounts to show
+      operationId: post_shared_accept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - accountIds
+              properties:
+                accountIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 50
+                  description: Your accounts to show; an empty list shows none
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - links
+                - accounts
+                properties:
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - status
+                      - invitedByMe
+                      - with
+                      - myAccounts
+                      - theirAccounts
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        status:
+                          enum:
+                          - invited
+                          - active
+                          description: 'invited: asked and not answered yet'
+                        invitedByMe:
+                          type: boolean
+                        with:
+                          type: string
+                          description: The name of the other one
+                        myAccounts:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          description: Your accounts you show in it
+                        theirAccounts:
+                          type: integer
+                          description: How many accounts the other one shows
+                      additionalProperties: false
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - type
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        type:
+                          type: string
+                      additionalProperties: false
+                    description: Your active accounts, to choose from
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/shared/{id}/accounts:
+    put:
+      tags:
+      - Screens
+      summary: Chooses again which of your accounts to show
+      operationId: put_shared_accounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - accountIds
+              properties:
+                accountIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  maxItems: 50
+                  description: Your accounts to show; an empty list shows none
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - links
+                - accounts
+                properties:
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - status
+                      - invitedByMe
+                      - with
+                      - myAccounts
+                      - theirAccounts
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        status:
+                          enum:
+                          - invited
+                          - active
+                          description: 'invited: asked and not answered yet'
+                        invitedByMe:
+                          type: boolean
+                        with:
+                          type: string
+                          description: The name of the other one
+                        myAccounts:
+                          type: array
+                          items:
+                            type: string
+                            format: uuid
+                          description: Your accounts you show in it
+                        theirAccounts:
+                          type: integer
+                          description: How many accounts the other one shows
+                      additionalProperties: false
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - type
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        type:
+                          type: string
+                      additionalProperties: false
+                    description: Your active accounts, to choose from
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/shared/{id}/view:
+    get:
+      tags:
+      - Screens
+      summary: 'The accounts the two of you show, together: balance, spending per category, who paid, upcoming bills'
+      operationId: get_shared_view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                - with
+                - month
+                - accounts
+                - balance
+                - spent
+                - paid
+                - spending
+                - upcoming
+                - upcomingTotal
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  with:
+                    type: string
+                  month:
+                    type: string
+                    format: date
+                    description: The first day of the month the spending is of
+                  accounts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - name
+                      - type
+                      - balance
+                      - owner
+                      properties:
+                        name:
+                          type: string
+                        type:
+                          type: string
+                        balance:
+                          type: integer
+                        owner:
+                          enum:
+                          - me
+                          - them
+                          - both
+                          description: "Whose account it is: yours, the other one's, or a joint account both of you show"
+                      additionalProperties: false
+                  balance:
+                    type: integer
+                    description: What is in the accounts together; a joint account counts once
+                  spent:
+                    type: integer
+                    description: What went out of them in the month, without money moved between own accounts
+                  paid:
+                    type: object
+                    required:
+                    - me
+                    - them
+                    - both
+                    - myShare
+                    properties:
+                      me:
+                        type: integer
+                      them:
+                        type: integer
+                      both:
+                        type: integer
+                      myShare:
+                        anyOf:
+                        - type: integer
+                        - type: 'null'
+                        description: Your part, in percent, of what the two of you paid from accounts of your own
+                    additionalProperties: false
+                    description: 'Who paid: from your accounts, from theirs, from a joint account'
+                  spending:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - categoryId
+                      - name
+                      - icon
+                      - amount
+                      - me
+                      - them
+                      - both
+                      properties:
+                        categoryId:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                        name:
+                          type: string
+                        icon:
+                          type: string
+                        amount:
+                          type: integer
+                        me:
+                          type: integer
+                        them:
+                          type: integer
+                        both:
+                          type: integer
+                      additionalProperties: false
+                    description: Per main category, the largest first
+                  upcoming:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - date
+                      - name
+                      - amount
+                      - icon
+                      - owner
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        name:
+                          type: string
+                        amount:
+                          type: integer
+                        icon:
+                          type: string
+                        owner:
+                          enum:
+                          - me
+                          - them
+                          - both
+                          description: "Whose account it is: yours, the other one's, or a joint account both of you show"
+                      additionalProperties: false
+                    description: The bills expected in the coming 31 days, 40 at most
+                  upcomingTotal:
+                    type: integer
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/pots/move:
     post:
       tags:

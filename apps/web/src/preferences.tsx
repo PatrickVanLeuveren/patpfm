@@ -332,6 +332,17 @@ export function Preferences() {
       <CoverSettings />
       <LookCard />
       <LanguageCard />
+      <section className="card" data-shared-pref>
+        <div className="row between pref">
+          <div>
+            <b>{t('Shared view')}</b>
+            <div className="muted small">
+              {t('Show a partner or housemate the accounts you choose, and see theirs: together, in one view.')}
+            </div>
+          </div>
+          <a href="#shared">{t('Open Shared ›')}</a>
+        </div>
+      </section>
       <Accounts />
       <StartAgain />
       <section className="card">

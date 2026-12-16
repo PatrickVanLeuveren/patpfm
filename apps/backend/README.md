@@ -38,6 +38,7 @@ feed records over HTTP and keeps every user up to date. The design splits this i
 | `networth.ts` | What someone owns and owes: the accounts, investment plans, home, mortgage and loans as lines, what the user adds, and the totals |
 | `ask.ts` | Ask: recognising a question in plain words (the days, the category or shop, what is asked) and answering it from the user's own data, or searching the transactions for its words |
 | `glossary.ts` | What a term means (a direct debit, a buffer, free to spend, …): one text for Ask and for the ? next to the term on a screen |
+| `sharedview.ts` | The shared view: two users who show each other the accounts they choose; inviting, accepting, choosing accounts, stopping, and the view of those accounts together. The one place where a user reads something of another user |
 | `pots.ts` | Savings pots: each savings account divided over the goals kept in it and pots without a target, what is free, adding a pot and moving money between them |
 | `language.ts`, `i18n.ts`, `nl/` | The language of the user a piece of work is for (`language()`, `inLanguage`), and `t`, `plural`, `translate` and `msg`, which give the Dutch text of an English one from `nl/<part>.ts`. See [docs/language.md](../../docs/language.md) |
 | `challenges.ts` | Challenges: the kinds and their days, where one stands on what was spent and saved, starting and stopping, and settling them with a nudge as a step of bringing a user up to date |

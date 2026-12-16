@@ -20,6 +20,7 @@ import { Pay } from './pay';
 import { isAdminPage } from './adminmark';
 import { TransactionDetail } from './tx';
 import { MerchantPage } from './merchantpage';
+import { SharedPage } from './sharedview';
 import { TripPage } from './trips';
 import { AskPage, forgetAsked } from './ask';
 import { ReviewPage } from './review';
@@ -400,6 +401,8 @@ function App() {
             <Care sub={sub} />
           ) : page === 'admin' ? (
             <Admin role={me?.role ?? 'user'} />
+          ) : page === 'shared' ? (
+            <SharedPage />
           ) : page === 'preferences' ? (
             <Preferences />
           ) : page === 'help' ? (

@@ -414,4 +414,10 @@ export const money: Record<string, string> = {
     'Alleen een rekening bij een andere bank wordt ververst: een rekening die je hier hebt is altijd bijgewerkt',
   'The permission to read this account has ended. Renew it first.':
     'De toestemming om deze rekening te lezen is verlopen. Verleng die eerst.',
+  'Choose from your own accounts': 'Kies uit je eigen rekeningen',
+  'No one here signs in with that name': 'Niemand logt hier in met die naam',
+  'That is you: fill in the name of someone else': 'Dat ben je zelf: vul de naam van iemand anders in',
+  'You already share with this person, or one of you has asked':
+    'Je deelt al met deze persoon, of een van jullie heeft het al gevraagd',
+  'month is the first day of a month, not after today': 'month is de eerste dag van een maand, niet na vandaag',
 };

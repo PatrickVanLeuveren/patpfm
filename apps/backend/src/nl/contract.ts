@@ -194,4 +194,7 @@ export const contract: Record<string, string> = {
   'Fill in the day the trial ends': 'Vul de dag in waarop de proefperiode eindigt',
   'Fill in what it costs after the trial': 'Vul in wat het kost na de proefperiode',
   'Choose a month or a year': 'Kies per maand of per jaar',
+  'Fill in the name the other one signs in with': 'Vul de naam in waarmee de ander inlogt',
+  'Choose from your own accounts': 'Kies uit je eigen rekeningen',
+  'month is the first day of a month': 'month is de eerste dag van een maand',
 };

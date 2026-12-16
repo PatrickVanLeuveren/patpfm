@@ -28,6 +28,7 @@ types of what it sends and gets from there (`import type` only); shared tokens f
 | `networth.tsx` | *What you own and what you owe* on Picture: the two sides with their totals, and the form for what the app cannot see |
 | `term.tsx` | The ? next to a term on a screen (`<Term id="buffer" />`): what it means in a few sentences, from `/api/terms` |
 | `ask.tsx` | Ask: the page behind 💬 with the question box, the answers with their figures and links, and examples to start from |
+| `sharedview.tsx` | The page Shared (`#shared`): asking someone to share accounts, answering a question, choosing your accounts, the view of the chosen accounts together and stopping. Also the card on Home that leads to it |
 | `subscriptions.tsx` | The subscriptions card on Recurring: cost per month and year, price rises, the question whether you still use one, how to cancel and marking it as cancelled, and the free trials with the form to add one. `cadence.ts` holds the names of how often a payment comes |
 | `pots.tsx` | Savings pots: the card on Goals that divides each savings account over the goals kept in it and pots without a target, with the forms to add a pot and move money |
 | `challenges.tsx` | Challenges: the card at the bottom of Goals with what runs, what can be started and how the earlier ones ended |

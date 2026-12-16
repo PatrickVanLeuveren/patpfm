@@ -32,6 +32,7 @@ import { TripsCard } from './trips';
 import { ReviewCard } from './review';
 import { CADENCE } from './cadence';
 import { Subscriptions } from './subscriptions';
+import { SharedCard } from './sharedview';
 
 export { CADENCE };
 const CAUSE: Record<string, string> = {
@@ -312,6 +313,7 @@ export function Home() {
           </p>
         </section>
       </div>
+      <SharedCard />
       <AllowancesCard />
       <div className="grid2">
         <section className="card">

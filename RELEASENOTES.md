@@ -5,6 +5,14 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 16 December 2026
 
+### A shared view for two
+- Run a household or a flat together? Under **Preferences → Shared view** you can ask someone who
+  also uses the app to share accounts. You each choose which accounts to show.
+- You then both see those accounts together: what is in them, what went out per category, who
+  paid, and the bills coming up in the next month.
+- Single payments are never shown, and an account you did not choose stays yours alone.
+- Either of you can stop sharing at any moment.
+
 ### Subscriptions: still using it, cancelling, free trials
 - **Do you still use this?** Under **Recurring → Subscriptions** the app asks it for each
   subscription. The ones you do not use are added up: you see what cancelling them saves in a year.

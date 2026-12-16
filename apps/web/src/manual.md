@@ -18,6 +18,7 @@ This app reads the transactions of your accounts and answers the questions that 
 
 What people look for most, and where it is. The name in bold is the page in the bar; the link opens its chapter here.
 
+- **Share accounts with a partner or housemate**: **Home**, or 👤 **Preferences**, *Shared view*. See [Shared](#help/shared).
 - **Ask a question, chat with the assistant**: 💬 at the top of the screen. See [Ask](#help/ask).
 - **A holiday or trip: a period whose payments get a tag by themselves, and what it cost**: **Insights**, the card *Trips* at the bottom. See [Trips and holidays](#help/trips-and-holidays).
 - **Add or upload a photo of a receipt**: **Transactions**, open the payment, *Receipt*. See [Transactions](#help/transactions).
@@ -423,6 +424,17 @@ Goals helps you save towards something.
   - A weekend or a week ends the moment a payment breaks it; otherwise you made it the day after its last day. Made several in a row, and the card shows your streak. **Stop** ends one early; it does not count for the streak. You can start each again as often as you like.
 
 A transfer you asked for shows its status: asked, accepted by the bank, moved, or not carried out. When it is not carried out you get a nudge, and nothing was moved.
+
+## Shared
+
+Shared is for two people who run a household or a flat together and both use the app. You each choose which of your accounts the other gets to see, and you both get the same view of those accounts together. Open it from 👤 **Preferences**, *Shared view*; once you share with someone, Home has a link to it.
+
+- **Ask someone**: fill in the name the other one signs in with and tick the accounts you want to show. Nothing is shared until the other one says yes.
+- **Being asked**: you see the question on Home and under Shared. Tick the accounts you want to show and choose *Share these accounts*, or *No, thanks*.
+- **What you both see**: what is in the chosen accounts together, what went out in this month or the last one per category, who paid (you, the other one, or a joint account) and the bills expected in the next 31 days.
+- **What stays yours**: single payments are never shown, only totals. An account you did not tick is not in the view at all.
+- **A joint account** that you both have in the app and both tick counts once.
+- **Your accounts in it** changes which accounts you show. **Stop sharing** ends it for both of you at once; either of you can do that at any moment.
 
 ## Bills that don't fit
 
