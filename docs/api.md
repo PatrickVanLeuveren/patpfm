@@ -96,6 +96,8 @@ target surface (calculations, nudges, screen placements) is in
 `freeToSpend` is the stored result of the system calculation `sys.free_to_spend`; `history` is its
 change log with the cause of each change (`transaction`, `recurring_detected`, `forecast_missed`,
 `day_passed`, `settings`). `monthToDate` compares this month so far with the same days last month.
+`upcoming` holds what is expected in the next 30 days, payments (a negative `amount`) and incomes
+(a positive one), in order of date and 60 at most; Home shows it as a list, as in and out, and per day.
 `billDays` and `incomeDays` are the days from today until `periodEnd` on which money goes out or
 comes in, for the marks in the per-day view: the expected items that free to spend counts as
 `expectedPayments` and `expectedIncome` (accounts that count, not the shares others pay back),

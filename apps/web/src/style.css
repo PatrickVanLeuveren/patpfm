@@ -7907,3 +7907,109 @@ html[lang='nl'] .nudge.new b::after {
     grid-template-columns: 1fr;
   }
 }
+
+/* Coming up on Home: in and out, and per day */
+.coming-totals {
+  margin: 0 0 6px;
+}
+.coming-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.coming-side ul,
+.coming-open ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.coming-side li,
+.coming-open li {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}
+.coming-head {
+  padding-bottom: 6px;
+}
+.coming-head b {
+  font-size: 20px;
+}
+.coming-net {
+  margin: 10px 0 0;
+  font-weight: 600;
+}
+.coming-days {
+  display: flex;
+  gap: 2px;
+  height: 120px;
+  align-items: stretch;
+}
+.coming-days button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  box-shadow: none;
+}
+.coming-days button.on {
+  background: var(--accent-soft);
+}
+.coming-days button span {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+}
+.coming-days .up {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--line);
+}
+.coming-days .down {
+  align-items: flex-start;
+}
+.coming-days i {
+  display: block;
+  width: 70%;
+  max-width: 14px;
+  border-radius: 3px 3px 0 0;
+  background: var(--good);
+}
+.coming-days .down i {
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
+}
+.coming-legend {
+  margin: 6px 0;
+}
+.coming-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--good);
+  margin: 0 4px 0 0;
+}
+.coming-legend i.down {
+  background: var(--accent);
+  margin-left: 12px;
+}
+.coming-open {
+  margin-top: 6px;
+}
+@media (max-width: 700px) {
+  .coming-sides {
+    grid-template-columns: 1fr;
+  }
+}
+.coming-side li,
+.coming-open li {
+  flex-wrap: nowrap;
+}
+.coming-amount {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

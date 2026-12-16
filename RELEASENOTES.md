@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 16 December 2026
 
+### Coming up: your income too, in three views
+- **Coming up** on Home now shows everything expected in the next 30 days: what comes in as well
+  as what goes out, with both added up.
+- Swipe to see it three ways: as a **list**, as **in and out** side by side with what is left
+  between them, or **per day** as a strip of bars. The app remembers the view you choose.
+
 ### A shared view for two
 - Run a household or a flat together? Under **Preferences → Shared view** you can ask someone who
   also uses the app to share accounts. You each choose which accounts to show.
