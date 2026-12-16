@@ -7,6 +7,7 @@
 import { addDays, diffDays, type Day } from './dates.js';
 import type { Client } from './db.js';
 import { cleanTags } from './plans.js';
+import { t } from './i18n.js';
 import { categoryIcon, categoryLabel } from './reference.js';
 
 type Db = { query: Client['query'] };
@@ -44,10 +45,10 @@ export interface TripRow extends TripDays {
 export function readTrip(b: { name: string; startsOn: Day; endsOn: Day }): TripDays {
   const name = b.name.trim().replace(/\s+/g, ' ');
   const tag = cleanTags([name])?.[0];
-  if (!tag) throw new TripError('Give the trip a name of at most 30 letters, digits, spaces or dashes', 'name');
-  if (b.endsOn < b.startsOn) throw new TripError('The last day is before the first day', 'endsOn');
+  if (!tag) throw new TripError(t('Give the trip a name of at most 30 letters, digits, spaces or dashes'), 'name');
+  if (b.endsOn < b.startsOn) throw new TripError(t('The last day is before the first day'), 'endsOn');
   if (diffDays(b.endsOn, b.startsOn) + 1 > TRIP_MAX_DAYS)
-    throw new TripError(`A trip is at most ${TRIP_MAX_DAYS} days`, 'endsOn');
+    throw new TripError(t('A trip is at most {days} days', { days: TRIP_MAX_DAYS }), 'endsOn');
   return { name, tag, startsOn: b.startsOn, endsOn: b.endsOn };
 }
 
@@ -105,8 +106,11 @@ const sameTag = async (c: Db, userId: string, tag: string, notId?: string) =>
     ])
   ).rowCount;
 
-export async function addTrip(c: Db, userId: string, t: TripDays) {
-  if (await sameTag(c, userId, t.tag)) throw new TripError('You already have a trip with this name', 'name', 409);
+const sameName = () => t('You already have a trip with this name');
+
+export async function addTrip(c: Db, userId: string, trip: TripDays) {
+  const t = trip;
+  if (await sameTag(c, userId, trip.tag)) throw new TripError(sameName(), 'name', 409);
   const { rows } = await c.query<{ id: string }>(
     `INSERT INTO trip (user_id, name, tag, starts_on, ends_on) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     [userId, t.name, t.tag, t.startsOn, t.endsOn],
@@ -127,7 +131,7 @@ export async function changeTrip(c: Db, userId: string, id: string, t: TripDays)
   ]);
   const was = rows[0];
   if (!was) return false;
-  if (await sameTag(c, userId, t.tag, id)) throw new TripError('You already have a trip with this name', 'name', 409);
+  if (await sameTag(c, userId, t.tag, id)) throw new TripError(sameName(), 'name', 409);
   await c.query(
     `UPDATE transaction SET tags = array_remove(tags, $2), updated_at = now()
       WHERE user_id = $1 AND $2 = ANY(tags) AND booking_date BETWEEN $3 AND $4 AND NOT (booking_date BETWEEN $5 AND $6)`,

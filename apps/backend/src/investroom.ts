@@ -5,6 +5,7 @@
  * not say what to invest in or whether to.
  */
 import type { Client } from './db.js';
+import { msg, t } from './i18n.js';
 import { addMonths, monthStart, type Day } from './dates.js';
 import { evaluateRules, type RuleInput } from './nudges.js';
 import { ensureRule } from './subscriptions.js';
@@ -103,22 +104,24 @@ export const READY_TO_INVEST_RULE: RuleInput = {
   firingMode: 'level',
   cooldownDays: 0,
   message: {
-    title: 'You could start investing 📈',
-    body: 'Your savings are {{savings}}. Keeping {{buffer}} for setbacks (three months of spending) and {{goals}} for your goals, {{room}} is left that you may not need for years. Money like that can grow in an index fund. It is your choice: the app only does the sums.',
+    title: msg('You could start investing 📈'),
+    body: msg(
+      'Your savings are {{savings}}. Keeping {{buffer}} for setbacks (three months of spending) and {{goals}} for your goals, {{room}} is left that you may not need for years. Money like that can grow in an index fund. It is your choice: the app only does the sums.',
+    ),
   },
 };
 
 /** Once every half year at most, while there is room to invest and no investment plan yet. */
-export async function nudgeRoomToInvest(c: Client, userId: string, t: Day) {
-  const r = await investRoom(c, userId, t);
+export async function nudgeRoomToInvest(c: Client, userId: string, today: Day) {
+  const r = await investRoom(c, userId, today);
   if (!r.ready) return 0;
   await ensureRule(c, userId, 'ready_to_invest', READY_TO_INVEST_RULE);
   // The nudge is kept apart per half year: the same day and key, so the second time the same half year does nothing.
-  const half = `${t.slice(0, 4)}-${Number(t.slice(5, 7)) <= 6 ? '01' : '07'}-01` as Day;
-  return evaluateRules(c, userId, t, 'ready_to_invest', [
+  const half = `${today.slice(0, 4)}-${Number(today.slice(5, 7)) <= 6 ? '01' : '07'}-01` as Day;
+  return evaluateRules(c, userId, today, 'ready_to_invest', [
     {
       id: userId,
-      name: 'Room to invest',
+      name: t('Room to invest'),
       amount: r.room,
       date: half,
       key: 'invest',

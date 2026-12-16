@@ -38,7 +38,9 @@ export async function coverRoutes(api: FastifyInstance) {
       if (b.leadDays !== undefined) {
         const n = Number(b.leadDays);
         if (!Number.isInteger(n) || n < LEAD_DAYS.min || n > LEAD_DAYS.max)
-          return reply.code(400).send({ error: t('Choose {min} to {max} days', { min: LEAD_DAYS.min, max: LEAD_DAYS.max }) });
+          return reply
+            .code(400)
+            .send({ error: t('Choose {min} to {max} days', { min: LEAD_DAYS.min, max: LEAD_DAYS.max }) });
         next.leadDays = n;
       }
       if (next.enabled && !next.accountId)
