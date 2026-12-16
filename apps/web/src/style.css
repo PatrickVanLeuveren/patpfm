@@ -7821,3 +7821,89 @@ html[lang='nl'] .nudge.new b::after {
 .subs-trials li {
   padding: 8px 0;
 }
+
+/* Shared view */
+.shared-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 8px 0 12px;
+}
+.shared-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 16px 0;
+}
+.shared-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shared-stat span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.shared-stat b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.shared-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 8px;
+  overflow: hidden;
+  gap: 2px;
+}
+.shared-bar i,
+.shared-legend i {
+  display: block;
+  background: var(--accent, #6d4aff);
+}
+.shared-bar i.them,
+.shared-legend i.them {
+  background: #f59e42;
+}
+.shared-bar i.both,
+.shared-legend i.both {
+  background: #2fb7a0;
+}
+.shared-legend {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.shared-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.shared-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.shared-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.06));
+}
+.shared-table th.num,
+.shared-table td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.shared-choose {
+  margin: 8px 0 14px;
+}
+@media (max-width: 700px) {
+  .shared-stats {
+    grid-template-columns: 1fr;
+  }
+}

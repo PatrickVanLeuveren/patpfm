@@ -45,6 +45,7 @@ import { isAdminPath } from '../src/reporting.js';
 import { roundUp } from '../src/calc.js';
 import { shortfallFixes } from '../src/measures.js';
 import { budgetState } from '../src/budgets.js';
+import { together } from '../src/sharedview.js';
 import { howToCancel, isWindfall, paidAfter, priceChange } from '../src/subscriptions.js';
 import { generateDemoTransactions } from '../src/seed.js';
 import { nextStatus } from '../src/transfers.js';
@@ -3405,4 +3406,16 @@ test('every screen a rule can choose is one a nudge can open, and the filled eve
   for (const s of OFFER_SCREENS) assert.ok(NUDGE_SCREENS.includes(s.screen), s.screen);
   assert.deepEqual(OFFER_SCREENS.map((s) => s.screen).sort(), [...NUDGE_SCREENS].sort(), 'every screen can be chosen');
   for (const e of FILLED_EVENTS) assert.ok(e in EVENTS, e);
+});
+
+test('shared view: an account both hold counts once, from the copy of the one who looks', () => {
+  const row = (id: string, userId: string, ref: string) => ({ id, userId, ref, name: id, type: 'current', balance: 1 });
+  const seen = together([row('a', 'u1', 'NL01 X'), row('b', 'u2', 'nl01x'), row('c', 'u2', 'NL02Y')], 'u2');
+  assert.deepEqual(
+    seen.map((a) => [a.id, a.owner]),
+    [
+      ['b', 'both'],
+      ['c', 'me'],
+    ],
+  );
 });

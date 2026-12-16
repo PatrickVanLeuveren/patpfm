@@ -48,7 +48,9 @@ Without "ship it", stop after step 3 and ask whether to merge.
 - Everything a user has belongs to that user, also what comes from outside: a unique key or a
   lookup on an account number (`account.external_ref`) or a feed's transaction id
   (`transaction_key`) includes `user_id`. Two users can hold the same account (a joint account),
-  so never look one up across users or make it unique for the whole app.
+  so never look one up across users or make it unique for the whole app. The one exception is the
+  shared view (`apps/backend/src/sharedview.ts`): there a user reads totals of the accounts another
+  user chose to show, and nothing else; do not read another user's data anywhere else.
 - In the backend, routes go in `apps/backend/src/routes/` and the logic in the other files of
   `src/`: the logic never imports a route file, Fastify or `recompute.ts` (a function that has to
   recalculate gets `recompute` passed in), and no module imports one that imports it back, not even

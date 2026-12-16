@@ -644,6 +644,24 @@ CREATE TABLE subscription_trial (   -- a free trial the user wants to be reminde
 );
 CREATE INDEX subscription_trial_user ON subscription_trial (user_id);
 
+CREATE TABLE share_link (   -- two users who show each other the accounts they choose
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    from_user   uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,   -- who asked
+    to_user     uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,   -- who was asked
+    status      text NOT NULL DEFAULT 'invited' CHECK (status IN ('invited','active')),
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    accepted_at timestamptz,
+    CHECK (from_user <> to_user)
+);
+CREATE UNIQUE INDEX share_link_pair ON share_link (least(from_user, to_user), greatest(from_user, to_user));
+CREATE INDEX share_link_to ON share_link (to_user);
+CREATE TABLE share_account (   -- an account one of the two shows in the shared view
+    link_id    uuid NOT NULL REFERENCES share_link ON DELETE CASCADE,
+    user_id    uuid NOT NULL REFERENCES app_user ON DELETE CASCADE,    -- whose account it is
+    account_id uuid NOT NULL REFERENCES account ON DELETE CASCADE,
+    PRIMARY KEY (link_id, account_id)
+);
+
 CREATE TABLE budget_settings (
     user_id               uuid PRIMARY KEY REFERENCES app_user ON DELETE CASCADE,
     safety_buffer         bigint NOT NULL DEFAULT 0,

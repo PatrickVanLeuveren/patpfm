@@ -2043,6 +2043,28 @@ on Insights and Home with what per week keeps each within its amount.
 
 ![Budgets on Insights](app/budgets.png)
 
+### The shared view
+
+Two users show each other the accounts they choose, for a household or a flat. It is the one place
+where a user reads something of another user, and only what that user chose to show.
+
+| Route | What it does |
+|---|---|
+| `GET /api/shared` | `links` (`id`, `status` `invited` or `active`, `invitedByMe`, `with`, `myAccounts`, `theirAccounts`) and your `accounts` to choose from |
+| `POST /api/shared` | `{ "name", "accountIds" }`: asks the user who signs in with that name. 404 when no one does, 400 for yourself or an account that is not yours, 409 when the two of you already share or one has asked |
+| `POST /api/shared/{id}/accept` | `{ "accountIds" }`: the one who was asked says yes and chooses accounts. 404 for anyone else |
+| `PUT /api/shared/{id}/accounts` | `{ "accountIds" }`: either of the two chooses again which of their own accounts to show |
+| `DELETE /api/shared/{id}` | Stops sharing, declines or takes back an invitation: either of the two |
+| `GET /api/shared/{id}/view?month=2026-12-01` | The view of one month (default: this month). 404 until it is accepted and for anyone who is not one of the two |
+
+The view has `accounts` (`name`, `type`, `balance`, `owner` `me`, `them` or `both`), `balance`,
+`spent`, `paid` (`me`, `them`, `both`, and `myShare`: your percent of what the two of you paid from
+accounts of your own), `spending` per main category with the same split, and `upcoming` with
+`upcomingTotal`: the bills expected in the next 31 days. Spending is booked payments without money
+moved between own accounts. An account both hold under the same account number and both show is
+one account (`both`) and counts once, from the copy of the one who looks. Single payments are not
+in the view.
+
 ### Subscriptions, price rises and extra money
 
 `GET /api/subscriptions` lists the recurring payments that are a subscription: series of type

@@ -31,6 +31,7 @@ import { netWorthRoutes } from './routes/networth.js';
 import { reviewRoutes } from './routes/review.js';
 import { challengeRoutes } from './routes/challenges.js';
 import { potRoutes } from './routes/pots.js';
+import { sharedViewRoutes } from './routes/sharedview.js';
 import { askRoutes } from './routes/ask.js';
 import { stepRoutes } from './routes/steps.js';
 import { coverRoutes } from './routes/cover.js';
@@ -185,6 +186,7 @@ export async function routes(app: FastifyInstance) {
     await reviewRoutes(api);
     await challengeRoutes(api);
     await potRoutes(api);
+    await sharedViewRoutes(api);
     await askRoutes(api);
     await stepRoutes(api);
     await coverRoutes(api);
