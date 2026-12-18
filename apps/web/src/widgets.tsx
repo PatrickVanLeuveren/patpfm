@@ -220,6 +220,8 @@ function GoalGap({ d }: { d: any }) {
         <span>{t('Left over')}</span>
         <i>
           <b className="have" style={{ width: bar(d.leftOver) }} />
+          {/* What is short, up to what the goals need: the gap the message is about. */}
+          {d.needed > d.leftOver && <b className="short" style={{ width: bar(d.needed - Math.max(0, d.leftOver)) }} />}
         </i>
         <em>{money0(d.leftOver)}</em>
       </div>

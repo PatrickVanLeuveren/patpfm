@@ -3,6 +3,17 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
+## 18 December 2026
+
+### Brighter nudges at the top of Goals
+- The nudges at the top of **Goals** now show their numbers on a coloured panel above the message,
+  so each card is filled instead of mostly white. The same goes for any screen with two nudges side
+  by side.
+- **Your goals need … more a month** now shows the gap itself: the striped part of the **Left over**
+  bar is what your goals need on top of what you had left over.
+- The colour that marks a nudge now also shows in the light look; before, it only showed in dark
+  mode.
+
 ## 16 December 2026
 
 ### Coming up: your income too, in three views
