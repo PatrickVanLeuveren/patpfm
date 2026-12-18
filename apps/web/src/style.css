@@ -2813,16 +2813,32 @@ tr.off td {
 .measures.n2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* --tone is the colour of the nudge: amber for a heads-up, the accent for your own widget, red for a shortfall. */
 .measure {
+  --tone: #f5a524;
   display: flex;
   gap: 20px;
   align-items: center;
   flex-wrap: wrap;
-  border-left: 4px solid #f5a524;
 }
+/* The picture sits on a panel washed in the nudge's colour; inside it the tracks are a lighter layer of the card. */
 .measure-viz {
+  --card2: color-mix(in srgb, var(--card) 72%, transparent);
   flex: 1 1 240px;
   min-width: 0;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 22%, transparent), transparent 70%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--tone) 10%, transparent),
+      color-mix(in srgb, #ff4fa3 9%, transparent)
+    );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent);
 }
 .measure-text {
   flex: 1 1 220px;
@@ -2830,6 +2846,27 @@ tr.off td {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/*
+ * Two side by side: each card stacks its picture over its message and fills its height, the links at the bottom.
+ * A grid, so the picture's height follows from its width (a flex column sizes a chart as if 300px wide).
+ */
+.measures.n2 .measure {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: stretch;
+  gap: 16px;
+}
+.measures.n2 .measure-viz {
+  min-height: 132px;
+}
+/* A widget that says it cannot be worked out yet has no picture: its message takes the whole card. */
+.measures.n2 .measure-text:first-child {
+  grid-row: span 2;
+}
+.measures.n2 .measure-text > .row:last-child {
+  margin-top: auto;
+  padding-top: 4px;
 }
 .measure h2,
 .measure p {
@@ -2965,14 +3002,14 @@ tr.off td {
   color: var(--muted);
 }
 .viz-bars i {
-  display: block;
+  display: flex;
   height: 14px;
   border-radius: 7px;
   background: var(--card2);
   overflow: hidden;
 }
 .viz-bars b {
-  display: block;
+  flex: none;
   height: 100%;
   border-radius: 7px;
 }
@@ -2981,6 +3018,15 @@ tr.off td {
 }
 .viz-bars b.have {
   background: var(--good);
+}
+/* What is short of the need, striped, right after what there is */
+.viz-bars b.short {
+  border-radius: 0 7px 7px 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--bad) 30%, transparent) 0 4px,
+    color-mix(in srgb, var(--bad) 12%, transparent) 4px 8px
+  );
 }
 .viz-bars em {
   font-style: normal;
@@ -3285,7 +3331,7 @@ tr.click:hover td {
   gap: 12px;
 }
 .measure.m-custom {
-  border-left-color: var(--accent);
+  --tone: var(--accent);
 }
 /* A number with an illustration on its right, such as the round-ups */
 .viz-art {
@@ -3773,7 +3819,7 @@ i.dot {
   font-weight: inherit;
 }
 .m-short_ahead {
-  border-left-color: var(--bad);
+  --tone: var(--bad);
 }
 .m-short_ahead .measure-viz {
   flex: 1 1 340px;
