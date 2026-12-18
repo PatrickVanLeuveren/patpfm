@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { api, day, money, money0, monthYear, todayIs } from './api';
 import { locale, plural, rich, t } from './i18n';
-import { Art } from './art';
+import { Art, measureArt } from './art';
 import { InlineMoney } from './inline';
 import { useData } from './usedata';
 import { BudgetBar } from './budgets';
@@ -271,16 +271,13 @@ function Spare({ d }: { d: any }) {
 }
 function RoundUps({ d }: { d: any }) {
   return (
-    <div className="viz-art">
-      <div
-        className="viz-number"
-        role="img"
-        aria-label={t('Round-ups in {month}: {amount}', { month: monthYear(d.month), amount: money(d.amount) })}
-      >
-        <b>{money(d.amount)}</b>
-        <span>{t('rounded up in {month}', { month: monthYear(d.month) })}</span>
-      </div>
-      <Art name="round-ups" />
+    <div
+      className="viz-number"
+      role="img"
+      aria-label={t('Round-ups in {month}: {amount}', { month: monthYear(d.month), amount: money(d.amount) })}
+    >
+      <b>{money(d.amount)}</b>
+      <span>{t('rounded up in {month}', { month: monthYear(d.month) })}</span>
     </div>
   );
 }
@@ -643,8 +640,13 @@ export function Measures({ screen, onChange }: { screen: string; onChange?: () =
           {/* A calculation that has not got what it needs yet says so instead of drawing its picture. */}
           {!w.notice && <div className="measure-viz">{draw(w)}</div>}
           <div className="measure-text">
-            <h2>{w.title}</h2>
-            <p {...(w.notice ? { 'data-widget-notice': true, className: 'muted' } : {})}>{w.body}</p>
+            <div className="measure-head">
+              <Art name={measureArt(w.key)} />
+              <div>
+                <h2>{w.title}</h2>
+                <p {...(w.notice ? { 'data-widget-notice': true, className: 'muted' } : {})}>{w.body}</p>
+              </div>
+            </div>
             {w.key === 'financial_month_review' && (
               <div className="row wrap">
                 {w.data.suggest && (

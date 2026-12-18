@@ -5,6 +5,12 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
 ## 18 December 2026
 
+### A picture on every nudge at the top of a screen
+- Each nudge at the top of a screen now has its own illustration next to its title, the same
+  pictures as in your Nudges inbox: a jar for saving, a cushion for your buffer, a calendar for
+  where your spending is heading, and so on. Widgets you made yourself get the bell.
+- The piggy bank of your round-ups moved there too, so every nudge looks alike.
+
 ### Brighter nudges at the top of Goals
 - The nudges at the top of **Goals** now show their numbers on a coloured panel above the message,
   so each card is filled instead of mostly white. The same goes for any screen with two nudges side

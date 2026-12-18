@@ -2876,6 +2876,24 @@ tr.off td {
   color: var(--muted);
   font-size: 14px;
 }
+/* The illustration of the nudge next to its title and message, on a tile in the nudge's colour */
+.measure-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.measure-head > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.measure-head .art {
+  width: 56px;
+  height: 56px;
+  background: color-mix(in srgb, var(--tone) 14%, var(--card));
+}
 .measure .row {
   gap: 16px;
 }
@@ -3332,18 +3350,6 @@ tr.click:hover td {
 }
 .measure.m-custom {
   --tone: var(--accent);
-}
-/* A number with an illustration on its right, such as the round-ups */
-.viz-art {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.viz-art .art {
-  width: 84px;
-  height: 84px;
-  padding: 4px;
 }
 .viz-number {
   display: flex;

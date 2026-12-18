@@ -42,6 +42,24 @@ const NUDGE_ART: Record<string, ArtName> = {
 };
 export const nudgeArt = (event?: string | null): ArtName => (event && NUDGE_ART[event]) || 'nudges';
 
+/**
+ * The picture for a widget at the top of a screen, by its measure. Widgets that can show on the same
+ * screen get different pictures. Widgets made from your own calculations get the bell.
+ */
+const MEASURE_ART: Record<string, ArtName> = {
+  financial_month_review: 'recurring-bills',
+  low_balance_ahead: 'nudge-buffer',
+  spending_pace: 'outlook',
+  savings_rate_low: 'savings-goals',
+  goals_underfunded: 'nudge-goal-milestone',
+  sweep_spare: 'savings-goals',
+  round_ups: 'round-ups',
+  short_ahead: 'nudge-payment-issue',
+  budget_fast: 'spending-insights',
+  windfall: 'nudge-payday',
+};
+export const measureArt = (key: string): ArtName => MEASURE_ART[key] ?? 'nudges';
+
 export function Art({ name, className = '' }: { name: ArtName; className?: string }) {
   return (
     <span className={`art ${className}`}>
