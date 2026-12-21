@@ -12,7 +12,7 @@ official skills:
 | `camunda-job-workers` | the workers in `apps/backend/src/camunda/workers/` |
 | `camunda-development` | choosing between a job worker, a connector and other options |
 
-- Source: <https://github.com/camunda/skills>, version 1.0.0, commit `95b1455b6bbfb13768270a721218f8350d43cba0`.
+- Source: <https://github.com/camunda/skills>, version 1.0.0, commit `4bd42fd54ee93a139635430f95c6830e49f82f3b`.
 - License: Apache License 2.0, see [`LICENSE-camunda-skills`](LICENSE-camunda-skills). Copyright Camunda.
 
 `.claude/settings.json` also enables the full plugin (`camunda-skills@camunda-skills`), with
