@@ -77,7 +77,8 @@ Every user has a group (`app_user.experience`), and it says who chose it (`exper
   | a goal, a budget, or two or more accounts | Staying on track |
   | none of these | Just the basics |
 
-- **The user** changes it under Preferences, *How much you see*: four choices with a line each.
+- **The user** changes it under Preferences, *How much you see*: four choices with a line each,
+  or with the list at the top of every screen (`ExperienceSwitch`; on a phone the four bars alone).
   Nothing is lost by choosing less; the app only shows less.
 - **An administrator** changes it on **Layouts**, under *Users*. That list also shows what the app
   sees for each user and, when it would now choose differently, offers to use that.

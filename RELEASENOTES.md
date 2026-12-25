@@ -14,6 +14,8 @@ deployed automatically. Newest first. Technical details are in [docs/](docs/).
   of goals the planning screens, with one account and nothing set up just the basics. **Your menu
   and screens may look shorter than before.** Choose another one whenever you like: the screens
   follow at once and nothing is lost.
+- The same choice is at the top of every screen, next to the four bars: switch there to try
+  another one, the screen changes while you look at it.
 - A page that is no longer in your menu still opens from a link, such as a nudge or *Full outlook*
   on Home.
 - For administrators: the new page **Layouts** sets what each group sees. Choose the pages in the

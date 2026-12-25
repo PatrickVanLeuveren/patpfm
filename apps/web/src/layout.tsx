@@ -1,5 +1,7 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import type { Layout } from '@patpfm/api-contract';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import type { ExperienceChoice, Layout } from '@patpfm/api-contract';
+import { api } from './api';
+import { useData } from './usedata';
 import { t } from './i18n';
 
 /**
@@ -32,6 +34,43 @@ export function Arranged({ page, parts }: { page: string; parts: Record<string, 
         );
       })}
     </div>
+  );
+}
+
+/** After the user chose how much they see: the menu, the screens and whatever shows the choice follow. */
+export const EXPERIENCE_CHANGED = 'experience-changed';
+
+/**
+ * How much you see, at the top of every screen: the same four choices as under Preferences, one
+ * click away, so trying another one costs nothing.
+ */
+export function ExperienceSwitch() {
+  const { data, reload } = useData<ExperienceChoice>('/experience');
+  useEffect(() => {
+    window.addEventListener(EXPERIENCE_CHANGED, reload);
+    return () => window.removeEventListener(EXPERIENCE_CHANGED, reload);
+  }, [reload]);
+  if (!data) return null;
+  const choose = (type: string) =>
+    api('/experience', { method: 'PUT', body: { type } })
+      .then(() => window.dispatchEvent(new Event(EXPERIENCE_CHANGED)))
+      .catch(() => {});
+  const at = data.types.findIndex((g) => g.key === data.type);
+  return (
+    <label className="level-switch" title={data.types[at]?.description} data-experience-switch>
+      <span className="level-bars" aria-hidden="true">
+        {data.types.map((g, n) => (
+          <i key={g.key} className={n <= at ? 'on' : ''} />
+        ))}
+      </span>
+      <select value={data.type} aria-label={t('How much you see')} onChange={(e) => choose(e.target.value)}>
+        {data.types.map((g) => (
+          <option key={g.key} value={g.key}>
+            {g.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

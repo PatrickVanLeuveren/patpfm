@@ -47,7 +47,8 @@ describe('block settings', { skip }, () => {
     );
     // Thirteen months of salary, rent and a streaming subscription: the balance grows by €1,784.01 a
     // month. Five months ago a €5,000 car repair took it down once.
-    const transactions = Array.from({ length: 13 }, (_, i) => i + 1).flatMap((k) => {
+    // This month too, as far as its days have passed: a payment that stayed away for weeks would count as stopped.
+    const transactions = Array.from({ length: 14 }, (_, i) => i).flatMap((k) => {
       const m = d.addMonths(thisMonth, -k);
       const tx = (id: string, day: number, amount: number, description: string, counterpartyName: string) => ({
         externalId: `${id}-${k}`,
@@ -62,7 +63,7 @@ describe('block settings', { skip }, () => {
         tx('rent', 0, -120000, 'HUUR WONING', 'Woonstichting'),
         tx('stream', 14, -1599, 'ABONNEMENT', 'Streamflix'),
         ...(k === 5 ? [tx('car', 9, -500000, 'REPARATIE AUTO', 'Garage Oost')] : []),
-      ];
+      ].filter((x) => x.bookingDate <= d.today());
     });
     await owner.ok('POST', '/api/transactions/batch', { transactions });
     series = ((await owner.ok('GET', '/api/recurring')) as typeof series).filter((s) => s.categoryId);

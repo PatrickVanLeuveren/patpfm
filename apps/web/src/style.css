@@ -8333,3 +8333,72 @@ html[lang='nl'] .nudge.new b::after {
     position: static;
   }
 }
+
+/* How much you see, at the top of every screen. */
+.level-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 4px 6px 4px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.level-switch .level-bars {
+  height: 16px;
+}
+.level-switch .level-bars i {
+  width: 4px;
+}
+.level-switch .level-bars i:nth-child(1) {
+  height: 5px;
+}
+.level-switch .level-bars i:nth-child(2) {
+  height: 9px;
+}
+.level-switch .level-bars i:nth-child(3) {
+  height: 12px;
+}
+.level-switch .level-bars i:nth-child(4) {
+  height: 16px;
+}
+.level-switch select {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 2px;
+  max-width: 150px;
+  cursor: pointer;
+}
+/* On a phone: the bars alone, with the list of choices behind them. */
+@media (max-width: 860px) {
+  .level-switch {
+    position: relative;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+  }
+  .level-switch select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    opacity: 0;
+  }
+}
+.level-switch .level-bars i:not(.on) {
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+}
+/* A narrow phone: the top bar closes up to make room for it. */
+@media (max-width: 420px) {
+  header {
+    gap: 7px;
+  }
+  .level-switch {
+    padding: 8px 0;
+  }
+}

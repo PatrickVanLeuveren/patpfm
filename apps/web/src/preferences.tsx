@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ExamplePerson, ExperienceChoice } from '@patpfm/api-contract';
 import { api } from './api';
 import { LANGUAGES, type Language, language, locale, switchLanguage, t } from './i18n';
 import { useData } from './usedata';
+import { EXPERIENCE_CHANGED } from './layout';
 import { householdPhoto } from './art';
 import { Measures } from './widgets';
 import { Accounts } from './accounts';
@@ -150,14 +151,18 @@ function LookCard() {
 function ExperienceCard() {
   const { data, reload } = useData<ExperienceChoice>('/experience');
   const [error, setError] = useState('');
+  // Chosen at the top of the screen meanwhile: this card follows.
+  useEffect(() => {
+    window.addEventListener(EXPERIENCE_CHANGED, reload);
+    return () => window.removeEventListener(EXPERIENCE_CHANGED, reload);
+  }, [reload]);
   if (!data) return null;
   const choose = (type: string) =>
     api('/experience', { method: 'PUT', body: { type } })
       .then(() => {
         setError('');
-        reload();
-        // The menu and the screens follow at once.
-        window.dispatchEvent(new Event('experience-changed'));
+        // The menu, the screens and this card follow at once.
+        window.dispatchEvent(new Event(EXPERIENCE_CHANGED));
       })
       .catch((e: Error) => setError(e.message));
   return (

@@ -52,6 +52,8 @@ describe('import, totals and recalculation', { skip }, () => {
       add(CURRENT, d.addDays(m, 25), -20000, 'OVERBOEKING SPAARREKENING', 'EIGEN REKENING', SAVINGS);
       add(SAVINGS, d.addDays(m, 25), 20000, 'OVERBOEKING VAN BETAALREKENING', 'EIGEN REKENING', CURRENT);
     }
+    // This month's rent, once its day has passed: a rent that stayed away for weeks would count as stopped.
+    add(CURRENT, d.monthStart(today), -100000, 'SEPA INCASSO WOONSTAD HUUR KLANT 44812', 'WOONSTAD');
     await owner.ok('POST', '/api/accounts', { name: 'Current', ref: CURRENT, type: 'current' }, 201);
     await owner.ok('POST', '/api/accounts', { name: 'Savings', ref: SAVINGS, type: 'savings' }, 201);
   });
@@ -170,7 +172,8 @@ describe('import, totals and recalculation', { skip }, () => {
     assert.equal(outlook.balance, sum(CURRENT), 'the outlook starts from the balance of the accounts in free to spend');
 
     const prediction = await owner.get(`/api/recurring/${rent.id}/prediction`);
-    assert.equal(prediction.transactions.length, months.length);
+    // The six months and this month's.
+    assert.equal(prediction.transactions.length, months.length + 1);
   });
 
   test('Home: free to spend is worked out and kept with its history', async () => {

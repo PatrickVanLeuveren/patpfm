@@ -25,7 +25,7 @@ import { TripPage } from './trips';
 import { AskPage, forgetAsked } from './ask';
 import { ReviewPage } from './review';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
-import { LayoutProvider, PreviewNote, previewedLayout } from './layout';
+import { ExperienceSwitch, LayoutProvider, PreviewNote, previewedLayout } from './layout';
 import './style.css';
 
 const PAGES = [
@@ -329,6 +329,7 @@ function App() {
           pfm<i>.</i>
         </a>
         <nav>{links}</nav>
+        <ExperienceSwitch />
         <span className="who muted small">{me?.name}</span>
         <a
           className={`icon ${page === 'ask' ? 'on' : ''}`}

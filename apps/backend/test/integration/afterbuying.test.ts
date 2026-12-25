@@ -26,7 +26,8 @@ describe('after buying a home', { skip }, () => {
     // Bought four months ago: since then a monthly payment to the lender and a premium to an insurer.
     on = d.addDays(d.addMonths(thisMonth, -4), -5);
     await owner.ok('POST', '/api/accounts', { name: 'Current', ref: CURRENT, type: 'current', balance: 300000 }, 201);
-    const transactions = [1, 2, 3, 4].flatMap((k) => {
+    // This month too, as far as its days have passed: a payment that stayed away for weeks would count as stopped.
+    const transactions = [0, 1, 2, 3, 4].flatMap((k) => {
       const m = d.addMonths(thisMonth, -k);
       const tx = (id: string, day: number, amount: number, description: string, counterpartyName: string) => ({
         externalId: `${id}-${k}`,
@@ -41,7 +42,7 @@ describe('after buying a home', { skip }, () => {
         tx('lender', 1, -134000, 'HYPOTHEEK TERMIJN', 'Hypotheekbank Noord'),
         tx('premium', 3, -1800, 'PREMIE OVERLIJDENSRISICO', 'Levensverzekering Zuid'),
         tx('health', 5, -14500, 'PREMIE ZORG', 'Zorgverzekeraar Oost'),
-      ];
+      ].filter((x) => x.bookingDate <= d.today());
     });
     await owner.ok('POST', '/api/transactions/batch', { transactions });
     const { refreshAll } = await import('../../src/recompute.js');
