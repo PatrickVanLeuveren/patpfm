@@ -677,6 +677,22 @@ const UPGRADES = `
     END IF;
   END $j$;
   DROP INDEX IF EXISTS account_user_id_idx;
+  -- How much of the app a user sees: a group per user, a layout per group, and layouts an administrator makes.
+  CREATE TABLE IF NOT EXISTS page_layout (   -- the pages in the menu and the elements per page, in order
+      id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      name        text NOT NULL,
+      description text NOT NULL DEFAULT '',
+      config      jsonb NOT NULL,              -- { nav: [page], pages: { page: [{ id, width, variant }] } }
+      created_at  timestamptz NOT NULL DEFAULT now(),
+      updated_at  timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE IF NOT EXISTS experience_layout (   -- the layout the users of a group get; no row: the one that comes with the app
+      experience text PRIMARY KEY CHECK (experience IN ('essentials','guided','planner','expert')),
+      layout_id  uuid NOT NULL REFERENCES page_layout ON DELETE CASCADE
+  );
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS experience text CHECK (experience IN ('essentials','guided','planner','expert'));
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS experience_by text NOT NULL DEFAULT 'app' CHECK (experience_by IN ('app','user','administrator'));
+  ALTER TABLE app_user ADD COLUMN IF NOT EXISTS layout_id uuid REFERENCES page_layout ON DELETE SET NULL;
 `;
 export const upgrade = () => tx((c) => c.query(UPGRADES));
 

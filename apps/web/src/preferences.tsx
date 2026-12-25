@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ExamplePerson } from '@patpfm/api-contract';
+import type { ExamplePerson, ExperienceChoice } from '@patpfm/api-contract';
 import { api } from './api';
 import { LANGUAGES, type Language, language, locale, switchLanguage, t } from './i18n';
 import { useData } from './usedata';
@@ -146,6 +146,70 @@ function LookCard() {
 }
 
 /** The language of the app. Kept with the user; the page loads again in the one chosen. */
+/** How much of the app you see: one of four, from just the basics to everything. */
+function ExperienceCard() {
+  const { data, reload } = useData<ExperienceChoice>('/experience');
+  const [error, setError] = useState('');
+  if (!data) return null;
+  const choose = (type: string) =>
+    api('/experience', { method: 'PUT', body: { type } })
+      .then(() => {
+        setError('');
+        reload();
+        // The menu and the screens follow at once.
+        window.dispatchEvent(new Event('experience-changed'));
+      })
+      .catch((e: Error) => setError(e.message));
+  return (
+    <section className="card" id="preferences-experience" data-experience-card>
+      <h2>{t('How much you see')}</h2>
+      <p className="muted small">
+        {t(
+          'From only what you can spend to every figure with how it is worked out. Change it whenever you like: nothing is lost, the app only shows more or less.',
+        )}
+      </p>
+      <div className="levels" role="radiogroup" aria-label={t('How much you see')}>
+        {data.types.map((g, i) => (
+          <button
+            key={g.key}
+            role="radio"
+            aria-checked={data.type === g.key}
+            className={`level ${data.type === g.key ? 'on' : ''}`}
+            onClick={() => choose(g.key)}
+            data-level={g.key}
+          >
+            <span className="level-bars" aria-hidden="true">
+              {data.types.map((_, n) => (
+                <i key={n} className={n <= i ? 'on' : ''} />
+              ))}
+            </span>
+            <b>{g.name}</b>
+            <span className="muted small">{g.description}</span>
+          </button>
+        ))}
+      </div>
+      {data.personal ? (
+        <p className="muted small">
+          {t(
+            'Your screens were arranged for you personally. When you choose here, you get the screens of that choice instead.',
+          )}
+        </p>
+      ) : (
+        data.chosenBy === 'app' && (
+          <p className="muted small">
+            {t('The app chose this for you from what you have. Choose another one if it does not fit.')}
+          </p>
+        )
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function LanguageCard() {
   const [error, setError] = useState('');
   const change = (code: Language) =>
@@ -313,6 +377,7 @@ export function Preferences() {
         </p>
       )}
       <Measures screen="preferences" onChange={reload} />
+      <ExperienceCard />
       {groups.map((g) => (
         <section className="card" key={g} id={`preferences-${g.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
           <h2>{g}</h2>

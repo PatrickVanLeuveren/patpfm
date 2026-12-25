@@ -25,7 +25,7 @@ the ones the first version added are [at the end](#tables-added-by-the-first-ver
 
 | Group | Tables | Purpose |
 |---|---|---|
-| Identity | `app_user`, `auth_identity`, `device`, `consent`, `support_grant`, `audit_log` | Who the user is, what they agreed to, who did what |
+| Identity | `app_user`, `page_layout`, `experience_layout`, `auth_identity`, `device`, `consent`, `support_grant`, `audit_log` | Who the user is, what they agreed to, who did what |
 | Accounts | `account` | The user's accounts and their settings |
 | Reference | `category`, `category_mapping`, `merchant`, `merchant_alias` | Shared category tree and merchant registry |
 | Ledger | `transaction`, `transaction_key`, `transaction_split`, `transaction_raw`, `pending_category`, `parked_transaction`, `category_rule` | The transactions and everything needed to receive them correctly |
@@ -91,6 +91,12 @@ erDiagram
 - The three `in_*` switches are the per-account settings from the account-management screen.
 - `app_user.language` (`en` or `nl`) is the language the app speaks to the user. Texts are stored
   as they were written: a nudge keeps the language of the moment it was made.
+- `app_user.experience` is the group that says how much of the app the user sees (`essentials`,
+  `guided`, `planner`, `expert`) and `experience_by` who chose it (the app from what the user has,
+  the user in Preferences, or an administrator). `page_layout` holds the layouts an administrator
+  made (the pages in the menu and the elements per page, as JSON), `experience_layout` which one a
+  group gets, and `app_user.layout_id` a layout for this user alone. These three are settings of
+  the app, not data of a user. See [experience-levels.md](experience-levels.md).
 - `app_user.data_version` is increased on every change to the user's data. Caches and the apps
   compare against it to know whether anything changed.
 - `audit_log` is append-only and records administrative actions and support access.

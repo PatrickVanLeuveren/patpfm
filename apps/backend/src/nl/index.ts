@@ -5,10 +5,19 @@
 import { answers } from './answers.js';
 import { common } from './common.js';
 import { contract } from './contract.js';
+import { experience } from './experience.js';
 import { money } from './money.js';
 import { nudges } from './nudges.js';
 import { pots } from './pots.js';
 
 /** The texts per part. The same English text in two parts has the same Dutch one. */
-export const PARTS: Record<string, Record<string, string>> = { answers, common, contract, money, nudges, pots };
+export const PARTS: Record<string, Record<string, string>> = {
+  answers,
+  common,
+  contract,
+  experience,
+  money,
+  nudges,
+  pots,
+};
 export const NL: Record<string, string> = Object.assign({}, ...Object.values(PARTS));

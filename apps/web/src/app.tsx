@@ -25,6 +25,7 @@ import { TripPage } from './trips';
 import { AskPage, forgetAsked } from './ask';
 import { ReviewPage } from './review';
 import { Home, Insights, Outlook, Recurring, Transactions } from './pages';
+import { LayoutProvider, PreviewNote, previewedLayout } from './layout';
 import './style.css';
 
 const PAGES = [
@@ -45,6 +46,7 @@ const ADMIN_PAGES = [
   ['calculations', 'Calculations', '🧮'],
   ['reporting', 'Reporting', '📋'],
   ['care', 'Care', '🫶'],
+  ['layouts', 'Layouts', '🧩'],
   ['admin', 'Admin', '⚙️'],
 ] as const;
 
@@ -53,6 +55,7 @@ const ADMIN_PAGES = [
 const Calculations = lazy(() => import('./calc').then((m) => ({ default: m.Calculations })));
 const Reporting = lazy(() => import('./reporting').then((m) => ({ default: m.Reporting })));
 const Care = lazy(() => import('./care').then((m) => ({ default: m.Care })));
+const Layouts = lazy(() => import('./layouts').then((m) => ({ default: m.Layouts })));
 const Admin = lazy(() => import('./admin').then((m) => ({ default: m.Admin })));
 
 const route = () => {
@@ -151,6 +154,13 @@ function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [{ page, sub }, setRoute] = useState(route());
   const { dark } = useLook();
+  // A layout an administrator is trying on their own screens, until they stop.
+  const [preview, setPreview] = useState(previewedLayout);
+  useEffect(() => {
+    const tried = () => setPreview(previewedLayout());
+    window.addEventListener('layout-preview', tried);
+    return () => window.removeEventListener('layout-preview', tried);
+  }, []);
   useEffect(() => {
     api<Me>('/me')
       .then((m) => {
@@ -249,7 +259,11 @@ function App() {
         .catch(() => {});
     load();
     window.addEventListener('products-changed', load);
-    return () => window.removeEventListener('products-changed', load);
+    window.addEventListener('experience-changed', load);
+    return () => {
+      window.removeEventListener('products-changed', load);
+      window.removeEventListener('experience-changed', load);
+    };
   }, [signedIn, page]);
   if (signedIn === null) return null;
   if (!signedIn)
@@ -288,11 +302,17 @@ function App() {
       {id === 'nudges' && unread > 0 && <b className="badge">{unread}</b>}
     </a>
   );
+  // The menu is the one of the user's layout: its pages, in its order. A page that is not in it still
+  // opens from a link (a nudge, a card on Home); Mortgage and Investments need something to show.
+  const layout = (showAdmin && preview?.layout) || me?.experience.layout || null;
+  const menu = layout ? layout.nav.flatMap((id) => PAGES.filter((p) => p[0] === id)) : [...PAGES];
   const links = (
     <>
-      {PAGES.filter(([id]) =>
-        id === 'mortgage' ? !!me?.products.mortgage : id === 'investments' ? !!me?.products.investment : true,
-      ).map((p) => link(p))}
+      {menu
+        .filter(([id]) =>
+          id === 'mortgage' ? !!me?.products.mortgage : id === 'investments' ? !!me?.products.investment : true,
+        )
+        .map((p) => link(p))}
       {showAdmin && (
         <>
           <span className="nav-sep" aria-hidden="true" />
@@ -356,63 +376,68 @@ function App() {
         </button>
       </header>
       <main className={page === 'calculations' && sub ? 'wide' : ''}>
-        <Suspense fallback={<p className="muted">{t('Loading…')}</p>}>
-          {page === 'pay' ? (
-            <Pay />
-          ) : page === 'insights' ? (
-            <Insights />
-          ) : page === 'outlook' ? (
-            <Outlook />
-          ) : page === 'picture' ? (
-            <Picture products={me?.products} />
-          ) : page === 'mortgage' ? (
-            <MortgagePage />
-          ) : page === 'investments' ? (
-            <InvestmentsPage />
-          ) : page === 'transactions' ? (
-            sub ? (
-              <TransactionDetail key={sub} id={sub} />
+        {showAdmin && preview && !adminArea && <PreviewNote name={preview.name} />}
+        <LayoutProvider value={layout}>
+          <Suspense fallback={<p className="muted">{t('Loading…')}</p>}>
+            {page === 'pay' ? (
+              <Pay />
+            ) : page === 'insights' ? (
+              <Insights />
+            ) : page === 'outlook' ? (
+              <Outlook />
+            ) : page === 'picture' ? (
+              <Picture products={me?.products} />
+            ) : page === 'mortgage' ? (
+              <MortgagePage />
+            ) : page === 'investments' ? (
+              <InvestmentsPage />
+            ) : page === 'transactions' ? (
+              sub ? (
+                <TransactionDetail key={sub} id={sub} />
+              ) : (
+                <Transactions key={location.hash} />
+              )
+            ) : page === 'recurring' ? (
+              sub ? (
+                <Prediction key={sub} id={sub} />
+              ) : (
+                <Recurring />
+              )
+            ) : page === 'review' ? (
+              <ReviewPage key={sub ?? 'last'} period={sub} />
+            ) : page === 'ask' ? (
+              <AskPage />
+            ) : page === 'trips' && sub ? (
+              <TripPage key={sub} id={sub} />
+            ) : page === 'merchant' && sub ? (
+              <MerchantPage key={sub} id={sub} />
+            ) : page === 'goals' ? (
+              <Goals />
+            ) : page === 'calculations' ? (
+              <Calculations sub={sub} dark={dark} />
+            ) : page === 'nudges' ? (
+              <Nudges sub={sub} admin={showAdmin} />
+            ) : page === 'reporting' ? (
+              <Reporting sub={sub} />
+            ) : page === 'care' ? (
+              <Care sub={sub} />
+            ) : page === 'layouts' ? (
+              <Layouts role={me?.role ?? 'user'} />
+            ) : page === 'admin' ? (
+              <Admin role={me?.role ?? 'user'} />
+            ) : page === 'shared' ? (
+              <SharedPage />
+            ) : page === 'preferences' ? (
+              <Preferences />
+            ) : page === 'help' ? (
+              <Manual sub={sub} admin={showAdmin} />
+            ) : page === 'free-to-spend' ? (
+              <FreeToSpendExplain />
             ) : (
-              <Transactions key={location.hash} />
-            )
-          ) : page === 'recurring' ? (
-            sub ? (
-              <Prediction key={sub} id={sub} />
-            ) : (
-              <Recurring />
-            )
-          ) : page === 'review' ? (
-            <ReviewPage key={sub ?? 'last'} period={sub} />
-          ) : page === 'ask' ? (
-            <AskPage />
-          ) : page === 'trips' && sub ? (
-            <TripPage key={sub} id={sub} />
-          ) : page === 'merchant' && sub ? (
-            <MerchantPage key={sub} id={sub} />
-          ) : page === 'goals' ? (
-            <Goals />
-          ) : page === 'calculations' ? (
-            <Calculations sub={sub} dark={dark} />
-          ) : page === 'nudges' ? (
-            <Nudges sub={sub} admin={showAdmin} />
-          ) : page === 'reporting' ? (
-            <Reporting sub={sub} />
-          ) : page === 'care' ? (
-            <Care sub={sub} />
-          ) : page === 'admin' ? (
-            <Admin role={me?.role ?? 'user'} />
-          ) : page === 'shared' ? (
-            <SharedPage />
-          ) : page === 'preferences' ? (
-            <Preferences />
-          ) : page === 'help' ? (
-            <Manual sub={sub} admin={showAdmin} />
-          ) : page === 'free-to-spend' ? (
-            <FreeToSpendExplain />
-          ) : (
-            <Home />
-          )}
-        </Suspense>
+              <Home />
+            )}
+          </Suspense>
+        </LayoutProvider>
       </main>
       <PushToasts items={inbox} />
       <nav className="tabbar">{links}</nav>

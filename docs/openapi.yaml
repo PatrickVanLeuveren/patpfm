@@ -169,6 +169,7 @@ paths:
                 - look
                 - language
                 - products
+                - experience
                 properties:
                   name:
                     type: string
@@ -232,6 +233,63 @@ paths:
                       investment:
                         type: boolean
                         description: 'An investment plan is filled in: the Investments page is in the menu'
+                    additionalProperties: false
+                  experience:
+                    type: object
+                    required:
+                    - type
+                    - personal
+                    - layout
+                    properties:
+                      type:
+                        enum:
+                        - essentials
+                        - guided
+                        - planner
+                        - expert
+                        description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                      personal:
+                        type: boolean
+                        description: This user has a layout of their own instead of the one of their group
+                      layout:
+                        type: object
+                        required:
+                        - nav
+                        - pages
+                        properties:
+                          nav:
+                            type: array
+                            items:
+                              type: string
+                            description: The pages in the menu, in order
+                          pages:
+                            type: object
+                            patternProperties:
+                              ^.*$:
+                                type: array
+                                items:
+                                  type: object
+                                  required:
+                                  - id
+                                  - width
+                                  - variant
+                                  properties:
+                                    id:
+                                      type: string
+                                      description: Which element of the page, as the list of pages names it
+                                    width:
+                                      enum:
+                                      - half
+                                      - full
+                                      description: 'half: next to another half one; full: the whole row'
+                                    variant:
+                                      enum:
+                                      - full
+                                      - simple
+                                      description: 'simple: the figure without what is behind it'
+                                  additionalProperties: false
+                            description: Per page the elements it shows, in order; an element that is not listed is not shown
+                        additionalProperties: false
                     additionalProperties: false
                 additionalProperties: false
         '401':
@@ -16267,6 +16325,630 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/experience:
+    get:
+      tags:
+      - 'Preferences and accounts'
+      summary: 'How much of the app you see: your group, and the groups to choose from'
+      operationId: get_experience
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - type
+                - chosenBy
+                - personal
+                - types
+                properties:
+                  type:
+                    enum:
+                    - essentials
+                    - guided
+                    - planner
+                    - expert
+                    description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                  chosenBy:
+                    enum:
+                    - app
+                    - user
+                    - administrator
+                    description: 'app: chosen by the app from what the user has; user: chosen in Preferences'
+                  personal:
+                    type: boolean
+                  types:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - key
+                      - name
+                      - description
+                      properties:
+                        key:
+                          enum:
+                          - essentials
+                          - guided
+                          - planner
+                          - expert
+                          description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                        name:
+                          type: string
+                        description:
+                          type: string
+                      additionalProperties: false
+                additionalProperties: false
+    put:
+      tags:
+      - 'Preferences and accounts'
+      summary: 'Choose how much of the app you see'
+      operationId: put_experience
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - type
+                - chosenBy
+                - personal
+                - types
+                properties:
+                  type:
+                    enum:
+                    - essentials
+                    - guided
+                    - planner
+                    - expert
+                    description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                  chosenBy:
+                    enum:
+                    - app
+                    - user
+                    - administrator
+                    description: 'app: chosen by the app from what the user has; user: chosen in Preferences'
+                  personal:
+                    type: boolean
+                  types:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - key
+                      - name
+                      - description
+                      properties:
+                        key:
+                          enum:
+                          - essentials
+                          - guided
+                          - planner
+                          - expert
+                          description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                        name:
+                          type: string
+                        description:
+                          type: string
+                      additionalProperties: false
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - type
+              properties:
+                type:
+                  enum:
+                  - essentials
+                  - guided
+                  - planner
+                  - expert
+                  description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+  /api/admin/layouts:
+    get:
+      tags:
+      - 'Admin: reporting and users'
+      summary: 'The pages and their elements, the groups, the layouts and who gets which (administrator)'
+      operationId: get_admin_layouts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - pages
+                - groups
+                - layouts
+                - users
+                properties:
+                  pages:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - inMenu
+                      - needs
+                      - elements
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        inMenu:
+                          type: boolean
+                          description: Can be put in the menu
+                        needs:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                          description: Only in the menu of a user who has this, such as a mortgage
+                        elements:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                            - id
+                            - name
+                            - about
+                            - width
+                            - variants
+                            - required
+                            properties:
+                              id:
+                                type: string
+                              name:
+                                type: string
+                              about:
+                                type: string
+                              width:
+                                enum:
+                                - half
+                                - full
+                                description: The width it has unless a layout says otherwise
+                              variants:
+                                type: boolean
+                                description: Has a simple variant
+                              required:
+                                type: boolean
+                                description: 'Always on the page: the page does not work without it'
+                            additionalProperties: false
+                      additionalProperties: false
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - key
+                      - name
+                      - description
+                      - who
+                      - layoutId
+                      - users
+                      properties:
+                        key:
+                          enum:
+                          - essentials
+                          - guided
+                          - planner
+                          - expert
+                          description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        who:
+                          type: string
+                          description: Who the group is for and what they want from the app
+                        layoutId:
+                          type: string
+                        users:
+                          type: integer
+                      additionalProperties: false
+                  layouts:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - description
+                      - builtIn
+                      - layout
+                      - groups
+                      - users
+                      properties:
+                        id:
+                          type: string
+                          description: An id, or builtin:<group> for a layout that comes with the app
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        builtIn:
+                          type: boolean
+                          description: Comes with the app and cannot be changed; make a copy to change it
+                        layout:
+                          type: object
+                          required:
+                          - nav
+                          - pages
+                          properties:
+                            nav:
+                              type: array
+                              items:
+                                type: string
+                              description: The pages in the menu, in order
+                            pages:
+                              type: object
+                              patternProperties:
+                                ^.*$:
+                                  type: array
+                                  items:
+                                    type: object
+                                    required:
+                                    - id
+                                    - width
+                                    - variant
+                                    properties:
+                                      id:
+                                        type: string
+                                        description: Which element of the page, as the list of pages names it
+                                      width:
+                                        enum:
+                                        - half
+                                        - full
+                                        description: 'half: next to another half one; full: the whole row'
+                                      variant:
+                                        enum:
+                                        - full
+                                        - simple
+                                        description: 'simple: the figure without what is behind it'
+                                    additionalProperties: false
+                              description: Per page the elements it shows, in order; an element that is not listed is not shown
+                          additionalProperties: false
+                        groups:
+                          type: array
+                          items:
+                            enum:
+                            - essentials
+                            - guided
+                            - planner
+                            - expert
+                            description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                          description: The groups that get this layout
+                        users:
+                          type: integer
+                          description: How many users have it as a layout of their own
+                      additionalProperties: false
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      - login
+                      - type
+                      - chosenBy
+                      - suggested
+                      - reasons
+                      - layoutId
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        login:
+                          anyOf:
+                          - type: string
+                          - type: 'null'
+                        type:
+                          enum:
+                          - essentials
+                          - guided
+                          - planner
+                          - expert
+                          description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                        chosenBy:
+                          enum:
+                          - app
+                          - user
+                          - administrator
+                        suggested:
+                          enum:
+                          - essentials
+                          - guided
+                          - planner
+                          - expert
+                          description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                        reasons:
+                          type: array
+                          items:
+                            type: string
+                          description: What the app sees that makes it suggest that group
+                        layoutId:
+                          anyOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                          description: The layout of their own, if they have one
+                      additionalProperties: false
+                additionalProperties: false
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - 'Admin: reporting and users'
+      summary: 'Make a layout, as a copy of another; optionally for one user (administrator)'
+      operationId: post_admin_layouts
+      responses:
+        '200':
+          description: OK
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - id
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - copyOf
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                description:
+                  type: string
+                  maxLength: 300
+                copyOf:
+                  type: string
+                  maxLength: 60
+                  description: The id of the layout the new one starts as a copy of
+                forUser:
+                  type: string
+                  format: uuid
+                  description: Give it to this user at once
+  /api/admin/layouts/{id}:
+    put:
+      tags:
+      - 'Admin: reporting and users'
+      summary: 'Change a layout: its name, the menu and the elements per page (administrator)'
+      operationId: put_admin_layouts_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - description
+              - nav
+              - pages
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                description:
+                  type: string
+                  maxLength: 300
+                nav:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 40
+                  maxItems: 40
+                pages:
+                  type: object
+                  patternProperties:
+                    ^.*$:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - id
+                        properties:
+                          id:
+                            type: string
+                            maxLength: 40
+                          width:
+                            enum:
+                            - half
+                            - full
+                          variant:
+                            enum:
+                            - full
+                            - simple
+                      maxItems: 60
+    delete:
+      tags:
+      - 'Admin: reporting and users'
+      summary: 'Remove a layout; its users go back to the layout of their group (administrator)'
+      operationId: delete_admin_layouts_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/admin/experiences/{id}/layout:
+    put:
+      tags:
+      - 'Admin: reporting and users'
+      summary: 'Give a group of users a layout (administrator)'
+      operationId: put_admin_experiences_id_layout
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - layoutId
+              properties:
+                layoutId:
+                  type: string
+                  maxLength: 60
+                  description: A layout, or builtin:<group> for the one that comes with the app
+  /api/admin/users/{id}/experience:
+    patch:
+      tags:
+      - 'Admin: reporting and users'
+      summary: 'Set the group of a user, or a layout for them alone (administrator)'
+      operationId: patch_admin_users_id_experience
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - ok
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  enum:
+                  - essentials
+                  - guided
+                  - planner
+                  - expert
+                  description: 'essentials: just the basics; guided: staying on track; planner: planning ahead; expert: everything'
+                layoutId:
+                  anyOf:
+                  - type: string
+                    format: uuid
+                  - type: 'null'
   /api/outbox:
     get:
       tags:

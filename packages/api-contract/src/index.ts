@@ -25,6 +25,7 @@ import { Transactions } from './transactions.js';
 import { Budgets } from './budgets.js';
 import { Income } from './income.js';
 import { Care } from './care.js';
+import { Experiences } from './experience.js';
 import { Goals, SetAside } from './goals.js';
 import { LifeEvents } from './lifeevents.js';
 import { NudgeRules, Nudges } from './nudges.js';
@@ -58,6 +59,7 @@ export * from './transactions.js';
 export * from './budgets.js';
 export * from './income.js';
 export * from './care.js';
+export * from './experience.js';
 
 /** Every route in the contract, by area. */
 export const CONTRACT = {
@@ -87,6 +89,7 @@ export const CONTRACT = {
   Income,
   OutlookStep,
   Care,
+  Experiences,
 } as const;
 
 /** The routes of the contract as a list. */

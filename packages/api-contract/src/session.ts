@@ -1,4 +1,5 @@
 import { Type, type Static } from 'typebox';
+import { MyExperience } from './experience.js';
 import { Answer, Body, Day, Ok, OrNull, Problem, route } from './route.js';
 
 /** The colour themes the web app knows; the colours themselves are in its style sheet. */
@@ -37,6 +38,7 @@ export const Me = Answer({
     mortgage: Type.Boolean({ description: 'A mortgage is filled in: the Mortgage page is in the menu' }),
     investment: Type.Boolean({ description: 'An investment plan is filled in: the Investments page is in the menu' }),
   }),
+  experience: MyExperience,
 });
 export type Me = Static<typeof Me>;
 

@@ -3,6 +3,23 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
+## 25 December 2026
+
+### The app shows as much as you want to see
+- Not everyone wants the same from the app. Under 👤 **Preferences**, **How much you see** now has
+  four choices: **Just the basics** (what you can spend, what is coming up and your payments),
+  **Staying on track** (plus where your money goes, budgets, goals and what recurs), **Planning
+  ahead** (plus the months ahead, your whole financial picture and life events) and **Everything**.
+- The app chose one for you from what you have: with investments you see everything, with a couple
+  of goals the planning screens, with one account and nothing set up just the basics. **Your menu
+  and screens may look shorter than before.** Choose another one whenever you like: the screens
+  follow at once and nothing is lost.
+- A page that is no longer in your menu still opens from a link, such as a nudge or *Full outlook*
+  on Home.
+- For administrators: the new page **Layouts** sets what each group sees. Choose the pages in the
+  menu, tick the elements on Home, Insights, Outlook, Recurring and Goals and put them in order,
+  try a layout on your own screens, give it to a group, or make one for a single user.
+
 ## 18 December 2026
 
 ### A picture on every nudge at the top of a screen

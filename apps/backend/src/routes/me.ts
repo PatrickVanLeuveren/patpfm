@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
 import { today } from '../dates.js';
 import { pool } from '../db.js';
+import { experienceOf } from '../experience.js';
 import { allCategories, categoryIcon, categoryLabel, categoryName } from '../reference.js';
 import { adminAccess } from '../reporting.js';
 
@@ -25,6 +26,7 @@ export async function meRoutes(base: FastifyInstance) {
         )
       ).rows.map((r) => r.kind as string),
     );
+    const { type, personal, layout } = await experienceOf(pool, req.userId);
     return {
       name: u.display_name,
       login: u.login,
@@ -37,6 +39,7 @@ export async function meRoutes(base: FastifyInstance) {
       look: { theme: u.color_theme, mode: u.color_mode },
       language: u.language,
       products: { mortgage: kinds.has('mortgage'), investment: kinds.has('investment') },
+      experience: { type, personal, layout },
     };
   });
   /** How the app looks for this user: a colour theme, and light, dark or as the device has it. */

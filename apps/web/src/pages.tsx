@@ -34,6 +34,7 @@ import { CADENCE } from './cadence';
 import { Subscriptions } from './subscriptions';
 import { SharedCard } from './sharedview';
 import { ComingUp } from './comingup';
+import { Arranged } from './layout';
 
 export { CADENCE };
 const CAUSE: Record<string, string> = {
@@ -208,177 +209,197 @@ export function Home() {
     ...(b.bills ? [[t('Set aside for yearly bills'), -b.bills] as [string, number]] : []),
   ];
   return (
-    <>
-      {data.nudges.length > 0 ? (
-        <section className="card">
-          <div className="row between">
-            <h2>{t('New for you')}</h2>
-            <a href="#nudges">{t('All nudges ›')}</a>
-          </div>
-          <NudgeList items={data.nudges} />
-        </section>
-      ) : (
-        <Missed items={data.missed} />
-      )}
-      <Measures key={`m${rev}`} screen="home" />
-      <CoverHome />
-      <Tiles key={`t${rev}`} slot="home.tiles" />
-      <div className="grid2">
-        <section className="card hero-card">
-          <span className="eyebrow">
-            {t('Free to spend')} <Term id="free-to-spend" />
-          </span>
-          <a className="plain" href="#free-to-spend" title={t('Show how this is calculated')}>
-            <div className="hero">{money(f.amount)}</div>
-          </a>
-          <p className="hero-sub">
-            {f.amount > 0
-              ? rich("That's <b>{perDay} a day</b> for {days} days — payday is {date} 🎉", {
-                  b: (text) => <b>{text}</b>,
-                  perDay: money(f.perDay),
-                  days: f.daysLeft,
-                  date: day(f.periodEnd),
-                })
-              : t("You're {amount} short until payday on {date}. Check what's coming up 👉", {
-                  amount: money(-f.amount),
-                  date: day(f.periodEnd),
-                })}
-          </p>
-          <details open>
-            <summary>{t('How we got there')}</summary>
-            <Swipe
-              id="fts"
-              label={t('Ways to show how free to spend is made up')}
-              views={[
-                {
-                  key: 'list',
-                  name: t('List'),
-                  body: (
-                    <table className="build">
-                      <tbody>
-                        {lines
-                          .filter(([, v]) => v !== 0)
-                          .map(([k, v]) => (
-                            <tr key={k}>
-                              <td>{k}</td>
-                              <td className="right num">
-                                {v < 0 ? '− ' : ''}
-                                {money(Math.abs(v))}
-                              </td>
-                            </tr>
-                          ))}
-                        <tr className="buffer-row">
-                          <td>
-                            {t('Safety buffer')} <Term id="buffer" />
-                          </td>
-                          <td className="right num">
-                            <InlineMoney
-                              prefKey="safetyBuffer"
-                              label={t('Safety buffer')}
-                              value={b.buffer}
-                              sign="− "
-                              onSaved={again}
-                            />
-                          </td>
-                        </tr>
-                        <tr className="sum">
-                          <td>{t('Free to spend')}</td>
-                          <td className="right num">{money(f.amount)}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  ),
-                },
-                {
-                  key: 'steps',
-                  name: t('Steps'),
-                  body: <Steps lines={[...lines, [t('Safety buffer'), -b.buffer]]} result={f.amount} />,
-                },
-                {
-                  key: 'days',
-                  name: t('Per day'),
-                  body: <PerDay today={data.today} f={f} bills={data.billDays} incomes={data.incomeDays} />,
-                },
-              ]}
-            />
-            <a href="#free-to-spend">{t('Open it up: the data behind every line ›')}</a>
-          </details>
-          <MonthStart onSaved={again} />
-        </section>
-        <IncomeRhythmCard onSaved={again} />
-        <section className="card">
-          <h2>{t('Coming up')}</h2>
-          <ComingUp
-            items={data.upcoming}
-            today={data.today}
-            list={(items) => <Items items={items} empty="" />}
-            empty={<Empty art="outlook">{t('Nothing on the radar for the next 30 days ✌️')}</Empty>}
-          />
-          <p>
-            <a href="#outlook">{t('Full outlook · Can I afford this? ›')}</a>
-          </p>
-        </section>
-      </div>
-      <SharedCard />
-      <AllowancesCard />
-      <div className="grid2">
-        <section className="card">
-          <h2>{t('Your spending')}</h2>
-          <p className="muted">
-            {t('{amount} so far this month · {before} by this day last month', {
-              amount: money0(data.monthToDate.now),
-              before: money0(data.monthToDate.before),
-            })}{' '}
-            <Delta now={data.monthToDate.now} before={data.monthToDate.before} />
-          </p>
-          <Bars
-            data={data.months.map((m: any) => ({
-              label: month(m.month),
-              value: m.spent ?? 0,
-              title: monthYear(m.month),
-            }))}
-            format={money0}
-            partialLast
-          />
-        </section>
-        <section className="card">
-          <h2>{t('Accounts')}</h2>
-          <p className="muted small">
-            {t(
-              'Switch an account on to count its balance in free to spend, or off to leave it out, for example for savings.',
+    <Arranged
+      page="home"
+      parts={{
+        nudges:
+          data.nudges.length > 0 ? (
+            <section className="card">
+              <div className="row between">
+                <h2>{t('New for you')}</h2>
+                <a href="#nudges">{t('All nudges ›')}</a>
+              </div>
+              <NudgeList items={data.nudges} />
+            </section>
+          ) : (
+            <Missed items={data.missed} />
+          ),
+        measures: <Measures key={`m${rev}`} screen="home" />,
+        cover: <CoverHome />,
+        tiles: <Tiles key={`t${rev}`} slot="home.tiles" />,
+        free: (simple) => (
+          <section className="card hero-card">
+            <span className="eyebrow">
+              {t('Free to spend')} <Term id="free-to-spend" />
+            </span>
+            <a className="plain" href="#free-to-spend" title={t('Show how this is calculated')}>
+              <div className="hero">{money(f.amount)}</div>
+            </a>
+            <p className="hero-sub">
+              {f.amount > 0
+                ? rich("That's <b>{perDay} a day</b> for {days} days — payday is {date} 🎉", {
+                    b: (text) => <b>{text}</b>,
+                    perDay: money(f.perDay),
+                    days: f.daysLeft,
+                    date: day(f.periodEnd),
+                  })
+                : t("You're {amount} short until payday on {date}. Check what's coming up 👉", {
+                    amount: money(-f.amount),
+                    date: day(f.periodEnd),
+                  })}
+            </p>
+            {simple ? (
+              <a href="#free-to-spend">{t('How we got there ›')}</a>
+            ) : (
+              <>
+                <details open>
+                  <summary>{t('How we got there')}</summary>
+                  <Swipe
+                    id="fts"
+                    label={t('Ways to show how free to spend is made up')}
+                    views={[
+                      {
+                        key: 'list',
+                        name: t('List'),
+                        body: (
+                          <table className="build">
+                            <tbody>
+                              {lines
+                                .filter(([, v]) => v !== 0)
+                                .map(([k, v]) => (
+                                  <tr key={k}>
+                                    <td>{k}</td>
+                                    <td className="right num">
+                                      {v < 0 ? '− ' : ''}
+                                      {money(Math.abs(v))}
+                                    </td>
+                                  </tr>
+                                ))}
+                              <tr className="buffer-row">
+                                <td>
+                                  {t('Safety buffer')} <Term id="buffer" />
+                                </td>
+                                <td className="right num">
+                                  <InlineMoney
+                                    prefKey="safetyBuffer"
+                                    label={t('Safety buffer')}
+                                    value={b.buffer}
+                                    sign="− "
+                                    onSaved={again}
+                                  />
+                                </td>
+                              </tr>
+                              <tr className="sum">
+                                <td>{t('Free to spend')}</td>
+                                <td className="right num">{money(f.amount)}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        ),
+                      },
+                      {
+                        key: 'steps',
+                        name: t('Steps'),
+                        body: <Steps lines={[...lines, [t('Safety buffer'), -b.buffer]]} result={f.amount} />,
+                      },
+                      {
+                        key: 'days',
+                        name: t('Per day'),
+                        body: <PerDay today={data.today} f={f} bills={data.billDays} incomes={data.incomeDays} />,
+                      },
+                    ]}
+                  />
+                  <a href="#free-to-spend">{t('Open it up: the data behind every line ›')}</a>
+                </details>
+                <MonthStart onSaved={again} />
+              </>
             )}
-          </p>
-          <AccountList accounts={data.accounts} onCount={count} busy={counting.id} />
-          {counting.error && (
-            <p className="error" role="alert">
-              {counting.error}
+          </section>
+        ),
+        income: <IncomeRhythmCard onSaved={again} />,
+        comingup: (
+          <section className="card">
+            <h2>{t('Coming up')}</h2>
+            <ComingUp
+              items={data.upcoming}
+              today={data.today}
+              list={(items) => <Items items={items} empty="" />}
+              empty={<Empty art="outlook">{t('Nothing on the radar for the next 30 days ✌️')}</Empty>}
+            />
+            <p>
+              <a href="#outlook">{t('Full outlook · Can I afford this? ›')}</a>
             </p>
-          )}
-          {counting.note && (
-            <p className="muted small" role="status">
-              {counting.note}
+          </section>
+        ),
+        shared: <SharedCard />,
+        allowances: <AllowancesCard />,
+        spending: (
+          <section className="card">
+            <h2>{t('Your spending')}</h2>
+            <p className="muted">
+              {t('{amount} so far this month · {before} by this day last month', {
+                amount: money0(data.monthToDate.now),
+                before: money0(data.monthToDate.before),
+              })}{' '}
+              <Delta now={data.monthToDate.now} before={data.monthToDate.before} />
             </p>
-          )}
-          <h3>{t('Why your free-to-spend moved')}</h3>
-          <table>
-            <tbody>
-              {data.history.map((h: any, i: number) => (
-                <tr key={i}>
-                  <td className="muted nowrap">
-                    {new Date(h.at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
-                  </td>
-                  <td>{CAUSE[h.cause] ?? h.cause}</td>
-                  <td className="right num">
-                    {h.previous !== null && <span className="muted">{money0(h.previous)} → </span>}
-                    {money0(h.value)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </div>
-    </>
+            <Bars
+              data={data.months.map((m: any) => ({
+                label: month(m.month),
+                value: m.spent ?? 0,
+                title: monthYear(m.month),
+              }))}
+              format={money0}
+              partialLast
+            />
+          </section>
+        ),
+        accounts: (simple) => (
+          <section className="card">
+            <h2>{t('Accounts')}</h2>
+            {!simple && (
+              <p className="muted small">
+                {t(
+                  'Switch an account on to count its balance in free to spend, or off to leave it out, for example for savings.',
+                )}
+              </p>
+            )}
+            <AccountList accounts={data.accounts} onCount={count} busy={counting.id} />
+            {counting.error && (
+              <p className="error" role="alert">
+                {counting.error}
+              </p>
+            )}
+            {counting.note && (
+              <p className="muted small" role="status">
+                {counting.note}
+              </p>
+            )}
+            {!simple && (
+              <>
+                <h3>{t('Why your free-to-spend moved')}</h3>
+                <table>
+                  <tbody>
+                    {data.history.map((h: any, i: number) => (
+                      <tr key={i}>
+                        <td className="muted nowrap">
+                          {new Date(h.at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}
+                        </td>
+                        <td>{CAUSE[h.cause] ?? h.cause}</td>
+                        <td className="right num">
+                          {h.previous !== null && <span className="muted">{money0(h.previous)} → </span>}
+                          {money0(h.value)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </section>
+        ),
+      }}
+    />
   );
 }
 
@@ -525,188 +546,195 @@ export function Insights() {
         )}
       </div>
       <MonthStart onSaved={finQ.reload} />
-      <Measures key={`m${finKey}`} screen="insights" />
-      {direction === 'out' && <Budgets key={`b${finKey}`} />}
-      <Tiles slot="insights.tiles" />
-      {!data ? (
-        <Loading error={error} />
-      ) : (
-        (() => {
-          // The bars with the days they stand for, so one can be picked.
-          const bars = data.trend.map((m: any, i: number) => {
-            const from = m.from ?? m.month,
-              end = m.to ?? iso(new Date(Date.UTC(Number(m.month.slice(0, 4)), Number(m.month.slice(5, 7)), 0)));
-            const before = data.trend[i - 1];
-            return {
-              from,
-              to: end > today ? today : end,
-              name: m.label ? `${m.label} (${day(from)} – ${day(end > today ? today : end)})` : monthYear(m.month),
-              prev: m.from && before?.from ? { from: before.from, to: before.to } : undefined,
-            };
-          });
-          const selected = sel ? bars.findIndex((b: any) => b.from === sel.from) : -1;
-          return (
-            <>
-              {sel && (
-                <div className="month-pick" data-month-pick>
-                  <span>{rich('Showing <b>{period}</b> only.', { b: (text) => <b>{text}</b>, period: sel.name })}</span>
-                  <button
-                    className="link"
-                    onClick={() => {
-                      setSel(null);
-                      setPick(null);
-                    }}
-                  >
-                    {t('✕ Back to {period}', { period: period.name.toLowerCase() })}
-                  </button>
-                </div>
-              )}
-              <div className="grid2">
-                <div className="stack">
-                  <section className="card">
-                    <h2>{direction === 'out' ? t('Where the money went') : t('Where the money came from')}</h2>
-                    <p className="crumbs">
-                      <button className="link" onClick={() => drill('')}>
-                        {t('All categories')}
+      <Arranged
+        page="insights"
+        parts={{
+          measures: <Measures key={`m${finKey}`} screen="insights" />,
+          budgets: direction === 'out' && <Budgets key={`b${finKey}`} />,
+          tiles: <Tiles slot="insights.tiles" />,
+          breakdown: !data ? (
+            <Loading error={error} />
+          ) : (
+            (() => {
+              // The bars with the days they stand for, so one can be picked.
+              const bars = data.trend.map((m: any, i: number) => {
+                const from = m.from ?? m.month,
+                  end = m.to ?? iso(new Date(Date.UTC(Number(m.month.slice(0, 4)), Number(m.month.slice(5, 7)), 0)));
+                const before = data.trend[i - 1];
+                return {
+                  from,
+                  to: end > today ? today : end,
+                  name: m.label ? `${m.label} (${day(from)} – ${day(end > today ? today : end)})` : monthYear(m.month),
+                  prev: m.from && before?.from ? { from: before.from, to: before.to } : undefined,
+                };
+              });
+              const selected = sel ? bars.findIndex((b: any) => b.from === sel.from) : -1;
+              return (
+                <>
+                  {sel && (
+                    <div className="month-pick" data-month-pick>
+                      <span>
+                        {rich('Showing <b>{period}</b> only.', { b: (text) => <b>{text}</b>, period: sel.name })}
+                      </span>
+                      <button
+                        className="link"
+                        onClick={() => {
+                          setSel(null);
+                          setPick(null);
+                        }}
+                      >
+                        {t('✕ Back to {period}', { period: period.name.toLowerCase() })}
                       </button>
-                      {data.trail.map((c: any) => (
-                        <span key={c.id}>
-                          {' '}
-                          ›{' '}
-                          <button className="link" onClick={() => drill(c.id)}>
-                            {c.name}
+                    </div>
+                  )}
+                  <div className="grid2">
+                    <div className="stack">
+                      <section className="card">
+                        <h2>{direction === 'out' ? t('Where the money went') : t('Where the money came from')}</h2>
+                        <p className="crumbs">
+                          <button className="link" onClick={() => drill('')}>
+                            {t('All categories')}
                           </button>
-                        </span>
-                      ))}
-                    </p>
-                    <div className="hero small">{money(data.total)}</div>
-                    <p className="muted">
-                      {t('{from} – {to} · previous period {amount}', {
-                        from: day(data.from),
-                        to: day(data.to),
-                        amount: money0(data.previousTotal),
-                      })}{' '}
-                      <Delta now={data.total} before={data.previousTotal} moreIsBad={direction === 'out'} />
-                    </p>
-                    <Ranked
-                      rows={data.categories.map((c: any) => ({
-                        id: c.id,
-                        name: `${c.icon} ${c.name}`,
-                        value: c.amount,
-                        pick: true,
-                        note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} />,
-                      }))}
-                      format={money0}
-                      onPick={(id) => {
-                        const c = data.categories.find((x: any) => x.id === id);
-                        if (c.drill) drill(id);
-                        else setPick({ kind: 'category', id, name: c.name });
-                      }}
-                    />
-                  </section>
-                  <Moments
-                    items={data.moments ?? []}
-                    period={`${sel ? sel.name.split(' (')[0] : period.name} · ${day(data.from)} – ${day(data.to)}`}
-                    money={money}
-                    picked={pick?.kind === 'category' ? pick.id : undefined}
-                    onPick={(m) => {
-                      setPick({ kind: 'category', id: m.id, name: m.name });
-                      setTimeout(
-                        () =>
-                          document
-                            .querySelector('[data-tx-pick]')
-                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-                        50,
-                      );
-                    }}
-                  />
-                </div>
-                <section className="card">
-                  <h2>
-                    {financial ? t('Per financial month') : t('Per month')}
-                    {data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}
-                  </h2>
-                  <p className="muted small">
-                    {sel
-                      ? t(
-                          'Click a month to see the categories, merchants and transactions of that month only; click it again to let go.',
-                        )
-                      : t('Click a month to see the categories, merchants and transactions of that month only.')}
-                  </p>
-                  <Bars
-                    data={data.trend.map((m: any) => ({
-                      label: m.label ? m.label.slice(0, 3) : month(m.month),
-                      value: m.amount,
-                      title: m.label ? `${m.label}: ${day(m.from)} – ${day(m.to)}` : monthYear(m.month),
-                    }))}
-                    format={money0}
-                    partialLast={bars.length > 0 && bars[bars.length - 1].to === today}
-                    selected={selected >= 0 ? selected : null}
-                    onPick={(i) => {
-                      setPick(null);
-                      setSel(selected === i ? null : bars[i]);
-                    }}
-                  />
-                  <h2>
-                    {sel ? t('Top merchants in {period}', { period: sel.name.split(' (')[0] }) : t('Top merchants')}
-                  </h2>
-                  <Ranked
-                    rows={data.merchants.map((m: any) => ({
-                      id: m.id,
-                      name: m.name === 'Unknown' ? t('Other / unknown') : m.name,
-                      value: m.amount,
-                      pick: true,
-                      note: <span className="muted">{m.count}×</span>,
-                    }))}
-                    format={money0}
-                    onPick={(id) => {
-                      const m = data.merchants.find((x: any) => x.id === id);
-                      // A merchant the app knows has a page of its own; what it could not name is listed here.
-                      if (m.name === 'Unknown') setPick({ kind: 'merchant', id, name: m.name });
-                      else location.hash = `merchant/${id}`;
-                    }}
-                  />
-                  {data.tags.length > 0 && (
-                    <>
-                      <h2>{t('Your tags')}</h2>
-                      <Ranked
-                        rows={data.tags.map((g: any) => ({
-                          id: g.tag,
-                          name: `#${g.tag}`,
-                          value: g.amount,
-                          pick: true,
-                          note: <span className="muted">{g.count}×</span>,
+                          {data.trail.map((c: any) => (
+                            <span key={c.id}>
+                              {' '}
+                              ›{' '}
+                              <button className="link" onClick={() => drill(c.id)}>
+                                {c.name}
+                              </button>
+                            </span>
+                          ))}
+                        </p>
+                        <div className="hero small">{money(data.total)}</div>
+                        <p className="muted">
+                          {t('{from} – {to} · previous period {amount}', {
+                            from: day(data.from),
+                            to: day(data.to),
+                            amount: money0(data.previousTotal),
+                          })}{' '}
+                          <Delta now={data.total} before={data.previousTotal} moreIsBad={direction === 'out'} />
+                        </p>
+                        <Ranked
+                          rows={data.categories.map((c: any) => ({
+                            id: c.id,
+                            name: `${c.icon} ${c.name}`,
+                            value: c.amount,
+                            pick: true,
+                            note: <Delta now={c.amount} before={c.previous} moreIsBad={direction === 'out'} />,
+                          }))}
+                          format={money0}
+                          onPick={(id) => {
+                            const c = data.categories.find((x: any) => x.id === id);
+                            if (c.drill) drill(id);
+                            else setPick({ kind: 'category', id, name: c.name });
+                          }}
+                        />
+                      </section>
+                      <Moments
+                        items={data.moments ?? []}
+                        period={`${sel ? sel.name.split(' (')[0] : period.name} · ${day(data.from)} – ${day(data.to)}`}
+                        money={money}
+                        picked={pick?.kind === 'category' ? pick.id : undefined}
+                        onPick={(m) => {
+                          setPick({ kind: 'category', id: m.id, name: m.name });
+                          setTimeout(
+                            () =>
+                              document
+                                .querySelector('[data-tx-pick]')
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                            50,
+                          );
+                        }}
+                      />
+                    </div>
+                    <section className="card">
+                      <h2>
+                        {financial ? t('Per financial month') : t('Per month')}
+                        {data.trail.length ? `: ${data.trail[data.trail.length - 1].name}` : ''}
+                      </h2>
+                      <p className="muted small">
+                        {sel
+                          ? t(
+                              'Click a month to see the categories, merchants and transactions of that month only; click it again to let go.',
+                            )
+                          : t('Click a month to see the categories, merchants and transactions of that month only.')}
+                      </p>
+                      <Bars
+                        data={data.trend.map((m: any) => ({
+                          label: m.label ? m.label.slice(0, 3) : month(m.month),
+                          value: m.amount,
+                          title: m.label ? `${m.label}: ${day(m.from)} – ${day(m.to)}` : monthYear(m.month),
                         }))}
                         format={money0}
-                        onPick={(id) => setPick({ kind: 'tag', id, name: `#${id}` })}
+                        partialLast={bars.length > 0 && bars[bars.length - 1].to === today}
+                        selected={selected >= 0 ? selected : null}
+                        onPick={(i) => {
+                          setPick(null);
+                          setSel(selected === i ? null : bars[i]);
+                        }}
                       />
-                    </>
+                      <h2>
+                        {sel ? t('Top merchants in {period}', { period: sel.name.split(' (')[0] }) : t('Top merchants')}
+                      </h2>
+                      <Ranked
+                        rows={data.merchants.map((m: any) => ({
+                          id: m.id,
+                          name: m.name === 'Unknown' ? t('Other / unknown') : m.name,
+                          value: m.amount,
+                          pick: true,
+                          note: <span className="muted">{m.count}×</span>,
+                        }))}
+                        format={money0}
+                        onPick={(id) => {
+                          const m = data.merchants.find((x: any) => x.id === id);
+                          // A merchant the app knows has a page of its own; what it could not name is listed here.
+                          if (m.name === 'Unknown') setPick({ kind: 'merchant', id, name: m.name });
+                          else location.hash = `merchant/${id}`;
+                        }}
+                      />
+                      {data.tags.length > 0 && (
+                        <>
+                          <h2>{t('Your tags')}</h2>
+                          <Ranked
+                            rows={data.tags.map((g: any) => ({
+                              id: g.tag,
+                              name: `#${g.tag}`,
+                              value: g.amount,
+                              pick: true,
+                              note: <span className="muted">{g.count}×</span>,
+                            }))}
+                            format={money0}
+                            onPick={(id) => setPick({ kind: 'tag', id, name: `#${id}` })}
+                          />
+                        </>
+                      )}
+                    </section>
+                  </div>
+                  {(pick || parent) && (
+                    <div data-tx-pick>
+                      <TxTable
+                        title={t('Transactions: {name}', {
+                          name: pick ? pick.name : (data.trail[data.trail.length - 1]?.name ?? ''),
+                        })}
+                        query={`from=${shown.from}&to=${shown.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`}
+                      />
+                    </div>
                   )}
-                </section>
-              </div>
-              {(pick || parent) && (
-                <div data-tx-pick>
-                  <TxTable
-                    title={t('Transactions: {name}', {
-                      name: pick ? pick.name : (data.trail[data.trail.length - 1]?.name ?? ''),
-                    })}
-                    query={`from=${shown.from}&to=${shown.to}&direction=${direction}${parent ? `&category=${parent}` : ''}${pick ? `&${pick.kind}=${encodeURIComponent(pick.id)}` : ''}${acc}`}
-                  />
-                </div>
-              )}
-              {!pick && !parent && (
-                <p className="muted small">
-                  {t(
-                    'Tip: click a category or tag to see the transactions behind it, and a merchant for its own page.',
+                  {!pick && !parent && (
+                    <p className="muted small">
+                      {t(
+                        'Tip: click a category or tag to see the transactions behind it, and a merchant for its own page.',
+                      )}
+                    </p>
                   )}
-                </p>
-              )}
-            </>
-          );
-        })()
-      )}
-      <ReviewCard />
-      <TripsCard />
+                </>
+              );
+            })()
+          ),
+          review: <ReviewCard />,
+          trips: <TripsCard />,
+        }}
+      />
     </>
   );
 }
@@ -812,92 +840,108 @@ export function Outlook() {
           ))}
         </div>
       </div>
-      <Missed items={data.missed} />
-      <Measures key={`m${rev}`} screen="outlook" />
-      <Tiles key={`t${rev}`} slot="outlook.tiles" />
-      <div className="stats five">
-        <div className="card stat">
-          <span>{t('Balance now')}</span>
-          <b>{money(data.balance)}</b>
-        </div>
-        <div className="card stat">
-          <span>{t('Expected income')}</span>
-          <b>{money(data.totals.income)}</b>
-        </div>
-        <div className="card stat">
-          <span>{t('Expected payments')}</span>
-          <b>{money(data.totals.payments)}</b>
-        </div>
-        <div className="card stat">
-          <span>
-            {t('Lowest point')} <Term id="overdraft" />
-          </span>
-          <b>{money(data.lowPoint.balance)}</b>
-          <small className="muted">{t('on {date}', { date: day(data.lowPoint.date) })}</small>
-        </div>
-        <div className="card stat" data-outlook-buffer>
-          <span>
-            {t('Safety buffer')} <Term id="buffer" />
-          </span>
-          <b>
-            <InlineMoney
-              prefKey="safetyBuffer"
-              label={t('Safety buffer')}
-              value={data.buffer}
-              onSaved={() => {
-                reload();
-                setRev((n) => n + 1);
-              }}
-            />
-          </b>
-          <small className={data.buffer && data.lowPoint.balance < data.buffer ? 'conn-flag' : 'muted'}>
-            {!data.buffer
-              ? t('the amount you always want to keep')
-              : data.lowPoint.balance < data.buffer
-                ? t('lowest point is {amount} below it', { amount: money0(data.buffer - data.lowPoint.balance) })
-                : t('lowest point stays {amount} above it', { amount: money0(data.lowPoint.balance - data.buffer) })}
-          </small>
-        </div>
-      </div>
-      <section className="card">
-        <h2>{t('Projected balance')}</h2>
-        <p className="muted">
-          {t('Expected payments and incomes on their dates, plus your usual day-to-day spending of {amount} per day.', {
-            amount: money0(data.dayToDayPerDay),
-          })}
-        </p>
-        <Line
-          data={data.projection.map((p: any) => ({ x: p.date, y: p.balance }))}
-          format={money0}
-          label={day}
-          markers={incomes}
-          reference={
-            data.buffer
-              ? { y: data.buffer, text: t('Your buffer {amount}', { amount: money0(data.buffer) }) }
-              : undefined
-          }
-        />
-      </section>
-      <AffordCheck onPlanned={reload} />
-      <BalanceTrend trend={data.trend} />
-      <NextStepCard onDone={() => setRev((n) => n + 1)} />
-      <YearAhead />
-      <section className="card">
-        <h2>{t('Expected payments and incomes')}</h2>
-        <Items items={data.items} empty={t('Nothing expected.')} />
-      </section>
-      {data.elsewhere?.length > 0 && (
-        <section className="card" data-elsewhere>
-          <h2>{t('On your other accounts')}</h2>
-          <p className="muted small">
-            {t(
-              "What is expected on accounts that don't count in free to spend, such as the arriving side of a transfer to your savings. Not in the totals above.",
-            )}
-          </p>
-          <Items items={data.elsewhere} empty="" />
-        </section>
-      )}
-      <Seasonal />
+      <Arranged
+        page="outlook"
+        parts={{
+          missed: <Missed items={data.missed} />,
+          measures: <Measures key={`m${rev}`} screen="outlook" />,
+          tiles: <Tiles key={`t${rev}`} slot="outlook.tiles" />,
+          stats: (
+            <div className="stats five">
+              <div className="card stat">
+                <span>{t('Balance now')}</span>
+                <b>{money(data.balance)}</b>
+              </div>
+              <div className="card stat">
+                <span>{t('Expected income')}</span>
+                <b>{money(data.totals.income)}</b>
+              </div>
+              <div className="card stat">
+                <span>{t('Expected payments')}</span>
+                <b>{money(data.totals.payments)}</b>
+              </div>
+              <div className="card stat">
+                <span>
+                  {t('Lowest point')} <Term id="overdraft" />
+                </span>
+                <b>{money(data.lowPoint.balance)}</b>
+                <small className="muted">{t('on {date}', { date: day(data.lowPoint.date) })}</small>
+              </div>
+              <div className="card stat" data-outlook-buffer>
+                <span>
+                  {t('Safety buffer')} <Term id="buffer" />
+                </span>
+                <b>
+                  <InlineMoney
+                    prefKey="safetyBuffer"
+                    label={t('Safety buffer')}
+                    value={data.buffer}
+                    onSaved={() => {
+                      reload();
+                      setRev((n) => n + 1);
+                    }}
+                  />
+                </b>
+                <small className={data.buffer && data.lowPoint.balance < data.buffer ? 'conn-flag' : 'muted'}>
+                  {!data.buffer
+                    ? t('the amount you always want to keep')
+                    : data.lowPoint.balance < data.buffer
+                      ? t('lowest point is {amount} below it', { amount: money0(data.buffer - data.lowPoint.balance) })
+                      : t('lowest point stays {amount} above it', {
+                          amount: money0(data.lowPoint.balance - data.buffer),
+                        })}
+                </small>
+              </div>
+            </div>
+          ),
+          projection: (
+            <section className="card">
+              <h2>{t('Projected balance')}</h2>
+              <p className="muted">
+                {t(
+                  'Expected payments and incomes on their dates, plus your usual day-to-day spending of {amount} per day.',
+                  {
+                    amount: money0(data.dayToDayPerDay),
+                  },
+                )}
+              </p>
+              <Line
+                data={data.projection.map((p: any) => ({ x: p.date, y: p.balance }))}
+                format={money0}
+                label={day}
+                markers={incomes}
+                reference={
+                  data.buffer
+                    ? { y: data.buffer, text: t('Your buffer {amount}', { amount: money0(data.buffer) }) }
+                    : undefined
+                }
+              />
+            </section>
+          ),
+          afford: <AffordCheck onPlanned={reload} />,
+          trend: <BalanceTrend trend={data.trend} />,
+          nextstep: <NextStepCard onDone={() => setRev((n) => n + 1)} />,
+          yearahead: <YearAhead />,
+          expected: (
+            <section className="card">
+              <h2>{t('Expected payments and incomes')}</h2>
+              <Items items={data.items} empty={t('Nothing expected.')} />
+            </section>
+          ),
+          elsewhere: data.elsewhere?.length > 0 && (
+            <section className="card" data-elsewhere>
+              <h2>{t('On your other accounts')}</h2>
+              <p className="muted small">
+                {t(
+                  "What is expected on accounts that don't count in free to spend, such as the arriving side of a transfer to your savings. Not in the totals above.",
+                )}
+              </p>
+              <Items items={data.elsewhere} empty="" />
+            </section>
+          ),
+          seasonal: <Seasonal />,
+        }}
+      />
     </>
   );
 }
@@ -1363,120 +1407,125 @@ export function Recurring() {
         ) : (
           <p className="muted">{t('Add an account first, under Admin.')}</p>
         ))}
-      <Subscriptions />
-      <InsuranceSummary rows={data} />
-      <LoanSummary rows={data} />
-      {group(
-        t('Not sure: is this a pattern?'),
-        t('Found with less certainty. Accept to use it in your outlook, or reject it.'),
-        by('candidate'),
-      )}
-      {(known.data?.length ?? 0) > 0 && (
-        <section className="card">
-          <h2>
-            {t('Announced and scheduled')} <Term id="direct-debit" />
-          </h2>
-          <p className="muted">
-            {t(
-              'Direct debits that were announced with an invoice, and payment orders scheduled at the bank. Exact amounts and dates: they take the place of a prediction, and leave the list when the booking arrives.',
-            )}
-          </p>
-          <table className="cards plain">
-            <tbody>
-              {known.data!.map((k) => (
-                <tr key={k.id} className={k.status === 'open' ? '' : 'off'}>
-                  <td>
-                    <b>{k.name}</b>
-                    <span className="tag">
-                      {k.kind === 'direct_debit'
-                        ? t('direct debit')
-                        : k.cadence
-                          ? t('order · {cadence}', { cadence: CADENCE[k.cadence].toLowerCase() })
-                          : t('order · once')}
-                    </span>
-                    <div className="muted small">
-                      {k.account}
-                      {k.description ? ` · ${k.description}` : ''}
-                      {k.status === 'open' && k.replacesAmount != null
-                        ? ` · ${t('replaces the predicted {amount} of {date}', {
-                            amount: money(Math.abs(k.replacesAmount)),
-                            date: day(k.replacesDate),
-                          })}`
-                        : ''}
-                      {k.settled > 0 && k.status === 'open' ? ` · ${t('paid {n}×', { n: k.settled })}` : ''}
-                    </div>
-                  </td>
-                  <td className="nowrap">
-                    {k.status === 'open' ? (
-                      dayLong(k.date)
-                    ) : k.status === 'collected' ? (
-                      <a href={`#transactions/${k.lastTransactionId}`}>{t('Booked ›')}</a>
-                    ) : (
-                      t('Cancelled')
-                    )}
-                  </td>
-                  <td className="right">
-                    <Amount v={k.amount} />
-                  </td>
-                  <td className="right">
-                    {k.status === 'open' && (
-                      <button onClick={() => api(`/commitments/${k.id}`, { method: 'DELETE' }).then(done)}>
-                        {t('Cancel')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-      {(planned.data?.length ?? 0) > 0 && (
-        <section className="card">
-          <h2>{t('Planned one-offs')}</h2>
-          <p className="muted">
-            {t(
-              'Single payments or incomes you expect. They count in your outlook and free to spend until their date has passed.',
-            )}
-          </p>
-          <table className="cards plain">
-            <tbody>
-              {planned.data!.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <b>{p.name}</b>
-                    <div className="muted small">{p.account}</div>
-                  </td>
-                  <td className="nowrap">{dayLong(p.date)}</td>
-                  <td className="right">
-                    <Amount v={p.amount} />
-                  </td>
-                  <td className="right">
-                    <button onClick={() => api(`/expected/${p.id}`, { method: 'DELETE' }).then(done)}>
-                      {t('Remove')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-      {group(
-        t('Income'),
-        t('Used to predict when money comes in.'),
-        by('active').filter((s) => s.direction === 'in'),
-      )}
-      {group(
-        t('Payments'),
-        t('Used to predict upcoming payments and your free-to-spend amount.'),
-        by('active').filter((s) => s.direction === 'out'),
-      )}
-      {group(
-        t('Not used'),
-        t('Paused, stopped, or marked as not a pattern. Not used in predictions.'),
-        by('ended', 'paused', 'rejected', 'lapsed'),
-      )}
+      <Arranged
+        page="recurring"
+        parts={{
+          subscriptions: <Subscriptions />,
+          insurance: <InsuranceSummary rows={data} />,
+          loans: <LoanSummary rows={data} />,
+          candidates: group(
+            t('Not sure: is this a pattern?'),
+            t('Found with less certainty. Accept to use it in your outlook, or reject it.'),
+            by('candidate'),
+          ),
+          announced: (known.data?.length ?? 0) > 0 && (
+            <section className="card">
+              <h2>
+                {t('Announced and scheduled')} <Term id="direct-debit" />
+              </h2>
+              <p className="muted">
+                {t(
+                  'Direct debits that were announced with an invoice, and payment orders scheduled at the bank. Exact amounts and dates: they take the place of a prediction, and leave the list when the booking arrives.',
+                )}
+              </p>
+              <table className="cards plain">
+                <tbody>
+                  {known.data!.map((k) => (
+                    <tr key={k.id} className={k.status === 'open' ? '' : 'off'}>
+                      <td>
+                        <b>{k.name}</b>
+                        <span className="tag">
+                          {k.kind === 'direct_debit'
+                            ? t('direct debit')
+                            : k.cadence
+                              ? t('order · {cadence}', { cadence: CADENCE[k.cadence].toLowerCase() })
+                              : t('order · once')}
+                        </span>
+                        <div className="muted small">
+                          {k.account}
+                          {k.description ? ` · ${k.description}` : ''}
+                          {k.status === 'open' && k.replacesAmount != null
+                            ? ` · ${t('replaces the predicted {amount} of {date}', {
+                                amount: money(Math.abs(k.replacesAmount)),
+                                date: day(k.replacesDate),
+                              })}`
+                            : ''}
+                          {k.settled > 0 && k.status === 'open' ? ` · ${t('paid {n}×', { n: k.settled })}` : ''}
+                        </div>
+                      </td>
+                      <td className="nowrap">
+                        {k.status === 'open' ? (
+                          dayLong(k.date)
+                        ) : k.status === 'collected' ? (
+                          <a href={`#transactions/${k.lastTransactionId}`}>{t('Booked ›')}</a>
+                        ) : (
+                          t('Cancelled')
+                        )}
+                      </td>
+                      <td className="right">
+                        <Amount v={k.amount} />
+                      </td>
+                      <td className="right">
+                        {k.status === 'open' && (
+                          <button onClick={() => api(`/commitments/${k.id}`, { method: 'DELETE' }).then(done)}>
+                            {t('Cancel')}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ),
+          planned: (planned.data?.length ?? 0) > 0 && (
+            <section className="card">
+              <h2>{t('Planned one-offs')}</h2>
+              <p className="muted">
+                {t(
+                  'Single payments or incomes you expect. They count in your outlook and free to spend until their date has passed.',
+                )}
+              </p>
+              <table className="cards plain">
+                <tbody>
+                  {planned.data!.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <b>{p.name}</b>
+                        <div className="muted small">{p.account}</div>
+                      </td>
+                      <td className="nowrap">{dayLong(p.date)}</td>
+                      <td className="right">
+                        <Amount v={p.amount} />
+                      </td>
+                      <td className="right">
+                        <button onClick={() => api(`/expected/${p.id}`, { method: 'DELETE' }).then(done)}>
+                          {t('Remove')}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ),
+          income: group(
+            t('Income'),
+            t('Used to predict when money comes in.'),
+            by('active').filter((s) => s.direction === 'in'),
+          ),
+          payments: group(
+            t('Payments'),
+            t('Used to predict upcoming payments and your free-to-spend amount.'),
+            by('active').filter((s) => s.direction === 'out'),
+          ),
+          unused: group(
+            t('Not used'),
+            t('Paused, stopped, or marked as not a pattern. Not used in predictions.'),
+            by('ended', 'paused', 'rejected', 'lapsed'),
+          ),
+        }}
+      />
     </>
   );
 }

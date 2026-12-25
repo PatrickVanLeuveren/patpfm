@@ -8065,3 +8065,271 @@ html[lang='nl'] .nudge.new b::after {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* A page whose elements follow the user's layout: each half a row or a whole one. */
+.arranged {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-width: 0;
+}
+.arranged > .slot {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  flex: 1 1 100%;
+}
+.arranged > .slot.half {
+  flex: 1 1 calc(50% - 8px);
+}
+.arranged > .slot:empty {
+  display: none;
+}
+.arranged > .slot.half > .card:only-child {
+  flex: 1;
+}
+@media (max-width: 860px) {
+  .arranged > .slot.half {
+    flex-basis: 100%;
+  }
+}
+.preview-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 1px dashed color-mix(in srgb, var(--admin) 60%, transparent);
+  background: var(--admin-soft);
+  font-size: 14px;
+}
+.preview-note .grow {
+  flex: 1;
+  min-width: 180px;
+}
+
+/* How much you see: four choices, each with as many bars as it shows. */
+.levels,
+.lay-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 14px 0 8px;
+}
+.level,
+.lay-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  margin: 0;
+  padding: 14px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  min-width: 0;
+}
+.level {
+  cursor: pointer;
+}
+.level.on {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
+.level-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+}
+.level-bars i {
+  width: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.level-bars i:nth-child(1) {
+  height: 7px;
+}
+.level-bars i:nth-child(2) {
+  height: 12px;
+}
+.level-bars i:nth-child(3) {
+  height: 17px;
+}
+.level-bars i:nth-child(4) {
+  height: 22px;
+}
+.level-bars i.on {
+  background: var(--accent);
+}
+
+/* Admin: the layouts. */
+.lay-group select {
+  width: 100%;
+  margin-top: 4px;
+}
+.lay-group label {
+  width: 100%;
+  margin-top: auto;
+}
+.lay-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+.lay-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.lay-chip.on {
+  border-color: var(--admin);
+}
+.lay-editor .form-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 200px;
+  font-size: 13px;
+}
+.lay-editor .form-row label.two {
+  flex: 2 1 320px;
+}
+.lay-tabs {
+  flex-wrap: wrap;
+  margin: 14px 0 6px;
+}
+.lay-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.lay-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lay-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.lay-row[draggable='true'] {
+  cursor: grab;
+}
+.lay-row.off {
+  opacity: 0.6;
+  border-style: dashed;
+}
+.lay-row input[type='checkbox'] {
+  margin-top: 3px;
+}
+.lay-grip {
+  width: 12px;
+  color: var(--muted);
+  letter-spacing: -2px;
+  user-select: none;
+}
+.lay-what {
+  flex: 1;
+  min-width: 0;
+}
+.lay-options {
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.lay-options select {
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.lay-arrows {
+  display: inline-flex;
+  gap: 4px;
+}
+.lay-arrows .icon {
+  width: 30px;
+  height: 30px;
+}
+.lay-wire {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  position: sticky;
+  top: 80px;
+}
+.lay-box {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 13px;
+}
+.lay-box.half {
+  flex: 1 1 calc(50% - 4px);
+  min-height: 72px;
+}
+.lay-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.lay-actions {
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 16px;
+}
+.lay-steps {
+  margin: 8px 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (max-width: 860px) {
+  .lay-cols {
+    grid-template-columns: 1fr;
+  }
+  .lay-wire {
+    position: static;
+  }
+}

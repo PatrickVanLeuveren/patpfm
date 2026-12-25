@@ -24,6 +24,7 @@ const ENGLISH_ONLY = new Set([
   'reporting.tsx',
   'care.tsx',
   'admin.tsx',
+  'layouts.tsx',
   'adminmark.tsx',
   'manual.tsx',
   'guide.ts',

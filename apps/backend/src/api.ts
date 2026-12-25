@@ -40,6 +40,7 @@ import { pictureRoutes } from './routes/picture.js';
 import { connectionRoutes } from './routes/connections.js';
 import { explainRoutes } from './routes/explain.js';
 import { preferenceRoutes } from './routes/preferences.js';
+import { experienceRoutes } from './routes/experience.js';
 import { financialMonthRoutes } from './routes/finmonth.js';
 import { meRoutes } from './routes/me.js';
 import { homeRoutes } from './routes/home.js';
@@ -193,6 +194,7 @@ export async function routes(app: FastifyInstance) {
     await camundaRoutes(api);
     await connectionRoutes(api);
     await preferenceRoutes(api);
+    await experienceRoutes(api);
     await financialMonthRoutes(api);
 
     await meRoutes(api);
