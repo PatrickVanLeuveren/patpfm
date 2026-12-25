@@ -6,6 +6,7 @@ import { evaluateGraph } from '../calc.js';
 import { dataResolver } from '../calcdata.js';
 import { today } from '../dates.js';
 import { pool, tx, txAnswer } from '../db.js';
+import { assignExperience } from '../experience.js';
 import { formatValue } from '../nudges.js';
 import { finishPrototype, loadPrototype, prototype } from '../prototypes.js';
 import { isUuid } from '../values.js';
@@ -115,6 +116,8 @@ export async function adminRoutes(api: FastifyInstance) {
       const loaded = proto ? await loadPrototype(c, id, proto, today()) : null;
       await recompute(c, id, today(), { type: 'initial' });
       if (proto) await finishPrototype(c, id, proto, today(), recompute);
+      // How much of the app they see follows from what they start with; they or an administrator can change it.
+      await assignExperience(c, id);
       return reply.code(201).send({ id, ...(loaded ? { prototype: proto!.key, ...loaded } : {}) });
     });
   });

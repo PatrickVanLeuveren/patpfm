@@ -7,6 +7,7 @@ export function isAdminPage(page: string, sub?: string) {
     page === 'calculations' ||
     page === 'reporting' ||
     page === 'care' ||
+    page === 'layouts' ||
     page === 'admin' ||
     (page === 'nudges' && !!sub)
   );

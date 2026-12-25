@@ -32,7 +32,8 @@ describe('what the app proposes', { skip }, () => {
     [50000, 85000, 80000, 220000, 260000].forEach((amount, i) =>
       tx(`pay-${i}`, d.addDays(d.addMonths(thisMonth, -(i + 1)), 3 + 4 * i), amount, 'LOON FLITS BEZORGING'),
     );
-    for (let k = 1; k <= 5; k++) tx(`rent-${k}`, d.addMonths(thisMonth, -k), -60000, 'VESTA WONEN HUUR');
+    // This month too, as far as its days have passed: a payment that stayed away for weeks would count as stopped.
+    for (let k = 0; k <= 5; k++) tx(`rent-${k}`, d.addMonths(thisMonth, -k), -60000, 'VESTA WONEN HUUR');
     for (let n = 1; n <= 150; n++) {
       const day = d.addDays(today, -n);
       if (n % 7 === 0) tx(`shop-${n}`, day, -5000, 'SUPERMARKT PLEIN');

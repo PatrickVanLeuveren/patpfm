@@ -66,6 +66,9 @@ target surface (calculations, nudges, screen placements) is in
 | `GET /api/placements?slot=`, `PUT /api/calculations/{id}/placements` | Calculation results pinned to a screen (`home.tiles`, `insights.tiles`, `outlook.tiles`) |
 | `POST /api/accounts` | Add an account: `name`, `ref`, `type`, optional `balance`, `source`, `brandName`, `logoUrl` (`PATCH` also takes `type` and `status`). An account at another bank is shown under its brand name with your alias next to it, an internal one under the alias. `ref` is unique per user: 409 when you already have it, while the other holder of a joint account adds the same one in their own app |
 | `GET /api/admin/users`, `POST /api/admin/users`, `PATCH /api/admin/users/{id}` | Administrators only: list, add, rename, change role, block, set a new password |
+| `GET /api/experience`, `PUT /api/experience` | How much of the app you see: your group (`essentials`, `guided`, `planner`, `expert`), who chose it and the groups to choose from; `PUT` with `{"type"}` chooses one. `GET /api/me` carries the group and its layout as `experience` |
+| `GET /api/admin/layouts`, `POST /api/admin/layouts`, `PUT /api/admin/layouts/{id}`, `DELETE /api/admin/layouts/{id}` | Administrators only: the pages with their elements, the groups, the layouts and the users; make a layout as a copy (`name`, `copyOf`, optional `forUser`), change it (`name`, `description`, `nav`, `pages`), remove it (409 while a group uses it) |
+| `PUT /api/admin/experiences/{group}/layout`, `PATCH /api/admin/users/{id}/experience` | Administrators only: give a group a layout (`layoutId`, or `builtin:<group>` for the one that comes with the app); set a user's group (`type`) or a layout for them alone (`layoutId`, `null` for the group's) |
 | `GET /healthz` | Liveness, no sign-in |
 
 ### `GET /api/home`
@@ -2245,6 +2248,16 @@ and nudge rules. Placeholders for rules on the two events: `{{name}}`, `{{amount
 `light` or `dark`. Stored on `app_user` (`color_theme`, `color_mode`). The colours are in the web
 app's style sheet: a theme sets four colours on `[data-accent="…"]` and the rest is derived. The
 web app keeps a copy on the device to paint in the right colours before the answer is in.
+
+### How much a user sees: groups and layouts
+
+Every user is in one of four groups (`essentials`, `guided`, `planner`, `expert`). `GET /api/me`
+returns `experience: { type, personal, layout }`; `layout` is `{ nav: [page], pages: { page:
+[{ id, width, variant }] } }`: the pages in the menu and, per page, the elements that are shown,
+in order (`width`: `half` or `full`; `variant`: `full` or `simple`). The web app draws exactly
+that. Which layout it is: the one made for this user alone (`personal: true`), else the one an
+administrator gave the group, else the one of the group that comes with the app. The groups, the
+admin routes and how to add an element are in [experience-levels.md](experience-levels.md).
 
 ### Language: English or Dutch
 

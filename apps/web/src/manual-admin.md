@@ -54,6 +54,18 @@ Care explains what users want to know about their money, how the app answers it,
 - **Who we do well for**: groups of users by characteristics, their share of all users, and their score against the average.
 - **Score per user**: 0 to 100 per question and in total, with the indicators behind it and the side each belongs to.
 
+## Layouts
+
+Who sees what. Every user is in one of four groups, by how much they want to see: *Just the basics*, *Staying on track*, *Planning ahead* and *Everything*. A group gets a layout: the pages in the menu and the elements on each page, in order. Only administrators can change this.
+
+- **User groups**: who each group is for, how many users it has, and the layout it gets. Choose another layout for a group and all its users follow.
+- **Layouts**: four come with the app, one per group, and stay as they are. *Make a copy* to get one of your own. Under *Menu*, tick the pages and put them in order. Under Home, Insights, Outlook, Recurring and Goals, tick the elements, put them in order with the arrows or by dragging, and choose half a row or a whole one; free to spend and the accounts can also be *simple*: the figure without what is behind it. The page is drawn as boxes next to the list. The other pages are in or out of the menu as a whole.
+- **Try it on my screens**: shows your own screens in the layout, in this browser tab only, until you press *Stop* in the strip at the top. Nothing is saved by trying.
+- **Users**: the group of each user and who chose it: the app (from what the user has, when they were added), the user (under Preferences) or an administrator. *What the app sees* says why, and offers the group the app would choose now when that differs.
+- **A layout for one person**: *Make one for … alone* gives a user a copy of their group's layout that only they get. Arrange it under *Layouts*. When that user later chooses a group themselves, they get the screens of that group.
+- A layout only arranges and hides. A page that is not in the menu still opens from a link, and what a user may read is the same in every layout.
+- A layout that a group uses cannot be removed; give the group another one first. When a layout of one person is removed, they go back to the layout of their group.
+
 ## Admin
 
 - **Users**: who can sign in, their role, and whether the admin pages are shown to everyone or to administrators only.

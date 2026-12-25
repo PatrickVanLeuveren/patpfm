@@ -150,7 +150,8 @@ describe('keeping up from a queue', { skip }, () => {
     const at = (accountRef: string) => (x: ReturnType<typeof tx>) => ({ ...x, accountRef });
     // Month by month, as a feed brings them: rent, salary, a subscription that changes price, a
     // yearly insurance once, and groceries on irregular days.
-    for (let i = 0; i < 7; i++) {
+    // The eighth is this month, as far as its days have passed: a rent that stayed away for weeks would count as stopped.
+    for (let i = 0; i < 8; i++) {
       const m = d.addMonths(start, i);
       const month = [
         tx(m, -95000, 'WOONSTAD HUUR'),
@@ -159,7 +160,10 @@ describe('keeping up from a queue', { skip }, () => {
         tx(d.addDays(m, 3 + (i % 3) * 4), -5100 - i * 130, 'SUPERMARKT PLEIN'),
         tx(d.addDays(m, 16 + (i % 2) * 5), -3900 + i * 70, 'SUPERMARKT PLEIN'),
         ...(i === 2 ? [tx(d.addDays(m, 12), -42000, 'VERZEKERAAR JAARPREMIE')] : []),
-      ].map(at(ref));
+      ]
+        .filter((x) => x.bookingDate <= d.today())
+        .map(at(ref));
+      if (!month.length) continue;
       await ann.ok('POST', '/api/transactions/batch', { transactions: month });
       await drain();
     }
@@ -177,7 +181,8 @@ describe('keeping up from a queue', { skip }, () => {
     assert.ok(has('in', 280000), 'the salary');
     assert.ok(has('out', 1499), 'the subscription at its new price');
     assert.ok(
-      incremental.every((p) => p.occurrences === 7 && p.linked === 7),
+      // Seven months, and this month's when its day has passed.
+      incremental.every((p) => (p.occurrences === 7 || p.occurrences === 8) && p.linked === p.occurrences),
       JSON.stringify(incremental),
     );
     // A change of a setting looks at everything again: nothing moves.

@@ -75,13 +75,18 @@ Without "ship it", stop after step 3 and ask whether to merge.
 - Use the shared helpers instead of a copy in your own file: `isUuid`, `isDay`, `money` and `money0`
   from `apps/backend/src/values.ts`; in the web app `useData` and `useAction` from `usedata.ts`, and
   dates and amounts from `api.ts`. The admin pages (`calc.tsx`, `reporting.tsx`, `care.tsx`,
-  `admin.tsx`) load only when opened, so a customer screen never imports from them: move what both
+  `layouts.tsx`, `admin.tsx`) load only when opened, so a customer screen never imports from them: move what both
   need into a file of its own.
 - The security headers are set by the proxy: Traefik in `deploy/vps/docker-compose.traefik.yml`
   and Caddy in `deploy/Caddyfile`, kept equal by `apps/backend/test/headers.test.ts`. When the web
   app needs something from another address (a script, a frame, a font, an API it calls), widen the
   Content-Security-Policy in both files for that address only, and open every page in a browser
   with the new policy. Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`.
+- A user sees the pages and elements of their layout (`docs/experience-levels.md`). A new element on
+  Home, Insights, Outlook, Recurring or Goals goes into `PAGES` in `apps/backend/src/experience.ts`
+  and, under the same id, into the `parts` of that page's `<Arranged>`; decide which of the four
+  layouts in `BUILT_IN` show it. A layout only arranges and hides: never use it to decide what a
+  user may read.
 - "Today" is the day in the app's time zone (`APP_TIME_ZONE`, default `Europe/Amsterdam`), not in
   UTC. Get it from `today()` or `dayIn(moment)` in `apps/backend/src/dates.ts`, and in the web app
   from `todayIs()` or `dayOf(moment)` in `apps/web/src/api.ts`. Never take a day from

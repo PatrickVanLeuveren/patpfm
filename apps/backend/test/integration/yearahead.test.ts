@@ -43,7 +43,8 @@ describe('the year ahead', { skip }, () => {
     const thisMonth = d.monthStart(d.today());
     await owner.ok('POST', '/api/accounts', { name: 'Current', ref: CURRENT, type: 'current', balance: 400000 }, 201);
     // Six months of salary, rent and energy: the rent and energy are the housing payments.
-    const transactions = Array.from({ length: 6 }, (_, i) => i + 1).flatMap((k) => {
+    // This month too, as far as its days have passed: a payment that stayed away for weeks would count as stopped.
+    const transactions = Array.from({ length: 7 }, (_, i) => i).flatMap((k) => {
       const m = d.addMonths(thisMonth, -k);
       const tx = (id: string, day: number, amount: number, description: string, counterpartyName: string) => ({
         externalId: `${id}-${k}`,
@@ -57,7 +58,7 @@ describe('the year ahead', { skip }, () => {
         tx('salary', 24, 280000, 'SALARIS', 'Werkgever Noord'),
         tx('rent', 0, -110000, 'WOONSTAD HUUR', 'Woonstad Housing'),
         tx('energy', 6, -12000, 'NOORDENERGIE TERMIJN', 'NoordEnergie'),
-      ];
+      ].filter((x) => x.bookingDate <= d.today());
     });
     await owner.ok('POST', '/api/transactions/batch', { transactions });
   });

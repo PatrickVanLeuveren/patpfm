@@ -1,3 +1,4 @@
+import { Arranged } from './layout';
 import { Term } from './term';
 import { useEffect, useState } from 'react';
 import type {
@@ -615,62 +616,83 @@ export function Goals() {
           </button>
         </div>
       </div>
-      <Measures screen="goals" />
-      <LifeEvents
-        tick={tick}
-        onGoalsChanged={() => {
-          reload();
-          aside.reload();
-        }}
-      />
-      {aside.data && (
-        <div className="grid2 goals">
-          <Payday d={aside.data} reload={done} />
-          <BillPot d={aside.data} reload={done} />
-        </div>
-      )}
-      {form === 'new' && <GoalForm categories={categories.data ?? []} onDone={done} />}
-      {!data.goals.length && form !== 'new' && (
-        <section className="card">
-          <Empty art="savings-goals">
-            {t(
-              'No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.',
-            )}
-          </Empty>
-        </section>
-      )}
-      {data.goals.length > 1 && (
-        <p className="muted">{t('{amount} saved across {n} goals.', { amount: money(total), n: data.goals.length })}</p>
-      )}
-      <div className="grid2 goals">
-        {data.goals.map((g) =>
-          form === g.id ? (
-            <GoalForm key={g.id} goal={g} categories={categories.data ?? []} onDone={done} />
-          ) : (
-            <GoalCard key={g.id} g={g} milestones={data.milestones} onEdit={() => setForm(g.id)} reload={done} />
+      <Arranged
+        page="goals"
+        parts={{
+          measures: <Measures screen="goals" />,
+          lifeevents: (
+            <LifeEvents
+              tick={tick}
+              onGoalsChanged={() => {
+                reload();
+                aside.reload();
+              }}
+            />
           ),
-        )}
-      </div>
-      {data.goals.length > 0 && (
-        <p className="muted small">
-          {rich(
-            'Nudges for goals: a message at every milestone, and one when your pace drops below {pct}% of schedule. Change the wording or the limits under <a>Nudges</a>; the number behind it is the calculation <calc>Savings pace</calc>.',
-            {
-              pct: data.onTrackFrom,
-              a: (text) => <a href="#nudges/rules">{text}</a>,
-              calc: (text) => <a href="#calculations">{text}</a>,
-            },
-          )}
-        </p>
-      )}
-      <PotsCard
-        tick={tick}
-        onGoalsChanged={() => {
-          reload();
-          aside.reload();
+          setaside: aside.data && (
+            <div className="grid2 goals">
+              <Payday d={aside.data} reload={done} />
+              <BillPot d={aside.data} reload={done} />
+            </div>
+          ),
+          goals: (
+            <>
+              {form === 'new' && <GoalForm categories={categories.data ?? []} onDone={done} />}
+              {!data.goals.length && form !== 'new' && (
+                <section className="card">
+                  <Empty art="savings-goals">
+                    {t(
+                      'No goals yet. Add one and you get a nudge at 25, 50, 75 and 100% — and a heads-up when you fall behind.',
+                    )}
+                  </Empty>
+                </section>
+              )}
+              {data.goals.length > 1 && (
+                <p className="muted">
+                  {t('{amount} saved across {n} goals.', { amount: money(total), n: data.goals.length })}
+                </p>
+              )}
+              <div className="grid2 goals">
+                {data.goals.map((g) =>
+                  form === g.id ? (
+                    <GoalForm key={g.id} goal={g} categories={categories.data ?? []} onDone={done} />
+                  ) : (
+                    <GoalCard
+                      key={g.id}
+                      g={g}
+                      milestones={data.milestones}
+                      onEdit={() => setForm(g.id)}
+                      reload={done}
+                    />
+                  ),
+                )}
+              </div>
+              {data.goals.length > 0 && (
+                <p className="muted small">
+                  {rich(
+                    'Nudges for goals: a message at every milestone, and one when your pace drops below {pct}% of schedule. Change the wording or the limits under <a>Nudges</a>; the number behind it is the calculation <calc>Savings pace</calc>.',
+                    {
+                      pct: data.onTrackFrom,
+                      a: (text) => <a href="#nudges/rules">{text}</a>,
+                      calc: (text) => <a href="#calculations">{text}</a>,
+                    },
+                  )}
+                </p>
+              )}
+            </>
+          ),
+          pots: (
+            <PotsCard
+              tick={tick}
+              onGoalsChanged={() => {
+                reload();
+                aside.reload();
+              }}
+            />
+          ),
+          challenges: <ChallengesCard />,
         }}
       />
-      <ChallengesCard />
     </>
   );
 }

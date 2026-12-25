@@ -32,6 +32,7 @@ only gets shorter.
 | `src/budgets.ts` | The budgets the app proposes, and setting them |
 | `src/income.ts` | Income per month and a careful month |
 | `src/afford.ts` | "Can I afford this?": an amount on a day against the predicted balance |
+| `src/experience.ts` | How much a user sees: the groups, a layout (menu and elements per page), choosing a group, and the admin routes for layouts |
 | `src/care.ts` | Care: the questions users have, with a score per user, question and group |
 | `src/index.ts` | `CONTRACT`, `contractRoutes()`, the Fastify type provider `ContractTypes`, `AnswerOf` and `BodyOf` |
 | `src/openapi.ts`, `src/write-openapi.ts` | Writing the contract into `docs/openapi.yaml` |

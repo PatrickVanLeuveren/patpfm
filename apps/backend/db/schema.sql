@@ -12,6 +12,20 @@ CREATE EXTENSION IF NOT EXISTS ltree;
 
 -- ───────────────────────── Identity ─────────────────────────
 
+-- How much of the app a user sees: a layout holds the pages in the menu and the elements per page.
+CREATE TABLE page_layout (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name        text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    config      jsonb NOT NULL,              -- { nav: [page], pages: { page: [{ id, width, variant }] } }
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE experience_layout (             -- the layout the users of a group get; no row: the one that comes with the app
+    experience text PRIMARY KEY CHECK (experience IN ('essentials','guided','planner','expert')),
+    layout_id  uuid NOT NULL REFERENCES page_layout ON DELETE CASCADE
+);
+
 CREATE TABLE app_user (
     id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     external_ref   text UNIQUE,                       -- customer reference for provisioning
@@ -26,6 +40,9 @@ CREATE TABLE app_user (
     color_theme    text NOT NULL DEFAULT 'violet',     -- how the app looks for this user; the themes are in the web app
     color_mode     text NOT NULL DEFAULT 'system' CHECK (color_mode IN ('system','light','dark')),
     language       text NOT NULL DEFAULT 'en' CHECK (language IN ('en','nl')),   -- the language the app speaks to this user
+    experience     text CHECK (experience IN ('essentials','guided','planner','expert')),   -- the group: how much of the app this user sees; NULL until the app has put them in one
+    experience_by  text NOT NULL DEFAULT 'app' CHECK (experience_by IN ('app','user','administrator')),   -- who chose the group
+    layout_id      uuid REFERENCES page_layout ON DELETE SET NULL,   -- a layout of their own instead of the one of their group
     data_version   bigint NOT NULL DEFAULT 0,          -- bumped on every data change; drives ETags and caches
     refreshed_on   date,                               -- the day the once-a-day work last ran for this user
     created_at     timestamptz NOT NULL DEFAULT now(),
