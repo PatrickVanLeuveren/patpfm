@@ -31,6 +31,8 @@ describe('experience: groups and layouts', { skip }, () => {
     assert.equal(a.experience.type, 'essentials');
     assert.deepEqual(a.experience.layout.nav, ['home', 'pay', 'transactions', 'nudges']);
     assert.ok(!shown(a, 'home').includes('measures'));
+    assert.deepEqual(shown(a, 'pay'), ['asked', 'scheduled', 'payees', 'recent']);
+    assert.deepEqual(shown(a, 'picture'), ['stats', 'have', 'facts']);
     assert.equal(a.experience.layout.pages.home.find((e) => e.id === 'free')?.variant, 'simple');
     const b = await me(sam.client);
     assert.equal(b.experience.type, 'expert');

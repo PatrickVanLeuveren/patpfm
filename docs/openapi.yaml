@@ -16507,6 +16507,7 @@ paths:
                             - width
                             - variants
                             - required
+                            - sizable
                             properties:
                               id:
                                 type: string
@@ -16525,6 +16526,9 @@ paths:
                               required:
                                 type: boolean
                                 description: 'Always on the page: the page does not work without it'
+                              sizable:
+                                type: boolean
+                                description: 'A layout chooses its width; false: it has a place of its own on the page'
                             additionalProperties: false
                       additionalProperties: false
                   groups:

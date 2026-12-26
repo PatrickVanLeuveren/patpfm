@@ -90,6 +90,9 @@ const PageInfo = Answer({
       width: Type.Enum(ELEMENT_WIDTHS, { description: 'The width it has unless a layout says otherwise' }),
       variants: Type.Boolean({ description: 'Has a simple variant' }),
       required: Type.Boolean({ description: 'Always on the page: the page does not work without it' }),
+      sizable: Type.Boolean({
+        description: 'A layout chooses its width; false: it has a place of its own on the page',
+      }),
     }),
   ),
 });

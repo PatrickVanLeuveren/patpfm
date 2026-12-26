@@ -57,6 +57,20 @@ test('experience: a layout keeps its order, and gets the width and variant an el
   );
 });
 
+test('experience: an element with a place of its own on the page keeps its width', () => {
+  // On Pay the cards stand next to the form and Sent lately under it, whatever a layout asks.
+  const made = cleanLayout({ nav: ['home'], pages: { pay: [{ id: 'payees', width: 'half' }, { id: 'recent' }] } });
+  assert.ok(!('error' in made));
+  assert.deepEqual(made.pages.pay, [
+    { id: 'payees', width: 'full', variant: 'full' },
+    { id: 'recent', width: 'full', variant: 'full' },
+  ]);
+  assert.match(
+    (cleanLayout({ nav: ['home'], pages: { picture: [{ id: 'facts' }] } }) as { error: string }).error,
+    /Picture does not work without "Key figures"/,
+  );
+});
+
 test('experience: a simple variant is only kept for an element that has one', () => {
   const made = cleanLayout({ nav: ['home'], pages: { home: [{ id: 'spending', variant: 'simple' }] } });
   assert.ok(!('error' in made));
@@ -75,5 +89,5 @@ test('experience: a layout is refused without Home, with something unknown or tw
   assert.match(refused({ nav: ['home'], pages: { home: [{ id: 'weather' }] } }), /no element "weather"/);
   assert.match(refused({ nav: ['home'], pages: { home: [{ id: 'free' }, { id: 'free' }] } }), /twice/);
   assert.match(refused({ nav: ['home'], pages: { goals: [{ id: 'pots' }] } }), /does not work without "Your goals"/);
-  assert.match(refused({ nav: ['home'], pages: { pay: [] } }), /no page "pay" with elements/);
+  assert.match(refused({ nav: ['home'], pages: { nudges: [] } }), /no page "nudges" with elements/);
 });

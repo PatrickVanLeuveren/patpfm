@@ -54,6 +54,8 @@ or tucked behind a link. This is the app as it was before there were groups.
 | Home | Nudges, free to spend (simple, the whole row), coming up, accounts (simple), spending | + widgets, free to spend in full, income that varies, money you may be missing, shared | + accounts in full | + coverage, pinned calculations |
 | Insights | Where the money went | + widgets, budgets, review | + trips | + pinned calculations |
 | Outlook | Key figures, the line, the list | + Can I afford this?, one step to turn it around | + widgets, trend, year ahead, other accounts, seasonal | + pinned calculations |
+| Pay | The form, asked of you, scheduled, payees, sent lately | + owed to you | the same | the same |
+| Picture | Key figures, what you have, what stands out | + in and out, where it goes, your goals | + own and owe, add a product, the difference | the same |
 | Recurring | Subscriptions, announced, income, payments | + insurances, loans, "not sure", planned one-offs | + not used | the same |
 | Goals | The goals | + payday and yearly bills, challenges | + widgets, life events, savings pots | the same |
 
@@ -91,7 +93,7 @@ For administrators (`#layouts`):
   each gets.
 - **Layouts**: the four that come with the app and the ones you made. Choose one to open it:
   - *Menu*: tick the pages and put them in order.
-  - A tab per page with elements (Home, Insights, Outlook, Recurring, Goals): tick the elements,
+  - A tab per page with elements (Home, Pay, Insights, Outlook, Picture, Recurring, Goals): tick the elements,
     put them in order with the arrows or by dragging, choose half a row or a whole one, and for
     free to spend and accounts *in full* or *simple*. Next to the list the page is drawn as boxes,
     as a user of this layout gets it.
@@ -109,8 +111,12 @@ For administrators (`#layouts`):
 A new layout does nothing until it is given to a group or a user. A saved change is there for its
 users from their next screen.
 
-Pay, Picture, Mortgage, Investments, Transactions and Nudges are in or out of the menu as a whole;
-their elements cannot be arranged yet (see *What is next*).
+On Pay the form to pay or transfer is the page itself and always there. The cards next to it
+(asked of you, owed to you, scheduled, payees) are ticked and ordered; *Sent lately* stays under
+them. These have a place of their own, so there is no width to choose (`fixed` in `PAGES`).
+
+Mortgage, Investments, Transactions and Nudges are in or out of the menu as a whole; their
+elements cannot be arranged yet (see *What is next*).
 
 ## Making it personal
 
@@ -147,7 +153,7 @@ it, in the order they build on each other. None of them is built yet.
   consent.
 - **The user's own hands.** Hide or move an element from the screen itself ("not for me"), kept
   on top of the layout.
-- **More to arrange.** Elements for Pay, Picture, Mortgage, Investments, Transactions and Nudges,
+- **More to arrange.** Elements for Mortgage, Investments, Transactions and Nudges,
   and a simple variant for more elements.
 
 ## How it is built
