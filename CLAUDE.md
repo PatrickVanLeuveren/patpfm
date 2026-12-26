@@ -83,7 +83,7 @@ Without "ship it", stop after step 3 and ask whether to merge.
   Content-Security-Policy in both files for that address only, and open every page in a browser
   with the new policy. Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`.
 - A user sees the pages and elements of their layout (`docs/experience-levels.md`). A new element on
-  Home, Insights, Outlook, Recurring or Goals goes into `PAGES` in `apps/backend/src/experience.ts`
+  Home, Pay, Insights, Outlook, Picture, Recurring or Goals goes into `PAGES` in `apps/backend/src/experience.ts`
   and, under the same id, into the `parts` of that page's `<Arranged>`; decide which of the four
   layouts in `BUILT_IN` show it. A layout only arranges and hides: never use it to decide what a
   user may read.

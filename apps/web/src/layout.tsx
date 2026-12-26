@@ -37,6 +37,12 @@ export function Arranged({ page, parts }: { page: string; parts: Record<string, 
   );
 }
 
+/** Whether the user's layout shows any of these elements of a page; without a layout it shows all. */
+export function useShows(page: string, ids: string[]) {
+  const shown = useContext(Current)?.pages[page];
+  return !shown || shown.some((e) => ids.includes(e.id));
+}
+
 /** After the user chose how much they see: the menu, the screens and whatever shows the choice follow. */
 export const EXPERIENCE_CHANGED = 'experience-changed';
 

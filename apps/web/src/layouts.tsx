@@ -277,14 +277,16 @@ function Editor({
                         <div className="muted small">{d.about}</div>
                         {e && (
                           <div className="row lay-options">
-                            <select
-                              value={e.width}
-                              aria-label={`Width of ${d.name}`}
-                              onChange={(x) => setElement(id, { width: x.target.value as LayoutElement['width'] })}
-                            >
-                              <option value="half">Half a row</option>
-                              <option value="full">A whole row</option>
-                            </select>
+                            {d.sizable && (
+                              <select
+                                value={e.width}
+                                aria-label={`Width of ${d.name}`}
+                                onChange={(x) => setElement(id, { width: x.target.value as LayoutElement['width'] })}
+                              >
+                                <option value="half">Half a row</option>
+                                <option value="full">A whole row</option>
+                              </select>
+                            )}
                             {d.variants && (
                               <select
                                 value={e.variant}

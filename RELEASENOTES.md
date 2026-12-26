@@ -3,6 +3,16 @@
 What changed for the people using the app, per release. A release is a merge to `main`, which is
 deployed automatically. Newest first. Technical details are in [docs/](docs/).
 
+## 26 December 2026
+
+### Pay and Picture follow how much you want to see
+- **Pay** and **Picture** now also show more or less with your choice under **How much you see**.
+  With *Just the basics* Pay keeps the form, what is asked of you, your scheduled payments, your
+  payees and what you sent lately; Picture shows the key figures, what you have and what stands
+  out. Choose a wider one at the top of the screen to get the rest back.
+- For administrators: on **Layouts**, Pay and Picture have a tab of their own to tick and order
+  their elements.
+
 ## 25 December 2026
 
 ### The app shows as much as you want to see

@@ -35,6 +35,8 @@ interface ElementDef {
   variants?: boolean;
   /** Always on the page. */
   required?: boolean;
+  /** Has a place of its own on the page: its width is not for a layout to choose. */
+  fixed?: boolean;
 }
 interface PageDef {
   id: string;
@@ -75,7 +77,18 @@ export const PAGES: PageDef[] = [
       },
     ],
   },
-  { id: 'pay', name: 'Pay', elements: [] },
+  {
+    // The form to pay or transfer is the page itself; these stand next to it, and Sent lately under it.
+    id: 'pay',
+    name: 'Pay',
+    elements: [
+      { id: 'asked', name: 'Asked of you', about: 'Payment requests others sent you', fixed: true },
+      { id: 'owed', name: 'Owed to you', about: 'What you split and who paid you back', fixed: true },
+      { id: 'scheduled', name: 'Scheduled', about: 'Payments planned for later', fixed: true },
+      { id: 'payees', name: 'Payees', about: 'The people and companies you pay', fixed: true },
+      { id: 'recent', name: 'Sent lately', about: 'The latest transfers and what the bank did', fixed: true },
+    ],
+  },
   {
     id: 'insights',
     name: 'Insights',
@@ -111,7 +124,21 @@ export const PAGES: PageDef[] = [
       { id: 'seasonal', name: 'Seasonal', about: 'What comes back every year' },
     ],
   },
-  { id: 'picture', name: 'Picture', elements: [] },
+  {
+    id: 'picture',
+    name: 'Picture',
+    elements: [
+      { id: 'stats', name: 'Key figures', about: 'Everything together, in, out and what is kept', required: true },
+      { id: 'networth', name: 'What you own and what you owe', about: 'Both sides with their totals' },
+      { id: 'have', name: 'What you have', about: 'The accounts and products, and their worth over time' },
+      { id: 'products', name: 'Add a product', about: 'Adding a mortgage, investments or an insurance' },
+      { id: 'inout', name: 'In and out', about: 'Income against spending per month', width: 'half' },
+      { id: 'difference', name: 'The difference', about: 'What was kept, month by month', width: 'half' },
+      { id: 'where', name: 'Where it goes', about: 'Spending per category over the period' },
+      { id: 'goals', name: 'Your goals in this picture', about: 'The goals against what is kept' },
+      { id: 'facts', name: 'What stands out', about: 'Read from all the months there are' },
+    ],
+  },
   { id: 'mortgage', name: 'Mortgage', needs: 'a mortgage', elements: [] },
   { id: 'investments', name: 'Investments', needs: 'an investment plan', elements: [] },
   { id: 'transactions', name: 'Transactions', elements: [] },
@@ -160,6 +187,7 @@ export const pageInfo = (): PageInfo[] =>
       width: e.width ?? 'full',
       variants: !!e.variants,
       required: !!e.required,
+      sizable: !e.fixed,
     })),
   }));
 
@@ -212,7 +240,9 @@ export const BUILT_IN: Record<Experience, Layout> = {
         el('home', 'accounts', 'simple'),
         { ...el('home', 'spending'), width: 'full' },
       ],
+      pay: only('pay', 'asked', 'scheduled', 'payees', 'recent'),
       insights: only('insights', 'breakdown'),
+      picture: only('picture', 'stats', 'have', 'facts'),
       outlook: only('outlook', 'missed', 'stats', 'projection', 'expected'),
       recurring: only('recurring', 'subscriptions', 'announced', 'income', 'payments'),
       goals: only('goals', 'goals'),
@@ -232,7 +262,9 @@ export const BUILT_IN: Record<Experience, Layout> = {
         el('home', 'accounts', 'simple'),
         el('home', 'shared'),
       ],
+      pay: all('pay'),
       insights: only('insights', 'measures', 'budgets', 'breakdown', 'review'),
+      picture: only('picture', 'stats', 'have', 'inout', 'where', 'goals', 'facts'),
       outlook: only('outlook', 'missed', 'stats', 'projection', 'afford', 'nextstep', 'expected'),
       recurring: only(
         'recurring',
@@ -266,6 +298,8 @@ export const BUILT_IN: Record<Experience, Layout> = {
       home: all('home').filter((e) => e.id !== 'tiles' && e.id !== 'cover'),
       insights: all('insights').filter((e) => e.id !== 'tiles'),
       outlook: all('outlook').filter((e) => e.id !== 'tiles'),
+      pay: all('pay'),
+      picture: all('picture'),
       recurring: all('recurring'),
       goals: all('goals'),
     },
@@ -313,7 +347,11 @@ export function cleanLayout(input: {
       const d = p.elements.find((x) => x.id === e.id);
       if (!d) return { error: `${p.name} has no element "${e.id}"`, field: 'pages' };
       if (out.some((x) => x.id === e.id)) return { error: `${d.name} is on ${p.name} twice`, field: 'pages' };
-      out.push({ id: d.id, width: e.width ?? d.width ?? 'full', variant: d.variants ? (e.variant ?? 'full') : 'full' });
+      out.push({
+        id: d.id,
+        width: d.fixed ? 'full' : (e.width ?? d.width ?? 'full'),
+        variant: d.variants ? (e.variant ?? 'full') : 'full',
+      });
     }
     const gone = p.elements.find((d) => d.required && !out.some((x) => x.id === d.id));
     if (gone) return { error: `${p.name} does not work without "${gone.name}"`, field: 'pages' };

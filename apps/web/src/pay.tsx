@@ -1,3 +1,4 @@
+import { Arranged, useShows } from './layout';
 import { useEffect, useMemo, useState } from 'react';
 import { addDaysTo, api, day, dayLong, dayOf, money, todayIs } from './api';
 import { locale, plural, rich, t } from './i18n';
@@ -1232,6 +1233,8 @@ export function Pay() {
   >({ at: 'order' });
   const [formKey, setFormKey] = useState(0);
   const [linked, setLinked] = useState(false);
+  // Next to the form: what the layout shows of these. With none of them the form has the row.
+  const side = useShows('pay', ['asked', 'owed', 'scheduled', 'payees']);
   // Filled in from a link once, when the data is in; the address bar is then cleaned up.
   useEffect(() => {
     if (!data || linked) return;
@@ -1282,7 +1285,7 @@ export function Pay() {
           </p>
         </div>
       </div>
-      <div className="grid2 pay-grid">
+      <div className={side ? 'grid2 pay-grid' : 'pay-grid'}>
         <section className="card pay-card" aria-label={t('New transfer')}>
           <ol className="pay-steps" aria-label={t('Steps')}>
             {[t('Fill in'), t('Check'), t('Sent')].map((s, i) => (
@@ -1338,17 +1341,31 @@ export function Pay() {
             />
           )}
         </section>
-        <div className="pay-side">
-          <AskedCard />
-          <OwedCard />
-          <Scheduled data={data} reload={reload} />
-          <Payees data={data} reload={reload} onPay={payTo} />
-        </div>
+        {side && (
+          <div className="pay-side">
+            <Arranged
+              page="pay"
+              parts={{
+                asked: <AskedCard />,
+                owed: <OwedCard />,
+                scheduled: <Scheduled data={data} reload={reload} />,
+                payees: <Payees data={data} reload={reload} onPay={payTo} />,
+              }}
+            />
+          </div>
+        )}
       </div>
-      <section className="card">
-        <h2>{t('Sent lately')}</h2>
-        <Recent transfers={data.transfers} />
-      </section>
+      <Arranged
+        page="pay"
+        parts={{
+          recent: (
+            <section className="card">
+              <h2>{t('Sent lately')}</h2>
+              <Recent transfers={data.transfers} />
+            </section>
+          ),
+        }}
+      />
     </>
   );
 }
